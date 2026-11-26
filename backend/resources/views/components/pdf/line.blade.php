@@ -1,0 +1,2 @@
+@props(['label', 'value' => null])
+<p class="line"><span>{{ $label }}@if (filled($value)) <bdi>{{ $value }}</bdi>@endif</span><span class="fill">&#8203;<span>{{ str_repeat('.', 5) }}</span>{{ str_repeat('.', 125) }}</span></p>

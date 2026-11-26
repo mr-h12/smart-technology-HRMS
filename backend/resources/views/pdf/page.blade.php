@@ -14,7 +14,7 @@
     body { margin: 0; font-family: MarkaziArabic, MarkaziLatin, Carlito; font-weight: 700; color: #000; }
     bdi { overflow-wrap: anywhere; }
     .serial { position: fixed; bottom: 8pt; left: 26pt; font-size: 7pt; line-height: 1; color: #666; }
-@if ($paper === 'frame')
+@if ($paper === 'frame' || $paper === 'frame-logo')
     .paper { position: fixed; inset: 24pt; border: 2.9pt solid; }
     .paper::after { content: ''; position: absolute; inset: 0.9pt; border: 0.5pt solid; }
 @elseif ($paper === 'letterhead')
@@ -24,6 +24,20 @@
     /* The Word file's margins: top 2.79 cm, right 1.0 cm, bottom 2.54 cm, left 1.25 cm. */
     main { position: relative; padding: 79.15pt 28.35pt 72pt 35.45pt; }
     .serial { bottom: calc(20mm + 4pt); left: 35.45pt; }
+@endif
+@if ($paper === 'frame-logo')
+    /* The frame-logo family (the designed advance and overtime requests). Every size is an estimate until the first render (spec 4 section 5). */
+    main { position: relative; padding: 40pt 48pt; font-size: 16pt; }
+    .logo { display: block; width: 165pt; height: 31.8pt; margin: 0 auto 0 0; }
+    h1 { margin: 12pt 0 16pt; font-size: 22pt; text-align: center; }
+    h2 { margin: 14pt 0 6pt; font-size: 18pt; }
+    .choices { display: flex; gap: 24pt; margin: 0 0 6pt; }
+    /* A designed row (x-pdf.line) spans the line: the label, the value, then the leader to the left edge. */
+    .line { display: grid; grid-template-columns: fit-content(100%) 1fr; margin: 0 0 6pt; }
+    /* A hand-signed row (x-pdf.sign-line): the label and its leader on the right half, the hand date at the left edge. */
+    .sign-line { display: grid; grid-template-columns: 1fr 1fr; align-items: baseline; margin: 0 0 6pt; }
+    .sign-line .line { margin: 0; }
+    .sign-line .date { text-align: left; white-space: nowrap; }
 @endif
     /* A dotted run (x-pdf.dots). Inline-block, because periods inside an Arabic line take the Arabic script and Chromium spaces no Arabic text. */
     .dl { display: inline-block; }
@@ -50,7 +64,7 @@
 </style>
 </head>
 <body>
-@if ($paper === 'frame')
+@if ($paper === 'frame' || $paper === 'frame-logo')
 <div class="paper"></div>
 @elseif ($paper === 'letterhead')
 <img class="letterhead" src="{{ $letterhead }}" alt="">
@@ -58,6 +72,10 @@
 <img class="footer" src="{{ $footer }}" alt="">
 @endif
 <main>
+@if ($paper === 'frame-logo')
+<img class="logo" src="{{ $logo }}" alt="">
+<h1>{{ $title }}</h1>
+@endif
 @yield('document')
 </main>
 <div class="serial">الرقم المسلسل <bdi>{{ $serial }}</bdi></div>
