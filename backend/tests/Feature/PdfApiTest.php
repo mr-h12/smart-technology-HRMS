@@ -22,6 +22,7 @@ use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\AttendanceFixtures;
+use Tests\RendersHrForms;
 use Tests\TestCase;
 
 /** The one HR-form API (`hr-form-exports`), every type through the same six routes. */
@@ -29,6 +30,7 @@ final class PdfApiTest extends TestCase
 {
     use AttendanceFixtures;
     use RefreshDatabase;
+    use RendersHrForms;
 
     private const SALARY = '8765.432100';
 
@@ -135,14 +137,7 @@ final class PdfApiTest extends TestCase
         [$subject, $fields] = $this->subject($type);
         $this->create($type, $subject, $fields)->assertAccepted();
         $id = $this->create($type, $subject, $fields)->assertAccepted()->assertJsonPath('data.serial_number', 2)->json('data.id');
-        $html = '';
-        $renderer = $this->createMock(PdfRendererInterface::class);
-        $renderer->expects($this->once())->method('pdf')->willReturnCallback(function (string $page) use (&$html): string {
-            $html = $page;
-
-            return '%PDF-1.7 synthetic';
-        });
-        (new RenderPdf($id))->handle($renderer);
+        $html = $this->html($id);
 
         $name = ['experience_certificate' => 'شهادة خبرة', 'leave_request' => 'نموذج طلب إجازة', 'advance_request' => 'طلب سلفة', 'overtime_request' => 'طلب عمل إضافي'][$type];
         $this->assertStringContainsString("<title>{$name} - الرقم المسلسل 2</title>", $html);
@@ -284,14 +279,7 @@ final class PdfApiTest extends TestCase
         foreach (['advance_request', 'overtime_request'] as $type) {
             [$subject, $fields] = $this->subject($type);
             $id = $this->create($type, $subject, $fields)->assertAccepted()->json('data.id');
-            $html = '';
-            $renderer = $this->createMock(PdfRendererInterface::class);
-            $renderer->expects($this->once())->method('pdf')->willReturnCallback(function (string $page) use (&$html): string {
-                $html = $page;
-
-                return '%PDF-1.7 synthetic';
-            });
-            (new RenderPdf($id))->handle($renderer);
+            $html = $this->html($id);
 
             $this->assertStringContainsString('PlexArabic', $html, $type);
             $this->assertStringNotContainsString('MarkaziArabic', $html, $type);

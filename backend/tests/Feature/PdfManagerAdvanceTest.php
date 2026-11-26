@@ -4,15 +4,15 @@ namespace Tests\Feature;
 
 use App\Modules\Identity\Infrastructure\Eloquent\Permission;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
-use App\Modules\Pdf\Application\RenderPdf;
-use App\Modules\Pdf\Domain\Contracts\PdfRendererInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\AttendanceFixtures;
+use Tests\RendersHrForms;
 use Tests\TestCase;
 
 /** The site manager's advance PDF: the copy without the salary, for workers in reach on the request's date (Step 2, task 2c). */
@@ -20,6 +20,7 @@ final class PdfManagerAdvanceTest extends TestCase
 {
     use AttendanceFixtures;
     use RefreshDatabase;
+    use RendersHrForms;
 
     private const API = '/api/v1/hr-form-exports';
 
@@ -29,7 +30,12 @@ final class PdfManagerAdvanceTest extends TestCase
 
     private const FIELDS = ['job_title' => 'Synthetic technician', 'reason' => 'Synthetic reason', 'repayment_method' => 'cash'];
 
+    /** Forbidden on the manager's copy. Both genders' labels, so the list is never present whole on one copy. */
     private const SALARY_PHRASES = ['راتب الموظف', 'راتب الموظفة', 'Employee Salary', 'غير متاح', 'Unavailable', '8765'];
+
+    /** The manager's snapshot, sorted: a new key on the copy without the salary fails here, pay or not. */
+    private const MANAGER_KEYS = ['advance_request_id', 'amount', 'code', 'department', 'finance_remarks', 'gender', 'hire_date', 'job_title',
+        'name_ar', 'name_en', 'previous_advance', 'reason', 'repayment_method', 'request_date', 'shows_pay'];
 
     private User $hr;
 
@@ -82,8 +88,29 @@ final class PdfManagerAdvanceTest extends TestCase
         $this->assertSame(2, $this->ownHrFormPermissions());
     }
 
-    public function test_a_manager_generates_a_copy_without_salary(): void
+    /**
+     * The salary pair HR's copy of the same request must print: the label for the employee's gender and the figure, or «غير متاح».
+     *
+     * @return array<string, array{0: string, 1: string, 2: list<string>}>
+     */
+    public static function salaryPairs(): array
     {
+        return [
+            'male worker' => ['permanent_worker', 'male', ['راتب الموظف', '8765.43']],
+            'female worker' => ['permanent_worker', 'female', ['راتب الموظفة', '8765.43']],
+            'female day laborer' => ['day_laborer', 'female', ['راتب الموظفة', 'غير متاح']],
+        ];
+    }
+
+    /** @param  list<string>  $pair */
+    #[DataProvider('salaryPairs')]
+    public function test_a_manager_generates_a_copy_without_salary(string $type, string $gender, array $pair): void
+    {
+        if ([$type, $gender] !== ['permanent_worker', 'male']) {
+            $employee = $this->employee($type, '2026-01-01', ['gender' => $gender, ...($type === 'day_laborer' ? [] : ['salary' => self::SALARY])]);
+            $this->homeSite($employee, $this->site, '2026-01-01');
+            $this->request = $this->advance($employee);
+        }
         $this->actingAs($this->manager, 'api');
         $finance = [...self::FIELDS, 'previous_advance' => true, 'finance_remarks' => 'Synthetic remarks'];
         $key = (string) Str::uuid7();
@@ -97,6 +124,9 @@ final class PdfManagerAdvanceTest extends TestCase
         $this->create($this->request, $finance, $key)->assertAccepted()->assertJsonPath('data.id', $id);
 
         $snapshot = $this->snapshot($id);
+        $keys = array_keys($snapshot);
+        sort($keys);
+        $this->assertSame(self::MANAGER_KEYS, $keys);
         $this->assertArrayNotHasKey('salary', $snapshot);
         $this->assertFalse($snapshot['shows_pay']);
         $this->assertSame([null, ''], [$snapshot['previous_advance'], $snapshot['finance_remarks']]);
@@ -113,6 +143,12 @@ final class PdfManagerAdvanceTest extends TestCase
         $this->assertStringContainsString('250.00', $html);
         $this->getJson(self::API."/{$id}")->assertOk()->assertJsonPath('data.shows_pay', false)->assertJsonPath('data.actions', ['download']);
         $this->get(self::API."/{$id}/download")->assertOk();
+
+        $this->actingAs($this->hr, 'api');
+        $hrHtml = $this->html($this->create($this->request, $finance)->assertAccepted()->assertJsonPath('data.shows_pay', true)->json('data.id'));
+        foreach ($pair as $phrase) {
+            $this->assertStringContainsString($phrase, $hrHtml, 'the salary pair on HR\'s copy of the same request');
+        }
     }
 
     public function test_hr_copy_keeps_the_salary_and_is_hidden_from_the_manager(): void
@@ -425,20 +461,5 @@ final class PdfManagerAdvanceTest extends TestCase
     private function snapshot(string $id): array
     {
         return json_decode((string) DB::table('hr_form_exports')->where('id', $id)->value('snapshot'), true, flags: JSON_THROW_ON_ERROR);
-    }
-
-    /** Runs the render job on the row and returns the HTML it gave the renderer. */
-    private function html(string $id): string
-    {
-        $html = '';
-        $renderer = $this->createMock(PdfRendererInterface::class);
-        $renderer->expects($this->once())->method('pdf')->willReturnCallback(function (string $page) use (&$html): string {
-            $html = $page;
-
-            return '%PDF-1.7 synthetic';
-        });
-        (new RenderPdf($id))->handle($renderer);
-
-        return $html;
     }
 }
