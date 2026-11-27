@@ -12,7 +12,10 @@ measure="$repo/scripts/pdf-measure.py"
 fonts=
 # Phrases hold wording only; PHPUnit checks the gendered wording and the case values on the HTML.
 case "$form" in
-  overtime-request) phrases=('طلب عمل إضافي' 'Overtime Request' 'Checkout Time' 'سبب العمل الإضافي' 'التوقيعات');;
+  # As Poppler extracts the first render: «إضايف» is a correct «إضافي», «االنصراف» a correct «الانصراف».
+  overtime-request) fonts='MarkaziText-Bold'
+    phrases=('طلب عمل إضايف' 'تاريخ العمل' 'وقت االنصراف' 'مدة العمل اإلضايف' 'سبب العمل اإلضايف' 'التوقيعات' 'المدير المسئول'
+      'الموارد البشرية' 'مدير الشركة');;
   # As Poppler extracts the first render: «أويص» is a correct «أوصي», «واإلدارية» a correct «والإدارية».
   advance-request) fonts='MarkaziText-Bold'
     phrases=('طلب سلفة' 'طريقة التسديد' 'من الراتب' 'رأي المدير المسئول' 'أويص بقبول السلفة' 'قسم الشؤون المالية واإلدارية'

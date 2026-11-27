@@ -12,6 +12,7 @@ use App\Modules\Pdf\Application\SignatureImages;
 use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
 use App\Modules\Pdf\Application\Types\ExperienceCertificatePdf;
 use App\Modules\Pdf\Application\Types\LeaveRequestPdf;
+use App\Modules\Pdf\Application\Types\OvertimeRequestPdf;
 use App\Modules\Pdf\Domain\PdfType;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
 use Illuminate\Contracts\Console\Kernel;
@@ -31,7 +32,7 @@ $app->make(Kernel::class)->bootstrap();
 // fresh database. A case without an approved twin says 'twin' => false: with HRMS_SMOKE_GOLDENS set, every other case must have one.
 const DEFAULTS = [
     'twin' => true, 'gender' => 'female', 'kind' => 'annual', 'archived' => false, 'escalate' => false, 'national_id' => '12345678901234', 'today' => '2026-11-17', 'long' => null,
-    'hired' => '2022-01-01', 'type' => 'office', 'salary' => '9000', 'amount' => '250.5', 'code' => null,
+    'hired' => '2022-01-01', 'type' => 'office', 'salary' => '9000', 'amount' => '250.5', 'code' => null, 'minutes' => 95,
     'values' => [
         'name_ar' => 'سارة مثال للاختبار', 'department' => 'اختبار', 'reason' => 'سبب تجريبي', 'job_title' => 'مهندسة اختبار',
         'notification_method' => 'الهاتف', 'manager_opinion' => 'رأي تجريبي', 'substitute' => 'بديل تجريبي',
@@ -85,16 +86,22 @@ const CASES = [
         'female' => ['twin' => false],
         'male' => ['twin' => false, 'gender' => 'male', 'values' => MALE],
         'empty' => ['twin' => false, 'values' => ['department' => null]],
+        // Every value at its printable limit, the name and the department at their columns' 255, the duration with the most words
+        // (61 minutes, «ساعة واحدة ودقيقة واحدة») and the largest code.
+        'long' => ['twin' => false, 'gender' => 'male', 'values' => MALE, 'minutes' => 61, 'code' => 2147483647, 'long' => [
+            'name_ar' => 'أحمد عبد الرحمن محمود مثال للاختبار ', 'department' => 'إدارة المشروعات والتشغيل (Site 2) ',
+            'job_title' => 'QA/QC Engineer (Site) مهندس جودة ', 'reason' => 'ظروف عائلية تتطلب السفر إلى القاهرة (Cairo 2026) لإنهاء إجراءات رسمية ',
+        ]],
     ],
     // Two runs of one request: HR's copy (hr) and the copy without the salary of a site manager of the worker's home site (manager).
     'advance-request' => [
-        'female' => ['twin' => false, 'type' => 'permanent_worker'],
-        'male' => ['twin' => false, 'type' => 'permanent_worker', 'gender' => 'male', 'values' => MALE],
-        'day-laborer' => ['twin' => false, 'type' => 'day_laborer'],
-        'empty' => ['twin' => false, 'type' => 'permanent_worker', 'hired' => null,
+        'female' => ['type' => 'permanent_worker'],
+        'male' => ['type' => 'permanent_worker', 'gender' => 'male', 'values' => MALE],
+        'day-laborer' => ['type' => 'day_laborer'],
+        'empty' => ['type' => 'permanent_worker', 'hired' => null,
             'values' => ['department' => null, 'previous_advance' => null, 'finance_remarks' => '']],
         // Every value at its printable limit, the widest amount and salary of a money column, and the largest code.
-        'long' => ['twin' => false, 'type' => 'permanent_worker', 'gender' => 'male', 'values' => MALE,
+        'long' => ['type' => 'permanent_worker', 'gender' => 'male', 'values' => MALE,
             'salary' => '888888888888.88', 'amount' => '999999999999.99', 'code' => 2147483647, 'long' => [
                 'name_ar' => 'أحمد عبد الرحمن محمود مثال للاختبار ', 'department' => 'إدارة المشروعات والتشغيل (Site 2) ',
                 'job_title' => 'QA/QC Engineer (Site) مهندس جودة ', 'reason' => 'ظروف عائلية تتطلب السفر إلى القاهرة (Cairo 2026) لإنهاء إجراءات رسمية ',
@@ -116,12 +123,14 @@ $run = getenv('HRMS_SMOKE_RUN') ?: '.';
 $leave = $form === 'leave-request';
 $advance = $form === 'advance-request';
 $overtime = $form === 'overtime-request';
-if ($case['long'] !== null && $run !== '.') {
-    // A request form's runs are its copies, each at share 1.
-    $share = $advance ? 1.0 : (float) str_replace('-wrap', '', $run);
+if ($case['long'] !== null && ($run !== '.' || $overtime)) {
+    // A request form's runs are its copies, each at share 1; the overtime has one run, the case's folder.
+    $share = $advance || $overtime ? 1.0 : (float) str_replace('-wrap', '', $run);
     $patterns = [...$case['long'], ...(str_ends_with($run, '-wrap') ? ['reason' => $case['long']['wrap']] : [])];
     $limits = match (true) {
         $advance => AdvanceRequestPdf::LIMITS,
+        // The record values have no limit below their columns.
+        $overtime => ['name_ar' => 255, 'department' => 255, ...OvertimeRequestPdf::LIMITS],
         $leave => LeaveRequestPdf::LIMITS,
         default => ExperienceCertificatePdf::LIMITS,
     };
@@ -142,7 +151,7 @@ try {
         $shares = [LeaveRequestPdf::REASON_AT_16[1] / LeaveRequestPdf::LIMITS['reason'], ...array_column(LeaveRequestPdf::SIZES, 0)];
         echo match (true) {
             $advance => 'hr manager',
-            $case['long'] === null => '.',
+            $overtime, $case['long'] === null => '.',
             $leave => implode(' ', array_merge(...array_map(fn (float $share): array => [$share, "{$share}-wrap"], $shares))),
             default => implode(' ', array_column(ExperienceCertificatePdf::SIZES, 0)),
         };
@@ -184,7 +193,7 @@ try {
             }
             DB::table('attendance_requests')->insert(['id' => $id, 'employee_id' => $employee, 'site_id' => $site->id,
                 'date' => now('Africa/Cairo')->toDateString(), 'type' => $advance ? 'advance' : 'overtime', 'requested_by' => $requestedBy->id,
-                ...($advance ? ['amount' => $case['amount']] : ['minutes' => 95, 'in_time' => '09:00', 'out_time' => '17:35'])]);
+                ...($advance ? ['amount' => $case['amount']] : ['minutes' => $case['minutes'], 'in_time' => '09:00', 'out_time' => '17:35'])]);
             [$row] = app(PdfExports::class)->create($advance ? PdfType::AdvanceRequest : PdfType::OvertimeRequest, $id, (string) Str::uuid7(),
                 array_intersect_key($values, array_flip(['job_title', 'reason', ...($advance ? ['repayment_method', 'previous_advance', 'finance_remarks'] : [])])), $hr, null);
         } elseif ($leave) {

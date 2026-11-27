@@ -147,7 +147,7 @@ final class PdfApiTest extends TestCase
     {
         $this->signIn('hr');
         // Spec section 3, "Layout version".
-        foreach (['experience_certificate' => 2, 'leave_request' => 2, 'advance_request' => 2, 'overtime_request' => 1] as $type => $version) {
+        foreach (['experience_certificate' => 2, 'leave_request' => 2, 'advance_request' => 2, 'overtime_request' => 2] as $type => $version) {
             [$subject, $fields] = $this->subject($type);
             $id = $this->create($type, $subject, $fields)->assertAccepted()->json('data.id');
             $this->assertSame($version, $this->layout($id), $type);
@@ -307,14 +307,21 @@ final class PdfApiTest extends TestCase
         $this->assertDatabaseHas('hr_form_exports', ['id' => $hrCopy, 'status' => 'failed', 'template_version' => 1]);
     }
 
-    public function test_overtime_html_still_holds_plex_arabic(): void
+    public function test_a_version_1_overtime_row_is_view_only(): void
     {
         $this->signIn('hr');
-        [$subject, $fields] = $this->subject('overtime_request');
-        $html = $this->html($this->create('overtime_request', $subject, $fields)->assertAccepted()->json('data.id'));
+        [$request, $fields] = $this->subject('overtime_request');
+        $old = $this->create('overtime_request', $request, $fields)->assertAccepted()->json('data.id');
+        $this->settle($old);
+        DB::table('hr_form_exports')->where('id', $old)->update(['template_version' => 1]);
 
-        $this->assertStringContainsString('PlexArabic', $html);
-        $this->assertStringNotContainsString('MarkaziArabic', $html);
+        $this->assertSame(2, PdfType::OvertimeRequest->templateVersion());
+        $this->getJson(self::API."/{$old}")->assertOk()->assertJsonPath('data.actions', ['download']);
+        $this->get(self::API."/{$old}/download")->assertOk();
+        $this->settle($old, 'failed');
+        $this->getJson(self::API."/{$old}")->assertOk()->assertJsonPath('data.actions', []);
+        $this->postJson(self::API."/{$old}/retry")->assertConflict()->assertJsonPath('error.code', 'concurrency_conflict');
+        $this->assertDatabaseHas('hr_form_exports', ['id' => $old, 'status' => 'failed', 'template_version' => 1]);
     }
 
     public function test_a_replay_answers_before_the_subject_is_read_again(): void

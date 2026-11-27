@@ -31,10 +31,7 @@ enum PdfType: string
     /** The layout new rows of this type are made with. */
     public function templateVersion(): int
     {
-        return match ($this) {
-            self::LeaveRequest, self::ExperienceCertificate, self::AdvanceRequest => 2,
-            self::OvertimeRequest => 1,
-        };
+        return 2;
     }
 
     public function fileName(int $serial, string $stage): string
