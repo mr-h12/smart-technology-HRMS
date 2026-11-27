@@ -147,7 +147,7 @@ final class PdfApiTest extends TestCase
     {
         $this->signIn('hr');
         // Spec section 3, "Layout version".
-        foreach (['experience_certificate' => 2, 'leave_request' => 2, 'advance_request' => 1, 'overtime_request' => 1] as $type => $version) {
+        foreach (['experience_certificate' => 2, 'leave_request' => 2, 'advance_request' => 2, 'overtime_request' => 1] as $type => $version) {
             [$subject, $fields] = $this->subject($type);
             $id = $this->create($type, $subject, $fields)->assertAccepted()->json('data.id');
             $this->assertSame($version, $this->layout($id), $type);
@@ -273,17 +273,48 @@ final class PdfApiTest extends TestCase
         $this->assertDatabaseMissing('hr_form_exports', ['stage' => 'signed']);
     }
 
-    public function test_advance_and_overtime_html_still_holds_plex_arabic(): void
+    public function test_a_version_1_advance_row_is_view_only_and_its_hr_copy_stays_hidden(): void
+    {
+        $hr = $this->signIn('hr');
+        $this->site = $this->workSite();
+        $manager = $this->managerOf($this->site);
+        $employee = $this->employee('permanent_worker', '2026-01-01', ['salary' => self::SALARY]);
+        $this->homeSite($employee, $this->site, '2026-01-01');
+        [, $fields] = $this->subject('advance_request');
+        $request = $this->attendanceRequest('advance', $employee);
+        $hrCopy = $this->create('advance_request', $request, $fields)->assertAccepted()->json('data.id');
+        $this->actingAs($manager, 'api');
+        $managerCopy = $this->create('advance_request', $request, $fields)->assertAccepted()->assertJsonPath('data.shows_pay', false)->json('data.id');
+        foreach ([$hrCopy, $managerCopy] as $id) {
+            $this->settle($id);
+        }
+        DB::table('hr_form_exports')->whereIn('id', [$hrCopy, $managerCopy])->update(['template_version' => 1]);
+
+        $this->assertSame(2, PdfType::AdvanceRequest->templateVersion());
+        $this->actingAs($hr, 'api');
+        $this->getJson(self::API."/{$hrCopy}")->assertOk()->assertJsonPath('data.actions', ['download']);
+        $this->get(self::API."/{$hrCopy}/download")->assertOk();
+        $this->actingAs($manager, 'api');
+        $this->getJson(self::API."/{$managerCopy}")->assertOk()->assertJsonPath('data.actions', ['download']);
+        $this->get(self::API."/{$managerCopy}/download")->assertOk();
+        $this->settle($managerCopy, 'failed');
+        $this->getJson(self::API."/{$managerCopy}")->assertOk()->assertJsonPath('data.actions', []);
+        $this->postJson(self::API."/{$managerCopy}/retry")->assertConflict()->assertJsonPath('error.code', 'concurrency_conflict');
+        $this->getJson(self::API."/{$hrCopy}")->assertNotFound();
+        $this->get(self::API."/{$hrCopy}/download")->assertNotFound();
+        $this->settle($hrCopy, 'failed');
+        $this->postJson(self::API."/{$hrCopy}/retry")->assertNotFound();
+        $this->assertDatabaseHas('hr_form_exports', ['id' => $hrCopy, 'status' => 'failed', 'template_version' => 1]);
+    }
+
+    public function test_overtime_html_still_holds_plex_arabic(): void
     {
         $this->signIn('hr');
-        foreach (['advance_request', 'overtime_request'] as $type) {
-            [$subject, $fields] = $this->subject($type);
-            $id = $this->create($type, $subject, $fields)->assertAccepted()->json('data.id');
-            $html = $this->html($id);
+        [$subject, $fields] = $this->subject('overtime_request');
+        $html = $this->html($this->create('overtime_request', $subject, $fields)->assertAccepted()->json('data.id'));
 
-            $this->assertStringContainsString('PlexArabic', $html, $type);
-            $this->assertStringNotContainsString('MarkaziArabic', $html, $type);
-        }
+        $this->assertStringContainsString('PlexArabic', $html);
+        $this->assertStringNotContainsString('MarkaziArabic', $html);
     }
 
     public function test_a_replay_answers_before_the_subject_is_read_again(): void

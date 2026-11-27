@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Modules\Identity\Infrastructure\Eloquent\Permission;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
+use App\Modules\Pdf\Application\RenderPdf;
+use App\Modules\Pdf\Domain\Contracts\PdfRendererInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -11,6 +13,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\AttendanceFixtures;
 use Tests\RendersHrForms;
 use Tests\TestCase;
@@ -96,9 +99,10 @@ final class PdfManagerAdvanceTest extends TestCase
     public static function salaryPairs(): array
     {
         return [
-            'male worker' => ['permanent_worker', 'male', ['راتب الموظف', '8765.43']],
-            'female worker' => ['permanent_worker', 'female', ['راتب الموظفة', '8765.43']],
-            'female day laborer' => ['day_laborer', 'female', ['راتب الموظفة', 'غير متاح']],
+            'male worker' => ['permanent_worker', 'male', ['راتب الموظف/', '8765.43']],
+            'female worker' => ['permanent_worker', 'female', ['راتب الموظفة/', '8765.43']],
+            'female day laborer' => ['day_laborer', 'female', ['راتب الموظفة/', 'غير متاح']],
+            'male day laborer' => ['day_laborer', 'male', ['راتب الموظف/', 'غير متاح']],
         ];
     }
 
@@ -149,6 +153,8 @@ final class PdfManagerAdvanceTest extends TestCase
         foreach ($pair as $phrase) {
             $this->assertStringContainsString($phrase, $hrHtml, 'the salary pair on HR\'s copy of the same request');
         }
+        // «راتب الموظف» is a prefix of «راتب الموظفة»: the other gender's label is absent whole.
+        $this->assertStringNotContainsString($gender === 'male' ? 'راتب الموظفة' : 'راتب الموظف/', $hrHtml);
     }
 
     public function test_hr_copy_keeps_the_salary_and_is_hidden_from_the_manager(): void
@@ -299,8 +305,36 @@ final class PdfManagerAdvanceTest extends TestCase
         $html = $this->html($id);
         $this->assertStringContainsString('هل توجد سلفة سابقة؟', $html);
         $this->assertStringContainsString('8765.43', $html);
-        $this->assertStringNotContainsString('نعم / Yes', $html);
-        $this->assertStringNotContainsString('لا / No', $html);
+        $this->assertStringContainsString('نعم <span class="circle"', $html);
+        $this->assertStringContainsString('لا <span class="circle"', $html);
+        $this->assertStringNotContainsString('نعم <span class="circle marked"', $html);
+        $this->assertStringNotContainsString('لا <span class="circle marked"', $html);
+    }
+
+    /** @return array<string, array{0: bool, 1: bool}> [shows_pay, whether the key salary exists] */
+    public static function disagreeingMarkers(): array
+    {
+        return ['the copy without the salary holding a salary' => [false, true], 'the pay copy missing its salary' => [true, false]];
+    }
+
+    #[DataProvider('disagreeingMarkers')]
+    public function test_view_refuses_a_snapshot_whose_copy_markers_disagree(bool $showsPay, bool $salary): void
+    {
+        $id = $this->create($this->request, self::FIELDS)->assertAccepted()->json('data.id');
+        $snapshot = $this->snapshot($id);
+        unset($snapshot['salary']);
+        $snapshot = [...$snapshot, 'shows_pay' => $showsPay, ...($salary ? ['salary' => self::SALARY] : [])];
+        DB::table('hr_form_exports')->where('id', $id)->update(['snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR)]);
+        $renderer = $this->createMock(PdfRendererInterface::class);
+        $renderer->expects($this->never())->method('pdf');
+
+        try {
+            (new RenderPdf($id))->handle($renderer);
+            $this->fail('the job printed a snapshot whose copy markers disagree');
+        } catch (RuntimeException $e) {
+            $this->assertSame('hr_form_render_failed', $e->getMessage());
+        }
+        Storage::disk('local')->assertMissing("hr-forms/{$id}.pdf");
     }
 
     public function test_a_manager_retries_their_own_failed_copy_and_nothing_else(): void

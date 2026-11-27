@@ -16,8 +16,10 @@
       leave request, after each typed value on a hand-written row no dot or at least five, the last dot's box edge on the
       rows' left edge and 0.7 to 0.9 pt of box white from the value to its first dot; on the certificate, at least 7 pt of
       white before each left label; on the advance and overtime requests (the frame-logo family), the leave's frame at its
-      place with every word inside the inner frame, and after each value no dot or at least five with 0.7 to 0.9 pt of box
-      white from the value to its first dot. Exit 0 when every rule holds, else 1.
+      place with every word inside the inner frame, one image at the logo's box with no word over it, at least one line of
+      white from the lowest word to the inner frame, every leader that starts a line ending on the rows' left edge, and after
+      each value no dot or at least five with 0.7 to 0.9 pt of box white from the value to its first dot. Exit 0 when every
+      rule holds, else 1.
 
 Words are matched by their sorted characters after NFKC, so Poppler's reversed Markazi ligatures
 («أدنى» extracted as «أدىن») and presentation forms match; repeats of one word pair up nearest first.
@@ -266,6 +268,11 @@ CERT_PAIR_END = ('بأنه', 'بأنها')
 MIN_WHITE = 1.0
 # The leave's approved frame (page.blade.php .paper), which the frame-logo family reuses: each border's stroke and its centre-line box.
 FRAME = (('stroke 2.25pt', (26.37, 25.14, 570.80, 816.28)), ('stroke 0.75pt', (28.62, 27.39, 568.55, 814.03)))
+# The frame-logo family's numbers, from the advance's first render (Slice 1): the logo's box, the left edge every x-pdf.line leader
+# ends on, and the white (one 16 pt line of a wrapped value) the lowest word keeps above the inner frame.
+FAMILY_LOGO = (48.50, 39.76, 213.47, 72.01)
+FAMILY_LEFT_EDGE = 48.50
+FAMILY_ROOM = 19.50
 
 
 MARK = re.compile('[ً-ْٰ]')
@@ -332,12 +339,31 @@ def check(form, pdf):
                 found.append('no %s frame at %s' % (kind, ' '.join('%.2f' % q for q in box)))
         half = float(FRAME[1][0].split()[1][:-2]) / 2
         inner = (FRAME[1][1][0] + half, FRAME[1][1][1] + half, FRAME[1][1][2] - half, FRAME[1][1][3] - half)
+        images = [g for g in graphics(pdf) if g['kind'] == 'image']
+        if len(images) != 1 or max(abs(a - b) for a, b in zip(images[0]['box'], FAMILY_LOGO)) > 0.1:
+            found.append('%d image(s) at %s, not one logo at %s' % (len(images), '; '.join(' '.join('%.2f' % q for q in g['box']) for g in images),
+                                                                ' '.join('%.2f' % q for q in FAMILY_LOGO)))
+        # The serial stands in the margin, under the frame.
+        printed = [w for r in rs if not any(w['text'] == 'المسلسل' for w in r['w']) for w in r['w']]
+        for w in printed:
+            b = w['box']
+            if b[0] < FAMILY_LOGO[2] and b[2] > FAMILY_LOGO[0] and b[1] < FAMILY_LOGO[3] and b[3] > FAMILY_LOGO[1]:
+                found.append('%s at %s: over the logo' % (w['text'], ' '.join('%.2f' % q for q in b)))
+        low = max(w['box'][3] for w in printed)
+        if inner[3] - low < FAMILY_ROOM:
+            found.append('lowest word at y %.2f: %.2f pt above the inner frame (at least %.2f)' % (low, inner[3] - low, FAMILY_ROOM))
         for r in rs:
             # The serial stands in the margin, under the frame.
             for w in [] if any(w['text'] == 'المسلسل' for w in r['w']) else r['w']:
                 b = w['box']
                 if b[0] < inner[0] or b[1] < inner[1] or b[2] > inner[2] or b[3] > inner[3]:
                     found.append('%s at %s: outside the inner frame' % (w['text'], ' '.join('%.2f' % q for q in b)))
+            # A line that starts at its left with dots is an x-pdf.line leader, which ends on the rows' left edge; a sign-line's leader
+            # stands mid-line, with its hand date to its left.
+            for line in {round(w['box'][1], 1) for w in r['w']}:
+                first = min((w for w in r['w'] if round(w['box'][1], 1) == line), key=lambda w: w['box'][0])
+                if dots(first) and abs(first['box'][0] - FAMILY_LEFT_EDGE) > 0.1:
+                    found.append('leader at y %.2f: last dot at x %.2f, not the rows\' left edge %.2f' % (first['box'][1], first['box'][0], FAMILY_LEFT_EDGE))
             # A value's leader is the run of dot words (Poppler splits one leader into several) just left of the value; a date blank's
             # right neighbour is its «/».
             run = []

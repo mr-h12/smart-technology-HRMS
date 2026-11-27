@@ -84,6 +84,65 @@ final class HrAdvanceRequestFormTest extends TestCase
         $this->assertSame([$copy, $managerCopy], array_column($this->getJson("/api/v1/hr-form-exports?employee_id={$this->employeeId}")->assertOk()->json('data'), 'id'));
     }
 
+    public function test_a_female_employees_copy_is_worded_for_her(): void
+    {
+        $this->employeeId = $this->employee('permanent_worker', '2026-01-01', [
+            'name_ar' => 'سارة مثال للاختبار', 'department' => 'Synthetic QA', 'salary' => self::SALARY, 'gender' => 'female',
+        ]);
+        $this->homeSite($this->employeeId, $this->site, '2026-01-01');
+        $this->file()->assertOk();
+        $request = (string) DB::table('attendance_requests')->where(['employee_id' => $this->employeeId, 'type' => 'advance'])->value('id');
+        $this->signIn('hr');
+        $this->render($this->generate($request)->assertAccepted()->json('data.id'), 'female');
+    }
+
+    /** The measured printable limits (Slice 1 step 3): the `long` case at these keeps both copies on one page. */
+    public function test_the_form_fields_have_printable_limits(): void
+    {
+        $request = $this->file()->assertOk()->json('data.rows.0.requests.advance.id');
+        $this->signIn('hr');
+        foreach (['job_title' => 71, 'reason' => 258, 'finance_remarks' => 175] as $field => $limit) {
+            $this->generate($request, [$field => str_repeat('ب', $limit + 1)])->assertUnprocessable()->assertJsonPath('error.details.0.field', "fields.{$field}");
+            $this->generate($request, [$field => str_repeat('ب', $limit)])->assertAccepted();
+        }
+    }
+
+    /** @return list<array{0: string, 1: int, 2: array<string, string>}> */
+    public static function recordValues(): array
+    {
+        return [
+            ['name_ar', 80, [
+                'ar' => 'قيمة «الاسم بالعربية» أطول مما يتسع له النموذج (80 حرفًا على الأكثر). اختصرها في السجل ثم أنشئ النموذج.',
+                'en' => 'Arabic name is longer than the form can print (80 characters at most). Shorten it in the record, then generate the form.',
+            ]],
+            ['department', 83, [
+                'ar' => 'قيمة «القسم» أطول مما يتسع له النموذج (83 حرفًا على الأكثر). اختصرها في السجل ثم أنشئ النموذج.',
+                'en' => 'Department is longer than the form can print (83 characters at most). Shorten it in the record, then generate the form.',
+            ]],
+        ];
+    }
+
+    /** @param  array<string, string>  $messages  by locale */
+    #[DataProvider('recordValues')]
+    public function test_a_record_value_over_its_limit_answers_422_with_no_row(string $column, int $limit, array $messages): void
+    {
+        $request = $this->file()->assertOk()->json('data.rows.0.requests.advance.id');
+        $hr = $this->signIn('hr');
+        DB::table('employees')->where('id', $this->employeeId)->update([$column => str_repeat('ب', $limit)]);
+        $this->generate($request)->assertAccepted();
+        DB::table('employees')->where('id', $this->employeeId)->update([$column => str_repeat('ب', $limit + 1)]);
+
+        foreach ($messages as $locale => $message) {
+            $this->withHeader('Accept-Language', $locale)->generate($request)->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed')
+                ->assertJsonPath('error.details.0.field', $column)->assertJsonPath('error.details.0.message', $message);
+        }
+        // The copy without the salary reads the record through its own columns and is refused the same way.
+        $this->actingAs($this->manager, 'api')->generate($request)->assertUnprocessable()->assertJsonPath('error.details.0.field', $column);
+        $this->actingAs($hr, 'api');
+        $this->assertSame(1, DB::table('hr_form_exports')->count());
+        $this->assertSame(1, (int) DB::table('hr_form_serial_counters')->where('form_type', 'advance_request')->value('last_serial'));
+    }
+
     public function test_shared_export_routes_allow_certificate_download_without_pay_permission(): void
     {
         $request = $this->file()->assertOk()->json('data.rows.0.requests.advance.id');
@@ -215,14 +274,37 @@ final class HrAdvanceRequestFormTest extends TestCase
         $this->get("/api/v1/hr-form-exports/{$id}/download")->assertOk();
     }
 
-    private function render(string $id): void
+    /** Renders the copy twice (the second run finds it ready and renders nothing) and checks the HTML of the one render. */
+    private function render(string $id, string $gender = 'male'): void
     {
+        $html = '';
         $renderer = $this->createMock(PdfRendererInterface::class);
-        $renderer->expects($this->once())->method('pdf')->with($this->callback(fn (string $html): bool => str_contains($html, '8765.43')
-            && str_contains($html, '250.50') && str_contains($html, '22/10/2026') && str_contains($html, '01/01/2026')
-            && str_contains($html, 'Finance &amp; Administration') && ! str_contains($html, '<img src=')))->willReturn('%PDF-1.7 advance');
+        $renderer->expects($this->once())->method('pdf')->willReturnCallback(function (string $page) use (&$html): string {
+            $html = $page;
+
+            return '%PDF-1.7 advance';
+        });
         $job = new RenderPdf($id);
         $job->handle($renderer);
         $job->handle($renderer);
+
+        // The gendered labels end in «/»: «الموظف/» is not inside «الموظفة/», and «الموظفة» is absent whole from a male copy.
+        $employee = $gender === 'female' ? 'الموظفة' : 'الموظف';
+        foreach (['طلب سلفة', 'التاريخ/', 'الاسم/', "رقم {$employee}/", 'القسم/', 'الوظيفة/', 'مبلغ السلفة/', 'سبب السلفة/', 'طريقة التسديد',
+            'عند تقديم الفواتير', 'الدفع نقدًا', 'يخصم شهريًا من الراتب <span class="circle marked"', "توقيع {$employee}/", 'رأي المدير المسئول',
+            'أوصي بقبول السلفة', 'التوقيع/', 'قسم الشؤون المالية والإدارية', "راتب {$employee}/", 'تاريخ التعيين/', 'هل توجد سلفة سابقة؟',
+            'نعم <span class="circle marked"', 'لا <span class="circle"', 'ملاحظات/', 'توقيع المالية/', 'مدير الشركة', 'موافق', 'غير موافق'] as $phrase) {
+            $this->assertStringContainsString($phrase, $html);
+        }
+        $this->assertStringNotContainsString($gender === 'female' ? 'الموظف/' : 'الموظفة', $html);
+        $this->assertSame(2, substr_count($html, 'circle marked'), 'only the recorded repayment and «نعم» are marked');
+        $code = DB::table('employees')->where('id', $this->employeeId)->value('code');
+        foreach (['سارة مثال للاختبار', $code, 'Synthetic QA', 'Synthetic technician', '250.50', 'Synthetic reason', '8765.43', 'Synthetic remarks',
+            'يوم الخميس الموافق 22 / 10 / 2026م', 'يوم الخميس الموافق 01 / 01 / 2026م'] as $value) {
+            $this->assertStringContainsString("<bdi>{$value}</bdi>", $html);
+        }
+        $this->assertSame(1, substr_count($html, '<img'), 'the logo only');
+        $this->assertStringNotContainsString('Loan', $html);
+        $this->assertStringNotContainsString('Synthetic Worker', $html, 'no English name under the Arabic-only default');
     }
 }

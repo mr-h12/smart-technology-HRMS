@@ -28,4 +28,12 @@ final class ArabicFormDate
 
         return ['weekday' => $formatted['weekday'], 'date' => str_replace('/', ' / ', $formatted['date'])];
     }
+
+    /** «يوم {weekday} الموافق {d / m / Y}م» for a designed form's date row, printed as one value. */
+    public static function onDay(string $date): string
+    {
+        $spaced = self::spaced($date);
+
+        return "يوم {$spaced['weekday']} الموافق {$spaced['date']}م";
+    }
 }

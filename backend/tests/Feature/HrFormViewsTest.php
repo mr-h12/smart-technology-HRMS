@@ -53,6 +53,15 @@ final class HrFormViewsTest extends TestCase
         $this->assertStringStartsWith("@extends('pdf.page')", (string) file_get_contents($view));
     }
 
+    /** The view prints the salary row from whether the key exists, never from the copy flag. */
+    public function test_the_advance_view_never_reads_the_copy_flag(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 2).'/resources/views/pdf/advance-request.blade.php');
+
+        $this->assertStringNotContainsString('shows_pay', $source);
+        $this->assertStringNotContainsString('showsPay', $source);
+    }
+
     public function test_an_empty_field_prints_its_dots_and_no_bdi(): void
     {
         $html = Blade::render('<x-pdf.field :at="148.32" label="القسم/" value="" :dots="25" />');

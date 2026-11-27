@@ -56,12 +56,13 @@ export const PDF_TYPES: Record<PdfType, { title: string; ownScope: boolean; hint
     title: 'hrForms.advanceRequest',
     ownScope: true,
     hint: 'hrForms.amountChanged',
+    // The advance form's printable limits (AdvanceRequestPdf::LIMITS): longer values cannot hold its one page.
     fields: [
-      jobTitle,
-      { name: 'reason', label: 'hrForms.advanceReason', kind: 'textarea', required: true, max: 300 },
+      { ...jobTitle, max: 71 },
+      { name: 'reason', label: 'hrForms.advanceReason', kind: 'textarea', required: true, max: 258 },
       { name: 'repayment_method', label: 'hrForms.repaymentMethod', kind: 'choice', required: true, options: ['receipts', 'cash', 'salary_deduction'] },
       { name: 'previous_advance', label: 'hrForms.previousAdvance', kind: 'yesno', finance: true },
-      { name: 'finance_remarks', label: 'hrForms.financeRemarks', kind: 'textarea', max: 300, finance: true },
+      { name: 'finance_remarks', label: 'hrForms.financeRemarks', kind: 'textarea', max: 175, finance: true },
     ],
   },
   overtime_request: {

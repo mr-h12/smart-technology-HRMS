@@ -13,9 +13,13 @@ fonts=
 # Phrases hold wording only; PHPUnit checks the gendered wording and the case values on the HTML.
 case "$form" in
   overtime-request) phrases=('طلب عمل إضافي' 'Overtime Request' 'Checkout Time' 'سبب العمل الإضافي' 'التوقيعات');;
-  advance-request) phrases=('طلب سلفة' 'طريقة التسديد' 'من الراتب' 'هل توجد سلفة سابقة' 'General Manager')
-    # The salary label per gender as Poppler extracts it; the driver adds the case's figure, or «غير متاح».
-    salary_female=('راتب الموظفة') salary_male=('راتب الموظف');;
+  # As Poppler extracts the first render: «أويص» is a correct «أوصي», «واإلدارية» a correct «والإدارية».
+  advance-request) fonts='MarkaziText-Bold'
+    phrases=('طلب سلفة' 'طريقة التسديد' 'من الراتب' 'رأي المدير المسئول' 'أويص بقبول السلفة' 'قسم الشؤون المالية واإلدارية'
+      'هل توجد سلفة سابقة' 'توقيع المالية' 'مدير الشركة' 'غير موافق')
+    # The salary label per gender as Poppler extracts it; the driver adds the case's figure, or «غير متاح». «راتب الموظف» is a
+    # prefix of «راتب الموظفة», so a male hr run also forbids the female label.
+    salary_female=('راتب الموظفة') salary_male=('راتب الموظف') other_male=('راتب الموظفة');;
   # Written as Poppler extracts a correct page: it reverses some of Markazi's two-letter ligatures.
   leave-request) fonts='MarkaziText-Bold|Carlito-Bold'; phrases=('نموذج طلب إجازة' 'برجاء من سيادتكم' 'توقيع مدير الشركة' 'توقيع الموارد البشرية' 'Smart Technology');;
   # «أدىن»: Poppler extracts Markazi's «نى» ligature of a correct «أدنى» in this order.
@@ -41,10 +45,10 @@ docker exec "$app" php artisan migrate --force -q
 twin=no
 [[ -z "$goldens" ]] || twin=$(docker exec "$app" php tests/Smoke/render-hr-form.php twin)
 # The advance's salary array: required on the hr run, each phrase forbidden on the manager run of the same request.
-salary=()
+salary=() other=()
 if [[ "$form" == advance-request ]]; then
   read -r gender figure <<< "$(docker exec "$app" php tests/Smoke/render-hr-form.php salary)"
-  if [[ "$gender" == female ]]; then salary=("${salary_female[@]}" "$figure"); else salary=("${salary_male[@]}" "$figure"); fi
+  if [[ "$gender" == female ]]; then salary=("${salary_female[@]}" "$figure"); else salary=("${salary_male[@]}" "$figure") other=("${other_male[@]}"); fi
   echo "Case $case: gender $gender, salary text $figure"
 fi
 
@@ -57,7 +61,7 @@ fail() { printf '%s\n' "$1" >&2; exit 1; }
 verify() {
   local pdf="$1" rel="$2" serial="$3" run="$4" text haystack phrase title list report present=() absent=()
   case "$run" in
-    hr) present=(${salary[@]+"${salary[@]}"});;
+    hr) present=(${salary[@]+"${salary[@]}"}) absent=(${other[@]+"${other[@]}"});;
     manager) absent=(${salary[@]+"${salary[@]}"} 'Synthetic finance remarks');;
   esac
   [[ "$(pdfinfo "$pdf" | sed -n 's/^Pages: *//p')" == 1 ]] || fail "Not one page: $pdf"

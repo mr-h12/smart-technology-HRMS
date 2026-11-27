@@ -7,26 +7,35 @@ namespace App\Modules\Pdf\Application\Types;
 use App\Modules\Employees\Application\EmployeeService;
 use App\Modules\Employees\Domain\EffectiveDated;
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
+use App\Modules\Pdf\Infrastructure\FilePdfAssets;
 use App\Support\Database\ConcurrencyConflict;
 use App\Support\Localization\ArabicFormDate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use stdClass;
 
 final class AdvanceRequestPdf implements PdfDocument
 {
+    /**
+     * Printable limits by snapshot key (option A), measured with the smoke's `long` case: every value at its limit keeps both copies
+     * on one A4 page with a line of room. The record values are below their columns' 255, so snapshot() refuses a longer one.
+     */
+    public const LIMITS = ['name_ar' => 80, 'department' => 83, 'job_title' => 71, 'reason' => 258, 'finance_remarks' => 175];
+
     public function __construct(private readonly EmployeeService $employees) {}
 
     public function rules(): array
     {
         return [
-            'job_title' => ['required', 'string', 'max:160'],
-            'reason' => ['required', 'string', 'max:300'],
+            'job_title' => ['required', 'string', 'max:'.self::LIMITS['job_title']],
+            'reason' => ['required', 'string', 'max:'.self::LIMITS['reason']],
             'repayment_method' => ['required', 'in:receipts,cash,salary_deduction'],
             'previous_advance' => ['nullable', 'boolean'],
-            'finance_remarks' => ['nullable', 'string', 'max:300'],
+            'finance_remarks' => ['nullable', 'string', 'max:'.self::LIMITS['finance_remarks']],
             'paper_decision_date' => ['missing'],
         ];
     }
@@ -51,6 +60,12 @@ final class AdvanceRequestPdf implements PdfDocument
         }
         $employee = $showsPay ? $this->employees->show($employeeId)
             : Employee::query()->findOrFail($employeeId, ['name_ar', 'name_en', 'code', 'department', 'gender', 'hire_date'])->toArray();
+        // A record value is typed in the employee's record, so it is refused here; HR shortens the record.
+        foreach (['name_ar', 'department'] as $field) {
+            if (mb_strlen((string) $employee[$field]) > self::LIMITS[$field]) {
+                throw ValidationException::withMessages([$field => __('errors.form_value_too_long', ['attribute' => __("validation.attributes.{$field}"), 'max' => self::LIMITS[$field]])]);
+            }
+        }
 
         return [$employeeId, [
             ...array_intersect_key($employee, array_flip(['name_ar', 'name_en', 'code', 'department', 'gender'])),
@@ -68,19 +83,23 @@ final class AdvanceRequestPdf implements PdfDocument
         return 'snapshot->advance_request_id';
     }
 
-    /** A snapshot older than the no-pay copy has no `shows_pay` and carries the salary. */
+    /**
+     * The view prints the salary row when the key `salary` exists. A snapshot whose copy flag (missing counted as true) says otherwise
+     * is refused, so the job fails and nothing prints.
+     */
     public function view(array $snapshot): array
     {
-        $showsPay = ($snapshot['shows_pay'] ?? true) !== false;
+        if (($snapshot['shows_pay'] ?? true) !== array_key_exists('salary', $snapshot)) {
+            throw new RuntimeException('The advance snapshot\'s copy markers disagree.');
+        }
 
         return ['pdf.advance-request', [
-            'plainPaper' => true,
             'title' => 'طلب سلفة',
-            'requestDate' => ArabicFormDate::format($snapshot['request_date']),
-            'hireDate' => $snapshot['hire_date'] === null ? null : ArabicFormDate::format($snapshot['hire_date']),
+            'logo' => FilePdfAssets::asset('letterhead/logo.png', 'image/png'),
+            'requestDate' => ArabicFormDate::onDay($snapshot['request_date']),
+            'hireDate' => $snapshot['hire_date'] === null ? null : ArabicFormDate::onDay($snapshot['hire_date']),
             'amount' => bcround($snapshot['amount'], 2),
-            'showsPay' => $showsPay,
-            'salary' => $showsPay && $snapshot['salary'] !== null ? bcround($snapshot['salary'], 2) : null,
+            'salary' => ($snapshot['salary'] ?? null) === null ? null : bcround($snapshot['salary'], 2),
         ]];
     }
 
