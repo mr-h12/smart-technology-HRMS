@@ -117,24 +117,75 @@ final class PayrollPayouts
         $this->locked($p, $version, true, function (PayrollPeriod $row) use ($p, $employeeId, $amount, $paidOn, $method, $note): void {
             $this->validate($p, $amount, $paidOn, $method, $note);
             $due = $this->dues($p)[$employeeId] ?? throw new ModelNotFoundException;
-            $paid = Money::sum(...PayrollPayment::where(['payroll_period_id' => $row->getKey(), 'employee_id' => $employeeId])->whereNull('cancelled_at')->pluck('amount')->map(fn ($a) => Decimal::of((string) $a, 'amount'))->all());
-            $remaining = Money::round2(bccomp(Money::round2($due), Money::round2($paid), 2) > 0 ? Money::sub($due, $paid) : '0');
+            $remaining = $this->remaining($row, $employeeId, $due);
             $amount = Decimal::of($amount, 'amount');
             if (bccomp($amount, $remaining, 2) > 0 || bccomp($remaining, '0', 2) === 0) {
                 throw PayrollRefused::because(PayrollRefusal::PaymentExceedsRemaining, [], [
                     ['field' => 'amount', 'code' => PayrollRefusal::PaymentExceedsRemaining->value, 'message' => 'employee_id='.$employeeId.' remaining='.$remaining],
                 ]);
             }
-            $snapshot = PayrollSnapshot::where('payroll_period_id', $row->getKey())->whereNull('stale_at')->firstOrFail();
-            $payment = PayrollPayment::create([
-                'payroll_period_id' => $row->getKey(), 'employee_id' => $employeeId, 'payroll_snapshot_id' => $snapshot->getKey(),
-                'amount' => Money::round6($amount), 'paid_on' => $paidOn, 'method' => $method, 'note' => $note,
-            ]);
-            AuditLog::record(PayrollAuditEvents::PAYMENT_RECORDED, 'payroll_payments', (string) $payment->getKey(), null, [
-                'employee_id' => $employeeId, 'payroll_period_id' => (string) $row->getKey(), 'snapshot_number' => (string) $snapshot->number,
-                'amount' => Money::round6($amount), 'paid_on' => $paidOn, 'method' => $method, 'note' => $note,
-            ]);
+            $this->insert($row, $employeeId, $amount, $paidOn, $method, $note);
         });
+    }
+
+    /**
+     * Pays each listed employee's full remaining in one transaction (duplicates once). An id that is not a line of the current snapshot
+     * refuses the whole call with 404, as every other refusal does; nothing is written then. Lines with nothing remaining are returned.
+     *
+     * @param  list<string>  $employeeIds
+     * @return list<array{employee_id: string, reason: 'nothing_remaining'}>
+     *
+     * @throws ValidationException
+     */
+    public function recordBulk(Period $p, ?int $version, array $employeeIds, string $paidOn, string $method, ?string $note): array
+    {
+        $skipped = [];
+        $this->locked($p, $version, true, function (PayrollPeriod $row) use ($p, $employeeIds, $paidOn, $method, $note, &$skipped): void {
+            $this->validate($p, null, $paidOn, $method, $note);
+            $dues = $this->dues($p);
+            $ids = array_values(array_unique($employeeIds));
+            foreach ($ids as $id) {
+                isset($dues[$id]) || throw new ModelNotFoundException;
+            }
+            foreach ($ids as $id) {
+                $remaining = $this->remaining($row, $id, $dues[$id]);
+                if (bccomp($remaining, '0', 2) === 0) {
+                    $skipped[] = ['employee_id' => $id, 'reason' => 'nothing_remaining'];
+
+                    continue;
+                }
+                $this->insert($row, $id, $remaining, $paidOn, $method, $note);
+            }
+        });
+
+        return $skipped;
+    }
+
+    /**
+     * What is still owed on a line, at 2 decimals: its due minus its active payments, never below zero.
+     *
+     * @param  numeric-string  $due
+     * @return numeric-string
+     */
+    private function remaining(PayrollPeriod $row, string $employeeId, string $due): string
+    {
+        $paid = Money::sum(...PayrollPayment::where(['payroll_period_id' => $row->getKey(), 'employee_id' => $employeeId])->whereNull('cancelled_at')->pluck('amount')->map(fn ($a) => Decimal::of((string) $a, 'amount'))->all());
+
+        return Money::round2(bccomp(Money::round2($due), Money::round2($paid), 2) > 0 ? Money::sub($due, $paid) : '0');
+    }
+
+    /** @param  numeric-string  $amount */
+    private function insert(PayrollPeriod $row, string $employeeId, string $amount, string $paidOn, string $method, ?string $note): void
+    {
+        $snapshot = PayrollSnapshot::where('payroll_period_id', $row->getKey())->whereNull('stale_at')->firstOrFail();
+        $payment = PayrollPayment::create([
+            'payroll_period_id' => $row->getKey(), 'employee_id' => $employeeId, 'payroll_snapshot_id' => $snapshot->getKey(),
+            'amount' => Money::round6($amount), 'paid_on' => $paidOn, 'method' => $method, 'note' => $note,
+        ]);
+        AuditLog::record(PayrollAuditEvents::PAYMENT_RECORDED, 'payroll_payments', (string) $payment->getKey(), null, [
+            'employee_id' => $employeeId, 'payroll_period_id' => (string) $row->getKey(), 'snapshot_number' => (string) $snapshot->number,
+            'amount' => Money::round6($amount), 'paid_on' => $paidOn, 'method' => $method, 'note' => $note,
+        ]);
     }
 
     /**
@@ -185,10 +236,10 @@ final class PayrollPayouts
         });
     }
 
-    private function validate(Period $p, string $amount, string $paidOn, string $method, ?string $note): void
+    private function validate(Period $p, ?string $amount, string $paidOn, string $method, ?string $note): void
     {
         $errors = [];
-        if (preg_match('/^\d+(\.\d{1,2})?$/', $amount) !== 1 || ! is_numeric($amount) || bccomp($amount, '0', 2) <= 0) {
+        if ($amount !== null && (preg_match('/^\d+(\.\d{1,2})?$/', $amount) !== 1 || ! is_numeric($amount) || bccomp($amount, '0', 2) <= 0)) {
             $errors['amount'] = __('validation.regex', ['attribute' => 'amount']);
         }
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $paidOn);
