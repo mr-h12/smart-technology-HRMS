@@ -211,7 +211,7 @@ final class EmployeeService
             if ($archived && array_diff(array_keys($employee->getDirty()), ['termination_date', 'termination_reason']) !== []) {
                 throw new EmployeeArchived;
             }
-            if ($employee->isDirty('termination_date') && $employee->termination_date !== null && ($items = $this->openItems($id)) !== []) {
+            if ($employee->isDirty('termination_date') && $employee->termination_date !== null && ($items = $this->openItems($id, Carbon::parse((string) $employee->termination_date)->toDateString())) !== []) {
                 throw new EmployeeHasOpenItems($items);
             }
             if ($employee->isDirty('termination_date')) {
@@ -595,13 +595,13 @@ final class EmployeeService
     }
 
     /**
-     * Each module's open items for the employee (EmployeeOpenItems listeners: Leave's pending and escalated requests), then the pending wage proposals.
+     * Each module's open items for the employee (EmployeeOpenItems listeners: Leave's pending and escalated requests, Payroll's advance balances), then the pending wage proposals.
      *
      * @return list<array<string, string>>
      */
-    private function openItems(string $id): array
+    private function openItems(string $id, string $terminationDate): array
     {
-        $items = array_merge(...array_values(array_filter(event(new EmployeeOpenItems($id)) ?? [], 'is_array')));
+        $items = array_merge(...array_values(array_filter(event(new EmployeeOpenItems($id, $terminationDate)) ?? [], 'is_array')));
         foreach (EmployeeWageProposal::where(['employee_id' => $id, 'status' => WageProposalStatus::Pending])->orderBy('id')->pluck('id') as $proposal) {
             $items[] = ['kind' => 'wage_proposal', 'id' => (string) $proposal];
         }

@@ -24,7 +24,7 @@ afterEach(() => {
 type Override = { id: string; amount: string; reason: string; inputs_changed: boolean }
 const period = { group: 'engineer', start: '2026-09-26', end: '2026-10-25', prev_start: '2026-08-26', next_start: null, is_locked: false, lock: null, missing: 0 }
 const officePeriod = { ...period, group: 'office', start: '2026-10-01', end: '2026-10-31', prev_start: '2026-09-01' }
-const blank = { version: null, bonus: null, deduction: null, negligence: null, advances: null, insurance_employee: null, insurance_company: null, income_tax: null, lateness_exemption_minutes: null, travel_days: null, tower_days: null, ot_minutes: null, deduction_reason: null, note: null }
+const blank = { version: null, bonus: null, deduction: null, negligence: null, insurance_employee: null, insurance_company: null, income_tax: null, lateness_exemption_minutes: null, travel_days: null, tower_days: null, ot_minutes: null, deduction_reason: null, note: null }
 const c = (computed: string, override: Override | null = null) => ({ computed, override, final: override?.amount ?? computed })
 const line = (n: number, components: object, extra: object = {}) => ({ employee: { id: `e${n}`, code: n, name_ar: `Engineer-${n}`, name_en: null }, components, entry: blank, flags: [] as string[], ...extra })
 const OT_OVERRIDE = { id: 'o1', amount: '100.000000', reason: 'Approved by HR', inputs_changed: true }
@@ -74,6 +74,17 @@ test('renders a row per line and a totals row, with the columns of the type, the
   expect(rowOf('Engineer-2')).toHaveTextContent('صافٍ بالسالب')
   expect(rowOf('Engineer-2')).toHaveTextContent('-500.00') // shown as computed, never clipped
   expect(screen.getByText(/لم يُقفل حضور هذه الفترة بعد/)).toBeInTheDocument()
+})
+
+test('the advances cell comes from the ledger: no input for office, an override button like any computed cell', async () => {
+  const officeLine = line(1, { bonus: c('0.000000'), advances: c('150.000000'), net: c('8850.000000') })
+  mockFetch({ ...routes, 'GET /api/v1/payroll/office/2026-10-01': () => json(200, { data: { lines: [officeLine], totals: { bonus: '0.000000', advances: '150.000000', net: '8850.000000' }, locked: false } }) })
+  open(HR, '/payroll?group=office')
+  await table()
+  expect(screen.getByRole('textbox', { name: 'المكافأة - Engineer-1' })).toBeInTheDocument() // the sheet is up and its entry fields are inputs
+  expect(screen.queryByRole('textbox', { name: /^السلف - / })).toBeNull()
+  expect(screen.getByRole('button', { name: /^السلف - Engineer-1: 150.00/ })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'سلف Engineer-1' })).toHaveAttribute('href', '/employees/e1?tab=advances')
 })
 
 test('an overridden cell is highlighted and shows its reason on hover and to assistive tech', async () => {

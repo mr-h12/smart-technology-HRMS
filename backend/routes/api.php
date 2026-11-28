@@ -18,6 +18,7 @@ use App\Modules\Identity\Presentation\UserController;
 use App\Modules\Leave\Presentation\LeaveBalanceController;
 use App\Modules\Leave\Presentation\LeaveRequestController;
 use App\Modules\Notifications\Presentation\NotificationController;
+use App\Modules\Payroll\Presentation\AdvanceController;
 use App\Modules\Payroll\Presentation\PayrollController;
 use App\Modules\Pdf\Presentation\PdfController;
 use App\Modules\Pdf\Presentation\SignatureController;
@@ -204,6 +205,17 @@ Route::middleware('auth')->group(function (): void {
         Route::put('employees/{employee}/entry', 'entry')->middleware('permission:payroll.manage');
         Route::post('employees/{employee}/overrides', 'addOverride')->middleware('permission:payroll.manage');
         Route::delete('employees/{employee}/overrides/{override}', 'revertOverride')->middleware('permission:payroll.manage');
+    });
+
+    // Payroll's permissions, no `.own` scope: site managers get 403 on every route (spec 2026-11-28, "API").
+    Route::prefix('advances')->controller(AdvanceController::class)->whereUuid(['employee', 'advance', 'repayment'])->group(function (): void {
+        Route::get('open', 'open')->middleware('permission:payroll.view');
+        Route::get('employees/{employee}', 'show')->middleware('permission:payroll.view');
+        Route::post('employees/{employee}/advances', 'add')->middleware('permission:payroll.manage');
+        Route::put('employees/{employee}/plan', 'plan')->middleware('permission:payroll.manage');
+        Route::post('employees/{employee}/repayments', 'repay')->middleware('permission:payroll.manage');
+        Route::delete('employees/{employee}/advances/{advance}', 'deleteAdvance')->middleware('permission:payroll.manage');
+        Route::delete('employees/{employee}/repayments/{repayment}', 'deleteRepayment')->middleware('permission:payroll.manage');
     });
 
     // Auth only: each account sees and marks only its own rows (the inbox filters by user).

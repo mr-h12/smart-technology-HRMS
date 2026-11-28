@@ -11,7 +11,7 @@ final class DayLaborerEngine
 {
     /**
      * @param  list<DayInput>  $days
-     * @param  array{bonus?: numeric-string|null, deduction?: numeric-string|null}  $entry  HR's inputs for the period; blank = 0
+     * @param  array{bonus?: numeric-string|null, deduction?: numeric-string|null, advances?: numeric-string|null}  $entry  HR's inputs for the period and the advances the ledger deducts in it; blank = 0
      */
     public static function compute(array $days, Rates $r, array $entry): Line
     {
@@ -35,7 +35,7 @@ final class DayLaborerEngine
             Component::Overtime->value => $sum['overtime'],
             Component::Bonus->value => $entry['bonus'] ?? '0',
             Component::Lateness->value => $sum['lateness'],
-            Component::Advances->value => $sum['advances'],
+            Component::Advances->value => $entry['advances'] ?? '0',
             Component::Deduction->value => $entry['deduction'] ?? '0',
         ], $dayLines);
     }

@@ -54,7 +54,7 @@ class DayLaborerEngineTest extends TestCase
 
     public function test_a_not_employed_day_earns_nothing_but_keeps_its_advance(): void
     {
-        $line = $this->compute([$this->day(state: 'not_employed', otMinutes: 60, fare: '35', advance: '40')]);
+        $line = $this->compute([$this->day(state: 'not_employed', otMinutes: 60, fare: '35', advance: '40')], ['advances' => '40']);
 
         $this->assertSame('0.000000', $line->days[0]->dayCost);
         $this->assertSame('40.000000', $line->days[0]->parts[Component::Advances->value]);
@@ -113,7 +113,7 @@ class DayLaborerEngineTest extends TestCase
             $this->day(date: '2026-10-02', wage: '350', otMinutes: 30, fare: '35'),
             $this->day(date: '2026-10-03', state: 'leave', leaveCode: 'friday', advance: '50'),
         ];
-        $line = $this->compute($days, ['bonus' => '200', 'deduction' => '75']);
+        $line = $this->compute($days, ['bonus' => '200', 'deduction' => '75', 'advances' => '150']);
 
         $this->assertSame([
             'wages' => '680.000000',
@@ -130,12 +130,12 @@ class DayLaborerEngineTest extends TestCase
         $this->assertSame('100.000000', $line->days[0]->parts[Component::Advances->value]);
 
         // A blank entry deducts and adds nothing.
-        $this->assertSame('770.312500', $this->component($this->compute($days, ['bonus' => null]), Component::Net));
+        $this->assertSame('770.312500', $this->component($this->compute($days, ['bonus' => null, 'advances' => '150']), Component::Net));
     }
 
     /**
      * @param  list<DayInput>  $days
-     * @param  array{bonus?: numeric-string|null, deduction?: numeric-string|null}  $entry
+     * @param  array{bonus?: numeric-string|null, deduction?: numeric-string|null, advances?: numeric-string|null}  $entry
      */
     private function compute(array $days, array $entry = []): Line
     {
@@ -145,6 +145,15 @@ class DayLaborerEngineTest extends TestCase
     private function component(Line $line, Component $c): string
     {
         return $line->components[$c->value];
+    }
+
+    public function test_the_advances_component_is_the_entrys_not_the_days_sum(): void
+    {
+        $line = $this->compute([$this->day(advance: '100')], ['advances' => '40']);
+
+        $this->assertSame('40.000000', $line->components['advances']);
+        $this->assertSame('100.000000', $line->days[0]->parts[Component::Advances->value]);   // the day still shows its disbursement
+        $this->assertSame('0.000000', $this->compute([$this->day(advance: '100')])->components['advances']);
     }
 
     /**

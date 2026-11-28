@@ -52,7 +52,8 @@
     "logs": "System logs",
     "payroll": "Payroll",
     "attendanceRequests": "Attendance requests",
-    "fareRequests": "Transport requests"
+    "fareRequests": "Transport requests",
+    "advances": "Open advances"
   },
   "toggle": {
     "language": "Language",
@@ -106,7 +107,8 @@
       "documents": "Documents",
       "site": "Site",
       "leave": "Leave",
-      "attendance": "Attendance"
+      "attendance": "Attendance",
+      "advances": "Advances"
     },
     "subtitle": "Every employee and worker, of every type.",
     "stat": {
@@ -1598,5 +1600,91 @@
       "refused": "The transport request of {{name}} was rejected."
     },
     "reasonRequired": "Enter the reason for the request."
+  },
+  "advances": {
+    "empty": "No advances",
+    "balance": "Balance",
+    "open": {
+      "title": "Open advance balances",
+      "subtitle": "Employees who still owe an advance balance as of today.",
+      "search": "Search by ID or name",
+      "employee": "Employee",
+      "next": "Next installment",
+      "nextOf": "{{amount}} · {{from}} to {{to}}"
+    },
+    "title": "Advances",
+    "asOf": "Balance as of {{date}}",
+    "onePayment": "One payment",
+    "overridden": "Overridden",
+    "source": {
+      "day": "On the day",
+      "manual": "Manual"
+    },
+    "col": {
+      "date": "Date",
+      "source": "Source",
+      "amount": "Amount",
+      "installments": "Installments",
+      "repaid": "Repaid",
+      "balance": "Balance"
+    },
+    "schedule": {
+      "title": "Installments of the advance",
+      "show": "Show installments",
+      "hide": "Hide installments",
+      "n": "No.",
+      "range": "{{from}} – {{to}}",
+      "period": "Period",
+      "amount": "Scheduled",
+      "deducted": "Deducted",
+      "status": "Status"
+    },
+    "status": {
+      "deducted": "Deducted",
+      "due": "Due"
+    },
+    "frozen": "The attendance period ({{group}}) starting {{start}} is locked, so a change that touches its installments is not allowed.",
+    "add": {
+      "open": "Add advance",
+      "title": "Add advance",
+      "description": "A manual advance; type the opening balance here, dated at go-live, with a note."
+    },
+    "plan": {
+      "open": "Installments",
+      "title": "Set installments",
+      "count": "Number of installments",
+      "preview": "Installments after saving"
+    },
+    "repay": {
+      "open": "Record repayment",
+      "title": "Record repayment",
+      "description": "Cash the company received from the employee against this advance."
+    },
+    "del": {
+      "open": "Delete",
+      "advance": "Delete advance",
+      "repayment": "Delete repayment",
+      "reason": "Reason",
+      "reasonRequired": "Enter the reason for deleting."
+    },
+    "field": {
+      "date": "Date",
+      "amount": "Amount",
+      "note": "Note"
+    },
+    "repayments": {
+      "title": "Repayments",
+      "advance": "Advance"
+    },
+    "error": {
+      "concurrency_conflict": "Someone else changed this record; the latest version is loaded. Check it and try again.",
+      "repayment_exceeds_balance": "The repayment is more than the balance.",
+      "employee_not_employed": "The employee was not employed on this date.",
+      "advance_has_repayments": "Delete the repayments of this advance first.",
+      "date_out_of_range": "The date cannot be before the advance or in the future.",
+      "advances_override_exceeds_balance": "The manual Advances amount on the payroll sheet cannot be more than the employee owes by the end of that period. Revert or lower it first.",
+      "amount_required": "Enter the amount."
+    },
+    "payrollLink": "Advances of {{name}}"
   }
 }

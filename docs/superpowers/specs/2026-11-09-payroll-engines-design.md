@@ -32,6 +32,7 @@ client signs that list of differences once before go-live.
   frozen; the attendance lock still freezes the days it reads.
 - The advances ledger with installments (item 3). Until it exists, the advance deduction is the sum of the advances logged on
   the period's attendance days, deducted in full, which is what all three October workbooks do.
+  Amended 2026-11-28: built (`docs/superpowers/specs/2026-11-28-advances-ledger-design.md`); the engines read `entry['advances']` from the ledger and October is unchanged.
 - Payout marks (item 6), payslip PDF (item 7), the historical archive (item 8), the fingerprint import (item 1, on hold),
   site-costing screens (§8: each engine returns a day cost, nothing more), end-of-service and leaver settlement screens.
 - R17 (who receives what at close), R28 (CEO approval detail) and R29 (go-live, opening balances): they belong to items 5 and
@@ -101,20 +102,21 @@ Settings by date ┘   payroll_entries (HR inputs)  ─────────�
 
 | Table | Purpose | Key columns |
 |---|---|---|
-| `payroll_entries` | HR's per-period inputs | employee, group, period_start; bonus, deduction, deduction_reason, negligence, lateness_exemption_minutes, travel_days, tower_days, ot_minutes, advances, insurance_employee, insurance_company, income_tax (all nullable `NUMERIC(18,6)` or integer minutes/days; blank = 0); note; version |
+| `payroll_entries` | HR's per-period inputs | employee, group, period_start; bonus, deduction, deduction_reason, negligence, lateness_exemption_minutes, travel_days, tower_days, ot_minutes, insurance_employee, insurance_company, income_tax (`advances` removed 2026-11-28; all nullable `NUMERIC(18,6)` or integer minutes/days; blank = 0); note; version |
 | `payroll_overrides` | HR's replacement of one computed component | employee, group, period_start, component, amount, reason (required), computed_at_override, created_by; soft delete = revert, with a required `revert_reason` |
 
 - One row per (employee, group, period_start), created on HR's first edit. Fields a type does not use are refused for that
-  type (insurance and tax for day laborers; negligence, exemption, travel and tower days, `ot_minutes` and `advances`
-  outside office).
+  type (insurance and tax for day laborers; negligence, exemption, travel and tower days, `ot_minutes`
+  outside office; `advances` for every type, 2026-11-28).
   Amended 2026-11-12, as built: also bonus for engineers and permanent workers, and `deduction` with its reason for office,
   whose net has the negligence deduction and no general one (`calculations.md` §1). A value in a field the type does not use,
   or in an unknown key, is a 422, never ignored (null passes); an array or object in any field is a 422.
 - One live override per (employee, group, period_start, component), a partial unique index (amended 2026-11-12): a second
   POST is a 409; HR changes an override by reverting it and overriding again, two audited writes.
-- **Office overtime and advances live on the entry** (my call). An office day stores only in and out times
+- **Office overtime and advances live on the entry** (my call). Amended 2026-11-28: advances no longer do; an office advance is
+  a manual advance in the ledger (migrated from the entries) and an `advances` key on an entry is a 422. An office day stores only in and out times
   (`DayRules::FIELDS['office']`), and the Excel types both as period totals (columns W and M). HR types the period's
-  approved OT minutes and advances on the entry; the fingerprint import (item 1) will later suggest the OT minutes, and the
+  approved OT minutes on the entry; the fingerprint import (item 1) will later suggest the OT minutes, and the
   ledger (item 3) replaces `advances` for every type. Office lateness is computed per day from the stored in time
   (`calculations.md` §1), less the exemption.
 - `computed_at_override` drives the warning: when today's computed value differs from it, the line shows "inputs changed
@@ -217,7 +219,7 @@ attendance pages). Every answer uses the response envelope; money is a decimal s
 - Entry body, PUT semantics: a field left out is cleared. `version` is the entry's as read, null while it has none; a stale
   one is a 409. Amounts are decimal strings ≥ 0 with at most 6 decimals; minutes and days JSON integers ≥ 0; `note` and
   `deduction_reason` at most 500 characters; a non-zero `deduction` needs a `deduction_reason`. Fields per type, besides
-  `note`: office `bonus, negligence, lateness_exemption_minutes, travel_days, tower_days, ot_minutes, advances,
+  `note`: office `bonus, negligence, lateness_exemption_minutes, travel_days, tower_days, ot_minutes,
   insurance_employee, insurance_company, income_tax`; engineers and permanent workers `deduction, deduction_reason,
   insurance_employee, insurance_company, income_tax`; day laborers `bonus, deduction, deduction_reason`.
 - Override body: `component` is one of the line's components (else 422) and not one of the type's entry fields above
