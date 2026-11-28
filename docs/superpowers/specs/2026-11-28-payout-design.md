@@ -31,8 +31,8 @@ Controller's calls (the owner is not asked; they stand unless the owner objects)
 11. **Precision** (controller's call, resting on the owner's answer to client question 12: pay as computed, at 2 decimals; owner to check): `due` is the net rounded
     **half-up to 2 decimals**, the number shown and handed over (then `max(…, 0)`). Payment amounts take **at most 2 decimals**. Status and `payment_exceeds_remaining`
     compare at 2 decimals. The 6-decimal net itself is unchanged: payroll formulas, snapshots and the October fixtures are untouched.
-12. **`has_difference`** (controller's call): true when some active payment was made under an earlier snapshot whose `due` differs from the current `due`, read from
-    that snapshot's data through the payment's `payroll_snapshot_id` (no new column). A partial payment under an unchanged net is not a difference.
+12. **`has_difference`** (controller's call): true when the line's status is not `paid` (so partial or overpaid) and some active payment was made under an earlier snapshot whose `due` differs from the current `due`, read from
+    that snapshot's data through the payment's `payroll_snapshot_id` (no new column). A partial payment under an unchanged net is not a difference, and a line settled under the new net reads `paid` with no marker (the filter lists only lines needing HR action).
 13. **Synthetic line** (controller's call; a payee no longer in the snapshot, decision 9): sorted after the real lines by employee code, flagged `not_in_sheet`, with no
     `components`, not counted in `line_count` or in the component totals, counted only in the payout totals (paid, overpaid). The row does not expand in the UI.
     Cancel works on its payments; recording on it is 404.
@@ -81,8 +81,8 @@ For one line of the sheet while the period is `approved`:
 - `remaining` = `max(due − paid, 0)`; `overpaid` = `max(paid − due, 0)`.
 - `status` (compared at 2 decimals): `unpaid` (paid = 0, due > 0), `partial` (0 < paid < due), `paid` (paid = due; a line with due 0 and no payment also reads `paid`, with nothing to do),
   `overpaid` (paid > due). `overpaid` can only arise after a reopen changed the net.
-- `has_difference`: some active payment was made under an earlier snapshot whose `due` (read from that snapshot's data via the payment's `payroll_snapshot_id`)
-  differs from the current `due` (decision 12). This is the «difference» filter; it separates "the net moved after we paid" from an ordinary partial payment under
+- `has_difference`: the status is not `paid` (partial or overpaid) and some active payment was made under an earlier snapshot whose `due` (read from that snapshot's data via the payment's `payroll_snapshot_id`)
+  differs from the current `due` (decision 12); it clears once the line is settled. This is the «difference» filter; it separates "the net moved after we paid" from an ordinary partial payment under
   an unchanged net, which is not a difference.
 - An employee with active payments in the period who is **not a line of the current snapshot** (after a reopen and re-approval) is added to the sheet as a
   **synthetic line** (decision 13): `due` 0, `paid` their payments, status `overpaid`, `has_difference` true, flagged `not_in_sheet`, sorted after the real lines by
@@ -208,7 +208,7 @@ A payment notice would carry an amount, which coding standards §9 keeps out of 
 
 - `docs/calculations.md` §9: add a **Payout** bullet. "Payout does not change a formula. Per line while the period is approved: due = max(net, 0) with the net of
   the current snapshot rounded half-up to 2 decimals, payments in at most 2 decimals, paid = Σ active payments, remaining = max(due − paid, 0), overpaid = max(paid − due, 0); status is unpaid, partial, paid or overpaid; a
-  line is a difference when an active payment was made under an earlier snapshot whose due differs from the current due. Payments survive withdraw, refuse and reopen; the system
+  line is a difference when it is not paid and an active payment was made under an earlier snapshot whose due differs from the current due. Payments survive withdraw, refuse and reopen; the system
   never recovers an overpayment." Also edit "Not calculated by the system" (line ~361): "Bank transfers: HR only marks 'paid'…" becomes "Bank transfers: HR records
   each payment (amount, date, method); the system sends nothing to a bank."
 - Close spec (`2026-11-28-payroll-period-close-design.md`): its "Out of scope" line (~251) and assumption 11 (~286) get a note that item 6 settled it as above.
@@ -228,7 +228,7 @@ rules and routes; refusals and audit events; lang. Tests (PHPUnit): record on an
 `payment_exceeds_remaining` (more than remaining, any amount on a paid line); due rounds half-up to 2 decimals and paying it reads `paid`; a 3-decimal amount is refused 422; exact full payment gives `paid`; partial gives `partial`; bulk pays each remaining,
 skips paid lines and records nothing when the batch is refused, and with an unknown employee is refused 404 with nothing written; record on a period with no row is 409 `payroll_wrong_state`; cancel (reason required, row kept, status recomputed, already cancelled 409, allowed on open and closed periods, stale `version` on cancel is 409); paid date in the future and before the period
 start refused; a method outside `cash`/`bank_transfer` refused, a payment without a note accepted; a payment whose employee left the new snapshot shows 0 due and `overpaid` as a synthetic line (sorted after the real lines, no components, not in `line_count`, only in the payout totals; recording on it 404); a negative net reads `paid`; reopen keeps payments, and after a changed net and re-approval the line shows remaining or overpaid with
-`has_difference`, and an unchanged net stays `paid`; a partial payment under an unchanged net after a reopen is not a difference, a changed net is; stale `version` 409; permission (CEO reads, cannot write; a site manager 403); audit rows with before/after
+`has_difference`, and an unchanged net stays `paid`; a partial payment under an unchanged net after a reopen is not a difference, a changed net is; paid 100 under snapshot 1, net becomes 120, pay 20 gives `paid` and no difference; stale `version` 409; permission (CEO reads, cannot write; a site manager 403); audit rows with before/after
 for record and cancel; totals including per method; two concurrent payments to one line cannot exceed the remaining. `PayrollOctoberTest` unchanged: payout changes
 no formula. Gates: `./vendor/bin/pint --test`, `phpstan`, `deptrac`, PHPUnit.
 
