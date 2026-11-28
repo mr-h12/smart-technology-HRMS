@@ -123,6 +123,17 @@ class AdvanceMigrationTest extends TestCase
         $this->assertFalse(Schema::hasColumn('payroll_entries', 'advances'));
     }
 
+    public function test_an_advance_is_dated_no_earlier_than_the_hire_date(): void
+    {
+        $e = $this->employee('office', '2026-10-15');
+        $this->before();
+        $this->entry($e, 'office', '750');
+
+        $this->migration()->up();
+
+        $this->assertSame('2026-10-15', DB::table('employee_advances')->value('date'));
+    }
+
     public function test_the_move_writes_a_created_audit_row_per_advance(): void
     {
         $e = $this->employee('office');

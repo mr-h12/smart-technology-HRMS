@@ -1682,7 +1682,7 @@
       "employee_not_employed": "The employee was not employed on this date.",
       "advance_has_repayments": "Delete the repayments of this advance first.",
       "date_out_of_range": "The date cannot be before the advance or in the future.",
-      "advances_override_exceeds_balance": "An advances deduction cannot be more than the employee owes by the end of the period.",
+      "advances_override_exceeds_balance": "The manual Advances amount on the payroll sheet cannot be more than the employee owes by the end of that period. Revert or lower it first.",
       "amount_required": "Enter the amount."
     },
     "payrollLink": "Advances of {{name}}"

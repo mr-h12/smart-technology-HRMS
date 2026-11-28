@@ -215,6 +215,7 @@ between (`Money.php`).
   `advances_override_exceeds_balance`, so an advance with no ledger row can no longer be typed as an override. It is
   validated in the payroll override write path (`PayrollSheet::addOverride`, which already computes the line;
   `PayrollRules::override` stays the shape check), under the employee's advisory lock below.
+- **A later write keeps the override valid (review, 2026-11-28):** every ledger write (advance, plan, repayment, deletes) and a day advance lowered or cleared re-checks each live Advances override of the employee against `balanceDueAt` of its period, in the write's transaction; one now above the balance is the same 422 and nothing is written.
 - After any write the reader re-derives the advance's schedule inside the write's transaction; the writes below use the
   difference (the freeze rule).
 

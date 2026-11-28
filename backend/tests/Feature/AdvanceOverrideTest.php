@@ -100,6 +100,36 @@ class AdvanceOverrideTest extends TestCase
         $this->assertContains(['advances:'.$e], $locks);
     }
 
+    public function test_a_repayment_that_leaves_the_override_above_the_balance_is_422_and_writes_nothing(): void
+    {
+        $e = $this->owing('100', 1);
+        $this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '100', 'reason' => 'Settle it'])->assertCreated();
+
+        $this->postJson("/api/v1/advances/employees/{$e}/repayments", ['advance_id' => EmployeeAdvance::value('id'), 'date' => '2026-10-20', 'amount' => '60'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'advances_override_exceeds_balance');
+
+        $this->assertSame(0, DB::table('advance_repayments')->count());
+    }
+
+    public function test_deleting_an_advance_under_an_override_is_422(): void
+    {
+        $e = $this->owing('100', 1);
+        $this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '100', 'reason' => 'Settle it'])->assertCreated();
+
+        $this->deleteJson("/api/v1/advances/employees/{$e}/advances/".EmployeeAdvance::value('id'), ['reason' => 'Mistake', 'version' => 1])
+            ->assertStatus(422)->assertJsonPath('error.code', 'advances_override_exceeds_balance');
+
+        $this->assertSame(1, EmployeeAdvance::count());
+    }
+
+    public function test_a_repayment_that_keeps_the_override_within_the_balance_passes(): void
+    {
+        $e = $this->owing('100', 1);
+        $this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '40', 'reason' => 'Part'])->assertCreated();
+
+        $this->postJson("/api/v1/advances/employees/{$e}/repayments", ['advance_id' => EmployeeAdvance::value('id'), 'date' => '2026-10-20', 'amount' => '60'])->assertCreated();
+    }
+
     private function owing(string $amount, int $installments): string
     {
         $e = $this->employee('office');

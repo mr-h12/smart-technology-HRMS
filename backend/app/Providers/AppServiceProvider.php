@@ -65,6 +65,8 @@ class AppServiceProvider extends ServiceProvider
         // A day's advance plan follows its day: dropped when the advance goes, refused while repayments stand on it.
         AttendanceDay::saving(fn (AttendanceDay $d) => app(AdvanceDayPlans::class)->follow($d));
         AttendanceDay::deleting(fn (AttendanceDay $d) => app(AdvanceDayPlans::class)->follow($d, true));
+        AttendanceDay::saved(fn (AttendanceDay $d) => app(AdvanceDayPlans::class)->settled($d));
+        AttendanceDay::deleted(fn (AttendanceDay $d) => app(AdvanceDayPlans::class)->settled($d, true));
 
         Auth::viaRequest('hrms-bearer-session', fn (Request $r) => app(BearerSessionResolver::class)->forRequest($r));
 

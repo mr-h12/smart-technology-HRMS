@@ -18,10 +18,29 @@ use App\Support\Money\Decimal;
  */
 final class AdvanceDayPlans
 {
-    public function follow(AttendanceDay $day, bool $deleting = false): void
+    public function __construct(private readonly AdvanceLedger $ledger) {}
+
+    /** After the day is written: a lowered or cleared advance may not leave an Advances override above what is owed. */
+    public function settled(AttendanceDay $day, bool $deleted = false): void
+    {
+        [$old, $new] = $this->amounts($day, $deleted);
+        if (bccomp($old, '0', 6) > 0 && bccomp($new, $old, 6) < 0) {
+            AdvanceWrites::lock((string) $day->employee_id);
+            $this->ledger->assertOverridesWithinBalance((string) $day->employee_id);
+        }
+    }
+
+    /** @return array{numeric-string, numeric-string} */
+    private function amounts(AttendanceDay $day, bool $deleting): array
     {
         $old = Decimal::of((string) ($day->getOriginal('advance_amount') ?? '0'), 'advance_amount');
-        $new = $deleting ? '0' : Decimal::of((string) ($day->getAttribute('advance_amount') ?? '0'), 'advance_amount');
+
+        return [$old, $deleting ? '0' : Decimal::of((string) ($day->getAttribute('advance_amount') ?? '0'), 'advance_amount')];
+    }
+
+    public function follow(AttendanceDay $day, bool $deleting = false): void
+    {
+        [$old, $new] = $this->amounts($day, $deleting);
         if (! $day->exists || bccomp($old, '0', 6) <= 0 || bccomp($new, $old, 6) >= 0) {
             return;
         }
@@ -39,7 +58,7 @@ final class AdvanceDayPlans
             throw AttendanceRefused::because(AttendanceRefusal::AdvanceHasRepayments);
         }
         if (bccomp($new, '0', 6) === 0) {
-            AdvanceWrites::remove($plan, 'حُذفت السلفة من اليوم');
+            AdvanceWrites::remove($plan, __('errors.advance_removed_from_day', [], 'ar'));
         }
     }
 }

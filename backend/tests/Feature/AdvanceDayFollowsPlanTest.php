@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\Payroll\Application\AdvanceLedger;
 use App\Modules\Payroll\Application\AdvanceWrites;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
+use App\Modules\Payroll\Infrastructure\Eloquent\PayrollOverride;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -59,6 +60,39 @@ class AdvanceDayFollowsPlanTest extends TestCase
     private function planRows(): int
     {
         return EmployeeAdvance::where(['employee_id' => $this->e, 'source' => 'day'])->count();
+    }
+
+    /** HR overrode the day advance's engineer period to the whole 90. */
+    private function overridden(): void
+    {
+        $this->save('90', null)->assertOk();
+        PayrollOverride::create(['employee_id' => $this->e, 'employee_type' => 'engineer', 'period_start' => '2026-09-26', 'component' => 'advances', 'amount' => '90', 'reason' => 'x', 'computed_at_override' => '90']);
+    }
+
+    public function test_lowering_a_day_advance_below_its_override_is_422_and_changes_nothing(): void
+    {
+        $this->overridden();
+
+        $this->save('50', 1)->assertStatus(422)->assertJsonPath('error.code', 'advances_override_exceeds_balance');
+
+        $this->assertSame('90.000000', DB::table('attendance_days')->where('employee_id', $this->e)->value('advance_amount'));
+        $this->save('90', 1)->assertOk();
+    }
+
+    public function test_clearing_a_day_advance_below_its_override_is_422(): void
+    {
+        $this->overridden();
+
+        $this->clear(1)->assertStatus(422)->assertJsonPath('error.code', 'advances_override_exceeds_balance');
+        $this->assertSame(1, DB::table('attendance_days')->where('employee_id', $this->e)->count());
+    }
+
+    public function test_bulk_lowering_below_an_override_is_the_422_not_a_500(): void
+    {
+        $this->overridden();
+
+        $this->bulk(['version' => 1, 'site_id' => $this->site, 'in_time' => '08:00', 'out_time' => '17:00', 'advance_amount' => '50'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'advances_override_exceeds_balance');
     }
 
     public function test_the_schedule_follows_a_changed_amount(): void

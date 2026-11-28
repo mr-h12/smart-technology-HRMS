@@ -132,7 +132,7 @@ final class AdvanceWrites
     }
 
     /**
-     * The common frame: lock, apply $change, then require every period whose deduction it altered to be open. A refusal rolls everything back.
+     * The common frame: lock, apply $change, then require every Advances override to stay within the balance and every period whose deduction it altered to be open. A refusal rolls everything back.
      *
      * @return array<string, mixed>
      */
@@ -143,6 +143,7 @@ final class AdvanceWrites
             $before = $this->ledger->deductionsByPeriod($employeeId);
             $change();
             $after = $this->ledger->deductionsByPeriod($employeeId);
+            $this->ledger->assertOverridesWithinBalance($employeeId);
             foreach ($before + $after as $key => $unused) {
                 if (bccomp($before[$key]['amount'] ?? '0', $after[$key]['amount'] ?? '0', 6) !== 0) {
                     $this->assertOpen(($after[$key] ?? $before[$key])['period']);

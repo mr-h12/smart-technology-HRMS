@@ -67,10 +67,12 @@ return new class extends Migration
             throw new RuntimeException("payroll_entries row {$stray} is not office but holds advances; resolve it before this migration.");
         }
         $now = now();
-        $rows = DB::table('payroll_entries')->whereNull('deleted_at')->where('employee_type', 'office')->where('advances', '>', 0)->get();
+        $rows = DB::table('payroll_entries as p')->join('employees as e', 'e.id', '=', 'p.employee_id')
+            ->whereNull('p.deleted_at')->where('p.employee_type', 'office')->where('p.advances', '>', 0)
+            ->get(['p.*', DB::raw('greatest(p.period_start, e.hire_date) as moved_date')]);
         foreach ($rows as $r) {
             $row = [
-                'id' => (string) Str::uuid7(), 'employee_id' => $r->employee_id, 'source' => 'manual', 'date' => $r->period_start,
+                'id' => (string) Str::uuid7(), 'employee_id' => $r->employee_id, 'source' => 'manual', 'date' => $r->moved_date,
                 'amount' => $r->advances, 'installments' => 1, 'note' => 'منقول من مدخلات المرتبات', 'legacy_entry_id' => $r->id,
                 'version' => 1, 'created_by' => $r->created_by, 'updated_by' => $r->updated_by, 'created_at' => $now, 'updated_at' => $now,
             ];

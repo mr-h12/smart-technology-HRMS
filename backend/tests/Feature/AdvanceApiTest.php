@@ -66,6 +66,14 @@ class AdvanceApiTest extends TestCase
         $this->putJson("{$url}/plan", ['day' => '2026-11-11', 'installments' => 2, 'version' => null])->assertNotFound();   // no advance that day
     }
 
+    public function test_the_day_field_reads_arabic_indic_digits_like_date(): void
+    {
+        $e = $this->employee('engineer');
+        $this->day($e, '2026-11-10', '90');
+
+        $this->putJson(self::BASE."/employees/{$e}/plan", ['day' => '٢٠٢٦-١١-١٠', 'installments' => 3, 'version' => null])->assertOk();
+    }
+
     public function test_developer_writes_the_ceo_reads_and_cannot_write(): void
     {
         $e = $this->employee('office');

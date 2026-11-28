@@ -143,6 +143,22 @@ final class AdvanceLedger
     }
 
     /**
+     * A ledger write may not leave one of the employee's live Advances overrides above what is owed by its period's end (the rule
+     * addOverride applies when the override is made). Call it inside the write's transaction, after the change.
+     *
+     * @throws AdvanceRefused advances_override_exceeds_balance
+     */
+    public function assertOverridesWithinBalance(string $employeeId): void
+    {
+        foreach (PayrollOverride::where(['employee_id' => $employeeId, 'component' => 'advances'])->get(['employee_type', 'period_start', 'amount']) as $o) {
+            $p = Period::startingAt(EmployeeType::from((string) $o->employee_type), (string) $o->period_start);
+            if (bccomp(Decimal::of((string) $o->amount, 'amount'), $this->balanceDueAt($employeeId, $p), 6) > 0) {
+                throw new AdvanceRefused('advances_override_exceeds_balance');
+            }
+        }
+    }
+
+    /**
      * What each advance still leaves unpaid once the employee's last pay period, the one holding $date, has deducted (its override
      * included) and the repayments up to $date: the amounts a termination on $date would leave behind.
      *
