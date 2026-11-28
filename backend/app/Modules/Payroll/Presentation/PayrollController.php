@@ -7,6 +7,7 @@ namespace App\Modules\Payroll\Presentation;
 use App\Modules\Attendance\Application\AttendanceGrid;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
+use App\Modules\Payroll\Application\PayrollClose;
 use App\Modules\Payroll\Application\PayrollSheet;
 use App\Support\Http\ApiEnvelope;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,7 @@ use Illuminate\Validation\Rule;
  */
 final class PayrollController
 {
-    public function __construct(private readonly PayrollSheet $sheet, private readonly AttendanceGrid $grid) {}
+    public function __construct(private readonly PayrollSheet $sheet, private readonly AttendanceGrid $grid, private readonly PayrollClose $closing) {}
 
     public function sheet(Request $request, string $group, string $periodStart): JsonResponse
     {
@@ -57,6 +58,51 @@ final class PayrollController
         $data = $request->validate(PayrollRules::REVERT);
 
         return ApiEnvelope::single($request, $this->sheet->revertOverride($p, $employee, $override, $data['reason']));
+    }
+
+    public function close(Request $request, string $group, string $periodStart): JsonResponse
+    {
+        $p = $this->period($group, $periodStart);
+        $data = $request->validate(PayrollRules::CLOSE);
+        $this->closing->close($p, $data['version'] === null ? null : (int) $data['version']);
+
+        return ApiEnvelope::single($request, $this->sheet->sheet($p));
+    }
+
+    public function withdraw(Request $request, string $group, string $periodStart): JsonResponse
+    {
+        $p = $this->period($group, $periodStart);
+        $data = $request->validate(PayrollRules::WITHDRAW);
+        $this->closing->withdraw($p, (int) $data['version'], $data['reason'] ?? null);
+
+        return ApiEnvelope::single($request, $this->sheet->sheet($p));
+    }
+
+    public function approve(Request $request, string $group, string $periodStart): JsonResponse
+    {
+        $p = $this->period($group, $periodStart);
+        $data = $request->validate(PayrollRules::APPROVE);
+        $this->closing->approve($p, (int) $data['version']);
+
+        return ApiEnvelope::single($request, $this->sheet->sheet($p));
+    }
+
+    public function refuse(Request $request, string $group, string $periodStart): JsonResponse
+    {
+        $p = $this->period($group, $periodStart);
+        $data = $request->validate(PayrollRules::REFUSE);
+        $this->closing->refuse($p, (int) $data['version'], $data['reason']);
+
+        return ApiEnvelope::single($request, $this->sheet->sheet($p));
+    }
+
+    public function reopen(Request $request, string $group, string $periodStart): JsonResponse
+    {
+        $p = $this->period($group, $periodStart);
+        $data = $request->validate(PayrollRules::REFUSE);
+        $this->closing->reopen($p, (int) $data['version'], $data['reason']);
+
+        return ApiEnvelope::single($request, $this->sheet->sheet($p));
     }
 
     /** The route's group and period start; a date that does not start one of the group's periods is a 422, as on the attendance pages. */
