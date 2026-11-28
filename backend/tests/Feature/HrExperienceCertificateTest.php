@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\AttendanceFixtures;
+use Tests\RendersHrForms;
 use Tests\TestCase;
 use Throwable;
 
@@ -21,6 +22,7 @@ class HrExperienceCertificateTest extends TestCase
 {
     use AttendanceFixtures;
     use RefreshDatabase;
+    use RendersHrForms;
 
     private const EMPLOYEE = ['name_ar' => 'Synthetic name', 'national_id' => '29901011234567', 'department' => 'QA'];
 
@@ -271,20 +273,6 @@ class HrExperienceCertificateTest extends TestCase
     private function generate(string $employee): string
     {
         return $this->create($employee)->assertAccepted()->json('data.id');
-    }
-
-    private function html(string $id): string
-    {
-        $html = '';
-        $renderer = $this->createMock(PdfRendererInterface::class);
-        $renderer->expects($this->once())->method('pdf')->willReturnCallback(function (string $page) use (&$html): string {
-            $html = $page;
-
-            return '%PDF-1.7 certificate';
-        });
-        (new RenderPdf($id))->handle($renderer);
-
-        return $html;
     }
 
     private function text(string $html): string

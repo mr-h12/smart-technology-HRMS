@@ -9,25 +9,28 @@ case="${HRMS_SMOKE_CASE:-female}"
 goldens="${HRMS_SMOKE_GOLDENS:-}"
 python=/usr/bin/python3
 measure="$repo/scripts/pdf-measure.py"
-absent=()
 fonts=
+# Phrases hold wording only; PHPUnit checks the gendered wording and the case values on the HTML.
 case "$form" in
-  overtime-request) phrases=('سارة مثال للاختبار' 'طلب عمل إضافي' 'Overtime Request' 'Checkout Time' '17:35' 'ساعة واحدة');;
-  advance-request) phrases=('سارة مثال للاختبار' 'طلب سلفة' 'Employee Salary' '9000.00' '250.50' 'General Manager');;
-  advance-request-no-pay) phrases=('سارة مثال للاختبار' 'طلب سلفة' '250.50' 'Monthly Salary Deduction' 'من الراتب' 'General Manager')
-    absent=('راتب الموظف' 'راتب الموظفة' 'Employee Salary' 'غير متاح' 'Unavailable' '9000' 'Synthetic finance remarks');;
+  # As Poppler extracts the first render: «إضايف» is a correct «إضافي», «االنصراف» a correct «الانصراف».
+  overtime-request) fonts='MarkaziText-Bold'
+    phrases=('طلب عمل إضايف' 'تاريخ العمل' 'وقت االنصراف' 'مدة العمل اإلضايف' 'سبب العمل اإلضايف' 'التوقيعات' 'المدير المسئول'
+      'الموارد البشرية' 'مدير الشركة');;
+  # As Poppler extracts the first render: «أويص» is a correct «أوصي», «واإلدارية» a correct «والإدارية».
+  advance-request) fonts='MarkaziText-Bold'
+    phrases=('طلب سلفة' 'طريقة التسديد' 'من الراتب' 'رأي المدير المسئول' 'أويص بقبول السلفة' 'قسم الشؤون المالية واإلدارية'
+      'هل توجد سلفة سابقة' 'توقيع المالية' 'مدير الشركة' 'غير موافق')
+    # The salary label per gender as Poppler extracts it; the driver adds the case's figure, or «غير متاح». «راتب الموظف» is a
+    # prefix of «راتب الموظفة», so a male hr run also forbids the female label, and a female manager run also forbids the male stem
+    # (the hr run of the same request holds it inside the female label, which proves the guard can be found).
+    salary_female=('راتب الموظفة') salary_male=('راتب الموظف') other_male=('راتب الموظفة') stem_female=('راتب الموظف');;
   # Written as Poppler extracts a correct page: it reverses some of Markazi's two-letter ligatures.
   leave-request) fonts='MarkaziText-Bold|Carlito-Bold'; phrases=('نموذج طلب إجازة' 'برجاء من سيادتكم' 'توقيع مدير الشركة' 'توقيع الموارد البشرية' 'Smart Technology');;
   # «أدىن»: Poppler extracts Markazi's «نى» ligature of a correct «أدنى» in this order.
   experience-certificate) fonts='MarkaziText-Bold'; phrases=('شهـــادة خبرة' 'هذه الشهادة مقدمة من شركة' 'دون أدىن مسئولية من الشركة' 'مدير الشركة');;
   *) printf 'Unknown form: %s\n' "$form" >&2; exit 1;;
 esac
-pdftotext="${PDFTOTEXT:-pdftotext}"
-command -v "$pdftotext" >/dev/null || { echo 'Install Poppler or set PDFTOTEXT to its pdftotext executable.' >&2; exit 1; }
-pdfinfo="${PDFINFO:-pdfinfo}"
-command -v "$pdfinfo" >/dev/null || { echo 'Install Poppler or set PDFINFO to its pdfinfo executable.' >&2; exit 1; }
-pdffonts="${PDFFONTS:-pdffonts}"
-command -v "$pdffonts" >/dev/null || { echo 'Install Poppler or set PDFFONTS to its pdffonts executable.' >&2; exit 1; }
+for tool in pdftotext pdfinfo pdffonts; do command -v "$tool" >/dev/null || { echo "Install Poppler: no $tool on PATH." >&2; exit 1; }; done
 [[ -z "$goldens" || -d "$goldens" ]] || { echo "No goldens folder: $goldens" >&2; exit 1; }
 [[ -z "$goldens" ]] || "$python" -c 'import PIL' || { echo "$python needs Pillow for the pixel compare." >&2; exit 1; }
 suffix=hrms-render-smoke-$$
@@ -45,36 +48,52 @@ docker exec "$app" php artisan migrate --force -q
 # Whether the case has an approved twin comes from its CASES entry, so a wrong goldens folder fails instead of skipping the compare.
 twin=no
 [[ -z "$goldens" ]] || twin=$(docker exec "$app" php tests/Smoke/render-hr-form.php twin)
+# The advance's salary array: required on the hr run, each phrase forbidden on the manager run of the same request.
+salary=() other=() stem=()
+if [[ "$form" == advance-request ]]; then
+  read -r gender figure <<< "$(docker exec "$app" php tests/Smoke/render-hr-form.php salary)"
+  if [[ "$gender" == female ]]; then salary=("${salary_female[@]}" "$figure") stem=("${stem_female[@]}"); else salary=("${salary_male[@]}" "$figure") other=("${other_male[@]}"); fi
+  echo "Case $case: gender $gender, salary text $figure"
+fi
 
 # Text as one string with no whitespace, no direction marks, and presentation forms folded by NFKC; no letter is mapped.
 flat() { "$python" -c 'import re, sys, unicodedata; print(re.sub("[\\s\u200b-\u200f\u202a-\u202e\u2066-\u2069]", "", unicodedata.normalize("NFKC", sys.stdin.read())))'; }
 fail() { printf '%s\n' "$1" >&2; exit 1; }
 
 # Checks one PDF: one A4 page, the form's fonts embedded, the title, the phrases, then the golden twin or the layout rules.
+# The fourth argument, the run, adds the salary array: required on hr, forbidden on manager.
 verify() {
-  local pdf="$1" rel="$2" serial="$3" text haystack phrase title list report
-  [[ "$("$pdfinfo" "$pdf" | sed -n 's/^Pages: *//p')" == 1 ]] || fail "Not one page: $pdf"
-  "$pdfinfo" "$pdf" | grep -Eq '^Page size: +595\.92 x 841\.92 pts' || fail "Not A4: $pdf"
+  local pdf="$1" rel="$2" serial="$3" run="$4" text haystack phrase title list report present=() absent=()
+  case "$run" in
+    hr) present=(${salary[@]+"${salary[@]}"} ${stem[@]+"${stem[@]}"}) absent=(${other[@]+"${other[@]}"});;
+    manager) absent=(${salary[@]+"${salary[@]}"} ${stem[@]+"${stem[@]}"} 'Synthetic finance remarks');;
+  esac
+  [[ "$(pdfinfo "$pdf" | sed -n 's/^Pages: *//p')" == 1 ]] || fail "Not one page: $pdf"
+  pdfinfo "$pdf" | grep -Eq '^Page size: +595\.92 x 841\.92 pts' || fail "Not A4: $pdf"
   if [[ -n "$fonts" ]]; then
-    list=$("$pdffonts" "$pdf" | tail -n +3)
+    list=$(pdffonts "$pdf" | tail -n +3)
     if [[ -z "$list" ]] || awk -v ok="^([A-Z]{6}\\\\+)?($fonts)\$" '{ if ($1 !~ ok || $(NF-4) != "yes") bad = 1 } END { exit !bad }' <<< "$list"; then
       fail "$(printf 'Unexpected fonts in %s:\n%s' "$pdf" "$list")"
     fi
   fi
-  title=$("$pdfinfo" -enc UTF-8 "$pdf" | sed -n 's/^Title: *//p')
+  title=$(pdfinfo -enc UTF-8 "$pdf" | sed -n 's/^Title: *//p')
   [[ "$title" != index.html && "$title" == *"الرقم المسلسل $serial" ]] || fail "Unexpected PDF title in $pdf: $title"
-  text=$("$pdftotext" -enc UTF-8 "$pdf" -)
+  text=$(pdftotext -enc UTF-8 "$pdf" -)
   haystack=$(flat <<< "$text")
   # The date in either reading direction (the forms on pdf.page type it with spaces around the slashes), never ISO.
   if ! grep -Eq '[0-9]{2}/[0-9]{2}/[0-9]{4}|[0-9]{4}/[0-9]{2}/[0-9]{2}' <<< "$haystack" || grep -Eq '[0-9]{4}-[0-9]{2}-[0-9]{2}' <<< "$text"; then
     fail "Unexpected date format in $pdf"
   fi
-  for phrase in "${phrases[@]}"; do
+  for phrase in "${phrases[@]}" ${present[@]+"${present[@]}"}; do
     grep -Fq -- "$(flat <<< "$phrase")" <<< "$haystack" || fail "Expected text missing from $pdf: $phrase"
   done
   for phrase in ${absent[@]+"${absent[@]}"}; do
-    ! grep -Fq -- "$phrase" <<< "$text" || fail "Unexpected text in $pdf: $phrase"
+    ! grep -Fq -- "$(flat <<< "$phrase")" <<< "$haystack" || fail "Unexpected text in $pdf: $phrase"
   done
+  case "$run" in
+    hr) echo "$rel: salary array found: ${salary[@]+"${salary[*]}"}";;
+    manager) echo "$rel: salary array absent: ${salary[@]+"${salary[*]}"}";;
+  esac
   if [[ "$twin" == yes ]]; then
     [[ -f "$goldens/$rel" ]] || fail "Approved twin missing: $goldens/$rel"
     report="${pdf%.pdf}-compare"
@@ -98,13 +117,13 @@ for run in $(docker exec "$app" php tests/Smoke/render-hr-form.php runs); do
   docker exec "$app" php tests/Smoke/render-hr-form.php export "$unsigned" > "$dir/unsigned.pdf"
   serial=$(docker exec "$db" psql -U hrms -d hrms_test -tAc "select serial_number from hr_form_exports where id = '$unsigned'")
   stages=(unsigned)
-  if [[ "$form" != advance-request* && "$form" != overtime-request ]]; then
+  if [[ "$form" != advance-request && "$form" != overtime-request ]]; then
     signed=$(docker exec -e HRMS_SMOKE_RUN="$run" "$app" php tests/Smoke/render-hr-form.php approve "$unsigned")
     docker exec "$app" php artisan queue:work redis --queue=pdf --once --tries=3 -v
     docker exec "$app" php tests/Smoke/render-hr-form.php export "$signed" > "$dir/signed.pdf"
     stages+=(signed)
   fi
-  for stage in "${stages[@]}"; do verify "$dir/$stage.pdf" "$rel/$stage.pdf" "$serial"; done
+  for stage in "${stages[@]}"; do verify "$dir/$stage.pdf" "$rel/$stage.pdf" "$serial" "$run"; done
 done
 [[ -n "$goldens" ]] || echo 'No golden compare: HRMS_SMOKE_GOLDENS is not set.'
 echo 'Page count, page size, fonts, title, phrases and layout verified.'

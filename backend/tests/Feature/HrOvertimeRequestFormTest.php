@@ -65,6 +65,14 @@ final class HrOvertimeRequestFormTest extends TestCase
         $this->render($export, $duration);
     }
 
+    public function test_a_female_employees_copy_is_worded_for_her(): void
+    {
+        $this->employeeId = $this->employee('permanent_worker', '2026-01-01', [
+            'name_ar' => 'سارة مثال للاختبار', 'department' => 'Synthetic QA', 'gender' => 'female',
+        ]);
+        $this->render($this->generate($this->attendanceRequest())->assertAccepted()->json('data.id'), gender: 'female');
+    }
+
     public function test_permissions_wrong_request_type_and_refused_approval(): void
     {
         $id = $this->attendanceRequest();
@@ -129,6 +137,16 @@ final class HrOvertimeRequestFormTest extends TestCase
         $this->generate($id)->assertAccepted()->assertJsonPath('data.serial_number', 2);
     }
 
+    /** The measured printable limits: the `long` case at these, with the name and department at 255, fits one page. */
+    public function test_the_form_fields_have_printable_limits(): void
+    {
+        $id = $this->attendanceRequest();
+        foreach (['job_title' => 160, 'reason' => 300] as $field => $limit) {
+            $this->generate($id, [$field => str_repeat('ب', $limit + 1)])->assertUnprocessable()->assertJsonPath('error.details.0.field', "fields.{$field}");
+            $this->generate($id, [$field => str_repeat('ب', $limit)])->assertAccepted();
+        }
+    }
+
     private function attendanceRequest(string $status = 'pending', int $minutes = 60, string $type = 'overtime'): string
     {
         $id = (string) Str::uuid7();
@@ -156,14 +174,36 @@ final class HrOvertimeRequestFormTest extends TestCase
         $this->get("/api/v1/hr-form-exports/{$export}/download")->assertOk();
     }
 
-    private function render(string $export, string $duration = 'ساعة واحدة'): void
+    /** Renders the copy and checks the HTML of the one render. */
+    private function render(string $export, string $duration = 'ساعة واحدة', string $gender = 'male'): void
     {
+        $html = '';
         $renderer = $this->createMock(PdfRendererInterface::class);
-        $renderer->expects($this->once())->method('pdf')->with($this->callback(fn (string $html): bool => str_contains($html, $duration)
-            && str_contains($html, 'الخميس الموافق <bdi>22/10/2026</bdi>') && str_contains($html, '<bdi>17:35</bdi>')
-            && str_contains($html, 'Synthetic overtime reason') && substr_count($html, 'class="hand"') === 3
-            && substr_count($html, '____ / ____ / ____') === 3
-            && ! str_contains($html, '<img') && ! str_contains($html, 'Decision reason')))->willReturn('%PDF-1.7 overtime');
+        $renderer->expects($this->once())->method('pdf')->willReturnCallback(function (string $page) use (&$html): string {
+            $html = $page;
+
+            return '%PDF-1.7 overtime';
+        });
         (new RenderPdf($export))->handle($renderer);
+
+        // The gendered labels end in «/»: «الموظف/» is not inside «الموظفة/», and «الموظفة» is absent whole from a male copy.
+        $employee = $gender === 'female' ? 'الموظفة' : 'الموظف';
+        foreach (['طلب عمل إضافي', 'الاسم/', "رقم {$employee}/", 'القسم/', 'الوظيفة/', 'تاريخ العمل/', 'وقت الانصراف/', 'مدة العمل الإضافي/',
+            'سبب العمل الإضافي', "توقيع {$employee}/", 'التوقيعات', 'المدير المسئول/', 'الموارد البشرية/', 'مدير الشركة/'] as $phrase) {
+            $this->assertStringContainsString($phrase, $html);
+        }
+        $this->assertStringNotContainsString($gender === 'female' ? 'الموظف/' : 'الموظفة', $html);
+        $code = DB::table('hr_form_exports')->where('id', $export)->value('snapshot->code');
+        foreach (['سارة مثال للاختبار', $code, 'Synthetic QA', 'Synthetic technician', 'يوم الخميس الموافق 22 / 10 / 2026م', '17:35', $duration,
+            'Synthetic overtime reason'] as $value) {
+            $this->assertStringContainsString("<bdi>{$value}</bdi>", $html);
+        }
+        $this->assertSame(1, substr_count($html, '<img'), 'the logo only');
+        $this->assertStringNotContainsString('Decision reason', $html);
+        // The font and logo data URLs are base64, so the English labels are looked for in the page without them.
+        $text = (string) preg_replace('/data:[^\'")]+/', '', $html);
+        foreach (['Overtime', 'Employee', 'Department', 'Job Title', 'Work Date', 'Checkout', 'Reason', 'Signatures', 'Manager', 'Synthetic Worker'] as $english) {
+            $this->assertStringNotContainsString($english, $text);
+        }
     }
 }

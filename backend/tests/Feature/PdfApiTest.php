@@ -22,6 +22,7 @@ use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\AttendanceFixtures;
+use Tests\RendersHrForms;
 use Tests\TestCase;
 
 /** The one HR-form API (`hr-form-exports`), every type through the same six routes. */
@@ -29,6 +30,7 @@ final class PdfApiTest extends TestCase
 {
     use AttendanceFixtures;
     use RefreshDatabase;
+    use RendersHrForms;
 
     private const SALARY = '8765.432100';
 
@@ -135,14 +137,7 @@ final class PdfApiTest extends TestCase
         [$subject, $fields] = $this->subject($type);
         $this->create($type, $subject, $fields)->assertAccepted();
         $id = $this->create($type, $subject, $fields)->assertAccepted()->assertJsonPath('data.serial_number', 2)->json('data.id');
-        $html = '';
-        $renderer = $this->createMock(PdfRendererInterface::class);
-        $renderer->expects($this->once())->method('pdf')->willReturnCallback(function (string $page) use (&$html): string {
-            $html = $page;
-
-            return '%PDF-1.7 synthetic';
-        });
-        (new RenderPdf($id))->handle($renderer);
+        $html = $this->html($id);
 
         $name = ['experience_certificate' => 'شهادة خبرة', 'leave_request' => 'نموذج طلب إجازة', 'advance_request' => 'طلب سلفة', 'overtime_request' => 'طلب عمل إضافي'][$type];
         $this->assertStringContainsString("<title>{$name} - الرقم المسلسل 2</title>", $html);
@@ -152,7 +147,7 @@ final class PdfApiTest extends TestCase
     {
         $this->signIn('hr');
         // Spec section 3, "Layout version".
-        foreach (['experience_certificate' => 2, 'leave_request' => 2, 'advance_request' => 1, 'overtime_request' => 1] as $type => $version) {
+        foreach (['experience_certificate' => 2, 'leave_request' => 2, 'advance_request' => 2, 'overtime_request' => 2] as $type => $version) {
             [$subject, $fields] = $this->subject($type);
             $id = $this->create($type, $subject, $fields)->assertAccepted()->json('data.id');
             $this->assertSame($version, $this->layout($id), $type);
@@ -278,24 +273,55 @@ final class PdfApiTest extends TestCase
         $this->assertDatabaseMissing('hr_form_exports', ['stage' => 'signed']);
     }
 
-    public function test_advance_and_overtime_html_still_holds_plex_arabic(): void
+    public function test_a_version_1_advance_row_is_view_only_and_its_hr_copy_stays_hidden(): void
+    {
+        $hr = $this->signIn('hr');
+        $this->site = $this->workSite();
+        $manager = $this->managerOf($this->site);
+        $employee = $this->employee('permanent_worker', '2026-01-01', ['salary' => self::SALARY]);
+        $this->homeSite($employee, $this->site, '2026-01-01');
+        [, $fields] = $this->subject('advance_request');
+        $request = $this->attendanceRequest('advance', $employee);
+        $hrCopy = $this->create('advance_request', $request, $fields)->assertAccepted()->json('data.id');
+        $this->actingAs($manager, 'api');
+        $managerCopy = $this->create('advance_request', $request, $fields)->assertAccepted()->assertJsonPath('data.shows_pay', false)->json('data.id');
+        foreach ([$hrCopy, $managerCopy] as $id) {
+            $this->settle($id);
+        }
+        DB::table('hr_form_exports')->whereIn('id', [$hrCopy, $managerCopy])->update(['template_version' => 1]);
+
+        $this->assertSame(2, PdfType::AdvanceRequest->templateVersion());
+        $this->actingAs($hr, 'api');
+        $this->getJson(self::API."/{$hrCopy}")->assertOk()->assertJsonPath('data.actions', ['download']);
+        $this->get(self::API."/{$hrCopy}/download")->assertOk();
+        $this->actingAs($manager, 'api');
+        $this->getJson(self::API."/{$managerCopy}")->assertOk()->assertJsonPath('data.actions', ['download']);
+        $this->get(self::API."/{$managerCopy}/download")->assertOk();
+        $this->settle($managerCopy, 'failed');
+        $this->getJson(self::API."/{$managerCopy}")->assertOk()->assertJsonPath('data.actions', []);
+        $this->postJson(self::API."/{$managerCopy}/retry")->assertConflict()->assertJsonPath('error.code', 'concurrency_conflict');
+        $this->getJson(self::API."/{$hrCopy}")->assertNotFound();
+        $this->get(self::API."/{$hrCopy}/download")->assertNotFound();
+        $this->settle($hrCopy, 'failed');
+        $this->postJson(self::API."/{$hrCopy}/retry")->assertNotFound();
+        $this->assertDatabaseHas('hr_form_exports', ['id' => $hrCopy, 'status' => 'failed', 'template_version' => 1]);
+    }
+
+    public function test_a_version_1_overtime_row_is_view_only(): void
     {
         $this->signIn('hr');
-        foreach (['advance_request', 'overtime_request'] as $type) {
-            [$subject, $fields] = $this->subject($type);
-            $id = $this->create($type, $subject, $fields)->assertAccepted()->json('data.id');
-            $html = '';
-            $renderer = $this->createMock(PdfRendererInterface::class);
-            $renderer->expects($this->once())->method('pdf')->willReturnCallback(function (string $page) use (&$html): string {
-                $html = $page;
+        [$request, $fields] = $this->subject('overtime_request');
+        $old = $this->create('overtime_request', $request, $fields)->assertAccepted()->json('data.id');
+        $this->settle($old);
+        DB::table('hr_form_exports')->where('id', $old)->update(['template_version' => 1]);
 
-                return '%PDF-1.7 synthetic';
-            });
-            (new RenderPdf($id))->handle($renderer);
-
-            $this->assertStringContainsString('PlexArabic', $html, $type);
-            $this->assertStringNotContainsString('MarkaziArabic', $html, $type);
-        }
+        $this->assertSame(2, PdfType::OvertimeRequest->templateVersion());
+        $this->getJson(self::API."/{$old}")->assertOk()->assertJsonPath('data.actions', ['download']);
+        $this->get(self::API."/{$old}/download")->assertOk();
+        $this->settle($old, 'failed');
+        $this->getJson(self::API."/{$old}")->assertOk()->assertJsonPath('data.actions', []);
+        $this->postJson(self::API."/{$old}/retry")->assertConflict()->assertJsonPath('error.code', 'concurrency_conflict');
+        $this->assertDatabaseHas('hr_form_exports', ['id' => $old, 'status' => 'failed', 'template_version' => 1]);
     }
 
     public function test_a_replay_answers_before_the_subject_is_read_again(): void

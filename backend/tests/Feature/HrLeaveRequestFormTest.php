@@ -15,12 +15,14 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\AttendanceFixtures;
+use Tests\RendersHrForms;
 use Tests\TestCase;
 
 final class HrLeaveRequestFormTest extends TestCase
 {
     use AttendanceFixtures;
     use RefreshDatabase;
+    use RendersHrForms;
 
     private const FIELDS = ['job_title' => 'Synthetic QA', 'notification_method' => 'Phone', 'manager_opinion' => 'Test opinion', 'substitute' => 'Test substitute'];
 
@@ -372,20 +374,6 @@ final class HrLeaveRequestFormTest extends TestCase
     private function generate(string $request, ?string $key = null, array $fields = self::FIELDS): string
     {
         return $this->create($request, $key, $fields)->assertAccepted()->json('data.id');
-    }
-
-    private function html(string $id): string
-    {
-        $html = '';
-        $renderer = $this->createMock(PdfRendererInterface::class);
-        $renderer->expects($this->once())->method('pdf')->willReturnCallback(function (string $page) use (&$html): string {
-            $html = $page;
-
-            return '%PDF-1.7 leave';
-        });
-        (new RenderPdf($id))->handle($renderer);
-
-        return $html;
     }
 
     private function snapshot(string $id): array

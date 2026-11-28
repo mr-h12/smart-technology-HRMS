@@ -20,6 +20,11 @@ final class ArabicFormDateTest extends TestCase
         self::assertSame(['weekday' => 'الاثنين', 'date' => '23 / 11 / 2026'], ArabicFormDate::spaced('2026-11-23'));
     }
 
+    public function test_on_day_returns_the_weekday_and_the_date(): void
+    {
+        self::assertSame('يوم الاثنين الموافق 23 / 11 / 2026م', ArabicFormDate::onDay('2026-11-23'));
+    }
+
     public function test_negative_balance_keeps_its_sign_and_magnitude(): void
     {
         self::assertSame('-1 يوم', ArabicServiceDuration::days(-1));

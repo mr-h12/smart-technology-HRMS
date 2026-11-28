@@ -40,7 +40,8 @@ final class HrFormViewsTest extends TestCase
         preg_match_all('/\$(\w+)\s*=[^;)]*\$snapshot\[/', $source, $aliases);
         $value = implode('|', ['snapshot\[', ...array_map(fn (string $alias): string => $alias.'\b', $aliases[1])]);
         preg_match_all('/(.{0,5})\{\{([^}]*\$(?:'.$value.')[^}]*)\}\}(.{0,6})/u', $source, $echoes, PREG_SET_ORDER);
-        $this->assertNotEmpty($echoes);
+        preg_match_all('/:[\w-]+="[^"]*\$(?:'.$value.')[^"]*"/u', $source, $attributes);
+        $this->assertNotEmpty([...$echoes, ...$attributes[0]], 'no snapshot value in an echo or a component attribute');
         foreach ($echoes as [$echo, $before, , $after]) {
             $this->assertTrue(str_ends_with($before, '<bdi>') && str_starts_with($after, '</bdi>'), "not in a <bdi>: {$echo}");
         }
@@ -50,6 +51,15 @@ final class HrFormViewsTest extends TestCase
     public function test_both_form_views_extend_the_page_shell(string $view): void
     {
         $this->assertStringStartsWith("@extends('pdf.page')", (string) file_get_contents($view));
+    }
+
+    /** The view prints the salary row from whether the key exists, never from the copy flag. */
+    public function test_the_advance_view_never_reads_the_copy_flag(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 2).'/resources/views/pdf/advance-request.blade.php');
+
+        $this->assertStringNotContainsString('shows_pay', $source);
+        $this->assertStringNotContainsString('showsPay', $source);
     }
 
     public function test_an_empty_field_prints_its_dots_and_no_bdi(): void
@@ -67,6 +77,30 @@ final class HrFormViewsTest extends TestCase
         $html = Blade::render('<x-pdf.field :at="148.32" label="القسم/" value="اختبار" :dots="25" />');
 
         $this->assertMatchesRegularExpression('#<bdi>اختبار</bdi></span><span class="fill">&\#8203;<span>\.{5}</span>\.+</span></p>#u', $html);
+    }
+
+    public function test_an_empty_line_prints_the_label_and_the_leader_and_no_bdi(): void
+    {
+        foreach (['', 'value=""', ':value="null"'] as $value) {
+            $html = Blade::render('<x-pdf.line label="القسم/" '.$value.' />');
+            $this->assertMatchesRegularExpression('#^<p class="line"><span>القسم/</span><span class="fill">&\#8203;<span>\.{5}</span>\.+</span></p>$#u', $html, $value);
+        }
+    }
+
+    public function test_a_filled_line_prints_the_value_in_a_bdi_then_a_leader_whose_first_five_periods_are_one_nowrap_unit(): void
+    {
+        $html = Blade::render('<x-pdf.line label="القسم/" value="اختبار" />');
+
+        $this->assertMatchesRegularExpression('#^<p class="line"><span>القسم/ <bdi>اختبار</bdi></span><span class="fill">&\#8203;<span>\.{5}</span>\.+</span></p>$#u', $html);
+    }
+
+    public function test_a_sign_line_prints_its_date_run_at_the_left(): void
+    {
+        $html = Blade::render('<x-pdf.sign-line label="توقيع الموظف/" />');
+
+        // The grid's second column is the left one on the right-to-left page; each date blank is a dotted run at the default pitch.
+        $this->assertMatchesRegularExpression('#^<div class="sign-line"><p class="line"><span>توقيع الموظف/</span><span class="fill">&\#8203;<span>\.{5}</span>\.+</span></p>'
+            .'<span class="date">التاريخ/ <span class="dl" style="letter-spacing: 1.38pt">\.+</span> / <span class="dl" style="letter-spacing: 1.38pt">\.+</span> / 20م</span></div>$#u', $html);
     }
 
     public function test_a_pair_always_carries_the_gutter(): void

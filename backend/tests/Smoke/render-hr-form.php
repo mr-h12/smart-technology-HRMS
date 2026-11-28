@@ -9,8 +9,10 @@ use App\Modules\Leave\Application\LeaveRequests;
 use App\Modules\Pdf\Application\PdfExports;
 use App\Modules\Pdf\Application\RenderPdf;
 use App\Modules\Pdf\Application\SignatureImages;
+use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
 use App\Modules\Pdf\Application\Types\ExperienceCertificatePdf;
 use App\Modules\Pdf\Application\Types\LeaveRequestPdf;
+use App\Modules\Pdf\Application\Types\OvertimeRequestPdf;
 use App\Modules\Pdf\Domain\PdfType;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
 use Illuminate\Contracts\Console\Kernel;
@@ -30,10 +32,11 @@ $app->make(Kernel::class)->bootstrap();
 // fresh database. A case without an approved twin says 'twin' => false: with HRMS_SMOKE_GOLDENS set, every other case must have one.
 const DEFAULTS = [
     'twin' => true, 'gender' => 'female', 'kind' => 'annual', 'archived' => false, 'escalate' => false, 'national_id' => '12345678901234', 'today' => '2026-11-17', 'long' => null,
-    'hired' => '2022-01-01',
+    'hired' => '2022-01-01', 'type' => 'office', 'salary' => '9000', 'amount' => '250.5', 'code' => null, 'minutes' => 95,
     'values' => [
         'name_ar' => 'سارة مثال للاختبار', 'department' => 'اختبار', 'reason' => 'سبب تجريبي', 'job_title' => 'مهندسة اختبار',
         'notification_method' => 'الهاتف', 'manager_opinion' => 'رأي تجريبي', 'substitute' => 'بديل تجريبي',
+        'repayment_method' => 'cash', 'previous_advance' => false, 'finance_remarks' => 'Synthetic finance remarks',
     ],
 ];
 const MALE = ['name_ar' => 'أحمد مثال للاختبار', 'job_title' => 'مهندس اختبار'];
@@ -79,10 +82,32 @@ const CASES = [
         // the national ID beside it is always 14 digits.
         'halves-full' => ['twin' => false, 'today' => '2026-11-18', 'values' => ['name_ar' => 'سارة عبد الرحمن محمود عبد العزيز إبراهيم محمود']],
     ],
-    'overtime-request' => ['female' => ['twin' => false]],
-    'advance-request' => ['female' => ['twin' => false]],
-    // The site manager's copy: a permanent worker in a real manager's reach, created at the manager's own scope, without the salary.
-    'advance-request-no-pay' => ['female' => ['twin' => false]],
+    'overtime-request' => [
+        'female' => [],
+        'male' => ['gender' => 'male', 'values' => MALE],
+        'empty' => ['values' => ['department' => null]],
+        // Every value at its printable limit, the name and the department at their columns' 255, the duration with the most words
+        // (61 minutes, «ساعة واحدة ودقيقة واحدة») and the largest code.
+        'long' => ['gender' => 'male', 'values' => MALE, 'minutes' => 61, 'code' => 2147483647, 'long' => [
+            'name_ar' => 'أحمد عبد الرحمن محمود مثال للاختبار ', 'department' => 'إدارة المشروعات والتشغيل (Site 2) ',
+            'job_title' => 'QA/QC Engineer (Site) مهندس جودة ', 'reason' => 'ظروف عائلية تتطلب السفر إلى القاهرة (Cairo 2026) لإنهاء إجراءات رسمية ',
+        ]],
+    ],
+    // Two runs of one request: HR's copy (hr) and the copy without the salary of a site manager of the worker's home site (manager).
+    'advance-request' => [
+        'female' => ['type' => 'permanent_worker'],
+        'male' => ['type' => 'permanent_worker', 'gender' => 'male', 'values' => MALE],
+        'day-laborer' => ['type' => 'day_laborer'],
+        'empty' => ['type' => 'permanent_worker', 'hired' => null,
+            'values' => ['department' => null, 'previous_advance' => null, 'finance_remarks' => '']],
+        // Every value at its printable limit, the widest amount and salary of a money column, and the largest code.
+        'long' => ['type' => 'permanent_worker', 'gender' => 'male', 'values' => MALE,
+            'salary' => '888888888888.88', 'amount' => '999999999999.99', 'code' => 2147483647, 'long' => [
+                'name_ar' => 'أحمد عبد الرحمن محمود مثال للاختبار ', 'department' => 'إدارة المشروعات والتشغيل (Site 2) ',
+                'job_title' => 'QA/QC Engineer (Site) مهندس جودة ', 'reason' => 'ظروف عائلية تتطلب السفر إلى القاهرة (Cairo 2026) لإنهاء إجراءات رسمية ',
+                'finance_remarks' => 'لا مانع بشرط تسليم الأعمال الجارية (Report 12) ',
+            ]],
+    ],
 ];
 
 $form = getenv('HRMS_SMOKE_FORM') ?: 'experience-certificate';
@@ -96,10 +121,20 @@ $case = [...DEFAULTS, ...$entry, 'values' => [...DEFAULTS['values'], ...$entry['
 $values = $case['values'];
 $run = getenv('HRMS_SMOKE_RUN') ?: '.';
 $leave = $form === 'leave-request';
-if ($case['long'] !== null && $run !== '.') {
-    $share = (float) str_replace('-wrap', '', $run);
+$advance = $form === 'advance-request';
+$overtime = $form === 'overtime-request';
+if ($case['long'] !== null && ($run !== '.' || $overtime)) {
+    // A request form's runs are its copies, each at share 1; the overtime has one run, the case's folder.
+    $share = $advance || $overtime ? 1.0 : (float) str_replace('-wrap', '', $run);
     $patterns = [...$case['long'], ...(str_ends_with($run, '-wrap') ? ['reason' => $case['long']['wrap']] : [])];
-    foreach ($leave ? LeaveRequestPdf::LIMITS : ExperienceCertificatePdf::LIMITS as $key => $limit) {
+    $limits = match (true) {
+        $advance => AdvanceRequestPdf::LIMITS,
+        // The record values have no limit below their columns.
+        $overtime => ['name_ar' => 255, 'department' => 255, ...OvertimeRequestPdf::LIMITS],
+        $leave => LeaveRequestPdf::LIMITS,
+        default => ExperienceCertificatePdf::LIMITS,
+    };
+    foreach ($limits as $key => $limit) {
         [$lead, $pattern] = is_array($patterns[$key]) ? $patterns[$key] : ['', $patterns[$key]];
         $value = mb_substr($lead.str_repeat($pattern, 40), 0, (int) floor($limit * $share));
         // The approved certificate runs were trimmed, as the API trims what it stores; the approved leave runs were not.
@@ -107,9 +142,6 @@ if ($case['long'] !== null && $run !== '.') {
     }
 }
 Carbon::setTestNow(Carbon::parse((getenv('HRMS_SMOKE_TODAY') ?: $case['today']).' 12:00', 'Africa/Cairo'));
-$noPay = $form === 'advance-request-no-pay';
-$advance = $noPay || $form === 'advance-request';
-$overtime = $form === 'overtime-request';
 $ceo = fn (): User => User::firstOrCreate(['email' => 'ceo@synthetic.test'], ['name' => 'ceo', 'password' => Str::random(24), 'role_id' => Role::where('slug', 'ceo')->value('id'), 'is_active' => true]);
 try {
     if ($argv[1] === 'runs') {
@@ -118,39 +150,52 @@ try {
         // the leave's each have a -wrap copy.
         $shares = [LeaveRequestPdf::REASON_AT_16[1] / LeaveRequestPdf::LIMITS['reason'], ...array_column(LeaveRequestPdf::SIZES, 0)];
         echo match (true) {
-            $case['long'] === null => '.',
+            $advance => 'hr manager',
+            $overtime, $case['long'] === null => '.',
             $leave => implode(' ', array_merge(...array_map(fn (float $share): array => [$share, "{$share}-wrap"], $shares))),
             default => implode(' ', array_column(ExperienceCertificatePdf::SIZES, 0)),
         };
     } elseif ($argv[1] === 'twin') {
         echo $case['twin'] ? 'yes' : 'no';
+    } elseif ($argv[1] === 'salary') {
+        // The gender and the salary text HR's advance copy prints; the smoke requires both on hr and forbids them on manager.
+        echo $case['gender'].' '.($case['type'] === 'day_laborer' ? 'غير متاح' : bcround($case['salary'], 2));
+    } elseif ($argv[1] === 'setup' && $advance && $run === 'manager') {
+        $request = DB::table('attendance_requests')->where('type', 'advance')->sole();
+        $manager = User::where('email', 'manager@synthetic.test')->firstOrFail();
+        [$row] = app(PdfExports::class)->create(PdfType::AdvanceRequest, $request->id, (string) Str::uuid7(),
+            array_intersect_key($values, array_flip(['job_title', 'reason', 'repayment_method', 'previous_advance', 'finance_remarks'])), $manager, $manager->id);
+        RenderPdf::dispatch($row->id);
+        echo $row->id;
     } elseif ($argv[1] === 'setup') {
         $employee = app(EmployeeService::class)->create([
-            'name_ar' => $values['name_ar'], 'gender' => $case['gender'], 'type' => $noPay ? 'permanent_worker' : 'office', 'effective_from' => $case['hired'],
-            'hire_date' => $case['hired'], 'salary' => '9000',
+            'name_ar' => $values['name_ar'], 'gender' => $case['gender'], 'type' => $case['type'], 'effective_from' => $case['hired'] ?? '2022-01-01',
+            'hire_date' => $case['hired'], ...($case['type'] === 'day_laborer' ? ['daily_wage' => '330'] : ['salary' => $case['salary']]),
             // The runs of one case share a database: a run takes its own approved ID, else the next ID (the leave prints none).
             'national_id' => is_array($case['national_id']) ? $case['national_id'][$run]
                 : (string) ((int) $case['national_id'] + DB::table('employees')->count()), 'department' => $values['department'],
             ...($case['archived'] ? ['termination_date' => now('Africa/Cairo')->subMonth()->toDateString()] : []),
         ])['id'];
+        // The service issues the code itself.
+        if ($case['code'] !== null) {
+            DB::table('employees')->where('id', $employee)->update(['code' => $case['code']]);
+        }
         $hr = User::firstOrCreate(['email' => 'hr@synthetic.test'], ['name' => 'hr', 'password' => Str::random(24), 'role_id' => Role::where('slug', 'hr')->value('id'), 'is_active' => true]);
         if ($advance || $overtime) {
             $id = (string) Str::uuid7();
             $site = Site::create(['name_ar' => 'موقع تجريبي', 'kind' => 'work']);
-            [$actor, $scope] = [$hr, null];
-            if ($noPay) {
+            $requestedBy = $hr;
+            if ($advance) {
+                // The worker is homed on the site, in reach of its manager, who logged the advance as the site-day save does.
                 app(EmployeeService::class)->assignSite($employee, ['site_id' => $site->id, 'effective_from' => '2022-01-01']);
-                $actor = User::create(['name' => 'manager', 'email' => 'manager@synthetic.test', 'password' => Str::random(24), 'role_id' => Role::where('slug', 'manager')->value('id'), 'is_active' => true]);
-                DB::table('manager_sites')->insert(['manager_id' => $actor->id, 'site_id' => $site->id]);
-                $scope = $actor->id;
+                $requestedBy = User::create(['name' => 'manager', 'email' => 'manager@synthetic.test', 'password' => Str::random(24), 'role_id' => Role::where('slug', 'manager')->value('id'), 'is_active' => true]);
+                DB::table('manager_sites')->insert(['manager_id' => $requestedBy->id, 'site_id' => $site->id]);
             }
             DB::table('attendance_requests')->insert(['id' => $id, 'employee_id' => $employee, 'site_id' => $site->id,
-                'date' => now('Africa/Cairo')->toDateString(), 'type' => $advance ? 'advance' : 'overtime', 'requested_by' => $actor->id,
-                ...($advance ? ['amount' => '250.5'] : ['minutes' => 95, 'in_time' => '09:00', 'out_time' => '17:35'])]);
-            [$row] = app(PdfExports::class)->create($advance ? PdfType::AdvanceRequest : PdfType::OvertimeRequest, $id, (string) Str::uuid7(), [
-                'job_title' => 'مهندسة اختبار', 'reason' => 'سبب تجريبي',
-                ...($advance ? ['repayment_method' => 'cash', 'previous_advance' => false, 'finance_remarks' => 'Synthetic finance remarks'] : []),
-            ], $actor, $scope);
+                'date' => now('Africa/Cairo')->toDateString(), 'type' => $advance ? 'advance' : 'overtime', 'requested_by' => $requestedBy->id,
+                ...($advance ? ['amount' => $case['amount']] : ['minutes' => $case['minutes'], 'in_time' => '09:00', 'out_time' => '17:35'])]);
+            [$row] = app(PdfExports::class)->create($advance ? PdfType::AdvanceRequest : PdfType::OvertimeRequest, $id, (string) Str::uuid7(),
+                array_intersect_key($values, array_flip(['job_title', 'reason', ...($advance ? ['repayment_method', 'previous_advance', 'finance_remarks'] : [])])), $hr, null);
         } elseif ($leave) {
             // The migrations seed the annual, casual and unpaid leave day-types; the sick one comes from the sites seeder.
             Site::firstOrCreate(['kind' => 'leave', 'leave_code' => 'sick'], ['name_ar' => 'اجازة مرضي', 'active' => true]);
@@ -199,7 +244,7 @@ try {
         }
         echo $pdf;
     } else {
-        throw new InvalidArgumentException('Expected runs, twin, setup, approve or export.');
+        throw new InvalidArgumentException('Expected runs, twin, salary, setup, approve or export.');
     }
 
 } catch (Throwable $e) {
