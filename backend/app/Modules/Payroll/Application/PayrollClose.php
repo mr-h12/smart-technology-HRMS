@@ -7,6 +7,8 @@ namespace App\Modules\Payroll\Application;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Attendance\Infrastructure\PeriodGuard;
 use App\Modules\Audit\Infrastructure\AuditLog;
+use App\Modules\Identity\Application\Rbac\PermissionHolders;
+use App\Modules\Notifications\Application\Notifier;
 use App\Modules\Payroll\Domain\Component;
 use App\Modules\Payroll\Domain\Money;
 use App\Modules\Payroll\Domain\PayrollAuditEvents;
@@ -25,7 +27,7 @@ use InvalidArgumentException;
 /** The state machine of one group's payroll period (design 2026-11-28): open, closed, approved. Transitions return nothing; the caller re-reads the sheet. */
 final class PayrollClose
 {
-    public function __construct(private readonly PayrollSheet $sheet) {}
+    public function __construct(private readonly PayrollSheet $sheet, private readonly Notifier $notifier, private readonly PermissionHolders $holders) {}
 
     /** HR closes an open period: the computed sheet is stored as a new snapshot. `$version` is null while the period has no row. */
     public function close(Period $p, ?int $version): void
@@ -38,11 +40,12 @@ final class PayrollClose
                     $net = $sheet['totals'][Component::Net->value] ?? Money::round6('0');
                     $count = count($sheet['lines']);
                     $number = (int) PayrollSnapshot::where('payroll_period_id', $row->getKey())->max('number') + 1;
-                    PayrollSnapshot::create([
+                    $snapshot = PayrollSnapshot::create([
                         'payroll_period_id' => $row->getKey(), 'number' => $number,
                         'data' => [...$sheet, 'line_count' => $count],
                         'closed_by' => Auth::id(), 'closed_at' => now(), 'outcome' => 'pending',
                     ]);
+                    $this->notify('payroll_closed', 'payroll.approve.all', $p, $snapshot);
 
                     return ['number' => $number, 'net' => $net, 'line_count' => (string) $count];
                 });
@@ -59,16 +62,16 @@ final class PayrollClose
         $this->decide($p, $version, 'closed', 'open', PayrollAuditEvents::WITHDRAWN, 'withdrawn', true, $reason === null || trim($reason) === '' ? null : trim($reason));
     }
 
-    /** The CEO approves a closed period; the snapshot stays current. */
+    /** The CEO approves a closed period; the snapshot stays current. HR is notified. */
     public function approve(Period $p, int $version): void
     {
-        $this->decide($p, $version, 'closed', 'approved', PayrollAuditEvents::APPROVED, 'approved', false, null);
+        $this->decide($p, $version, 'closed', 'approved', PayrollAuditEvents::APPROVED, 'approved', false, null, 'payroll_approved');
     }
 
-    /** The CEO sends a closed period back to open with a required reason. */
+    /** The CEO sends a closed period back to open with a required reason; HR is notified with it. */
     public function refuse(Period $p, int $version, string $reason): void
     {
-        $this->decide($p, $version, 'closed', 'open', PayrollAuditEvents::REFUSED, 'refused', true, $this->required($reason));
+        $this->decide($p, $version, 'closed', 'open', PayrollAuditEvents::REFUSED, 'refused', true, $this->required($reason), 'payroll_refused');
     }
 
     /** HR reopens an approved period with a required reason; the next close writes the next snapshot number. */
@@ -87,14 +90,17 @@ final class PayrollClose
     }
 
     /** The decision on the period's current snapshot: outcome, decider, reason, and `stale_at` when the snapshot stops being current. */
-    private function decide(Period $p, int $version, string $from, string $to, string $event, string $outcome, bool $stale, ?string $reason): void
+    private function decide(Period $p, int $version, string $from, string $to, string $event, string $outcome, bool $stale, ?string $reason, ?string $notify = null): void
     {
-        $this->transition($p, $version, $from, $to, $event, function (PayrollPeriod $row) use ($outcome, $stale, $reason, $event): array {
+        $this->transition($p, $version, $from, $to, $event, function (PayrollPeriod $row) use ($p, $outcome, $stale, $reason, $notify, $event): array {
             $snapshot = PayrollSnapshot::where('payroll_period_id', $row->getKey())->whereNull('stale_at')->orderByDesc('number')->firstOrFail();
             $snapshot->update([
                 'outcome' => $outcome, 'decided_by' => Auth::id(), 'decided_at' => now(), 'decision_reason' => $reason,
                 'stale_at' => $stale ? now() : null,
             ]);
+            if ($notify !== null) {
+                $this->notify($notify, 'payroll.close.all', $p, $snapshot, $reason === null ? [] : ['reason' => mb_substr($reason, 0, 500)]);
+            }
             $extra = ['number' => $snapshot->number, ...($reason === null ? [] : ['reason' => $reason])];
             if ($event === PayrollAuditEvents::APPROVED) {
                 $extra += ['net' => $snapshot->data['totals'][Component::Net->value] ?? Money::round6('0'), 'line_count' => (string) $snapshot->data['line_count']];
@@ -102,6 +108,19 @@ final class PayrollClose
 
             return $extra;
         });
+    }
+
+    /**
+     * In-app notice to every holder of `$permission` except the actor. `data` never carries an amount.
+     *
+     * @param  array<string, mixed>  $extra
+     */
+    private function notify(string $type, string $permission, Period $p, PayrollSnapshot $s, array $extra = []): void
+    {
+        $data = ['group' => $p->group->value, 'period_start' => $p->start, 'number' => $s->number, ...$extra];
+        foreach (array_diff($this->holders->userIds($permission), [(string) Auth::id()]) as $userId) {
+            $this->notifier->notifyOnce($userId, $type, now('Africa/Cairo')->toDateString(), $data, (string) $s->getKey());
+        }
     }
 
     /**
