@@ -120,7 +120,7 @@ final class PayrollSheet
 
     /**
      * @param  array<string, mixed>  $payroll
-     * @param  array<string, mixed>  $line  a line with its components
+     * @param  array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>}  $line  a line with its components
      * @return array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>, payroll: array<string, mixed>, payout: array<string, mixed>}
      */
     private function withPayout(Period $p, array $payroll, array $line): array
