@@ -19,6 +19,7 @@ use App\Modules\Payroll\Domain\MonthlyFieldEngine;
 use App\Modules\Payroll\Domain\OfficeEngine;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollEntry;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollOverride;
+use App\Modules\Settings\Application\BusinessRules;
 use App\Support\Database\ConcurrencyConflict;
 use App\Support\Money\Decimal;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -39,7 +40,7 @@ final class PayrollSheet
 
     public const FIELDS = [...self::AMOUNTS, ...self::COUNTS, 'deduction_reason', 'note'];
 
-    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs, private readonly AdvanceLedger $advances) {}
+    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs, private readonly AdvanceLedger $advances, private readonly BusinessRules $rules) {}
 
     /**
      * A line per employee employed as the group's type on some day of the period (leavers archived since included), by code, the
@@ -49,7 +50,26 @@ final class PayrollSheet
      */
     public function sheet(Period $p): array
     {
-        $lines = $this->lines($p, $this->roster->withArchived()->allOfType($p->group, $p->start, $p->end));
+        $sheet = $this->compute($p);
+
+        return [
+            'lines' => array_map(fn (array $l) => array_diff_key($l, ['days' => true]), $sheet['lines']),
+            'totals' => $sheet['totals'],
+            'locked' => AttendanceLocks::isLocked($p),
+        ];
+    }
+
+    /**
+     * The one compute path: the group's lines (with `days`, leavers archived since included), the column totals of the final values,
+     * and what they were computed from: the settings (one BusinessRules::all() read, so the stored array is exactly what the lines
+     * used), the group's Rates as an array, and the component keys of a line in engine order (a jsonb round trip loses the order).
+     *
+     * @return array{lines: list<array<string, mixed>>, totals: array<string, string>, settings: array<string, string>, rates: array<string, mixed>, component_order: list<string>}
+     */
+    public function compute(Period $p): array
+    {
+        $settings = $this->rules->all();
+        $lines = $this->lines($p, $this->roster->withArchived()->allOfType($p->group, $p->start, $p->end), $settings);
         $totals = [];
         foreach ($lines as $line) {
             foreach ($line['components'] as $c => $v) {
@@ -58,9 +78,11 @@ final class PayrollSheet
         }
 
         return [
-            'lines' => array_map(fn (array $l) => array_diff_key($l, ['days' => true]), $lines),
+            'lines' => $lines,
             'totals' => array_map(Money::round6(...), $totals),
-            'locked' => AttendanceLocks::isLocked($p),
+            'settings' => $settings,
+            'rates' => get_object_vars($this->inputs->rates($p->group, $settings)),
+            'component_order' => array_keys($lines[0]['components'] ?? []),
         ];
     }
 
@@ -73,7 +95,7 @@ final class PayrollSheet
      */
     public function employee(Period $p, string $employeeId): array
     {
-        return $this->lines($p, [$this->employeeOn($p, $employeeId)])[0];
+        return $this->lines($p, [$this->employeeOn($p, $employeeId)], $this->rules->all())[0];
     }
 
     /**
@@ -176,16 +198,17 @@ final class PayrollSheet
 
     /**
      * @param  list<array<string, mixed>>  $employees  EmployeeRoster rows
+     * @param  array<string, string>  $settings  the one BusinessRules::all() read
      * @return list<array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>}>
      */
-    private function lines(Period $p, array $employees): array
+    private function lines(Period $p, array $employees, array $settings): array
     {
         $ids = array_column($employees, 'id');
         $key = ['employee_type' => $p->group->value, 'period_start' => $p->start];
         $entries = PayrollEntry::whereIn('employee_id', $ids)->where($key)->get()->keyBy('employee_id');
         $overrides = PayrollOverride::whereIn('employee_id', $ids)->where($key)->get()->groupBy('employee_id');
-        $inputs = $this->inputs->forPeriod($p, $employees);
-        $rates = $this->inputs->rates($p->group);
+        $inputs = $this->inputs->forPeriod($p, $employees, $settings);
+        $rates = $this->inputs->rates($p->group, $settings);
         $advances = $this->advances->dueForPeriod($p, $employees);
 
         $lines = [];
