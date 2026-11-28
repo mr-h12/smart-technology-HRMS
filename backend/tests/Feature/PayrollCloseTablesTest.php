@@ -110,6 +110,6 @@ class PayrollCloseTablesTest extends TestCase
         $this->migration()->down();
 
         $this->assertSame(0, DB::table('permissions')->where('resource', 'payroll')->whereIn('action', ['close', 'approve'])->count());
-        $this->assertSame(2, DB::table('permissions')->where('resource', 'payroll')->count());   // view, manage stay
+        $this->assertSame(3, DB::table('permissions')->where('resource', 'payroll')->count());   // view, manage, pay stay
     }
 }

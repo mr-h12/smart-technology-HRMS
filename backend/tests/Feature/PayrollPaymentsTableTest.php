@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
+use App\Modules\Identity\Infrastructure\RolePermissions;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollSnapshot;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class PayrollPaymentsTableTest extends TestCase
@@ -59,5 +62,47 @@ class PayrollPaymentsTableTest extends TestCase
         $this->payment();
         $this->expectException(QueryException::class);
         $this->period->forceDelete();
+    }
+
+    private function migration(): object
+    {
+        return require database_path('migrations/2026_11_28_200002_add_payroll_pay_permission.php');
+    }
+
+    private function holds(string $slug): bool
+    {
+        return RolePermissions::holds((string) DB::table('roles')->where('slug', $slug)->value('id'), 'payroll.pay');
+    }
+
+    public function test_hr_and_developer_hold_pay(): void
+    {
+        $this->assertTrue($this->holds('hr'));
+        $this->assertTrue($this->holds('developer'));
+    }
+
+    public function test_ceo_and_site_manager_do_not_hold_pay(): void
+    {
+        $this->assertFalse($this->holds('ceo'));
+        $this->assertFalse($this->holds('manager'));
+    }
+
+    public function test_a_role_that_holds_manage_gets_pay_by_the_grant_rule(): void
+    {
+        $roleId = (string) Str::uuid7();
+        DB::table('roles')->insert(['id' => $roleId, 'slug' => 'payroll-clerk', 'name' => 'Payroll clerk', 'name_ar' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('role_permissions')->insert(['role_id' => $roleId, 'permission_id' => DB::table('permissions')->where(['resource' => 'payroll', 'action' => 'manage'])->value('id')]);
+
+        $this->migration()->down();
+        $this->migration()->up();
+        RolePermissions::forgetAll();
+
+        $this->assertTrue(RolePermissions::holds($roleId, 'payroll.pay'));
+    }
+
+    public function test_down_deletes_the_permission(): void
+    {
+        $this->migration()->down();
+
+        $this->assertSame(0, DB::table('permissions')->where(['resource' => 'payroll', 'action' => 'pay'])->count());
     }
 }
