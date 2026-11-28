@@ -362,3 +362,32 @@ test('transport notifications carry no amount: HR\'s opens the request to decide
   await user.click(await screen.findByRole('menuitem', { name: /طلب مواصلات لـ/ }))
   expect(screen.getByRole('status')).toHaveTextContent('/fare-requests?request=r1')
 })
+
+const payroll = (id: string, type: string, extra: object = {}, read_at: string | null = null) => ({
+  id, type, date: '2026-11-26', ref: 's1', read_at, data: { group: 'engineer', period_start: '2026-10-26', number: 2, ...extra },
+})
+
+test('each payroll type renders its line and links to the payroll page with group and period', async () => {
+  mockFetch({
+    'GET /api/v1/notifications': inbox([payroll('p1', 'payroll_closed'), payroll('p2', 'payroll_approved'), payroll('p3', 'payroll_refused', { reason: 'x' })]),
+    'PATCH /api/v1/notifications/p1/read': () => json(200, { data: {} }),
+  })
+  renderWithAuth(<><NotificationBell /><Where /></>, [])
+  await user.click(await screen.findByRole('button', { name: /فتح الإشعارات/ }))
+  expect(await screen.findAllByRole('menuitem')).toHaveLength(3)
+  await user.click(screen.getAllByRole('menuitem')[0])
+  expect(screen.getByRole('status')).toHaveTextContent('/payroll?group=engineer&period=2026-10-26')
+})
+
+test('the refused line shows the reason', async () => {
+  mockFetch({ 'GET /api/v1/notifications': inbox([payroll('p3', 'payroll_refused', { reason: 'الأرقام غير مطابقة' }, '2026-11-26T08:00:00Z')]) })
+  renderWithAuth(<NotificationBell />, [])
+  await user.click(await screen.findByRole('button', { name: /فتح الإشعارات/ }))
+  expect(await screen.findByRole('menuitem')).toHaveTextContent('الأرقام غير مطابقة')
+})
+
+test('payroll types count as unread like the others', async () => {
+  mockFetch({ 'GET /api/v1/notifications': inbox([payroll('p1', 'payroll_closed'), payroll('p2', 'payroll_approved')]) })
+  renderWithAuth(<NotificationBell />, [])
+  expect(await screen.findByRole('button', { name: /2 غير مقروء/ })).toBeInTheDocument()
+})
