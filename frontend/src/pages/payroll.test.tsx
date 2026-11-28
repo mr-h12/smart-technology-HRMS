@@ -84,6 +84,7 @@ test('the advances cell comes from the ledger: no input for office, an override 
   expect(screen.getByRole('textbox', { name: 'المكافأة - Engineer-1' })).toBeInTheDocument() // the sheet is up and its entry fields are inputs
   expect(screen.queryByRole('textbox', { name: /^السلف - / })).toBeNull()
   expect(screen.getByRole('button', { name: /^السلف - Engineer-1: 150.00/ })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'سلف Engineer-1' })).toHaveAttribute('href', '/employees/e1?tab=advances')
 })
 
 test('an overridden cell is highlighted and shows its reason on hover and to assistive tech', async () => {

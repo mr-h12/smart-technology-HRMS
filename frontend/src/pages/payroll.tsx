@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import { CircleDot, PenLine, TriangleAlert, Users } from 'lucide-react'
+import { CircleDot, ExternalLink, PenLine, TriangleAlert, Users } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Alert } from '@/components/common/Alert'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -20,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { queryKey, SITES, useApi, useSave } from '@/lib/query'
+import { advancesTab } from '@/lib/advances'
 import { cn, FOCUS } from '@/lib/utils'
 
 const GROUPS = ['office', 'engineer', 'permanent_worker', 'day_laborer']
@@ -297,6 +298,11 @@ function LineRow({ line, cols, group, path, editable, onOpen, onOverride }: { li
           </button>
         ) : (
           <span className={look}>{body}</span>
+        )}
+        {key === 'advances' && (
+          <Link to={advancesTab(line.employee.id)} title={t('advances.payrollLink', { name })} aria-label={t('advances.payrollLink', { name })} className={cn(FOCUS, 'inline-flex min-h-tap min-w-tap items-center justify-center rounded-md text-muted-foreground hover:bg-muted')}>
+            <ExternalLink aria-hidden className="size-3.5" />
+          </Link>
         )}
       </TableCell>
     )

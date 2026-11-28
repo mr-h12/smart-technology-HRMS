@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -118,4 +118,175 @@ test('without payroll.view there is no tab and the ledger is never requested', a
   await screen.findByRole('tab', { name: 'البيانات' })
   expect(screen.queryByRole('tab', { name: 'السلف' })).toBeNull()
   expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes('/advances'))).toBe(false)
+})
+
+// ---- actions (payroll.manage) ----
+const MANAGE = [...VIEW, 'payroll.manage']
+const fresh: Advance = { id: 'a1', source: 'manual', date: '2026-11-10', amount: '100.000000', installments: 1, version: 2, repaid: '0.000000', balance: '100.000000', schedule: [inst(1, '2026-11-26', '2026-12-25', '100.000000', 'due')] }
+const repayment = { id: 'r1', advance_id: 'a1', date: '2026-11-15', amount: '20.000000', note: 'نقدًا', version: 3 }
+const setup = (l: Ledger, extra: Record<string, (url: string, init?: RequestInit) => Response> = {}) => {
+  const get = vi.fn(() => json(200, { data: l }))
+  mockFetch({ [LEDGER]: get, ...extra })
+  renderWithAuth(<Advances emp={emp} />, MANAGE, { router: false })
+  return get
+}
+const rowOf = async (date: string) => (await screen.findByRole('button', { name: new RegExp(date) })).closest('tr') as HTMLElement
+const body = (m: ReturnType<typeof vi.fn>) => JSON.parse(m.mock.calls[0][1].body)
+const saved = () => json(200, { data: ledger() })
+const dialog = async (name: RegExp | string) => within(await screen.findByRole('dialog', { name }))
+const u = () => userEvent.setup()
+
+test('without payroll.manage there is no action', async () => {
+  serve(ledger([fresh]))
+  renderWithAuth(<Advances emp={emp} />, VIEW, { router: false })
+  await rowOf('2026-11-10')
+  expect(screen.queryByRole('button', { name: /تقسيط|تسجيل سداد|حذف|إضافة سلفة/ })).toBeNull()
+})
+
+test('an archived employee has no action either', async () => {
+  serve(ledger([fresh]))
+  renderWithAuth(<Advances emp={emp} readOnly />, MANAGE, { router: false })
+  await rowOf('2026-11-10')
+  expect(screen.queryByRole('button', { name: /تقسيط|إضافة سلفة/ })).toBeNull()
+})
+
+test('«تقسيط» previews the schedule before saving (100 / 3) and sends the count with the advance version', async () => {
+  const put = vi.fn(saved)
+  setup(ledger([fresh]), { 'PUT /api/v1/advances/employees/e1/plan': put })
+  const user = u()
+  await user.click(within(await rowOf('2026-11-10')).getByRole('button', { name: 'تقسيط' }))
+  const d = await dialog('تقسيط السلفة')
+  const count = d.getByRole('textbox', { name: 'عدد الأقساط' })
+  await user.clear(count)
+  await user.type(count, '3')
+  expect(d.getAllByText('33.33')).toHaveLength(3)
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put)).toEqual({ advance_id: 'a1', installments: 3, version: 2 })
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+test('a day advance with no plan is planned by its day', async () => {
+  const put = vi.fn(saved)
+  setup(ledger([day]), { 'PUT /api/v1/advances/employees/e1/plan': put })
+  const user = u()
+  await user.click(within(await rowOf('2026-11-20')).getByRole('button', { name: 'تقسيط' }))
+  const d = await dialog('تقسيط السلفة')
+  const count = d.getByRole('textbox', { name: 'عدد الأقساط' })
+  await user.clear(count)
+  await user.type(count, '2')
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put)).toEqual({ day: '2026-11-20', installments: 2, version: null })
+  expect(within(await rowOf('2026-11-20')).queryByRole('button', { name: 'حذف' })).toBeNull() // only a manual advance is deleted
+})
+
+test('«تسجيل سداد» previews the new schedule and posts date, amount and note', async () => {
+  const post = vi.fn(() => json(201, { data: ledger() }))
+  setup(ledger([fresh]), { 'POST /api/v1/advances/employees/e1/repayments': post })
+  const user = u()
+  await user.click(within(await rowOf('2026-11-10')).getByRole('button', { name: 'تسجيل سداد' }))
+  const d = await dialog('تسجيل سداد')
+  await user.type(d.getByRole('textbox', { name: 'المبلغ' }), '40')
+  expect(d.getByText('60.00')).toBeInTheDocument()
+  await user.type(d.getByRole('textbox', { name: 'ملاحظة' }), 'نقدًا')
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(body(post)).toEqual({ advance_id: 'a1', date: '2026-11-28', amount: '40', note: 'نقدًا' })
+})
+
+test('«إضافة سلفة» posts date, amount, installments and note', async () => {
+  const post = vi.fn(() => json(201, { data: ledger() }))
+  setup(ledger([]), { 'POST /api/v1/advances/employees/e1/advances': post })
+  const user = u()
+  await user.click(await screen.findByRole('button', { name: 'إضافة سلفة' }))
+  const d = await dialog('إضافة سلفة')
+  await user.type(d.getByRole('textbox', { name: 'المبلغ' }), '300')
+  const n = d.getByRole('textbox', { name: 'عدد الأقساط' })
+  await user.clear(n)
+  await user.type(n, '3')
+  await user.type(d.getByRole('textbox', { name: 'ملاحظة' }), 'رصيد افتتاحي')
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(body(post)).toEqual({ date: '2026-11-28', amount: '300', installments: 3, note: 'رصيد افتتاحي' })
+})
+
+test('deleting an advance needs a reason and sends it with the version', async () => {
+  const del = vi.fn(saved)
+  setup(ledger([fresh]), { 'DELETE /api/v1/advances/employees/e1/advances/a1': del })
+  const user = u()
+  await user.click(within(await rowOf('2026-11-10')).getByRole('button', { name: 'حذف' }))
+  const d = await dialog('حذف السلفة')
+  await user.click(d.getByRole('button', { name: 'حذف' }))
+  expect(d.getByText('اكتب سبب الحذف.')).toBeInTheDocument()
+  expect(del).not.toHaveBeenCalled()
+  await user.type(d.getByRole('textbox', { name: 'السبب' }), 'أُدخلت بالخطأ')
+  await user.click(d.getByRole('button', { name: 'حذف' }))
+  await waitFor(() => expect(del).toHaveBeenCalled())
+  expect(body(del)).toEqual({ reason: 'أُدخلت بالخطأ', version: 2 })
+})
+
+test('the repayments list shows each and deletes one with a reason', async () => {
+  const del = vi.fn(saved)
+  setup({ ...ledger([fresh]), repayments: [repayment] }, { 'DELETE /api/v1/advances/employees/e1/repayments/r1': del })
+  const user = u()
+  const list = (await screen.findByRole('table', { name: 'عمليات السداد' })).closest('div')!
+  expect(within(list).getByText('2026-11-15')).toBeInTheDocument()
+  expect(within(list).getByText('20.00')).toBeInTheDocument()
+  expect(within(list).getByText('نقدًا')).toBeInTheDocument()
+  await user.click(within(list).getByRole('button', { name: 'حذف' }))
+  const d = await dialog('حذف السداد')
+  await user.type(d.getByRole('textbox', { name: 'السبب' }), 'سُجل مرتين')
+  await user.click(d.getByRole('button', { name: 'حذف' }))
+  await waitFor(() => expect(del).toHaveBeenCalled())
+  expect(body(del)).toEqual({ reason: 'سُجل مرتين', version: 3 })
+})
+
+const refuse = (status: number, code: string, details: object[] = []) => () => json(status, { error: { code, message: 'x', details } })
+
+test('a frozen period (423) is refused with the period named, and the dialog stays open', async () => {
+  setup(ledger([fresh]), { 'PUT /api/v1/advances/employees/e1/plan': refuse(423, 'period_locked', [{ field: 'period', code: 'period_locked', message: 'engineer 2026-09-26' }]) })
+  const user = u()
+  await user.click(within(await rowOf('2026-11-10')).getByRole('button', { name: 'تقسيط' }))
+  const d = await dialog('تقسيط السلفة')
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  expect(await d.findByText(/فترة الحضور .*2026-09-26.* مقفلة/)).toBeInTheDocument()
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+})
+
+test('a stale version (409) says so, reloads the ledger and keeps the dialog open', async () => {
+  const get = setup(ledger([fresh]), { 'PUT /api/v1/advances/employees/e1/plan': refuse(409, 'concurrency_conflict') })
+  const user = u()
+  await user.click(within(await rowOf('2026-11-10')).getByRole('button', { name: 'تقسيط' }))
+  const d = await dialog('تقسيط السلفة')
+  const before = get.mock.calls.length
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  expect(await d.findByText(/عدّله شخص آخر/)).toBeInTheDocument()
+  await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(before))
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+})
+
+test.each([
+  ['repayment_exceeds_balance', 'POST', '/repayments', 'تسجيل سداد', 'المبلغ الذي تكتبه أكبر من الرصيد.'],
+  ['advance_has_repayments', 'DELETE', '/advances/a1', 'حذف', 'احذف عمليات سداد هذه السلفة أولاً.'],
+])('a refused save (%s) keeps the dialog open with its message', async (code, method, tail, button, message) => {
+  setup(ledger([fresh]), { [`${method} /api/v1/advances/employees/e1${tail}`]: refuse(422, code) })
+  const user = u()
+  await user.click(within(await rowOf('2026-11-10')).getByRole('button', { name: button }))
+  const d = await dialog(/./)
+  if (button === 'حذف') await user.type(d.getByRole('textbox', { name: 'السبب' }), 'سبب')
+  else await user.type(d.getByRole('textbox', { name: 'المبلغ' }), '5')
+  await user.click(d.getByRole('button', { name: button === 'حذف' ? 'حذف' : 'حفظ' }))
+  expect(await d.findByText(message)).toBeInTheDocument()
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+})
+
+test('an advance dated outside the employment (employee_not_employed) shows its message in the add dialog', async () => {
+  setup(ledger([]), { 'POST /api/v1/advances/employees/e1/advances': refuse(422, 'employee_not_employed') })
+  const user = u()
+  await user.click(await screen.findByRole('button', { name: 'إضافة سلفة' }))
+  const d = await dialog('إضافة سلفة')
+  await user.type(d.getByRole('textbox', { name: 'المبلغ' }), '10')
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  expect(await d.findByText('الموظف غير مُعيَّن في هذا التاريخ.')).toBeInTheDocument()
 })
