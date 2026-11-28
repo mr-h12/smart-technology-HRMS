@@ -159,6 +159,10 @@ final class PayrollSheet
     {
         $this->employeeOn($p, $employeeId);
         DB::transaction(function () use ($p, $employeeId, $overrideId, $reason): void {
+            // An Advances override moves the schedule, so its revert takes the ledger's lock as addOverride does (before the row lock, the ledger's order).
+            if (PayrollOverride::where(['id' => $overrideId, 'employee_id' => $employeeId])->value('component') === Component::Advances->value) {
+                AdvanceWrites::lock($employeeId);
+            }
             $override = PayrollOverride::where(['id' => $overrideId, 'employee_id' => $employeeId, 'employee_type' => $p->group->value, 'period_start' => $p->start])
                 ->lockForUpdate()->firstOrFail();
             $override->revert_reason = $reason;

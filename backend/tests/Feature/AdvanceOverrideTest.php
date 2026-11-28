@@ -9,6 +9,7 @@ use App\Modules\Payroll\Application\AdvanceLedger;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollOverride;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\AttendanceFixtures;
 use Tests\TestCase;
 
@@ -80,6 +81,23 @@ class AdvanceOverrideTest extends TestCase
         $this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '100', 'reason' => 'Paid off in full'])->assertCreated();
 
         $this->assertSame([], app(AdvanceLedger::class)->remainingAfter($e, '2026-10-20'));
+    }
+
+    public function test_reverting_an_advances_override_takes_the_advances_lock_and_restores_the_schedule(): void
+    {
+        $e = $this->owing('100', 3);
+        $id = $this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '10', 'reason' => 'Tight month'])
+            ->assertCreated()->json('data.components.advances.override.id');
+        $locks = [];
+        DB::listen(function ($q) use (&$locks): void {
+            if (str_contains($q->sql, 'pg_advisory_xact_lock(')) {
+                $locks[] = $q->bindings;
+            }
+        });
+        $this->deleteJson(self::OCTOBER."{$e}/overrides/{$id}", ['reason' => 'Typed in error'])
+            ->assertOk()->assertJsonPath('data.components.advances.override', null);
+
+        $this->assertContains(['advances:'.$e], $locks);
     }
 
     private function owing(string $amount, int $installments): string
