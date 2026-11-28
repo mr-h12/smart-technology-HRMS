@@ -105,6 +105,9 @@ final class AdvanceLedger
         $overrides = $this->overrides(array_keys($data));
         $rows = [];
         foreach ($data as $id => $advances) {
+            if (! isset($employees[$id])) {
+                continue;   // a deleted employee: findMany leaves them out, and no list row can name them
+            }
             $cells = $this->walk($employees[$id], $advances, $overrides[$id] ?? [], null);
             $balance = array_reduce($advances, fn (string $sum, array $a) => bcadd($sum, self::owed($a, array_filter($cells, fn (array $c) => $c['key'] === $a['key']), $asOf), 6), '0');
             if (bccomp($balance, '0', 6) > 0) {
@@ -269,6 +272,9 @@ final class AdvanceLedger
     }
 
     /**
+     * ponytail: each period scans the employee's whole advances list from their first-ever advance, settled ones skipped by a flag, so the
+     * cost is periods x advances; upgrade: start the walk at the oldest advance still unsettled instead of the first ever.
+     *
      * The employee's periods in order from the one holding their first advance, each advance's installment in each (steps 1 to 4): the
      * scheduled one, and the one deducted, which differs where HR overrode the period. Stops after $stop (the sheet's period, whose own
      * override only counts when $overrideStop) or, with none, once every advance is paid off.
@@ -286,7 +292,7 @@ final class AdvanceLedger
         $date = $advances[0]['date'];
         $type = Employment::typeOn($employee, $date) ?? EmployeeType::from(end($employee['types'])['type']);
         $period = Period::containing($type, $date);
-        /** @var array<string, array{k: int, deducted: numeric-string}> $state */
+        /** @var array<string, array{k: int, deducted: numeric-string, settled: bool}> $state */
         $state = [];
         $cells = [];
         for ($i = 0; $i < self::MAX_PERIODS; $i++) {
@@ -301,7 +307,10 @@ final class AdvanceLedger
 
                     continue;
                 }
-                $s = ['k' => ($state[$a['key']]['k'] ?? 0) + 1, 'deducted' => $state[$a['key']]['deducted'] ?? '0'];
+                if ($state[$a['key']]['settled'] ?? false) {
+                    continue;
+                }
+                $s = ['k' => ($state[$a['key']]['k'] ?? 0) + 1, 'deducted' => $state[$a['key']]['deducted'] ?? '0', 'settled' => false];
                 $state[$a['key']] = $s;
                 // A repayment dated on or before this period's last day lowers this period's installment too (step 3).
                 $repaid = self::repaidBy($a, $period->end);
@@ -314,7 +323,8 @@ final class AdvanceLedger
                 : AdvanceSchedule::allocate($override, array_values(array_map(fn (array $r) => ['id' => $r['a']['key'], 'scheduled' => $r['scheduled'], 'balance' => $r['balance']], $round)));
             foreach ($round as $key => $r) {
                 $state[$key]['deducted'] = bcadd($state[$key]['deducted'], $deducted[$key], 6);
-                $open = $open || bccomp(bcsub(bcsub($r['a']['amount'], $state[$key]['deducted'], 6), $r['repaid'], 6), '0', 6) > 0;
+                $state[$key]['settled'] = bccomp(bcsub(bcsub($r['a']['amount'], $state[$key]['deducted'], 6), $r['repaid'], 6), '0', 6) <= 0;
+                $open = $open || ! $state[$key]['settled'];
                 $cells[] = ['key' => $key, 'k' => $r['k'], 'period' => $period, 'scheduled' => $r['scheduled'], 'deducted' => $deducted[$key], 'overridden' => $override !== null];
             }
             if (! $open) {

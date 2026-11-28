@@ -67,10 +67,18 @@ return new class extends Migration
         $now = now();
         $rows = DB::table('payroll_entries')->whereNull('deleted_at')->where('employee_type', 'office')->where('advances', '>', 0)->get();
         foreach ($rows as $r) {
-            DB::table('employee_advances')->insert([
+            $row = [
                 'id' => (string) Str::uuid7(), 'employee_id' => $r->employee_id, 'source' => 'manual', 'date' => $r->period_start,
                 'amount' => $r->advances, 'installments' => 1, 'note' => 'منقول من مدخلات المرتبات', 'legacy_entry_id' => $r->id,
                 'version' => 1, 'created_by' => $r->created_by, 'updated_by' => $r->updated_by, 'created_at' => $now, 'updated_at' => $now,
+            ];
+            DB::table('employee_advances')->insert($row);
+            // The rows are HR's data, so the move audits each as a creation, like the earlier data migrations (the Audited trait skips these columns).
+            DB::table('audit_log')->insert([
+                'id' => (string) Str::uuid7(), 'user_id' => null, 'event' => 'CREATED', 'entity_type' => 'employee_advances', 'entity_id' => $row['id'],
+                'old_values' => null,
+                'new_values' => json_encode(array_diff_key($row, array_flip(['created_at', 'updated_at', 'created_by', 'updated_by'])), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                'occurred_at' => $now,
             ]);
         }
     }

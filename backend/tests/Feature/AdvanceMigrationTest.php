@@ -123,6 +123,21 @@ class AdvanceMigrationTest extends TestCase
         $this->assertFalse(Schema::hasColumn('payroll_entries', 'advances'));
     }
 
+    public function test_the_move_writes_a_created_audit_row_per_advance(): void
+    {
+        $e = $this->employee('office');
+        $this->before();
+        $this->entry($e, 'office', '750');
+
+        $this->migration()->up();
+
+        $id = DB::table('employee_advances')->value('id');
+        $audit = DB::table('audit_log')->where('entity_type', 'employee_advances')->where('entity_id', $id)->get();
+        $this->assertSame(['CREATED', null], [$audit[0]->event, $audit[0]->old_values]);
+        $this->assertSame(1, $audit->count());
+        $this->assertSame('750.000000', json_decode($audit[0]->new_values, true)['amount']);
+    }
+
     public function test_down_restores_the_column(): void
     {
         $e = $this->employee('office');

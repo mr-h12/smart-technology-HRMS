@@ -7,6 +7,7 @@ use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Application\EmployeeService;
 use App\Modules\Employees\Domain\EmployeeType;
+use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Payroll\Application\AdvanceLedger;
 use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
@@ -337,6 +338,41 @@ class AdvanceLedgerTest extends TestCase
         $this->manual($e, '2026-10-10', '100', 1);
 
         $this->assertSame([], app(AdvanceLedger::class)->remainingAfter($e, '2026-10-20'));
+    }
+
+    public function test_a_paid_off_advance_has_no_cells_after_its_last_deduction(): void
+    {
+        $e = $this->employee('office');
+        $this->manual($e, '2026-10-10', '90', 3);
+        $this->manual($e, '2027-03-05', '40', 1);   // keeps the walk going long after the first is paid
+
+        $ledger = app(AdvanceLedger::class)->ledger($e, '2027-06-01');
+
+        $this->assertSame([3, 1], [count($ledger['advances'][1]['schedule']), count($ledger['advances'][0]['schedule'])]);
+    }
+
+    public function test_an_unplanned_day_advance_has_one_schedule_row(): void
+    {
+        $e = $this->employee('day_laborer');
+        $this->dayAdvance($e, '2026-10-20', '75');
+        $this->manual($e, '2026-12-20', '40', 1);
+
+        $ledger = app(AdvanceLedger::class)->ledger($e, '2027-01-31');
+
+        $this->assertSame(1, count($ledger['advances'][1]['schedule']));
+    }
+
+    public function test_balances_includes_an_archived_employee_and_skips_a_deleted_one(): void
+    {
+        $archived = $this->employee('office', '2026-01-01', ['termination_date' => '2026-10-31']);
+        $this->manual($archived, '2026-10-10', '100', 3);
+        $deleted = $this->employee('office');
+        $this->manual($deleted, '2026-10-10', '100', 3);
+        Employee::find($deleted)->delete();
+
+        $rows = app(AdvanceLedger::class)->balances('2026-10-20');
+
+        $this->assertSame([$archived], array_map(fn (array $r) => $r['employee']['id'], $rows));
     }
 
     public function test_the_query_count_does_not_grow_with_the_employees(): void

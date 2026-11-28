@@ -145,7 +145,9 @@ Soft delete is HR's correction of a mistaken row, with a reason, audited as the 
   due in `$p` (same group and start) per employee, `'0'` when none. One query per table for the whole sheet, never one per
   employee.
 - `ledger(string $employeeId, string $asOf): array` for the screen: `{advances: [...], repayments: [...], balance, as_of}`; an
-  advance is `{id|null, source, date, amount, installments, version, schedule: [{n, period_group, period_start, period_end, amount, status}], repaid, balance, flags}`.
+  advance is `{id|null, source, date, amount, installments, version, schedule: [{n, period_group, period_start, period_end, amount, deducted, overridden, status}], repaid, balance}`.
+  `amount` is the installment scheduled, `deducted` what the period took (it differs where HR overrode it, `overridden`). An advance has
+  no schedule row after the period that settles it.
   `status` is `deducted` (the period ended on or before `as_of`) or `due`. `id` and `version` are null for an unplanned day
   advance, which the reader lists from the attendance day (`attendance_days.advance_amount`, not soft-deleted).
 - `balances(?string $asOf): list<{employee, balance}>` for the open-balances list.
