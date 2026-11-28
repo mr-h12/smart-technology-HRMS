@@ -19,7 +19,7 @@ class PayrollEntry extends Model
 
     protected $casts = [
         'bonus' => Precision::CAST_MONEY, 'deduction' => Precision::CAST_MONEY, 'negligence' => Precision::CAST_MONEY,
-        'advances' => Precision::CAST_MONEY, 'insurance_employee' => Precision::CAST_MONEY, 'insurance_company' => Precision::CAST_MONEY,
+        'insurance_employee' => Precision::CAST_MONEY, 'insurance_company' => Precision::CAST_MONEY,
         'income_tax' => Precision::CAST_MONEY, 'lateness_exemption_minutes' => 'integer', 'travel_days' => 'integer',
         'tower_days' => 'integer', 'ot_minutes' => 'integer', 'version' => 'integer',
     ];
