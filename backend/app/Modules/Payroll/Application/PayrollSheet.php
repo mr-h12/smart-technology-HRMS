@@ -44,24 +44,27 @@ final class PayrollSheet
 
     public const FIELDS = [...self::AMOUNTS, ...self::COUNTS, 'deduction_reason', 'note'];
 
-    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs, private readonly AdvanceLedger $advances, private readonly BusinessRules $rules) {}
+    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs, private readonly AdvanceLedger $advances, private readonly BusinessRules $rules, private readonly PayrollPayouts $payouts) {}
 
     /**
      * A line per employee employed as the group's type on some day of the period (leavers archived since included), by code, the
      * column totals of the final values, and whether the period's attendance is locked (until then the days may still change).
      *
-     * @return array{lines: list<array<string, mixed>>, totals: array<string, string>, locked: bool, payroll: array<string, mixed>}
+     * @return array{lines: list<array<string, mixed>>, totals: array<string, string>, locked: bool, payroll: array<string, mixed>, payout: array<string, mixed>}
      */
     public function sheet(Period $p): array
     {
         [$payroll, $stored] = $this->status($p);
         $sheet = $stored === null ? $this->compute($p) : self::rekeyed($stored);
 
+        $served = $this->payouts->serve($p, $payroll['state'], array_map(fn (array $l) => array_diff_key($l, ['days' => true]), $sheet['lines']));
+
         return [
-            'lines' => array_map(fn (array $l) => array_diff_key($l, ['days' => true]), $sheet['lines']),
+            'lines' => $served['lines'],
             'totals' => $sheet['totals'],
             'locked' => AttendanceLocks::isLocked($p),
             'payroll' => $payroll,
+            'payout' => $served['payout'],
         ];
     }
 
@@ -95,7 +98,7 @@ final class PayrollSheet
     /**
      * The employee's line plus its days.
      *
-     * @return array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>, payroll: array<string, mixed>}
+     * @return array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>, payroll: array<string, mixed>, payout: array<string, mixed>}
      *
      * @throws ModelNotFoundException when the employee holds the group's type on no day of the period
      */
@@ -103,16 +106,26 @@ final class PayrollSheet
     {
         [$payroll, $stored] = $this->status($p);
         if ($stored === null) {
-            return [...$this->lines($p, [$this->employeeOn($p, $employeeId)], $this->rules->all())[0], 'payroll' => $payroll];
+            return $this->withPayout($p, $payroll, $this->lines($p, [$this->employeeOn($p, $employeeId)], $this->rules->all())[0]);
         }
         foreach (self::rekeyed($stored)['lines'] as $line) {
             /** @var array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>} $line */
             if ($line['employee']['id'] === $employeeId) {
-                return [...$line, 'payroll' => $payroll];
+                return $this->withPayout($p, $payroll, $line);
             }
         }
 
         throw new ModelNotFoundException;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payroll
+     * @param  array<string, mixed>  $line  a line with its components
+     * @return array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>, payroll: array<string, mixed>, payout: array<string, mixed>}
+     */
+    private function withPayout(Period $p, array $payroll, array $line): array
+    {
+        return [...$line, 'payroll' => $payroll, 'payout' => $this->payouts->lineFor($p, $payroll['state'], $line['employee']['id'], $line['components'][Component::Net->value]['final'])];
     }
 
     /**
