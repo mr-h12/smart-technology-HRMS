@@ -18,7 +18,7 @@ final class ArabicFormDate
     }
 
     /**
-     * The weekday and «d / m / Y». Typed in that order in an RTL line, the year stands at the left. Never wrap it in one <bdi>.
+     * The weekday and «d / m / Y». Typed in that order in an RTL line, the year stands at the left. Never wrap spaced() in one <bdi> on its own; onDay() is the one value x-pdf.line wraps in a single <bdi>, as approved.
      *
      * @return array{weekday: string, date: string}
      */

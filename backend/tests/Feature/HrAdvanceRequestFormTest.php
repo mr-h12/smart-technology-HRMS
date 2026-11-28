@@ -96,7 +96,7 @@ final class HrAdvanceRequestFormTest extends TestCase
         $this->render($this->generate($request)->assertAccepted()->json('data.id'), 'female');
     }
 
-    /** The measured printable limits (Slice 1 step 3): the `long` case at these keeps both copies on one page. */
+    /** The measured printable limits: the `long` case at these keeps both copies on one page. */
     public function test_the_form_fields_have_printable_limits(): void
     {
         $request = $this->file()->assertOk()->json('data.rows.0.requests.advance.id');

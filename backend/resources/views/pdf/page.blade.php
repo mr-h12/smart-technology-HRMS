@@ -26,7 +26,7 @@
     .serial { bottom: calc(20mm + 4pt); left: 35.45pt; }
 @endif
 @if ($paper === 'frame-logo')
-    /* The frame-logo family (the designed advance and overtime requests). Every size is an estimate until the first render (spec 4 section 5). */
+    /* The frame-logo family (the designed advance and overtime requests). */
     main { position: relative; padding: 40pt 48pt; font-size: 16pt; }
     .logo { display: block; width: 165pt; height: 31.8pt; margin: 0 auto 0 0; }
     h1 { margin: 12pt 0 16pt; font-size: 22pt; text-align: center; }

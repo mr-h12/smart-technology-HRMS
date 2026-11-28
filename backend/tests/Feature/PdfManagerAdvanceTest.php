@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\Identity\Infrastructure\Eloquent\Permission;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Modules\Pdf\Application\RenderPdf;
+use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
 use App\Modules\Pdf\Domain\Contracts\PdfRendererInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -474,6 +475,19 @@ final class PdfManagerAdvanceTest extends TestCase
         $this->homeSite($id, $site, '2026-01-01');
 
         return $id;
+    }
+
+    public function test_the_view_refuses_a_snapshot_whose_copy_markers_disagree(): void
+    {
+        $pdf = app(AdvanceRequestPdf::class);
+        foreach ([['shows_pay' => false, 'salary' => ['figure' => '1']], ['shows_pay' => true]] as $snapshot) {
+            try {
+                $pdf->view($snapshot);
+                $this->fail('The view accepted disagreeing copy markers.');
+            } catch (RuntimeException $e) {
+                $this->assertStringContainsString('copy markers disagree', $e->getMessage());
+            }
+        }
     }
 
     /** An advance as the manager's site-day save stores it. */

@@ -137,7 +137,7 @@ final class HrOvertimeRequestFormTest extends TestCase
         $this->generate($id)->assertAccepted()->assertJsonPath('data.serial_number', 2);
     }
 
-    /** The measured printable limits (Slice 2 step 2): the `long` case at these, with the name and department at 255, fits one page. */
+    /** The measured printable limits: the `long` case at these, with the name and department at 255, fits one page. */
     public function test_the_form_fields_have_printable_limits(): void
     {
         $id = $this->attendanceRequest();

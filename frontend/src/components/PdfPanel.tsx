@@ -68,7 +68,7 @@ export const PDF_TYPES: Record<PdfType, { title: string; ownScope: boolean; hint
   overtime_request: {
     title: 'hrForms.overtimeRequest',
     ownScope: false,
-    fields: [jobTitle, { name: 'reason', label: 'hrForms.overtimeReason', kind: 'textarea', required: true, max: 300 }],
+    fields: [{ ...jobTitle, max: 160 }, { name: 'reason', label: 'hrForms.overtimeReason', kind: 'textarea', required: true, max: 300 }],
   },
 }
 

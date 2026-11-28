@@ -23,7 +23,7 @@ final class HrHtmlIdentityTest extends TestCase
 
     private const JOB_TITLE = 'مهندسة اختبار';
 
-    /** Captured on the base (origin/main 73ae470) before any shell edit; three runs agreed. */
+    /** The leave and certificate HTML as approved; a shell edit must not change it. */
     private const LEAVE_SHA256 = '5d120f8abce07205ab25f67e06c79bee4d5e54a3e7414856f29375f50313ca94';
 
     private const CERTIFICATE_SHA256 = 'a5cc2359721010a837f1339c87b72d0e9687c937b70e6bb0aec327ccfaafbce9';
