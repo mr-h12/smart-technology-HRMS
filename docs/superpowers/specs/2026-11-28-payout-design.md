@@ -1,6 +1,6 @@
 # Payout (Release 2, item 6): design
 
-Date: 2026-11-28. Status: draft, awaiting the owner's approval. The four decisions below are the owner's (2026-11-28); everything marked ⚑ is a
+Date: 2026-11-28. Status: draft, awaiting the owner's approval. The decisions below are the owner's (2026-11-28) or marked "controller's call"; everything marked ⚑ is a
 proposal of the author, "proposed, owner to confirm", and is listed again at the end. Inputs: `docs/hrms-module-plan.md` Release 2 item 6
 ("Payout: paid flag + how received") and the "Payout" settled row (line 28), `docs/calculations.md` §9 and "Not calculated by the system" (line ~361),
 `docs/excel-system-analysis.md` (the Excel remarks «تم التحويل» and «استلام نقدى» and the received date, lines ~72 and ~186), and the payroll period close
@@ -17,12 +17,23 @@ spec (2026-11-28), which defers "reopen after paid" to this item. No code in thi
    whatever payments exist.
 4. The payout UI lives **inside the «المرتبات» page**, not on a separate page. When the period is approved, each line gets paid, remaining and status columns and a
    «صرف» action; plus a bulk «صرف المحدد» and a filter (all, unpaid, partial, difference).
+5. **Methods are only `cash` (نقدي) and `bank_transfer` (تحويل بنكي).** No wallet, no "other". The note is optional for every payment, never required.
+6. The **printed payout sheet with signatures** (the Excel's per-group sheet, «توقيع مدير الشركة») belongs to item 7 (PDF), not to this item.
+
+Controller's calls (the owner is not asked; they stand unless the owner objects):
+
+7. A **negative net** owes nothing: `due = max(net, 0)` and the line reads `paid` (controller's call).
+8. **Cancelling a payment is allowed in any period state**, not only while approved, because it pays no money; it still needs a reason and the period's `version`
+   (controller's call).
+9. An employee who has payments but is **no longer a line of the new snapshot** after a reopen is shown as a line with 0 due and status `overpaid`
+   (controller's call).
+10. The bulk response's `skipped` list rides `meta.skipped`: `ApiEnvelope::single` already takes extra `meta` keys (controller's call).
 
 ## Terms
 
 Proposed new glossary terms (CONTEXT.md is not edited in this PR; the build PR adds them): **Payout** (الصرف), HR's recording of how and when each employee's
 net was paid; **Payment** (دفعة), one recorded amount paid to one employee for one group-period, with its paid date and method; **Payment method** (طريقة الصرف),
-one of cash, bank transfer, e-wallet, other; **Remaining** (المتبقي), the net minus the active payments, never below zero; **Payout difference** (فرق الصرف), a
+one of cash, bank transfer; **Remaining** (المتبقي), the net minus the active payments, never below zero; **Payout difference** (فرق الصرف), a
 line whose payments no longer match its approved net after a reopen: remaining to pay, or overpaid (مدفوع زيادة). "Payment" is not "advance" (a loan, §6) and not
 "payslip" (item 7).
 
@@ -37,50 +48,53 @@ One new table, `payroll_payments` (migration `…_create_payroll_payments_table.
 | `payroll_snapshot_id` | FK to `payroll_snapshots` (restrict): the cycle the payment was made under ⚑ |
 | `amount` | `NUMERIC(18,6)`, check `amount > 0` |
 | `paid_on` | date: the day the money was handed over (the Excel's received date, column AC) |
-| `method` | string, check in `cash`, `bank_transfer`, `wallet`, `other` |
+| `method` | string, check in `cash`, `bank_transfer` |
 | `note` | text nullable, at most 500 characters |
 | `cancelled_at`, `cancelled_by`, `cancel_reason` | all null, or all set (check); the row is kept |
 
 Indexes: `(payroll_period_id, employee_id)`. A payment is **active** while `cancelled_at` is null. Payments are not stored in the snapshot's jsonb: snapshots
 go stale on reopen and payments must survive it.
 
-Methods map to the Excel remarks: «استلام نقدى» is `cash`; «تم التحويل» is `bank_transfer` or `wallet`. A fixed list (rather than free text) gives totals per
-method. Arabic labels: نقدي, تحويل بنكي, محفظة إلكترونية, أخرى. A note is required for `other` and optional otherwise ⚑ (an "other" without words is no record).
+Methods map to the Excel remarks: «استلام نقدى» is `cash`; «تم التحويل» is `bank_transfer`. A fixed list (rather than free text) gives totals per
+method. Arabic labels: نقدي, تحويل بنكي. The note is optional for every payment.
 
 ## Status (derived on read, never stored) ⚑
 
 For one line of the sheet while the period is `approved`:
 
 - `due` = `max(net, 0)`, where `net` is the line's final net in the current snapshot (`data.lines[].components.net.final`, overrides included; the one with
-  `stale_at` null). A negative net (flag `negative_net`) owes nothing.
+  `stale_at` null). A negative net (flag `negative_net`) owes nothing and the line reads `paid` (controller's call).
 - `paid` = Σ active payments of the employee in the period.
 - `remaining` = `max(due − paid, 0)`; `overpaid` = `max(paid − due, 0)`.
 - `status`: `unpaid` (paid = 0, due > 0), `partial` (0 < paid < due), `paid` (paid = due; a line with due 0 and no payment also reads `paid`, with nothing to do),
   `overpaid` (paid > due). `overpaid` can only arise after a reopen changed the net.
 - `has_difference`: the line is not `paid` and some active payment was made under an earlier snapshot than the current one (its `payroll_snapshot_id`). This is the
   «difference» filter; it separates "the net moved after we paid" from an ordinary partial payment. Overpaid is always a difference.
+- An employee with active payments in the period who is **not a line of the current snapshot** (after a reopen and re-approval) is added to the sheet as a line
+  with `due` 0, `paid` their payments, status `overpaid` and `has_difference` true (controller's call). Such a line has no payroll components, only the payout object.
 
 All arithmetic is bcmath on decimal strings, no rounding of intermediate values, 2 decimals on display (CLAUDE.md "Invariants"; `Money`). While the period is
 `open` or `closed` (after a reopen), the sheet shows `paid` and the payments list only, with no remaining or status: the net may still change ⚑.
 
 ## States and who may write
 
-Payout adds no state to `payroll_periods`. A payment write is allowed only while the period is `approved`:
+Payout adds no state to `payroll_periods`. Recording a payment is allowed only while the period is `approved`; cancelling one is allowed in any state (controller's call: it pays no money):
 
 | Write | Permission | State | Reason | Result |
 |---|---|---|---|---|
 | record payment (single or bulk) | `payroll.pay.all` | approved | no | one active payment per employee |
-| cancel payment | `payroll.pay.all` | approved | required, 1 to 500 characters | payment kept, marked cancelled |
+| cancel payment | `payroll.pay.all` | any | required, 1 to 500 characters | payment kept, marked cancelled |
 
-Everything else (open, closed, a missing period row) is 409 `payroll_wrong_state`, the code the close transitions already use (`PayrollRefusal::WrongState`).
-Every write carries the period's `version` (null never valid here: an approved period has a row), as the close actions do; a stale version is 409 `conflict`
+Recording in any other state (open, closed, a missing period row) is 409 `payroll_wrong_state`, the code the close transitions already use (`PayrollRefusal::WrongState`).
+Every write carries the period's `version` (null never valid here: a payment's period has a row), as the close actions do; a stale version is 409 `conflict`
 (`ConcurrencyConflict`), so a reopen between the page load and the click is detected. Payments do not bump the version (only transitions do), so two payers on
 one period do not conflict with each other.
 
-**Locking.** A payment write runs in one transaction: `PayrollGuard` shared lock on the period key (so a transition, which takes it exclusive, waits for the write
-and a write waits for a transition), then the `payroll_periods` row `lockForUpdate` (serialises payers, so the exceeds-remaining check cannot be raced by two
-payments to one employee), then the version and state checks, then the remaining check, then the insert and audit entry. New `PayrollGuard::assertApproved(Period)`
-does the shared lock and refuses unless the state is `approved` (the opposite of `assertOpen`; a fresh query, never cached). Lock order is unchanged: payroll key
+**Locking.** A payment write (record or cancel) runs in one transaction: `PayrollGuard` shared lock on the period key (so a transition, which takes it exclusive, waits for the
+write and a write waits for a transition), then the `payroll_periods` row `lockForUpdate` (serialises payers, so the exceeds-remaining check cannot be raced by two
+payments to one employee), then the version check, then for a record the state check and the remaining check, then the insert (or the cancel update) and audit entry.
+New `PayrollGuard::assertApproved(Period)` does the shared lock and refuses unless the state is `approved` (the opposite of `assertOpen`; a fresh query, never cached);
+record calls it, cancel takes only the shared lock. Lock order is unchanged: payroll key
 last, no ledger lock taken.
 
 **Checks per payment** (422 unless stated):
@@ -89,11 +103,11 @@ last, no ledger lock taken.
   the remaining). A line with `remaining` 0 refuses any amount the same way, so a double click on a full payment is refused, not duplicated.
 - `paid_on`: a date, not after today (Africa/Cairo) and not before the period start ⚑ (a day laborer's 1–15 period can be paid on the 16th; money cannot have
   been paid for a period before it began).
-- `method`: one of the four; `note` required for `other`, at most 500 characters.
+- `method`: `cash` or `bank_transfer`; `note` optional, at most 500 characters.
 - the employee must be a line of the sheet, else 404 (as `PayrollSheet::employee`).
 
 Cancel: the payment must be active and in this period (else 404; already cancelled is 409 `payment_cancelled` ⚑). It needs no remaining check (cancelling only
-lowers `paid`). It works only while approved too ⚑: a payment typed wrongly while the period is reopened waits for re-approval.
+lowers `paid`) and no state check: it works while the period is open, closed or approved (controller's call), so a payment typed wrongly is fixed at once.
 
 **Reopen with payments.** `PayrollClose::reopen` is unchanged: no payment check, no payment touched. The reopen dialog tells HR that recorded payments stay ⚑.
 Withdraw and refuse (from `closed`) likewise. After the next approval, the new snapshot's net decides each line's difference.
@@ -123,7 +137,7 @@ sheet as `GET …/` so the page re-renders from one call; 403 without the permis
 | `POST …/payments/{payment}/cancel` | `payroll.pay` | `{version: int, reason: string 1..500, required}` |
 
 Single and bulk are two routes because their bodies differ (an amount, or none) ⚑. The bulk response also carries `skipped: [{employee_id, reason:
-"nothing_remaining"}]`; how it rides the envelope (a `meta` block beside the sheet) is an open question.
+"nothing_remaining"}]` in `meta.skipped` beside the sheet (`ApiEnvelope::single($request, $sheet, 200, ['skipped' => …])`; controller's call).
 
 `GET …/` and `GET …/employees/{employee}` (permission `payroll.view`) gain, per line, a `payout` object, built at serve time from `payroll_payments`
 (never from the snapshot), and the sheet gains a `payout` totals block:
@@ -138,11 +152,11 @@ Single and bulk are two routes because their bodies differ (an amount, or none) 
 }
 ```
 
-Outside `approved`, `due`, `remaining`, `overpaid` and `status` are null. One query loads the period's payments, grouped by employee (no N+1). Cancelled
+Outside `approved`, `due`, `remaining`, `overpaid` and `status` are null, and the payments list stays (with its cancel action). One query loads the period's payments, grouped by employee (no N+1). Cancelled
 payments are listed (struck through in the UI) and never counted. The sheet-level block:
 
 ```json
-"payout": {"due": "…", "paid": "…", "remaining": "…", "overpaid": "…", "by_method": {"cash": "…", "bank_transfer": "…", "wallet": "…", "other": "…"}, "lines_unpaid": 3, "lines_partial": 1, "lines_difference": 0}
+"payout": {"due": "…", "paid": "…", "remaining": "…", "overpaid": "…", "by_method": {"cash": "…", "bank_transfer": "…"}, "lines_unpaid": 3, "lines_partial": 1, "lines_difference": 0}
 ```
 
 Totals are sums over the sheet's lines for `due`, `remaining`, `overpaid`; `paid` and `by_method` sum the active payments of the period. Error codes: 409
@@ -163,15 +177,14 @@ A payment notice would carry an amount, which coding standards §9 keeps out of 
 
 - **Payout columns** appear when the period is `approved`: paid, remaining, status (a badge: unpaid, partial, paid, overpaid; a difference marker when
   `has_difference`). Each row has «صرف», opening a `FormDialog`: amount (defaults to the remaining), paid date (defaults to today, `max` today, `min` the period
-  start), method, note. A row's expand shows its payments list with a «إلغاء» action (reason dialog). Rows with payments made while the period was reopened and
-  not approved show `paid` only.
+  start), method, note. A row's expand shows its payments list with a «إلغاء» action (reason dialog). Rows of a period that is not approved show `paid` and the payments list only (cancel still works).
 - **Bulk**: a checkbox column and «صرف المحدد», one dialog (date, method, note) over the selected lines; the result lists skipped lines.
 - **Filter**: all, unpaid, partial, difference (client-side over the loaded sheet).
 - **Totals card**: the review totals card (`ReviewTotals` in `payroll-close.tsx`) gains paid, remaining, overpaid and a per-method list when approved. The CEO sees
   the same card and columns read-only (no «صرف» actions, `can('payroll.pay')` false).
 - **Reopen dialog** shows one line: recorded payments stay and differences appear after re-approval ⚑.
 - A new component `frontend/src/pages/payroll-payout.tsx` (dialogs, badge, columns) keeps `payroll.tsx` from growing, as `payroll-close.tsx` did.
-- **i18n** (`ar.json`, `en.json`, shared files, the owner's side): `payroll.payout.*` for columns, statuses, filter, dialogs, totals; `payroll.method.cash|bank_transfer|wallet|other`;
+- **i18n** (`ar.json`, `en.json`, shared files, the owner's side): `payroll.payout.*` for columns, statuses, filter, dialogs, totals; `payroll.method.cash|bank_transfer`;
   `errors.payment_exceeds_remaining|payment_cancelled`.
 
 ## Docs to update in the build PR
@@ -188,7 +201,7 @@ A payment notice would carry an amount, which coding standards §9 keeps out of 
 
 The payslip PDF (item 7; it may later print the paid amount), advance disbursement (the advances ledger, §6), end-of-service payout, bank files, notifications
 (see above), recovery of an overpayment (HR handles it by hand), cross-period unpaid lists and payout reports (Release 4 reports), payment attachments such as a
-receipt image, and payment edits (a wrong payment is cancelled with a reason and recorded again).
+receipt image, the printed payout sheet with signatures (the Excel's «توقيع مدير الشركة» sheet; item 7, PDF), and payment edits (a wrong payment is cancelled with a reason and recorded again).
 
 ## Build slices
 
@@ -196,8 +209,8 @@ receipt image, and payment edits (a wrong payment is cancelled with a reason and
 `PayrollPayouts` application service (record, record bulk, cancel, and the derivation the sheet uses); `PayrollSheet::sheet`/`employee` gain `payout`; controller,
 rules and routes; refusals and audit events; lang. Tests (PHPUnit): record on an approved period; refused with `payroll_wrong_state` on open and closed periods;
 `payment_exceeds_remaining` (more than remaining, any amount on a paid line); exact full payment gives `paid`; partial gives `partial`; bulk pays each remaining,
-skips paid lines and records nothing when the batch is refused; cancel (reason required, row kept, status recomputed, already cancelled 409); paid date in the future and before the period
-start refused; `other` without a note refused; reopen keeps payments, and after a changed net and re-approval the line shows remaining or overpaid with
+skips paid lines and records nothing when the batch is refused; cancel (reason required, row kept, status recomputed, already cancelled 409, allowed on open and closed periods, stale `version` refused); paid date in the future and before the period
+start refused; a method outside `cash`/`bank_transfer` refused, a payment without a note accepted; a payment whose employee left the new snapshot shows 0 due and `overpaid`; a negative net reads `paid`; reopen keeps payments, and after a changed net and re-approval the line shows remaining or overpaid with
 `has_difference`, and an unchanged net stays `paid`; stale `version` 409; permission (CEO reads, cannot write; a site manager 403); audit rows with before/after
 for record and cancel; totals including per method; two concurrent payments to one line cannot exceed the remaining. `PayrollOctoberTest` unchanged: payout changes
 no formula. Gates: `./vendor/bin/pint --test`, `phpstan`, `deptrac`, PHPUnit.
@@ -217,12 +230,12 @@ One review per PR (`code-review`; `security-review` for the permission grant), t
 
 ## Proposed, owner to confirm (⚑)
 
-1. Status is derived on read, never stored: unpaid, partial, paid, overpaid; `due` is `max(net, 0)`; a line with nothing due reads `paid`.
+1. Status is derived on read, never stored: unpaid, partial, paid, overpaid; `due` is `max(net, 0)` (a negative net reads `paid`: controller's call).
 2. Payments live in `payroll_payments`, each tied to the snapshot (cycle) it was made under.
-3. Fixed method list (cash, bank_transfer, wallet, other); a note is required for `other`.
-4. A payment above the remaining is refused (422 `payment_exceeds_remaining`); writes only while approved, else 409 `payroll_wrong_state`; each write carries `version`, and payments do not bump it.
+3. (settled by the owner, decision 5)
+4. A payment above the remaining is refused (422 `payment_exceeds_remaining`); recording only while approved, else 409 `payroll_wrong_state`; each write carries `version`, and payments do not bump it.
 5. Bulk pays each selected line's full remaining, skips lines with nothing remaining and reports them; one transaction.
-6. Cancel needs a reason (1 to 500), keeps the row, works only while approved; already cancelled is 409 `payment_cancelled`.
+6. Cancel needs a reason (1 to 500) and `version`, keeps the row, works in any period state (controller's call); already cancelled is 409 `payment_cancelled`.
 7. Paid date: not after today, not before the period start.
 8. New `payroll.pay.all` for HR and the developer; the CEO reads only; no separation of duties.
 9. One audit entry per payment recorded and per cancel, with before/after; no notifications.
@@ -231,9 +244,4 @@ One review per PR (`code-review`; `security-review` for the permission grant), t
 
 ## Open questions
 
-- How the bulk's `skipped` list rides the response envelope (a `meta` beside the sheet, or inside `payout`); not grounded in `ApiEnvelope`.
-- A payment recorded wrongly while the period is reopened cannot be cancelled until re-approval; acceptable, or should cancel also work in other states?
-- An employee with payments who is no longer a line of the new snapshot after a reopen (for example archived and out of the period): their payments would be
-  outside the sheet's per-line view; show them as a separate "payments without a line" row, or leave to HR by hand?
-- The client's practice: are wallet and "other" real methods, or only cash and bank transfer (the Excel has only two remarks)? Add to `docs/client-questions.md` if the owner wants it asked.
-- Whether HR needs a printed payout list (the Excel's «توقيع مدير الشركة» sheet) here or in item 7.
+None.
