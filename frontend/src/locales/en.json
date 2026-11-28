@@ -52,7 +52,8 @@
     "logs": "System logs",
     "payroll": "Payroll",
     "attendanceRequests": "Attendance requests",
-    "fareRequests": "Transport requests"
+    "fareRequests": "Transport requests",
+    "advances": "Open advances"
   },
   "toggle": {
     "language": "Language",
@@ -106,7 +107,8 @@
       "documents": "Documents",
       "site": "Site",
       "leave": "Leave",
-      "attendance": "Attendance"
+      "attendance": "Attendance",
+      "advances": "Advances"
     },
     "subtitle": "Every employee and worker, of every type.",
     "stat": {
@@ -1598,5 +1600,17 @@
       "refused": "The transport request of {{name}} was rejected."
     },
     "reasonRequired": "Enter the reason for the request."
+  },
+  "advances": {
+    "empty": "No advances",
+    "balance": "Balance",
+    "open": {
+      "title": "Open advance balances",
+      "subtitle": "Employees who still owe an advance balance as of today.",
+      "search": "Search by ID or name",
+      "employee": "Employee",
+      "next": "Next installment",
+      "nextOf": "{{amount}} · {{from}} to {{to}}"
+    }
   }
 }
