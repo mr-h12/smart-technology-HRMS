@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
 use App\Modules\Employees\Application\EmployeeRoster;
+use App\Modules\Employees\Application\EmployeeService;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\AdvanceLedger;
+use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -114,6 +116,93 @@ class AdvanceLedgerTest extends TestCase
         $this->assertSame(['90.000000', '0'], $this->dueRun($e, EmployeeType::DayLaborer, ['2026-10-16', '2026-11-01']));
     }
 
+    public function test_a_repayment_in_period_1_lowers_installment_1_itself(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->manual($e, '2026-10-10', '100', 2);
+        $this->repay($a, '2026-10-20', '20');
+
+        $this->assertSame(['40.000000', '40.000000'], $this->dueRun($e, EmployeeType::Office, ['2026-10-01', '2026-11-01']));
+    }
+
+    public function test_a_mid_plan_repayment_re_spreads_over_the_remaining_count(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->manual($e, '2026-10-10', '100', 4);
+        $this->repay($a, '2026-11-10', '25');
+
+        // Nov: (75 - 25) / 3 = 16.666666, Dec: 33.333334 / 2, Jan the rest; the installments and the repayment sum to 100.
+        $this->assertSame(['25.000000', '16.666666', '16.666667', '16.666667', '0'], $this->dueRun($e, EmployeeType::Office, ['2026-10-01', '2026-11-01', '2026-12-01', '2027-01-01', '2027-02-01']));
+    }
+
+    public function test_two_repayments(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->manual($e, '2026-10-10', '100', 4);
+        $this->repay($a, '2026-11-05', '10');
+        $this->repay($a, '2026-11-12', '15');
+
+        $this->assertSame(['25.000000', '16.666666'], $this->dueRun($e, EmployeeType::Office, ['2026-10-01', '2026-11-01']));
+    }
+
+    public function test_a_repayment_clearing_the_balance_zeroes_every_later_installment(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->manual($e, '2026-10-10', '100', 3);
+        $this->repay($a, '2026-11-02', '66.666667');
+
+        $this->assertSame(['33.333333', '0', '0'], $this->dueRun($e, EmployeeType::Office, ['2026-10-01', '2026-11-01', '2026-12-01']));
+    }
+
+    public function test_a_repayment_dated_on_the_last_day_of_a_period_counts_in_that_period(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->manual($e, '2026-10-10', '100', 2);
+        $this->repay($a, '2026-10-31', '10');
+
+        $this->assertSame(['45.000000', '45.000000'], $this->dueRun($e, EmployeeType::Office, ['2026-10-01', '2026-11-01']));
+    }
+
+    public function test_deleting_a_repayment_restores_the_schedule(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->manual($e, '2026-10-10', '100', 2);
+        $r = $this->repay($a, '2026-10-20', '20');
+        $r->delete();
+
+        $this->assertSame(['50.000000', '50.000000'], $this->dueRun($e, EmployeeType::Office, ['2026-10-01', '2026-11-01']));
+    }
+
+    public function test_engineer_to_office_mid_plan_continues_in_calendar_months(): void
+    {
+        $e = $this->employee('engineer');
+        app(EmployeeService::class)->addTypeChange($e, ['type' => 'office', 'effective_from' => '2026-11-01']);
+        app(EmployeeService::class)->addPayChange($e, ['effective_from' => '2026-11-01', 'salary' => '9000']);
+        $this->manual($e, '2026-10-20', '90', 3);
+
+        $this->assertSame(['30.000000', '30.000000'], $this->dueRun($e, EmployeeType::Engineer, ['2026-09-26', '2026-10-26']));
+        $this->assertSame(['30.000000', '0'], $this->dueRun($e, EmployeeType::Office, ['2026-11-01', '2026-12-01']));
+    }
+
+    public function test_day_laborer_to_engineer_mid_plan_continues_in_the_new_periods(): void
+    {
+        $e = $this->employee('day_laborer');
+        app(EmployeeService::class)->addTypeChange($e, ['type' => 'engineer', 'effective_from' => '2026-11-26']);
+        app(EmployeeService::class)->addPayChange($e, ['effective_from' => '2026-11-26', 'salary' => '9000']);
+        $this->manual($e, '2026-11-10', '90', 3);
+
+        $this->assertSame(['30.000000', '30.000000'], $this->dueRun($e, EmployeeType::DayLaborer, ['2026-11-01', '2026-11-16']));
+        $this->assertSame(['30.000000'], $this->dueRun($e, EmployeeType::Engineer, ['2026-11-26']));
+    }
+
+    public function test_a_leaver_keeps_the_last_type_held(): void
+    {
+        $e = $this->employee('office', '2026-01-01', ['termination_date' => '2026-10-31']);
+        $this->manual($e, '2026-10-10', '90', 3);
+
+        $this->assertSame(['30.000000', '30.000000', '30.000000'], $this->dueRun($e, EmployeeType::Office, ['2026-10-01', '2026-11-01', '2026-12-01']));
+    }
+
     public function test_the_query_count_does_not_grow_with_the_employees(): void
     {
         $ids = [];
@@ -136,6 +225,11 @@ class AdvanceLedgerTest extends TestCase
     private function manual(string $employeeId, string $date, string $amount, int $installments): EmployeeAdvance
     {
         return EmployeeAdvance::create(['employee_id' => $employeeId, 'source' => 'manual', 'date' => $date, 'amount' => $amount, 'installments' => $installments, 'version' => 1]);
+    }
+
+    private function repay(EmployeeAdvance $advance, string $date, string $amount): AdvanceRepayment
+    {
+        return AdvanceRepayment::create(['employee_id' => $advance->employee_id, 'advance_id' => $advance->id, 'date' => $date, 'amount' => $amount, 'version' => 1]);
     }
 
     private function dayAdvance(string $employeeId, string $date, string $amount): AttendanceDay
