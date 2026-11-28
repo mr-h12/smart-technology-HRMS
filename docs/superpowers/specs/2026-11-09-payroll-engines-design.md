@@ -30,6 +30,7 @@ client signs that list of differences once before go-live.
 
 - Payroll period close, CEO approval, freeze and reopen (item 5). Until then the sheet is computed on read and nothing is
   frozen; the attendance lock still freezes the days it reads.
+  Amended 2026-11-28: built (`docs/superpowers/specs/2026-11-28-payroll-period-close-design.md`); backend built, a closed or approved period is frozen and served from its snapshot.
 - The advances ledger with installments (item 3). Until it exists, the advance deduction is the sum of the advances logged on
   the period's attendance days, deducted in full, which is what all three October workbooks do.
   Amended 2026-11-28: built (`docs/superpowers/specs/2026-11-28-advances-ledger-design.md`); the engines read `entry['advances']` from the ledger and October is unchanged.
@@ -93,7 +94,9 @@ Settings by date ┘   payroll_entries (HR inputs)  ─────────�
 - **Settings are not dated in the code** (`settings(key, value)`, no effective date, although `calculations.md` calls them
   dated): the engine reads the current values. Item 5 freezes them with the result at close, which is what makes a closed
   period immune to later setting changes.
+  Amended 2026-11-28: built (`docs/superpowers/specs/2026-11-28-payroll-period-close-design.md`); the snapshot stores the settings it was computed from.
 - **Computed on read** while payroll close does not exist: no stored results to go stale. Item 5 stores the result at close.
+  Amended 2026-11-28: built (`docs/superpowers/specs/2026-11-28-payroll-period-close-design.md`); computed on read while the period is open, served from the snapshot while it is closed or approved.
 - **Open attendance periods** can be computed (HR previews mid-period), using derived days as the sheet does. The sheet
   shows "attendance not locked" until the attendance lock exists. The lock stores the derived days (weekly off, holidays);
   missing and future days stay unstored (amended 2026-11-12).

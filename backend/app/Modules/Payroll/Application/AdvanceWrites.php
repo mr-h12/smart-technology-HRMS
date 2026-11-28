@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Payroll\Application;
 
-use App\Modules\Attendance\Domain\AttendanceRefused;
 use App\Modules\Attendance\Domain\Employment;
-use App\Modules\Attendance\Domain\Period;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
-use App\Modules\Attendance\Infrastructure\PeriodGuard;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
+use App\Modules\Payroll\Infrastructure\PayrollGuard;
 use App\Support\Database\ConcurrencyConflict;
 use App\Support\Money\Decimal;
 use Closure;
@@ -20,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * HR's writes to the advances ledger (spec 2026-11-28, "Write rules"). Each runs in one transaction under the employee's advisory lock, and
- * a period whose deduction the write changes must be open (the freeze rule). Every method returns AdvanceLedger::ledger() as of today.
+ * a period whose deduction the write changes must not be payroll-frozen (PayrollGuard). Every method returns AdvanceLedger::ledger() as of today.
  */
 final class AdvanceWrites
 {
@@ -144,24 +142,10 @@ final class AdvanceWrites
             $change();
             $after = $this->ledger->deductionsByPeriod($employeeId);
             $this->ledger->assertOverridesWithinBalance($employeeId);
-            foreach ($before + $after as $key => $unused) {
-                if (bccomp($before[$key]['amount'] ?? '0', $after[$key]['amount'] ?? '0', 6) !== 0) {
-                    $this->assertOpen(($after[$key] ?? $before[$key])['period']);
-                }
-            }
+            AdvanceLedger::assertChangedPeriodsOpen($before, $after, PayrollGuard::assertOpen(...));
 
             return $this->ledger->ledger($employeeId, now('Africa/Cairo')->toDateString());
         });
-    }
-
-    /** The attendance refusal, with the locked period (its group and start) in the details so the page can name it. */
-    private function assertOpen(Period $p): void
-    {
-        try {
-            PeriodGuard::assertOpen($p);
-        } catch (AttendanceRefused $r) {
-            throw AttendanceRefused::because($r->reason, $r->params, [['field' => 'period', 'code' => $r->reason->value, 'message' => "{$p->group->value} {$p->start}"]]);
-        }
     }
 
     /** The advance named by id, or the day's plan row (null while the day has none); a day that holds no advance is a 404. */

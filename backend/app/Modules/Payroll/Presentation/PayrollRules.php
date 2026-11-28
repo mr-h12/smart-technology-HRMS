@@ -31,6 +31,16 @@ final class PayrollRules
 
     public const REVERT = ['reason' => self::REASON];
 
+    /** Period close transitions (design 2026-11-28, "API"): close takes a nullable version (null while the period has no row), the rest a version. */
+    public const CLOSE = ['version' => ['present', 'nullable', 'integer', 'min:0']];
+
+    public const APPROVE = ['version' => ['required', 'integer', 'min:0']];
+
+    /** Refuse and reopen: the reason is required; withdraw: optional. A blank one is null by the app's trim middleware. */
+    public const REFUSE = ['version' => ['required', 'integer', 'min:0'], 'reason' => self::REASON];
+
+    public const WITHDRAW = ['version' => ['required', 'integer', 'min:0'], 'reason' => self::TEXT];
+
     /**
      * The entry body of a type. Blank is cleared; a non-zero deduction needs a reason.
      *
