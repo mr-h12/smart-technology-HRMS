@@ -5,15 +5,27 @@ declare(strict_types=1);
 namespace App\Modules\Payroll\Application;
 
 use App\Modules\Attendance\Domain\Period;
+use App\Modules\Audit\Infrastructure\AuditLog;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Modules\Payroll\Domain\Component;
 use App\Modules\Payroll\Domain\Money;
+use App\Modules\Payroll\Domain\PayrollAuditEvents;
+use App\Modules\Payroll\Domain\PayrollRefusal;
+use App\Modules\Payroll\Domain\PayrollRefused;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollSnapshot;
+use App\Modules\Payroll\Infrastructure\PayrollGuard;
+use App\Support\Database\ConcurrencyConflict;
 use App\Support\Money\Decimal;
+use Closure;
+use DateTimeImmutable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Payout, read side (design 2026-11-28-payout): each line's paid, remaining and status, derived on read from `payroll_payments`
@@ -92,6 +104,106 @@ final class PayrollPayouts
         $approved = $state === 'approved';
 
         return $this->block($this->context($this->row($p), $employeeId, $approved), $employeeId, $approved ? self::dueOf(Decimal::of($net, 'net')) : null);
+    }
+
+    /**
+     * Records one payment against the employee's line while the period is approved. The remaining is read after the period row is locked,
+     * so two payers cannot overshoot. Refusals: 404 (not a line of the current snapshot), `payment_exceeds_remaining`, `payroll_wrong_state`.
+     *
+     * @throws ValidationException
+     */
+    public function record(Period $p, ?int $version, string $employeeId, string $amount, string $paidOn, string $method, ?string $note): void
+    {
+        $this->locked($p, $version, true, function (PayrollPeriod $row) use ($p, $employeeId, $amount, $paidOn, $method, $note): void {
+            $this->validate($p, $amount, $paidOn, $method, $note);
+            $due = $this->dues($p)[$employeeId] ?? throw new ModelNotFoundException;
+            $paid = Money::sum(...PayrollPayment::where(['payroll_period_id' => $row->getKey(), 'employee_id' => $employeeId])->whereNull('cancelled_at')->pluck('amount')->map(fn ($a) => Decimal::of((string) $a, 'amount'))->all());
+            $remaining = Money::round2(bccomp(Money::round2($due), Money::round2($paid), 2) > 0 ? Money::sub($due, $paid) : '0');
+            $amount = Decimal::of($amount, 'amount');
+            if (bccomp($amount, $remaining, 2) > 0 || bccomp($remaining, '0', 2) === 0) {
+                throw PayrollRefused::because(PayrollRefusal::PaymentExceedsRemaining, [], [
+                    ['field' => 'amount', 'code' => PayrollRefusal::PaymentExceedsRemaining->value, 'message' => 'employee_id='.$employeeId.' remaining='.$remaining],
+                ]);
+            }
+            $snapshot = PayrollSnapshot::where('payroll_period_id', $row->getKey())->whereNull('stale_at')->firstOrFail();
+            $payment = PayrollPayment::create([
+                'payroll_period_id' => $row->getKey(), 'employee_id' => $employeeId, 'payroll_snapshot_id' => $snapshot->getKey(),
+                'amount' => Money::round6($amount), 'paid_on' => $paidOn, 'method' => $method, 'note' => $note,
+            ]);
+            AuditLog::record(PayrollAuditEvents::PAYMENT_RECORDED, 'payroll_payments', (string) $payment->getKey(), null, [
+                'employee_id' => $employeeId, 'payroll_period_id' => (string) $row->getKey(), 'snapshot_number' => (string) $snapshot->number,
+                'amount' => Money::round6($amount), 'paid_on' => $paidOn, 'method' => $method, 'note' => $note,
+            ]);
+        });
+    }
+
+    /**
+     * Cancels a payment of this period in any state: the row stays, the three cancel columns are set. Never bumps the period version.
+     *
+     * @throws ValidationException
+     */
+    public function cancel(Period $p, ?int $version, string $paymentId, string $reason): void
+    {
+        $reason = trim($reason);
+        if ($reason === '' || mb_strlen($reason) > 500) {
+            throw ValidationException::withMessages(['reason' => __('validation.between.string', ['attribute' => 'reason', 'min' => 1, 'max' => 500])]);
+        }
+        $this->locked($p, $version, false, function (PayrollPeriod $row) use ($paymentId, $reason): void {
+            $payment = PayrollPayment::where('payroll_period_id', $row->getKey())->findOrFail($paymentId);
+            if ($payment->cancelled_at !== null) {
+                throw PayrollRefused::because(PayrollRefusal::PaymentCancelled);
+            }
+            $at = now();
+            $payment->update(['cancelled_at' => $at, 'cancelled_by' => Auth::id(), 'cancel_reason' => $reason]);
+            AuditLog::record(PayrollAuditEvents::PAYMENT_CANCELLED, 'payroll_payments', (string) $payment->getKey(), ['cancelled_at' => null], [
+                'cancelled_at' => $at->toJSON(), 'cancelled_by' => (string) Auth::id(), 'cancel_reason' => $reason,
+            ]);
+        });
+    }
+
+    /**
+     * The frame of every payment write, in one transaction: the shared payroll lock, the period row locked, the version (409 conflict),
+     * then, for a record, the state (409 payroll_wrong_state; no row is wrong_state too). A cancel on a period with no row is 404.
+     *
+     * @param  Closure(PayrollPeriod): void  $work
+     */
+    private function locked(Period $p, ?int $version, bool $approvedOnly, Closure $work): void
+    {
+        DB::transaction(function () use ($p, $version, $approvedOnly, $work): void {
+            PayrollGuard::shared($p);
+            $row = PayrollPeriod::where(['employee_type' => $p->group->value, 'period_start' => $p->start])->lockForUpdate()->first();
+            if ($row?->version !== $version) {
+                throw new ConcurrencyConflict;
+            }
+            if ($row === null) {
+                throw $approvedOnly ? PayrollRefused::because(PayrollRefusal::WrongState) : new ModelNotFoundException;
+            }
+            if ($approvedOnly && $row->state !== 'approved') {
+                throw PayrollRefused::because(PayrollRefusal::WrongState);
+            }
+            $work($row);
+        });
+    }
+
+    private function validate(Period $p, string $amount, string $paidOn, string $method, ?string $note): void
+    {
+        $errors = [];
+        if (preg_match('/^\d+(\.\d{1,2})?$/', $amount) !== 1 || ! is_numeric($amount) || bccomp($amount, '0', 2) <= 0) {
+            $errors['amount'] = __('validation.regex', ['attribute' => 'amount']);
+        }
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $paidOn);
+        if ($date === false || $date->format('Y-m-d') !== $paidOn || $paidOn < $p->start || $paidOn > now('Africa/Cairo')->toDateString()) {
+            $errors['paid_on'] = __('validation.date', ['attribute' => 'paid_on']);
+        }
+        if (! in_array($method, ['cash', 'bank_transfer'], true)) {
+            $errors['method'] = __('validation.in', ['attribute' => 'method']);
+        }
+        if ($note !== null && mb_strlen($note) > 500) {
+            $errors['note'] = __('validation.max.string', ['attribute' => 'note', 'max' => 500]);
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     private function row(Period $p): ?PayrollPeriod
