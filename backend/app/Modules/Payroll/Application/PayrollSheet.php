@@ -9,6 +9,7 @@ use App\Modules\Attendance\Domain\Employment;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
+use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Modules\Payroll\Domain\Component;
 use App\Modules\Payroll\Domain\DayInput;
 use App\Modules\Payroll\Domain\DayLaborerEngine;
@@ -19,6 +20,8 @@ use App\Modules\Payroll\Domain\MonthlyFieldEngine;
 use App\Modules\Payroll\Domain\OfficeEngine;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollEntry;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollOverride;
+use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
+use App\Modules\Payroll\Infrastructure\Eloquent\PayrollSnapshot;
 use App\Modules\Settings\Application\BusinessRules;
 use App\Support\Database\ConcurrencyConflict;
 use App\Support\Money\Decimal;
@@ -46,16 +49,18 @@ final class PayrollSheet
      * A line per employee employed as the group's type on some day of the period (leavers archived since included), by code, the
      * column totals of the final values, and whether the period's attendance is locked (until then the days may still change).
      *
-     * @return array{lines: list<array<string, mixed>>, totals: array<string, string>, locked: bool}
+     * @return array{lines: list<array<string, mixed>>, totals: array<string, string>, locked: bool, payroll: array<string, mixed>}
      */
     public function sheet(Period $p): array
     {
-        $sheet = $this->compute($p);
+        [$payroll, $stored] = $this->status($p);
+        $sheet = $stored === null ? $this->compute($p) : self::rekeyed($stored);
 
         return [
             'lines' => array_map(fn (array $l) => array_diff_key($l, ['days' => true]), $sheet['lines']),
             'totals' => $sheet['totals'],
             'locked' => AttendanceLocks::isLocked($p),
+            'payroll' => $payroll,
         ];
     }
 
@@ -89,13 +94,72 @@ final class PayrollSheet
     /**
      * The employee's line plus its days.
      *
-     * @return array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>}
+     * @return array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>, payroll: array<string, mixed>}
      *
      * @throws ModelNotFoundException when the employee holds the group's type on no day of the period
      */
     public function employee(Period $p, string $employeeId): array
     {
-        return $this->lines($p, [$this->employeeOn($p, $employeeId)], $this->rules->all())[0];
+        [$payroll, $stored] = $this->status($p);
+        if ($stored === null) {
+            return [...$this->lines($p, [$this->employeeOn($p, $employeeId)], $this->rules->all())[0], 'payroll' => $payroll];
+        }
+        foreach (self::rekeyed($stored)['lines'] as $line) {
+            /** @var array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>} $line */
+            if ($line['employee']['id'] === $employeeId) {
+                return [...$line, 'payroll' => $payroll];
+            }
+        }
+
+        throw new ModelNotFoundException;
+    }
+
+    /**
+     * The period's `payroll` status block and, while it is closed or approved, the current snapshot's data. A period with no row is
+     * open at version null. `number` and the closed/decided fields are the current cycle while frozen, else the last one; `history`
+     * lists every cycle without amounts.
+     *
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>|null}
+     */
+    private function status(Period $p): array
+    {
+        $row = PayrollPeriod::where(['employee_type' => $p->group->value, 'period_start' => $p->start])->first();
+        $cycles = $row === null ? collect() : PayrollSnapshot::where('payroll_period_id', $row->getKey())->orderBy('number')
+            ->get(['id', 'number', 'closed_by', 'closed_at', 'outcome', 'decided_by', 'decided_at', 'decision_reason', 'stale_at']);
+        $frozen = $row !== null && $row->state !== 'open';
+        $current = $frozen ? $cycles->firstWhere('stale_at', null) : $cycles->last();
+        $names = User::withTrashed()->whereIn('id', array_filter([$current?->closed_by, $current?->decided_by]))->pluck('name', 'id');
+        $user = fn (?string $id) => $id === null ? null : ['id' => $id, 'name' => (string) ($names[$id] ?? '')];
+
+        return [[
+            'state' => $row->state ?? 'open',
+            'version' => $row?->version,
+            'number' => $current?->number,
+            'closed_by' => $user($current?->closed_by),
+            'closed_at' => $current?->closed_at?->toJSON(),
+            'decided_by' => $user($current?->decided_by),
+            'decided_at' => $current?->decided_at?->toJSON(),
+            'decision_reason' => $current?->decision_reason,
+            'history' => $cycles->map(fn (PayrollSnapshot $c) => [
+                'number' => $c->number, 'closed_at' => $c->closed_at?->toJSON(), 'outcome' => $c->outcome,
+                'decision_reason' => $c->decision_reason, 'decided_at' => $c->decided_at?->toJSON(),
+            ])->all(),
+        ], $frozen && $current !== null ? PayrollSnapshot::whereKey($current->getKey())->firstOrFail()->data : null];
+    }
+
+    /**
+     * jsonb keeps no object key order and the page builds its columns from the keys of a line's components, so the stored components
+     * and totals are put back in the stored engine order.
+     *
+     * @param  array<string, mixed>  $data  a snapshot's data
+     * @return array{lines: list<array<string, mixed>>, totals: array<string, string>}
+     */
+    private static function rekeyed(array $data): array
+    {
+        $order = array_flip($data['component_order']);
+        $sort = fn (array $m) => array_intersect_key(array_replace($order, $m), $m);
+
+        return ['totals' => $sort($data['totals']), 'lines' => array_map(fn (array $l) => [...$l, 'components' => $sort($l['components'])], array_values($data['lines']))];
     }
 
     /**
