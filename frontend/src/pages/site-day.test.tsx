@@ -2,13 +2,16 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
+import { queryClient } from '@/lib/query'
 import { json, mockFetch, pagination, renderWithAuth } from '@/test-utils'
 import { SiteDayPage } from './site-day'
 
 const user = userEvent.setup()
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   localStorage.clear()
+  sessionStorage.clear()
 })
 
 const MANAGER = ['attendance.record.own', 'site.view.own', 'employee.crew.own', 'employee.propose_laborer.own']
@@ -74,7 +77,7 @@ test('a site manager saves a requested advance with the attendance day', async (
   })])
 })
 
-test('one site: no switcher, workers then the engineers section, and the stored marks pressed', async () => {
+test('one site: no switcher, the engineers section then the workers, and the stored marks pressed', async () => {
   const { siteDay } = routes([S1], { s1: S1_ROWS })
   render()
   await enter()
@@ -83,13 +86,40 @@ test('one site: no switcher, workers then the engineers section, and the stored 
   expect(within(screen.getByRole('navigation', { name: 'الموقع' })).queryAllByRole('button')).toHaveLength(1) // «تغيير المواقع» only
   expect(siteDay.mock.calls[0][0]).toContain('site_id=s1')
   const items = within(list).getAllByRole('listitem').map((li) => li.textContent)
-  expect(items[0]).toContain('Worker-1')
-  expect(items[2]).toBe('مهندسين')
-  expect(items[3]).toContain('Engineer-1')
+  expect(items[0]).toBe('المهندسون')
+  expect(items[1]).toContain('Engineer-1')
+  expect(items[2]).toBe('العمال')
+  expect(items[3]).toContain('Worker-1')
+  expect(items[4]).toContain('Worker-2')
   expect(within(group('Worker-1')).getByRole('button', { name: 'حاضر' })).toHaveAttribute('aria-pressed', 'true')
   expect(within(group('Worker-2')).getByRole('button', { name: 'غياب' })).toHaveAttribute('aria-pressed', 'true')
   expect(group('Engineer-1').querySelector('[aria-pressed="true"]')).toBeNull()
   expect(screen.getByRole('button', { name: 'حفظ اليوم' })).toBeDisabled()
+})
+
+test('engineers stay first after filtering and after a save, and «حضور الكل» still covers everyone', async () => {
+  // the server lists workers first; the screen puts the engineers on top
+  const many = [
+    ...['1', '2', '3', '4', '5'].map((n) => row(`w${n}`, `Worker-${n}`, 'day_laborer', 'workers')),
+    row('e1', 'Engineer-1', 'engineer', 'engineers'),
+    row('e2', 'Engineer-2', 'engineer', 'engineers'),
+  ]
+  const { post } = routes([S1], { s1: many })
+  render()
+  await enter()
+  const names = () => within(screen.getByRole('list', { name: 'العاملون بالموقع' })).getAllByRole('group').map((g) => g.getAttribute('aria-label'))
+  await screen.findByRole('group', { name: 'Engineer-1' })
+  expect(names()).toEqual(['Engineer-1', 'Engineer-2', 'Worker-1', 'Worker-2', 'Worker-3', 'Worker-4', 'Worker-5'])
+
+  await user.type(screen.getByRole('searchbox', { name: 'ابحث بالاسم أو الرقم الوظيفي' }), '2')
+  expect(names()).toEqual(['Engineer-2', 'Worker-2'])
+  await user.clear(screen.getByRole('searchbox', { name: 'ابحث بالاسم أو الرقم الوظيفي' }))
+
+  await user.click(screen.getByRole('button', { name: 'حضور الكل (7)' }))
+  await user.click(screen.getByRole('button', { name: 'حفظ اليوم' }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+  expect(bodyOf(post).rows).toHaveLength(7)
+  expect(names()).toEqual(['Engineer-1', 'Engineer-2', 'Worker-1', 'Worker-2', 'Worker-3', 'Worker-4', 'Worker-5'])
 })
 
 test('morning: «حضور الكل» fills the shift start, keeps a typed arrival, an absence and approved leave, and saves only the changes', async () => {
@@ -243,6 +273,38 @@ test('with one assigned site it is preselected: one tap continues', async () => 
   expect(within(await screen.findByRole('list', { name: 'المواقع التي ستعمل عليها' })).getByRole('checkbox', { name: 'Site-1' })).toHaveAttribute('aria-checked', 'true')
 })
 
+test('a reload or link with ?site= reopens that site with the last working list, not the picker', async () => {
+  localStorage.setItem('hrms.siteDay.sites', '["s1","s2"]')
+  routes([S1, S2], { s1: S1_ROWS, s2: [row('w3', 'Worker-3', 'day_laborer', 'workers')] })
+  render('/site-day?site=s2')
+  expect(await screen.findByRole('heading', { level: 1, name: 'Site-2' })).toBeInTheDocument()
+  expect(screen.queryByRole('list', { name: 'المواقع التي ستعمل عليها' })).toBeNull()
+  expect(within(screen.getByRole('navigation', { name: 'الموقع' })).getByRole('button', { name: /Site-1/ })).toBeInTheDocument()
+})
+
+test('a ?site= that is not one of the manager\'s sites opens the picker', async () => {
+  routes([S1], { s1: S1_ROWS })
+  render('/site-day?site=gone')
+  expect(await screen.findByRole('list', { name: 'المواقع التي ستعمل عليها' })).toBeInTheDocument()
+})
+
+test('unsaved changes survive leaving the page and coming back, and saving clears them', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-22T09:00:00Z'))   // the fixture's day: older drafts are dropped on restore
+  const { post } = routes([S1], { s1: S1_ROWS })
+  const first = render()
+  await enter()
+  await user.click(within(await screen.findByRole('group', { name: 'Engineer-1' })).getByRole('button', { name: 'غياب' }))
+  first.unmount() // another screen from the menu, or back
+
+  render('/site-day?site=s1')
+  expect(within(await screen.findByRole('group', { name: 'Engineer-1' })).getByRole('button', { name: 'غياب' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(screen.getByRole('button', { name: 'حفظ اليوم' }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+  expect(bodyOf(post).rows).toEqual([expect.objectContaining({ employee_id: 'e1', site_id: 'leave-absent' })])
+  await waitFor(() => expect(sessionStorage.length).toBe(0))
+})
+
 test('an empty site still offers «إضافة عامل يومية», with the bulk actions off', async () => {
   routes([S1], { s1: [] })
   render()
@@ -362,14 +424,20 @@ test('«إضافة عامل يومية» finds one laborer by code or full name,
   await user.clear(box)
   await user.type(box, 'سعيد')
   expect(await within(dialog).findByText('لا يوجد عامل يومية بهذا الرقم أو الاسم الكامل.')).toBeInTheDocument()
-  const add = within(dialog).getByRole('button', { name: 'إضافة العامل الجديد' })
+  expect(within(dialog).getByText('اكتب الاسم الثلاثي على الأقل لإضافة عامل جديد.')).toBeInTheDocument()   // one word: no new laborer
+  await user.type(box, '  محمود   علي')
+  await waitFor(() => expect(search.mock.calls.some(([u]) => new URL(String(u), 'http://x').searchParams.get('search') === 'سعيد محمود علي')).toBe(true))
+  const add = await within(dialog).findByRole('button', { name: 'إضافة العامل الجديد' })
+  expect(within(dialog).queryByText('اكتب الاسم الثلاثي على الأقل لإضافة عامل جديد.')).toBeNull()
   await user.type(within(dialog).getByRole('textbox', { name: 'الأجر اليومي المقترح' }), '350')
   await user.type(within(dialog).getByRole('textbox', { name: 'رقم الموبايل (اختياري)' }), '01012345678')
   expect(add).toBeDisabled()                                                          // the gender is required
   await user.click(within(dialog).getByRole('button', { name: 'ذكر' }))
   await user.click(add)
   await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
-  expect(bodyOf(create)).toEqual({ site_id: 's1', name_ar: 'سعيد', gender: 'male', daily_wage: '350', phone: '01012345678' })
+  expect(bodyOf(create)).toEqual({
+    site_id: 's1', name_ar: 'سعيد محمود علي', gender: 'male', daily_wage: '350', phone: '01012345678', national_id: null, client_request_id: expect.any(String), confirm_new: false,
+  })
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
   await user.click(screen.getByRole('button', { name: 'إضافة عامل يومية' }))
@@ -378,6 +446,53 @@ test('«إضافة عامل يومية» finds one laborer by code or full name,
   await waitFor(() => expect(crew).toHaveBeenCalledTimes(1))
   expect(bodyOf(crew)).toEqual({ site_id: 's1', employee_id: 'f1', action: 'add' })
   expect(search.mock.calls.every(([u]) => new URL(String(u), 'http://x').searchParams.get('search') !== 'سعي')).toBe(true)   // typing settles before it asks
+})
+
+test('a new laborer: the national ID takes Arabic digits and needs 14, a matching name shows the match, and «شخص آخر» resends confirmed', async () => {
+  const match = { id: 'f7', code: 7, name_ar: 'محمد أحمد علي', name_en: null, site: { id: 's1', name_ar: 'Site-1', name_en: null }, here: true, can_add: false }
+  let calls = 0
+  const create = vi.fn((_url: string, _init?: RequestInit) => {
+    calls += 1
+    if (calls === 1) return json(500, { error: { code: 'server_error', message: 'تعذّر الحفظ' } })   // a failed try: the retry reuses the form id
+    if (calls === 2) return json(409, { error: { code: 'laborer_exists', message: 'يوجد عامل يومية مسجل بهذا الاسم الكامل.', reason: 'name', match, ambiguous: false } })
+    return json(201, { data: { id: 'n2', code: 78, name_ar: 'محمد أحمد علي' } })
+  })
+  routes([S1], { s1: S1_ROWS }, {
+    'GET /api/v1/attendance/site-day/laborers': () => json(200, { data: { match: null, ambiguous: false } }),
+    'POST /api/v1/attendance/site-day/laborers': create,
+  })
+  render()
+  await enter()
+  await user.click(await screen.findByRole('button', { name: 'إضافة عامل يومية' }))
+  const dialog = await screen.findByRole('dialog')
+  await user.type(within(dialog).getByRole('textbox', { name: /الرقم الوظيفي أو الاسم الكامل/ }), 'محمد أحمد علي')
+  const add = await within(dialog).findByRole('button', { name: 'إضافة العامل الجديد' })
+  await user.click(within(dialog).getByRole('button', { name: 'ذكر' }))
+  await user.type(within(dialog).getByRole('textbox', { name: 'الأجر اليومي المقترح' }), '٣٥٠٫٥')
+  const nid = within(dialog).getByRole('textbox', { name: 'الرقم القومي (اختياري)' })
+  await user.type(nid, '٠١٢٣٤٥')
+  expect(nid).toHaveValue('012345')
+  expect(within(dialog).getByText('الرقم القومي ١٤ رقمًا.')).toBeInTheDocument()
+  expect(add).toBeDisabled()
+  await user.type(nid, '۶۷۸۹٠١٢٣')
+  expect(within(dialog).queryByText('الرقم القومي ١٤ رقمًا.')).toBeNull()
+
+  await user.click(add)
+  await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+  const first = bodyOf(create, 0)
+  expect(first).toMatchObject({ name_ar: 'محمد أحمد علي', daily_wage: '350.5', national_id: '01234567890123', confirm_new: false })
+  await user.click(add)                                                                  // the retry after a failure
+  await waitFor(() => expect(create).toHaveBeenCalledTimes(2))
+  expect(bodyOf(create, 1).client_request_id).toBe(first.client_request_id)
+  const known = await within(dialog).findByRole('region', { name: 'العامل المسجل بالفعل' })
+  expect(within(known).getByText('محمد أحمد علي')).toBeInTheDocument()
+  expect(within(known).getByText('في هذا الموقع')).toBeInTheDocument()
+
+  await user.click(within(dialog).getByRole('button', { name: 'شخص آخر بنفس الاسم: إضافة عامل جديد' }))
+  await user.click(within(dialog).getByRole('button', { name: 'إضافة العامل الجديد' }))
+  await waitFor(() => expect(create).toHaveBeenCalledTimes(3))
+  expect(bodyOf(create, 2)).toMatchObject({ confirm_new: true, client_request_id: first.client_request_id })
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 
 test('without the crew permissions there is no add or remove', async () => {
@@ -397,7 +512,6 @@ test('an engineer at another site shows that site', async () => {
     ],
   })
   render('/site-day?site=s1')
-  await enter(['Site-1'])
   expect(within(await screen.findByRole('group', { name: 'Engineer-1' })).getByText('في موقع: Site-2')).toBeInTheDocument()
   expect(within(group('Engineer-1')).getByRole('button', { name: 'حاضر' })).toHaveAttribute('aria-pressed', 'false')
   expect(within(group('Engineer-2')).getByText('في موقع آخر')).toBeInTheDocument()
@@ -411,7 +525,6 @@ test('request-only leave is never offered; a day already stored with it shows it
     row('w3', 'Worker-3', 'day_laborer', 'workers', { state: 'stored', version: 1, site_id: 'leave-unpaid', leave_code: 'unpaid' }),
   ] })
   render('/site-day?site=s1')
-  await enter()
   const list = await screen.findByRole('list', { name: 'العاملون بالموقع' })
   for (const [name, leave] of [['Worker-1', 'إجازة اعتيادية'], ['Worker-2', 'إجازة عارضة'], ['Worker-3', 'إجازة بدون أجر']]) {
     const g = within(list).getByRole('group', { name })
@@ -462,7 +575,6 @@ test('an earlier day without a departure: the banner names it, the row is locked
     row('e2', 'Engineer-2', 'engineer', 'engineers', {}, { can_edit: false, why_not: 'open_day', open_date: '2026-10-20', open_site_id: null }),
   ] })
   render('/site-day?site=s1')
-  await enter(['Site-1'])
   const banner = await screen.findByText(/بلا انصراف في يوم سابق \(2\)/)
   const alert = banner.closest('[role="alert"], [role="status"], div')!
   expect(within(alert as HTMLElement).getByText(/Engineer-2/)).toBeInTheDocument()
@@ -518,7 +630,6 @@ test('a note is typed on the row and saved with it', async () => {
 test('a day stored at another of the manager\'s sites takes no note here, so the save never sends that site', async () => {
   routes([S1, S2], { s1: [row('e1', 'Engineer-1', 'engineer', 'engineers', { state: 'stored', version: 1, site_id: 's2', in_time: '09:00' })] })
   render('/site-day?site=s1')
-  await enter(['Site-1'])
   const g = await screen.findByRole('group', { name: 'Engineer-1' })
   expect(within(g).getByText('في موقع: Site-2')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /إضافة ملاحظة|ملاحظة:/ })).toBeNull()
@@ -532,4 +643,201 @@ test('a long note shows on one line, cut short, so the card keeps its width', as
   const label = await screen.findByText(`ملاحظة: ${long}`)
   expect(label).toHaveClass('truncate')
   expect(label.closest('button')).toHaveClass('max-w-full')
+})
+
+const DRAFTS = 'hrms.siteDay.drafts.u1'   // me() is user u1
+const storeDraft = (at: string, id: string, draft: object) => sessionStorage.setItem(DRAFTS, JSON.stringify({ [at]: { [id]: draft } }))
+
+test('a restored draft is sent with the version it was made against, so a newer save meanwhile is a 409, not overwritten (review of #73)', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-22T09:00:00Z'))
+  storeDraft('s1|2026-10-22', 'w1', { site_id: 's1', in_time: '08:00', out_time: null, version: 1 })
+  const newer = [{ ...S1_ROWS[0], day: { ...S1_ROWS[0].day, version: 2, out_time: '17:00' } }, S1_ROWS[1], S1_ROWS[2]]
+  const { post } = routes([S1], { s1: newer })
+  render('/site-day?site=s1')
+  await user.click(await screen.findByRole('button', { name: 'حفظ اليوم' }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+  expect(bodyOf(post).rows).toEqual([expect.objectContaining({ employee_id: 'w1', version: 1, out_time: null })])
+})
+
+test('a restored draft on a row that became read-only is dropped and named, and the other rows still save (review of #73)', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-22T09:00:00Z'))
+  storeDraft('s1|2026-10-22', 'w2', { site_id: 'leave-sick', in_time: null, out_time: null, version: 1 })
+  const rows = [S1_ROWS[0], { ...S1_ROWS[1], can_edit: false, why_not: 'hr_day' }, S1_ROWS[2]]
+  const { post } = routes([S1], { s1: rows })
+  render('/site-day?site=s1')
+  expect(await screen.findByText(/لم يعد بالإمكان تعديل هذه الصفوف/)).toHaveTextContent('Worker-2')
+  await waitFor(() => expect(JSON.parse(sessionStorage.getItem(DRAFTS) ?? '{}')['s1|2026-10-22']?.w2).toBeUndefined())
+  await user.click(within(screen.getByRole('group', { name: 'Engineer-1' })).getByRole('button', { name: 'حاضر' }))
+  await user.click(screen.getByRole('button', { name: 'حفظ اليوم' }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+  expect(bodyOf(post).rows.map((r: { employee_id: string }) => r.employee_id)).toEqual(['e1'])
+})
+
+test('a status pressed on a restored draft keeps the version the draft was made against, so the save is a 409, not an overwrite (review of #73, 2026-11-22)', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-22T09:00:00Z'))
+  storeDraft('s1|2026-10-22', 'w1', { site_id: 'leave-absent', in_time: null, out_time: null, version: 1 })
+  const newer = [{ ...S1_ROWS[0], day: { ...S1_ROWS[0].day, version: 2, out_time: '17:00' } }, S1_ROWS[1], S1_ROWS[2]]   // saved meanwhile
+  const { post } = routes([S1], { s1: newer })
+  render('/site-day?site=s1')
+  await user.click(within(await screen.findByRole('group', { name: 'Worker-1' })).getByRole('button', { name: 'مرضي' }))
+  await user.click(screen.getByRole('button', { name: 'حفظ اليوم' }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+  expect(bodyOf(post).rows).toEqual([expect.objectContaining({ employee_id: 'w1', version: 1, site_id: 'leave-sick' })])
+})
+
+test('a restored draft on a row that now takes only its departure keeps the departure, drops the rest and says so (review of #73, 2026-11-22)', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-22T09:00:00Z'))
+  sessionStorage.setItem(DRAFTS, JSON.stringify({ 's1|2026-10-22': {
+    w1: { site_id: 's1', in_time: '07:30', out_time: '16:00', note: 'x', version: 1 },   // arrival and note changed, departure typed
+    w2: { site_id: 'leave-absent', in_time: null, out_time: null, version: 1 },           // only a status: nothing left to keep
+  } }))
+  const open = { state: 'stored', version: 1, site_id: 's1', in_time: '08:00' }
+  const rows = [row('w1', 'Worker-1', 'day_laborer', 'workers', open, { departure_only: true }), row('w2', 'Worker-2', 'permanent_worker', 'workers', open, { departure_only: true }), S1_ROWS[2]]
+  const { post } = routes([S1], { s1: rows })
+  render('/site-day?site=s1')
+  const notice = await screen.findByText(/يمكن الآن تسجيل الانصراف فقط/)
+  expect(notice).toHaveTextContent('Worker-1')
+  expect(notice).toHaveTextContent('Worker-2')
+  await user.click(screen.getByRole('button', { name: 'حفظ اليوم' }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+  expect(bodyOf(post).rows).toEqual([{ employee_id: 'w1', version: 1, site_id: 's1', in_time: '08:00', out_time: '16:00' }])
+})
+
+test('a draft is named when it is made, so one whose person left the day is named when it is dropped (review of #73, 2026-11-22)', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-22T09:00:00Z'))
+  routes([S1], { s1: S1_ROWS })
+  const { unmount } = render('/site-day?site=s1')
+  await user.click(within(await screen.findByRole('group', { name: 'Engineer-1' })).getByRole('button', { name: 'حاضر' }))
+  await waitFor(() => expect(JSON.parse(sessionStorage.getItem(DRAFTS) ?? '{}')['s1|2026-10-22']?.e1?.name).toBe('Engineer-1'))
+  unmount()
+  queryClient.clear()                                                                     // a reload: nothing cached
+  routes([S1], { s1: S1_ROWS.slice(0, 2) })                                               // Engineer-1 is no longer on this site's day
+  render('/site-day?site=s1')
+  expect(await screen.findByText(/لم يعد بالإمكان تعديل هذه الصفوف/)).toHaveTextContent('Engineer-1')
+})
+
+test('drafts of days older than yesterday are not restored, so an old day never keeps the tab unsaved', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-22T09:00:00Z'))
+  sessionStorage.setItem(DRAFTS, JSON.stringify({ 's1|2026-10-01': { w1: { site_id: 's1', in_time: '08:00', out_time: null } }, 's1|2026-10-21': { w1: { site_id: 's1', in_time: '08:00', out_time: null } } }))
+  routes([S1], { s1: S1_ROWS })
+  render('/site-day?site=s1')
+  await screen.findByRole('group', { name: 'Engineer-1' })
+  await waitFor(() => expect(Object.keys(JSON.parse(sessionStorage.getItem(DRAFTS) ?? '{}'))).toEqual(['s1|2026-10-21']))
+})
+
+test('a ?site= that is not the manager\'s opens the picker even with a remembered working list (review of #73)', async () => {
+  localStorage.setItem('hrms.siteDay.sites', JSON.stringify(['s1']))
+  routes([S1], { s1: S1_ROWS })
+  render('/site-day?site=s9')
+  expect(await screen.findByRole('list', { name: 'المواقع التي ستعمل عليها' })).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Engineer-1' })).toBeNull()
+})
+
+test('the filter box shows on a small site too and finds a code typed in Arabic digits (Youssef, 2026-11-19)', async () => {
+  const rows = [row('w1', 'Worker-1', 'day_laborer', 'workers', {}, {}), { ...row('w2', 'Worker-2', 'permanent_worker', 'workers'), employee: { id: 'w2', code: 12, name_ar: 'Worker-2', name_en: 'Worker-2', type: 'permanent_worker' } }]
+  routes([S1], { s1: rows })
+  render()
+  await enter()
+  const box = await screen.findByRole('searchbox', { name: 'ابحث بالاسم أو الرقم الوظيفي' })
+  await user.type(box, '١٢')
+  const names = () => within(screen.getByRole('list', { name: 'العاملون بالموقع' })).getAllByRole('group').map((g) => g.getAttribute('aria-label'))
+  expect(names()).toEqual(['Worker-2'])
+})
+
+test('«إضافة عامل يومية»: «١٢» is a code, so a match by code never offers «شخص آخر بنفس الاسم» (moved from #69)', async () => {
+  const search = vi.fn((url: string) => json(200, {
+    data: new URL(url, 'http://x').searchParams.get('search') === '12'
+      ? { match: { id: 'f1', code: 12, name_ar: 'سعيد علي حسن', name_en: null, site: null, here: false, can_add: true }, ambiguous: false }
+      : { match: null, ambiguous: false },
+  }))
+  routes([S1], { s1: S1_ROWS }, { 'GET /api/v1/attendance/site-day/laborers': search })
+  render()
+  await enter()
+  await user.click(await screen.findByRole('button', { name: 'إضافة عامل يومية' }))
+  const dialog = await screen.findByRole('dialog')
+  await user.type(within(dialog).getByRole('textbox', { name: /الرقم الوظيفي أو الاسم الكامل/ }), '١٢')
+  expect(await within(dialog).findByText('سعيد علي حسن')).toBeInTheDocument()   // searched as code 12
+  expect(within(dialog).queryByRole('button', { name: 'شخص آخر بنفس الاسم: إضافة عامل جديد' })).toBeNull()
+  expect(within(dialog).queryByRole('region', { name: 'عامل جديد' })).toBeNull()
+})
+
+test('«شخص آخر بنفس الاسم» holds for its name only: a new matching name asks again and sends no confirm_new (review of #72)', async () => {
+  const match = (name: string) => ({ id: name, code: 7, name_ar: name, name_en: null, site: null, here: false, can_add: false })
+  const create = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { id: 'n1', code: 9, name_ar: 'x' } }))
+  routes([S1], { s1: S1_ROWS }, {
+    'GET /api/v1/attendance/site-day/laborers': (url: string) => json(200, { data: { match: match(new URL(url, 'http://x').searchParams.get('search')!), ambiguous: false } }),
+    'POST /api/v1/attendance/site-day/laborers': create,
+  })
+  render()
+  await enter()
+  await user.click(await screen.findByRole('button', { name: 'إضافة عامل يومية' }))
+  const dialog = await screen.findByRole('dialog')
+  const box = within(dialog).getByRole('textbox', { name: /الرقم الوظيفي أو الاسم الكامل/ })
+  await user.type(box, 'محمد أحمد علي')
+  await user.click(await within(dialog).findByRole('button', { name: 'شخص آخر بنفس الاسم: إضافة عامل جديد' }))
+  expect(await within(dialog).findByRole('region', { name: 'عامل جديد' })).toBeInTheDocument()
+  await user.clear(box)
+  await user.type(box, 'محمد أحمد حسن')                                                // another name, another existing laborer
+  expect(await within(dialog).findByRole('button', { name: 'شخص آخر بنفس الاسم: إضافة عامل جديد' })).toBeInTheDocument()
+  await waitFor(() => expect(within(dialog).queryByRole('region', { name: 'عامل جديد' })).toBeNull())
+  expect(create).not.toHaveBeenCalled()
+})
+
+test('«شخص آخر» pressed on X while the next name loads does not confirm Z, a match the manager never saw (review of #72, 2026-11-22)', async () => {
+  let release: (r: Response) => void = () => {}
+  const match = (id: string, name: string, code: number) => ({ id, code, name_ar: name, name_en: null, site: null, here: false, can_add: false })
+  const search = vi.fn((url: string) => {
+    const q = new URL(url, 'http://x').searchParams.get('search')
+    if (q === 'محمد أحمد علي') return json(200, { data: { match: match('X', 'محمد أحمد علي', 101), ambiguous: false } })
+    return new Promise<Response>((resolve) => { release = resolve }) as unknown as Response   // the second name's search is held
+  })
+  const create = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { id: 'n1', code: 9, name_ar: 'x', proposal_id: 'p1' } }))
+  routes([S1], { s1: S1_ROWS }, { 'GET /api/v1/attendance/site-day/laborers': search, 'POST /api/v1/attendance/site-day/laborers': create })
+  render()
+  await enter()
+  await user.click(await screen.findByRole('button', { name: 'إضافة عامل يومية' }))
+  const dialog = await screen.findByRole('dialog')
+  const box = within(dialog).getByRole('textbox', { name: /الرقم الوظيفي أو الاسم الكامل/ })
+  await user.type(box, 'محمد أحمد علي')
+  expect(await within(dialog).findByText('#101')).toBeInTheDocument()                        // X's card
+  await user.clear(box)
+  await user.type(box, 'محمد أحمد حسن')
+  await waitFor(() => expect(search.mock.calls.some(([u]) => new URL(String(u), 'http://x').searchParams.get('search') === 'محمد أحمد حسن')).toBe(true))
+  expect(within(dialog).getByText('#101')).toBeInTheDocument()                               // X still shown while Z's search is in flight
+  await user.click(within(dialog).getByRole('button', { name: 'شخص آخر بنفس الاسم: إضافة عامل جديد' }))
+
+  release(json(200, { data: { match: match('Z', 'محمد أحمد حسن', 202), ambiguous: false } }))
+  expect(await within(dialog).findByText('#202')).toBeInTheDocument()                        // Z's card arrives
+  // the page asks again, for Z, and shows no new-laborer form until the manager answers
+  expect(await within(dialog).findByRole('button', { name: 'شخص آخر بنفس الاسم: إضافة عامل جديد' })).toBeInTheDocument()
+  expect(within(dialog).queryByRole('region', { name: 'عامل جديد' })).toBeNull()
+  expect(create).not.toHaveBeenCalled()
+})
+
+test('typing more of a name keeps the new-laborer form in place while the next search loads (no flash, Youssef 2026-11-19)', async () => {
+  let release: (r: Response) => void = () => {}
+  const search = vi.fn((url: string) => {
+    const q = new URL(url, 'http://x').searchParams.get('search')
+    if (q === 'محمد علي') return json(200, { data: { match: null, ambiguous: false } })
+    return new Promise<Response>((resolve) => { release = resolve }) as unknown as Response   // the second search stays pending
+  })
+  routes([S1], { s1: S1_ROWS }, { 'GET /api/v1/attendance/site-day/laborers': search })
+  render()
+  await enter()
+  await user.click(await screen.findByRole('button', { name: 'إضافة عامل يومية' }))
+  const dialog = await screen.findByRole('dialog')
+  const box = within(dialog).getByRole('textbox', { name: /الرقم الوظيفي أو الاسم الكامل/ })
+  await user.type(box, 'محمد علي')
+  expect(await within(dialog).findByRole('region', { name: 'عامل جديد' })).toBeInTheDocument()
+  await user.type(box, ' حسن')
+  await waitFor(() => expect(search).toHaveBeenCalledTimes(2))
+  expect(within(dialog).getByRole('region', { name: 'عامل جديد' })).toBeInTheDocument()   // still mounted while the request is pending
+  expect(within(dialog).queryByText('جارٍ البحث…')).toBeNull()
+  release(json(200, { data: { match: null, ambiguous: false } }))
 })

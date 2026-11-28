@@ -62,7 +62,9 @@ class EmployeesApiTest extends TestCase
             $this->postJson('/api/v1/employees', $this->payload(['phone' => $phone]))->assertCreated()->assertJsonPath('data.phone', $phone);
         }
         $this->postJson('/api/v1/employees', $this->payload(['phone' => null]))->assertCreated()->assertJsonPath('data.phone', null);
-        foreach (['0100', '01312345678', '0101234567', '010123456789', '031234567', '+201012345678', '010 1234 5678', '٠١٠١٢٣٤٥٦٧٨'] as $phone) {
+        // Arabic and Persian digits read as English ones (owner, 2026-11-19), stored as text with the leading zero
+        $this->postJson('/api/v1/employees', $this->payload(['phone' => '٠١٠۱۲۳٤٥٦٧٩']))->assertCreated()->assertJsonPath('data.phone', '01012345679');
+        foreach (['0100', '01312345678', '0101234567', '010123456789', '031234567', '+201012345678', '010 1234 5678'] as $phone) {
             $this->postJson('/api/v1/employees', $this->payload(['phone' => $phone]))->assertStatus(422)->assertJsonPath('error.code', 'validation_failed');
         }
         // TrimStrings would hide the newline before the rule sees it.
@@ -108,6 +110,15 @@ class EmployeesApiTest extends TestCase
         $this->getJson('/api/v1/employees?search=2')->assertJsonCount(1, 'data')->assertJsonPath('data.0.code', 2);
         $this->getJson('/api/v1/employees?search=02')->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/employees?search=99999999999')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_search_reads_arabic_and_persian_digits(): void
+    {
+        $this->make();
+        $this->make(['national_id' => '29801011234567']);
+        $this->getJson('/api/v1/employees?search='.urlencode('٢'))->assertJsonCount(1, 'data')->assertJsonPath('data.0.code', 2);
+        $this->getJson('/api/v1/employees?search='.urlencode('۲'))->assertJsonCount(1, 'data')->assertJsonPath('data.0.code', 2);
+        $this->getJson('/api/v1/employees?search='.urlencode('٢٩٨٠١٠١١٢٣٤٥٦٧'))->assertJsonCount(1, 'data')->assertJsonPath('data.0.code', 2);
     }
 
     public function test_show_ignores_future_pay_change_and_returns_decimal_strings(): void
