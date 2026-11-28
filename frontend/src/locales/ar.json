@@ -1642,6 +1642,36 @@
       "employee": "الموظف",
       "next": "القسط القادم",
       "nextOf": "{{amount}} · من {{from}} إلى {{to}}"
+    },
+    "title": "السلف",
+    "asOf": "الرصيد حتى {{date}}",
+    "onePayment": "دفعة واحدة",
+    "overridden": "معدّل",
+    "source": {
+      "day": "على اليوم",
+      "manual": "يدوية"
+    },
+    "col": {
+      "date": "التاريخ",
+      "source": "المصدر",
+      "amount": "المبلغ",
+      "installments": "الأقساط",
+      "repaid": "المسدد",
+      "balance": "الرصيد"
+    },
+    "schedule": {
+      "title": "أقساط السلفة",
+      "show": "عرض الأقساط",
+      "hide": "إخفاء الأقساط",
+      "n": "القسط",
+      "period": "الفترة",
+      "amount": "المقرر",
+      "deducted": "المخصوم",
+      "status": "الحالة"
+    },
+    "status": {
+      "deducted": "مخصوم",
+      "due": "مستحق"
     }
   }
 }

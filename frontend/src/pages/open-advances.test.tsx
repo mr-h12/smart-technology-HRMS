@@ -26,7 +26,7 @@ test('each row shows the employee, the balance and the next installment date, an
 })
 
 test('the search box sends q to the API', async () => {
-  const get = vi.fn(list([row(7, 'سامي فؤاد', '10.000000')]))
+  const get = vi.fn((_url: string) => list([row(7, 'سامي فؤاد', '10.000000')])())
   mockFetch({ [OPEN]: get })
   renderWithAuth(<OpenAdvancesPage />, ['payroll.view'])
   await screen.findByText(/سامي فؤاد/)

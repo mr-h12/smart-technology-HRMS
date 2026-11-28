@@ -1611,6 +1611,36 @@
       "employee": "Employee",
       "next": "Next installment",
       "nextOf": "{{amount}} · {{from}} to {{to}}"
+    },
+    "title": "Advances",
+    "asOf": "Balance as of {{date}}",
+    "onePayment": "One payment",
+    "overridden": "Overridden",
+    "source": {
+      "day": "On the day",
+      "manual": "Manual"
+    },
+    "col": {
+      "date": "Date",
+      "source": "Source",
+      "amount": "Amount",
+      "installments": "Installments",
+      "repaid": "Repaid",
+      "balance": "Balance"
+    },
+    "schedule": {
+      "title": "Installments of the advance",
+      "show": "Show installments",
+      "hide": "Hide installments",
+      "n": "No.",
+      "period": "Period",
+      "amount": "Scheduled",
+      "deducted": "Deducted",
+      "status": "Status"
+    },
+    "status": {
+      "deducted": "Deducted",
+      "due": "Due"
     }
   }
 }
