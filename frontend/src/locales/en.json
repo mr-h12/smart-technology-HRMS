@@ -1004,9 +1004,9 @@
     "loadFailed": "Couldn't load notifications.",
     "unread": "unread,",
     "pause": ",",
-    "payrollClosed": "Payroll closed (version {{number}}) for approval",
-    "payrollApproved": "Payroll approved (version {{number}})",
-    "payrollRefused": "Payroll refused (version {{number}})",
+    "payrollClosed": "Payroll closed (cycle {{number}}) for approval",
+    "payrollApproved": "Payroll approved (cycle {{number}})",
+    "payrollRefused": "Payroll refused (cycle {{number}})",
     "missingDays": {
       "title": "Attendance follow-up as of {{date}}",
       "line": "Missing days, {{group}}: {{count}}",

@@ -1023,9 +1023,9 @@
     "loadFailed": "تعذّر تحميل الإشعارات.",
     "unread": "غير مقروء،",
     "pause": "،",
-    "payrollClosed": "أُقفلت الرواتب (النسخة {{number}}) للاعتماد",
-    "payrollApproved": "اعتُمدت الرواتب (النسخة {{number}})",
-    "payrollRefused": "رُفضت الرواتب (النسخة {{number}})",
+    "payrollClosed": "أُقفلت الرواتب (الدورة {{number}}) للاعتماد",
+    "payrollApproved": "اعتُمدت الرواتب (الدورة {{number}})",
+    "payrollRefused": "رُفضت الرواتب (الدورة {{number}})",
     "missingDays": {
       "title": "متابعة الحضور حتى {{date}}",
       "line": "أيام غير مسجلة — {{group}}: {{count}}",
