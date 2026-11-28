@@ -1471,7 +1471,20 @@
       "amountRequired": "اكتب القيمة البديلة.",
       "reasonRequired": "اكتب سبب القيمة البديلة.",
       "revertReasonRequired": "اكتب سبب الإرجاع."
-    }
+    },
+    "status": {
+      "open": "مفتوحة",
+      "closed": "بانتظار اعتماد الرئيس التنفيذي",
+      "approved": "معتمدة"
+    },
+    "banner": {
+      "closed": "أقفلها {{name}} في {{time}} (الدورة {{number}}).",
+      "approved": "اعتمدها {{name}} في {{time}} (الدورة {{number}}).",
+      "refused": "رفضها {{name}} في {{time}} (الدورة {{number}}).",
+      "refusedTitle": "رُفض الإقفال",
+      "reason": "السبب: {{reason}}"
+    },
+    "frozen": "مجمّد: لا يمكن تعديل الأرقام."
   },
   "hrForms": {
     "leaveRequest": "نموذج طلب إجازة",
@@ -1717,5 +1730,9 @@
       "amount_required": "اكتب المبلغ."
     },
     "payrollLink": "سلف {{name}}"
+  },
+  "errors": {
+    "payroll_period_closed": "أُغلقت هذه الفترة؛ أُعيد تحميل الكشف.",
+    "payroll_wrong_state": "تغيّرت حالة هذه الفترة؛ أُعيد تحميل الكشف."
   }
 }

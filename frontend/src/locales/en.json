@@ -1440,7 +1440,20 @@
       "amountRequired": "Enter the override amount.",
       "reasonRequired": "Write the reason for the override.",
       "revertReasonRequired": "Write the reason for the revert."
-    }
+    },
+    "status": {
+      "open": "Open",
+      "closed": "Awaiting CEO approval",
+      "approved": "Approved"
+    },
+    "banner": {
+      "closed": "Closed by {{name}} on {{time}} (cycle {{number}}).",
+      "approved": "Approved by {{name}} on {{time}} (cycle {{number}}).",
+      "refused": "Refused by {{name}} on {{time}} (cycle {{number}}).",
+      "refusedTitle": "Close refused",
+      "reason": "Reason: {{reason}}"
+    },
+    "frozen": "Frozen: the figures cannot be edited."
   },
   "hrForms": {
     "leaveRequest": "Leave request PDF",
@@ -1686,5 +1699,9 @@
       "amount_required": "Enter the amount."
     },
     "payrollLink": "Advances of {{name}}"
+  },
+  "errors": {
+    "payroll_period_closed": "This period was closed; the sheet is reloaded.",
+    "payroll_wrong_state": "This period changed state; the sheet is reloaded."
   }
 }
