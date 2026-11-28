@@ -83,12 +83,12 @@ const CASES = [
         'halves-full' => ['twin' => false, 'today' => '2026-11-18', 'values' => ['name_ar' => 'سارة عبد الرحمن محمود عبد العزيز إبراهيم محمود']],
     ],
     'overtime-request' => [
-        'female' => ['twin' => false],
-        'male' => ['twin' => false, 'gender' => 'male', 'values' => MALE],
-        'empty' => ['twin' => false, 'values' => ['department' => null]],
+        'female' => [],
+        'male' => ['gender' => 'male', 'values' => MALE],
+        'empty' => ['values' => ['department' => null]],
         // Every value at its printable limit, the name and the department at their columns' 255, the duration with the most words
         // (61 minutes, «ساعة واحدة ودقيقة واحدة») and the largest code.
-        'long' => ['twin' => false, 'gender' => 'male', 'values' => MALE, 'minutes' => 61, 'code' => 2147483647, 'long' => [
+        'long' => ['gender' => 'male', 'values' => MALE, 'minutes' => 61, 'code' => 2147483647, 'long' => [
             'name_ar' => 'أحمد عبد الرحمن محمود مثال للاختبار ', 'department' => 'إدارة المشروعات والتشغيل (Site 2) ',
             'job_title' => 'QA/QC Engineer (Site) مهندس جودة ', 'reason' => 'ظروف عائلية تتطلب السفر إلى القاهرة (Cairo 2026) لإنهاء إجراءات رسمية ',
         ]],

@@ -102,8 +102,6 @@ final class RenderPdf implements ShouldQueue
         return view($view, [
             'snapshot' => $snapshot, 'serial' => $export->serial_number, 'signature' => $signature,
             'feminine' => ($snapshot['gender'] ?? null) === 'female',
-            'font' => FilePdfAssets::asset('fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2', 'font/woff2'),
-            'boldFont' => FilePdfAssets::asset('fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2', 'font/woff2'),
             'markaziArabic' => FilePdfAssets::asset('fonts/markazi-text-arabic-700-normal.woff2', 'font/woff2'),
             'markaziLatin' => FilePdfAssets::asset('fonts/markazi-text-latin-700-normal.woff2', 'font/woff2'),
             'carlito' => FilePdfAssets::asset('fonts/Carlito-Bold.ttf', 'font/ttf'),
