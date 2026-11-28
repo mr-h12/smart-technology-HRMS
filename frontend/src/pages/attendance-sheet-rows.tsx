@@ -79,8 +79,8 @@ export function SheetRows({ rows, allIds, group, editable, date, sites, selected
   const allOn = allIds.every((id) => selected.has(id))
   const someOn = allIds.some((id) => selected.has(id))
   const noLeave = (a: SheetAction) => a.kind === 'leave' && !leaveTypeId(a.code)
-  // a field row is present at its last site; without one there is nowhere to put it (bulk paths skip such rows with a toast)
-  const noSite = (a: SheetAction, r: SheetRow) => a.kind === 'present' && !isOfficeRow(r) && !r.last_site_id
+  // a field row is present at its own site, else its last site; without one there is nowhere to put it (bulk paths skip such rows with a toast)
+  const noSite = (a: SheetAction, r: SheetRow) => a.kind === 'present' && !isOfficeRow(r) && !(r.site_id ?? r.last_site_id)
   const noSiteId = useId()
   // the select-all box (every filtered row, not just this page): in the table header from xl, on its own line above the cards below it
   const allCheck = <input type="checkbox" className={cn(FOCUS, 'size-4 accent-primary')} checked={allOn} ref={(el) => { if (el) el.indeterminate = someOn && !allOn }} onChange={() => onToggle(allIds, !allOn)} />
