@@ -119,6 +119,7 @@ final class PayrollSheet
      *
      * @throws ValidationException when the type's line has no such component
      * @throws ConcurrencyConflict when the component already has a live override
+     * @throws AdvanceRefused when an Advances override is above what the employee owes by the period's end
      * @throws ModelNotFoundException
      */
     public function addOverride(Period $p, string $employeeId, string $component, string $amount, string $reason): array
@@ -126,10 +127,19 @@ final class PayrollSheet
         $computed = $this->employee($p, $employeeId)['components'][$component]['computed']
             ?? throw ValidationException::withMessages(['component' => __('validation.in', ['attribute' => __('validation.attributes.component')])]);
         try {
-            PayrollOverride::create([
-                'employee_id' => $employeeId, 'employee_type' => $p->group->value, 'period_start' => $p->start,
-                'component' => $component, 'amount' => $amount, 'reason' => $reason, 'computed_at_override' => $computed,
-            ]);
+            DB::transaction(function () use ($p, $employeeId, $component, $amount, $reason, $computed): void {
+                // The Advances override is the amount deducted, so it may not exceed what is owed; the lock keeps a ledger write from moving the balance meanwhile.
+                if ($component === Component::Advances->value) {
+                    AdvanceWrites::lock($employeeId);
+                    if (bccomp(Decimal::of($amount, 'amount'), $this->advances->balanceDueAt($employeeId, $p), 6) > 0) {
+                        throw new AdvanceRefused('advances_override_exceeds_balance');
+                    }
+                }
+                PayrollOverride::create([
+                    'employee_id' => $employeeId, 'employee_type' => $p->group->value, 'period_start' => $p->start,
+                    'component' => $component, 'amount' => $amount, 'reason' => $reason, 'computed_at_override' => $computed,
+                ]);
+            });
         } catch (UniqueConstraintViolationException) {
             throw new ConcurrencyConflict;
         }
