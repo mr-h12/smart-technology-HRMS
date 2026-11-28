@@ -30,13 +30,25 @@ type FareDecided = Base & { type: 'fare_approved' | 'fare_refused'; data: { empl
 type PastEdit = Base & { type: 'attendance_past_edit'; data: { employee_id: string; date: string; out_time: string; site_name_ar: string; site_name_en: string | null; group: string; period_start: string }; employee: Named }
 type AttendanceRequestCreated = Base & { type: 'attendance_request_created'; data: { request_id: string; kind: string; status: string; site_id: string } }
 type AttendanceRequestDecided = Base & { type: 'attendance_request_decided'; data: AttendanceRequestCreated['data'] }
-type Notification = AttendanceRequestCreated | AttendanceRequestDecided | MissingDays | LeaveAnniversary | LeaveRequested | LeaveEscalated | LeaveDecided | LeaveCancelled | WageProposed | WageDecided | FareRequested | FareDecided | PastEdit
+// the payroll period's close and CEO decision (HR and CEO); a period only, never an amount. reason: the refusal's, cut at 500
+type PayrollNotice = Base & { type: 'payroll_closed' | 'payroll_approved' | 'payroll_refused'; data: { group: string; period_start: string; number: number; reason?: string } }
+type Notification = PayrollNotice | AttendanceRequestCreated | AttendanceRequestDecided | MissingDays | LeaveAnniversary | LeaveRequested | LeaveEscalated | LeaveDecided | LeaveCancelled | WageProposed | WageDecided | FareRequested | FareDecided | PastEdit
 
 /** One clickable line: what it says, the muted line under it, and where it opens (null: it only marks the notification read). */
 type Line = { key: string; text: ReactNode; detail: string; to: string | null }
 /** A notification with a `title` is a group of lines under that title; without one it is a single line. */
 type View = { title?: string; lines: Line[] }
 type Ctx = { t: TFunction; lang: string }
+
+/** A payroll close, approval or refusal: the group and period start (a refusal adds its reason); it opens that period's sheet. */
+const payrollLine = (key: string, n: PayrollNotice, { t }: Ctx): View => ({
+  lines: [{
+    key: n.id,
+    text: t(key, { number: n.data.number }),
+    detail: [t(`attendance.group.${n.data.group}`), n.data.period_start, ...(n.data.reason ? [n.data.reason] : [])].join(' · '),
+    to: `/payroll?${new URLSearchParams({ group: n.data.group, period: n.data.period_start })}`,
+  }],
+})
 
 /** HR's decision on a wage the site manager proposed: it opens that request. */
 const wageDecided = (key: string, n: WageDecided, ctx: Ctx): View => ({
@@ -110,6 +122,9 @@ const VIEWS: { [K in Notification['type']]: (n: Extract<Notification, { type: K 
       to: `/fare-requests?request=${n.data.request_id}`,
     }],
   }),
+  payroll_closed: (n, ctx) => payrollLine('notifications.payrollClosed', n, ctx),
+  payroll_approved: (n, ctx) => payrollLine('notifications.payrollApproved', n, ctx),
+  payroll_refused: (n, ctx) => payrollLine('notifications.payrollRefused', n, ctx),
   fare_approved: (n, ctx) => fareDecided('notifications.fareApproved', n, ctx),
   fare_refused: (n, ctx) => fareDecided('notifications.fareRefused', n, ctx),
   attendance_request_created: (n, { t }) => ({

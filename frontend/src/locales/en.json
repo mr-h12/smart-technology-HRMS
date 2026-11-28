@@ -1004,6 +1004,9 @@
     "loadFailed": "Couldn't load notifications.",
     "unread": "unread,",
     "pause": ",",
+    "payrollClosed": "Payroll closed (cycle {{number}}) for approval",
+    "payrollApproved": "Payroll approved (cycle {{number}})",
+    "payrollRefused": "Payroll refused (cycle {{number}})",
     "missingDays": {
       "title": "Attendance follow-up as of {{date}}",
       "line": "Missing days, {{group}}: {{count}}",
@@ -1440,6 +1443,55 @@
       "amountRequired": "Enter the override amount.",
       "reasonRequired": "Write the reason for the override.",
       "revertReasonRequired": "Write the reason for the revert."
+    },
+    "status": {
+      "open": "Open",
+      "closed": "Awaiting CEO approval",
+      "approved": "Approved"
+    },
+    "banner": {
+      "closed": "Closed by {{name}} on {{time}} (cycle {{number}}).",
+      "approved": "Approved by {{name}} on {{time}} (cycle {{number}}).",
+      "refused": "Refused by {{name}} on {{time}} (cycle {{number}}).",
+      "refusedTitle": "Close refused",
+      "reason": "Reason: {{reason}}"
+    },
+    "frozen": "Frozen: the figures cannot be edited.",
+    "close": {
+      "action": "Close period",
+      "confirm": "Close this period for the CEO's approval? Entries and overrides are frozen until the CEO decides or you withdraw the close.",
+      "blockedNoLock": "Lock the period's attendance first; a period cannot be closed before."
+    },
+    "withdraw": {
+      "action": "Withdraw close",
+      "confirm": "Withdraw the close and edit the period again?"
+    },
+    "reopen": {
+      "title": "Reopen period",
+      "action": "Reopen",
+      "body": "The approved period becomes editable again and goes back to open. The reason is kept in the audit log.",
+      "reason": "Reason",
+      "reasonRequired": "Write the reason for reopening."
+    },
+    "approve": {
+      "action": "Approve",
+      "confirm": "Approve this period's payroll? The figures stay frozen."
+    },
+    "refuse": {
+      "title": "Refuse the close",
+      "action": "Refuse",
+      "body": "HR is notified, the period returns to open and your reason is shown on it until the next close.",
+      "reason": "Reason",
+      "reasonRequired": "Write the reason for refusing."
+    },
+    "review": {
+      "totals": "Totals for review",
+      "gross": "Earnings",
+      "deductions": "Deductions",
+      "employees_one": "{{count}} employee",
+      "employees_other": "{{count}} employees",
+      "overrides_one": "{{count}} overridden amount",
+      "overrides_other": "{{count}} overridden amounts"
     }
   },
   "hrForms": {
@@ -1686,5 +1738,9 @@
       "amount_required": "Enter the amount."
     },
     "payrollLink": "Advances of {{name}}"
+  },
+  "errors": {
+    "payroll_period_closed": "This period was closed; the sheet is reloaded.",
+    "payroll_wrong_state": "This period changed state; the sheet is reloaded."
   }
 }
