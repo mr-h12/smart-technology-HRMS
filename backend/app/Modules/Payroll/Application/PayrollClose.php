@@ -20,6 +20,7 @@ use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /** The state machine of one group's payroll period (design 2026-11-28): open, closed, approved. Transitions return nothing; the caller re-reads the sheet. */
 final class PayrollClose
@@ -52,6 +53,57 @@ final class PayrollClose
         }
     }
 
+    /** HR takes a closed period back to open; the reason is optional. The snapshot is kept, marked stale. */
+    public function withdraw(Period $p, int $version, ?string $reason): void
+    {
+        $this->decide($p, $version, 'closed', 'open', PayrollAuditEvents::WITHDRAWN, 'withdrawn', true, $reason === null || trim($reason) === '' ? null : trim($reason));
+    }
+
+    /** The CEO approves a closed period; the snapshot stays current. */
+    public function approve(Period $p, int $version): void
+    {
+        $this->decide($p, $version, 'closed', 'approved', PayrollAuditEvents::APPROVED, 'approved', false, null);
+    }
+
+    /** The CEO sends a closed period back to open with a required reason. */
+    public function refuse(Period $p, int $version, string $reason): void
+    {
+        $this->decide($p, $version, 'closed', 'open', PayrollAuditEvents::REFUSED, 'refused', true, $this->required($reason));
+    }
+
+    /** HR reopens an approved period with a required reason; the next close writes the next snapshot number. */
+    public function reopen(Period $p, int $version, string $reason): void
+    {
+        $this->decide($p, $version, 'approved', 'open', PayrollAuditEvents::REOPENED, 'reopened', true, $this->required($reason));
+    }
+
+    private function required(string $reason): string
+    {
+        if (trim($reason) === '') {
+            throw new InvalidArgumentException('A reason is required.');
+        }
+
+        return trim($reason);
+    }
+
+    /** The decision on the period's current snapshot: outcome, decider, reason, and `stale_at` when the snapshot stops being current. */
+    private function decide(Period $p, int $version, string $from, string $to, string $event, string $outcome, bool $stale, ?string $reason): void
+    {
+        $this->transition($p, $version, $from, $to, $event, function (PayrollPeriod $row) use ($outcome, $stale, $reason, $event): array {
+            $snapshot = PayrollSnapshot::where('payroll_period_id', $row->getKey())->whereNull('stale_at')->orderByDesc('number')->firstOrFail();
+            $snapshot->update([
+                'outcome' => $outcome, 'decided_by' => Auth::id(), 'decided_at' => now(), 'decision_reason' => $reason,
+                'stale_at' => $stale ? now() : null,
+            ]);
+            $extra = ['number' => $snapshot->number, ...($reason === null ? [] : ['reason' => $reason])];
+            if ($event === PayrollAuditEvents::APPROVED) {
+                $extra += ['net' => $snapshot->data['totals'][Component::Net->value] ?? Money::round6('0'), 'line_count' => (string) $snapshot->data['line_count']];
+            }
+
+            return $extra;
+        });
+    }
+
     /**
      * The frame every transition shares: payroll lock (exclusive), the row locked or created, the version (409 conflict), the state
      * (409 payroll_wrong_state), `$apply` (the snapshot work; returns audit extras), state and version + 1, the audit entry. Call it in the
@@ -65,6 +117,9 @@ final class PayrollClose
             PayrollGuard::exclusive($p);
             $key = ['employee_type' => $p->group->value, 'period_start' => $p->start];
             $row = PayrollPeriod::where($key)->lockForUpdate()->first();
+            if ($row === null && $from !== 'open') {
+                throw PayrollRefused::because(PayrollRefusal::WrongState);   // no row is open at version null: only close can leave it, and it alone creates the row
+            }
             if ($row?->version !== $version) {
                 throw new ConcurrencyConflict;
             }
