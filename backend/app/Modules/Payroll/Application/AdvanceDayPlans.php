@@ -6,10 +6,13 @@ namespace App\Modules\Payroll\Application;
 
 use App\Modules\Attendance\Domain\AttendanceRefusal;
 use App\Modules\Attendance\Domain\AttendanceRefused;
+use App\Modules\Attendance\Domain\Period;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
 use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
+use App\Modules\Payroll\Infrastructure\PayrollGuard;
 use App\Support\Money\Decimal;
+use WeakMap;
 
 /**
  * Keeps a day advance's installment plan in step with its day (spec 2026-11-28, "The plan follows the day"). Runs inside the day write's
@@ -18,6 +21,9 @@ use App\Support\Money\Decimal;
  */
 final class AdvanceDayPlans
 {
+    /** @var WeakMap<AttendanceDay, array<string, array{period: Period, amount: numeric-string}>>|null the deductions before a planned day's write, per day model */
+    private static ?WeakMap $before = null;
+
     public function __construct(private readonly AdvanceLedger $ledger) {}
 
     /** After the day is written: a lowered or cleared advance may not leave an Advances override above what is owed. */
@@ -27,6 +33,11 @@ final class AdvanceDayPlans
         if (bccomp($old, '0', 6) > 0 && bccomp($new, $old, 6) < 0) {
             AdvanceWrites::lock((string) $day->employee_id);
             $this->ledger->assertOverridesWithinBalance((string) $day->employee_id);
+        }
+        $before = self::$before[$day] ?? null;
+        if ($before !== null) {
+            unset(self::$before[$day]);
+            AdvanceLedger::assertChangedPeriodsOpen($before, $this->ledger->deductionsByPeriod((string) $day->employee_id), PayrollGuard::assertOpen(...));
         }
     }
 
@@ -41,13 +52,19 @@ final class AdvanceDayPlans
     public function follow(AttendanceDay $day, bool $deleting = false): void
     {
         [$old, $new] = $this->amounts($day, $deleting);
-        if (! $day->exists || bccomp($old, '0', 6) <= 0 || bccomp($new, $old, 6) >= 0) {
+        if (! $day->exists || bccomp($old, '0', 6) <= 0 || bccomp($new, $old, 6) === 0) {
             return;
         }
         $employeeId = (string) $day->employee_id;
         AdvanceWrites::lock($employeeId);
         $plan = EmployeeAdvance::where(['employee_id' => $employeeId, 'source' => 'day', 'date' => (string) $day->date])->first();
         if ($plan === null) {
+            return;
+        }
+        // A plan row means the amount is spread over later periods: settled() compares them after the day row is written.
+        self::$before ??= new WeakMap;
+        self::$before[$day] = $this->ledger->deductionsByPeriod($employeeId);
+        if (bccomp($new, $old, 6) > 0) {
             return;
         }
         $repaid = '0';

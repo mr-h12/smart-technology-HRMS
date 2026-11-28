@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Modules\Attendance\Application\AttendanceLocks;
-use App\Modules\Attendance\Domain\AttendanceRefusal;
-use App\Modules\Attendance\Domain\AttendanceRefused;
+use App\Modules\Attendance\Domain\Period;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\AdvanceRefused;
 use App\Modules\Payroll\Application\AdvanceWrites;
+use App\Modules\Payroll\Application\PayrollClose;
+use App\Modules\Payroll\Domain\PayrollRefusal;
+use App\Modules\Payroll\Domain\PayrollRefused;
 use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
 use App\Support\Database\ConcurrencyConflict;
@@ -225,40 +227,48 @@ class AdvanceWritesTest extends TestCase
         $this->writes()->deleteAdvance($e, $a['id'], 'x', 7);
     }
 
-    public function test_a_plan_change_altering_a_locked_periods_installment_is_423_and_writes_nothing(): void
+    public function test_a_plan_change_altering_a_frozen_periods_installment_is_423_and_writes_nothing(): void
     {
         $e = $this->employee('office');
         $a = $this->writes()->addAdvance($e, '2026-10-10', '90', 3, null)['advances'][0];
-        app(AttendanceLocks::class)->lock(EmployeeType::Office, '2026-10-01', true);
+        $this->freezeOctober();
 
         try {
             $this->writes()->setPlan($e, $a['id'], null, 2, 1);   // October's 30 would become 45
             $this->fail('accepted');
-        } catch (AttendanceRefused $r) {
-            $this->assertSame(AttendanceRefusal::PeriodLocked, $r->reason);
+        } catch (PayrollRefused $r) {
+            $this->assertSame(PayrollRefusal::PeriodClosed, $r->reason);
         }
         $this->assertSame([3, 1], [EmployeeAdvance::find($a['id'])->installments, EmployeeAdvance::find($a['id'])->version]);
     }
 
-    public function test_a_repayment_leaving_the_locked_periods_untouched_passes(): void
+    public function test_a_repayment_leaving_the_frozen_periods_untouched_passes(): void
     {
         $e = $this->employee('office');
         $a = $this->writes()->addAdvance($e, '2026-10-10', '90', 3, null)['advances'][0];
-        app(AttendanceLocks::class)->lock(EmployeeType::Office, '2026-10-01', true);
+        $this->freezeOctober();
 
         $ledger = $this->writes()->addRepayment($e, $a['id'], null, '2026-11-20', '10', null);
 
         $this->assertSame('10.000000', $ledger['repayments'][0]['amount']);
     }
 
-    public function test_a_repayment_dated_inside_a_locked_period_is_423(): void
+    public function test_a_repayment_dated_inside_a_frozen_period_is_423(): void
     {
         $e = $this->employee('office');
         $a = $this->writes()->addAdvance($e, '2026-10-10', '90', 3, null)['advances'][0];
-        app(AttendanceLocks::class)->lock(EmployeeType::Office, '2026-10-01', true);
+        $this->freezeOctober();
 
-        $this->expectException(AttendanceRefused::class);
+        $this->expectException(PayrollRefused::class);
         $this->writes()->addRepayment($e, $a['id'], null, '2026-10-20', '10', null);
+    }
+
+    /** Locks October's attendance and closes its payroll: the ledger's freeze is the payroll lock. */
+    private function freezeOctober(): void
+    {
+        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        app(PayrollClose::class)->close($p, null);
     }
 
     private function dayAdvance(string $employeeId, string $date, string $amount): AttendanceDay
