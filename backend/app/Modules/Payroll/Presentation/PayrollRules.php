@@ -41,6 +41,28 @@ final class PayrollRules
 
     public const WITHDRAW = ['version' => ['required', 'integer', 'min:0'], 'reason' => self::TEXT];
 
+    /** Payout (design 2026-11-28-payout, "API"): format only; PayrollPayouts checks the dates, the remaining and the state. `amount` is a string, as every money field. */
+    private const PAYMENT_COMMON = [
+        'version' => ['present', 'nullable', 'integer', 'min:0'],
+        'paid_on' => ['required', 'date_format:Y-m-d'],
+        'method' => ['required', 'in:cash,bank_transfer'],
+        'note' => self::TEXT,
+    ];
+
+    public const PAYMENT = [
+        ...self::PAYMENT_COMMON,
+        'employee_id' => ['required', 'uuid'],
+        'amount' => ['required', 'string', 'regex:/^\d+(\.\d{1,2})?$/', 'gt:0'],
+    ];
+
+    public const BULK = [
+        ...self::PAYMENT_COMMON,
+        'employee_ids' => ['required', 'array', 'min:1'],
+        'employee_ids.*' => ['uuid'],
+    ];
+
+    public const CANCEL = ['version' => ['present', 'nullable', 'integer', 'min:0'], 'reason' => self::REASON];
+
     /**
      * The entry body of a type. Blank is cleared; a non-zero deduction needs a reason.
      *
