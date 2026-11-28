@@ -74,7 +74,7 @@ lateness deduction      = chargeable late minutes × wage ÷ divisor × multipli
 - Absence = absence days × day rate
 - Social insurance (employee share) = entered by HR; blank = 0 (section 5)
 - Income tax = entered by HR; blank = 0
-- Advance installment = section 6
+- Advance installment = section 6 (the ledger; no longer typed on the entry)
 - Negligence deduction = entered by HR. Office has no general deduction (the penalty of §2): the negligence deduction is HR's only penalty for office staff, as in the net below. ⚠️ (client question 26)
 
 **Net**
@@ -104,7 +104,7 @@ Each day records: site, arrival and departure, OT minutes, late minutes, minutes
 - Early departure and half days are not deducted automatically (owner, 2026-11-09, R25), as in the Excel. Payroll shows the early-departure minutes (departure before the shift end) to HR as a flag; HR deducts by hand through the deduction field, with a reason.
 - Deduction (الخصم) = penalty entered by HR with a reason
 - Transport = the engineer's per-worker fare override in force for the day's site, in full, for every day worked at a work site; none on a leave day or without an override (owner, 2026-11-09). There is no half fare for engineers.
-- Net = salary + Σ day extra + Σ transport − absence − deduction − insurance − tax − advance installments
+- Net = salary + Σ day extra + Σ transport − absence − deduction − insurance − tax − advance installments (§6)
 - Engineers and permanent workers have no bonus input: HR pays a bonus by a net override. ⚠️ (client question 24)
 
 Outside-Alex minutes are paid at ×1, with no multiplier, as in the Excel.
@@ -166,7 +166,7 @@ Each day records: scheduled in/out (default: the field shift, §2b), actual in/o
 - Transport = fare (section 4 fare rule; HR sets every fare) for full, fare ÷ 2 for half. HR picks per day for now (1c), the manager later. The attendance grid shows full by default, including on a missing or future work day, but payroll pays transport only on a recorded work day (an open one included): a missing day or a future day pays none. A leave day stores none.
 - Day cost = day rate + OT money (site costing)
 - Absence and early departure: as for engineers (§2; R21, R25, owner 2026-11-09).
-- Net = salary + Σ OT money + Σ transport − Σ lateness − absence − deduction − insurance − tax − advance installments
+- Net = salary + Σ OT money + Σ transport − Σ lateness − absence − deduction − insurance − tax − advance installments (§6)
 
 The Excel worker template **adds** lateness to the net (Excel error #4) and leaves transport out. The system subtracts lateness and pays transport.
 
@@ -186,7 +186,7 @@ Each day records a site, arrival and departure (§2 defaults and hints), OT and 
 
 ```
 Net = Σ wage + Σ allowance + Σ transport + Σ OT + bonuses
-      − Σ lateness − advance installments − deductions
+      − Σ lateness − advance installments (§6) − deductions
 ```
 Day laborers have no social insurance and no leave balance.
 A partial day (half a day, or leaving early) earns the full daily wage, and only lateness is deducted, as in the October Excel (owner, 2026-11-09, R25). Payroll flags the early-departure minutes to HR, who may deduct by hand with a reason. OT minutes are the stored minutes: filled from the departure when HR writes it, and approved by HR when the site manager wrote it (§2, §13, owner 2026-11-12).
@@ -200,10 +200,18 @@ Example: daily wage 330 at a site with no allowance, fare 35, 60 OT minutes → 
 - Day laborers have no insurance fields.
 
 ## 6. Advances (السلف)
-- For every advance, including one logged on a timesheet day, HR chooses: deduct in full this period, or split into installments.
-- Installment = advance amount ÷ number of installments
-- Deduction this period = the installments due in this period
-- Balance = Σ advances − Σ repayments
+Spec: `docs/superpowers/specs/2026-11-28-advances-ledger-design.md`. The day's advance amount is the disbursement record and stays as it is (§13, W9). HR also types a **manual advance** (date, amount, installments, note) on the employee's «السلف» tab, for cash handed out off a timesheet and for an opening balance (R29, typed as a manual advance dated at go-live). What a period deducts comes only from the ledger, for every type; office staff no longer type advances on the payroll entry.
+- For every advance, including one logged on a timesheet day, HR chooses one payment or installments (1 to 120). A day advance with no plan is one payment in the period holding its day, so October 2026 is unchanged.
+- **Periods.** The first installment falls in the advance's own period (the period of the employee's type on its date). Each next period is the period of the employee's type on the day after the previous one ends: office calendar months, engineers and permanent workers 26th → 25th, day laborers 1–15 and 16–end. After a type change the remaining installments continue in the new type's periods; a gap in the type history or a leaver keeps the last type held.
+- **Installment k of n.** Balance in period k: `B_k = advance − Σ amounts deducted in earlier periods − Σ repayments dated on or before the period's last day`. Scheduled installment = `B_k ÷ (n − k + 1)`, truncated to 6 decimals, when more than one installment remains; otherwise the whole `B_k`; never below 0. 100 in 3: 33.333333, 33.333333, 33.333334 (sum exact). The chain does not stop at n: while a balance remains, each later period takes all of it.
+- **Repayment (سداد).** HR records cash received against one advance, dated not before the advance and not in the future, not above the balance on its date (422 `repayment_exceeds_balance`). It lowers the installment of its own period and re-spreads the rest over the remaining count. HR deletes a mistaken repayment with a reason (audited); an advance with repayments cannot be deleted until they are.
+- **Override.** HR's override of the Advances component of a period is the amount actually deducted that period. It is shared over the employee's advances oldest first (by date): each takes up to its scheduled installment, then any excess up to each balance. The difference to the schedule stays owed and re-spreads by the rule above (on the last installment it falls due in full in the next period). An override above what the employee owes by the period's end (the advances dated by then, less earlier deductions and repayments) is refused (422 `advances_override_exceeds_balance`).
+- Deduction this period = Σ installments due in this period of every advance (before the period's own override).
+- **Balance as of D** = per advance: amount − Σ amounts deducted in periods ended on or before D − Σ repayments dated on or before D (a period not yet ended is still owed); the employee's balance is their sum.
+- **Freeze.** A plan change or repayment that would alter an installment in a period whose attendance is locked is refused (423 `period_locked`). Day edits are not checked beyond the day's own period lock.
+- **The plan follows the day.** A day advance's plan follows the day's amount. Clearing the day or emptying its advance drops the plan; clearing, emptying or lowering it below what was repaid is refused while repayments stand on it (409 `advance_has_repayments`).
+- **Termination.** A termination date is refused (409 `employee_has_open_items`) while an advance would still have a balance after the employee's last pay period (the period holding the date, whose installment comes from the final pay): the item lists the advance and the amount. HR records the cash or changes the plan first.
+- ⚠️ R29: the go-live date and whether old balances are imported are the client's call; a manual advance serves either answer.
 
 ## 7. Leave balance (الإجازات)
 Spec: `docs/superpowers/specs/2026-11-03-leave-design.md`. Attendance is the ledger: a day counts as leave when its stored attendance day carries the leave day-type, whether HR typed it or an approved leave request wrote it.
@@ -337,8 +345,8 @@ How HR's per-site file becomes stored days: one site, one sheet per date, and pe
 - W6. Status: «حاضر» (the present word, G6) records the day at this site; for an office employee it is office present, with no site. Any other status is the leave day-type of that name (Arabic or English, matched as G6 matches); an inactive one is refused by the write (`site_inactive`); a work site's name, a deleted leave day-type, a name two leave day-types share or anything else is `unknown_status`. HR's file may write every active leave day-type, annual, casual and unpaid included, as the per-type template can.
 - W7. Writing: each row is saved as the day sheet saves a row (G1), with source `imported`, as HR (no site manager reach or window applies). A blank cell in a filled row is no change for that field (the §13 keep rule): on a field row present at the site, when the day is new or a stored day changes to a work day, blank times take the field shift (§13); otherwise a stored day keeps what is stored. A blank never clears. A note is at most 500 characters, the day's limit; a longer one is `note_too_long`.
 - W8. Times (owner, 2026-11-14): each time has a ص/م dropdown column after it. An arrival or departure is `H`, `HH`, `H:MM` or `HH:MM` (digits read as W2 reads them, so `٩` and `٥:٣٠` are 9 and 5:30), or a time Excel made of one typed in, which reads as its 24-hour value. An hour of 1–12 is 12-hour: it takes the ص/م beside it, and a blank ص/م is ص for the arrival and م for the departure, so `9` and `5` are 09:00–17:00; 12 ص is 00:MM and 12 م is 12:MM. An hour of 0 or 13–23 is 24-hour as typed and its ص/م is ignored (`17:00` stays 17:00); a leading zero does not make it 24-hour (`05:00` as a departure reads 17:00). Anything else (`25`, `24:00`, `8:60`, `9.30`, or a ص/م typed inside the time cell such as `5 م`), and a ص/م cell beside an hour of 1–12 that holds neither ص nor م, is `bad_time`. A ص/م with no time is ignored, and a row whose only filled cells are ص/م is blank (W3). Known limits: a departure before noon (a night shift) needs ص chosen, else it reads as the afternoon (`6` is 18:00); the mirror case, an arrival at or after noon needs م chosen, else `12:30` reads 00:30 and `1` reads 01:00, which for an engineer or day laborer stores 0 late minutes with no error; a cell the user reformatted as an Excel time reads as its 24-hour value and then follows the same rule, so 05:00 as a departure with ص/م blank is 17:00; a bare date typed in a time cell whose text format was removed (for example by pasting from another workbook) reads as 00:00. One without the other is `times_need_both`, for every type, so an imported day is never open. Times with a leave status are refused by the day rules (`field_not_allowed`).
-- W9. Advance: a positive amount stored as the day's advance (else `bad_amount`), deducted as any advance logged on a day (§6). The preview and the confirm return `advances_total`: the sum of the file's advances on the rows saved or left unchanged (a kept conflict and a refused row add nothing), so uploading a confirmed file again saves nothing and still shows the same total.
-- W10. Office rows take a status and times only: an advance or a note is refused by the day rules (`field_not_allowed`).
+- W9. Advance: a positive amount stored as the day's advance (else `bad_amount`), the day's disbursement record; what a period deducts comes from the ledger (§6). The preview and the confirm return `advances_total`: the sum of the file's advances on the rows saved or left unchanged (a kept conflict and a refused row add nothing), so uploading a confirmed file again saves nothing and still shows the same total.
+- W10. Office rows take a status and times only: an advance or a note is refused by the day rules (`field_not_allowed`). An office advance is a manual advance in the ledger (§6).
 - W11. Late and overtime minutes come from the times (§13) for engineers and day laborers at a work site. For such a row with both times, the import also sends the overtime those times give, so HR's confirm approves it (§2b) even when the times repeat a site manager's day whose overtime is stored 0. A row with blank times approves nothing. Permanent workers and office staff store no late or overtime minutes (§1, §3).
 - W12. The write path's refusals keep their codes: a locked period of the person's type (`period_locked`; the range is not tied to a pay period, so one date can be locked for engineers and open for day laborers; a new laborer's row is also refused before the hire when any locked day-laborer period ends on or after its date, W5), a date after today at upload (`future_date`), a day not employed (`employee_not_active`), a site made inactive since the download (`site_inactive`), `out_before_in`, `out_of_bounds`, and a concurrent change (`concurrency_conflict`). A refused row is skipped and listed; the other rows are still saved.
 - W13. A day already recorded at another work site is a conflict, whatever the file's status: HR chooses per row to keep it (nothing is written) or replace it with the file's row (the same day, under the W7 keep rule). At confirm a conflict with no choice is not saved: it is first tried as a dry run, and answers the write's refusal if the write would refuse it (the preview listed that row under the errors and asked no choice), else `choice_required`. A kept conflict adds nothing to the advances total. A stored day at this site, on a leave day-type or office present is an ordinary change. One attendance day per person per date stays the rule.

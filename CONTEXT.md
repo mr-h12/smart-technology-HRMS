@@ -197,10 +197,26 @@ One group's payroll for one period: a line per employee who holds the group's ty
 _Avoid_: payroll run, payslip (that is one employee's PDF)
 
 **Payroll entry** (مدخلات المرتبات):
-HR's inputs for one employee in one period, the values payroll cannot compute: a bonus (office, day laborers); a deduction with its reason (field types); office's negligence deduction, lateness exemption, travel and tower days, overtime minutes and advances; the insurance shares and income tax (monthly staff); a note. A type takes only its own fields; blank counts as 0. The English UI calls it Payroll inputs or HR's inputs; in code: the table `payroll_entries`.
+HR's inputs for one employee in one period, the values payroll cannot compute: a bonus (office, day laborers); a deduction with its reason (field types); office's negligence deduction, lateness exemption, travel and tower days and overtime minutes (advances are no entry field: they come from the Advances ledger); the insurance shares and income tax (monthly staff); a note. A type takes only its own fields; blank counts as 0. The English UI calls it Payroll inputs or HR's inputs; in code: the table `payroll_entries`.
 
 **Payroll override** (قيمة بديلة):
 An override of one component of one employee's line on the payroll sheet, the net included. It keeps the computed value it replaced, so the line shows "inputs changed" when that value moves later; HR reverts it with a reason. A component has one live payroll override; a net override replaces the net, any other moves the net by its change.
+
+**Advance** (سلفة):
+Money an employee takes before pay: a day's advance amount on the attendance sheet (the disbursement) or a manual advance HR types (date, amount, installments, note; also an opening balance). HR chooses one payment or installments for every advance.
+_Avoid_: loan, request (the paper request is a separate record)
+
+**Advances ledger** (سجل السلف):
+The record of every advance, its installments, repayments and balance, read by the three payroll engines for what a period deducts. It is the only source of the Advances component; the day's advance amount stays the disbursement record.
+
+**Installment** (قسط):
+The part of an advance a pay period deducts: the balance ÷ the installments left, the last taking the remainder. Periods are those of the employee's type; an override of the Advances component is the amount actually deducted and re-spreads the rest.
+
+**Repayment** (سداد):
+Cash HR receives against one advance, dated. It lowers the balance and the installment of its own period, and re-spreads the remaining installments.
+
+**Balance** (الرصيد):
+What the employee still owes on an advance (or in total) as of a date: the amount less what ended periods deducted and the repayments to that date. A balance left after the last pay period holds back a termination date.
 
 **Period** (فترة):
 One payroll cycle for one employee type: calendar month, 26th → 25th, or half month. A closed period is read-only.
