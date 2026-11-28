@@ -115,7 +115,7 @@ final class AdvanceWrites
             if (AdvanceRepayment::where('advance_id', $row->id)->exists()) {
                 throw new AdvanceRefused('advance_has_repayments');
             }
-            $this->remove($row, $reason);
+            self::remove($row, $reason);
         });
     }
 
@@ -127,7 +127,7 @@ final class AdvanceWrites
             if ($row->version !== $version) {
                 throw new ConcurrencyConflict;
             }
-            $this->remove($row, $reason);
+            self::remove($row, $reason);
         });
     }
 
@@ -182,7 +182,7 @@ final class AdvanceWrites
     }
 
     /** The reason goes in the update that precedes the soft delete, so the audit log keeps it (as PayrollSheet::revertOverride). */
-    private function remove(EmployeeAdvance|AdvanceRepayment $row, string $reason): void
+    public static function remove(EmployeeAdvance|AdvanceRepayment $row, string $reason): void
     {
         $row->delete_reason = $reason;
         $row->version = $row->version + 1;

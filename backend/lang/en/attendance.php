@@ -28,6 +28,7 @@ return [
         'crew_has_day' => 'They have a day recorded today; clear it first, then remove them from today\'s crew.',
         'crew_moved_has_day' => 'They have a day recorded today at their other site; clear it there first, then move them.',
         'preview_stale' => 'The stored attendance changed after the preview. Preview the file again.',
+        'advance_has_repayments' => "This day's advance cannot be removed or lowered below what was repaid; delete the repayments first.",
     ],
     'rule' => [
         'field_not_allowed' => 'This field does not apply to this day.',

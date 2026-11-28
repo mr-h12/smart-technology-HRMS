@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Payroll\Application;
+
+use App\Modules\Attendance\Domain\AttendanceRefusal;
+use App\Modules\Attendance\Domain\AttendanceRefused;
+use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
+use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
+use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
+use App\Support\Money\Decimal;
+
+/**
+ * Keeps a day advance's installment plan in step with its day (spec 2026-11-28, "The plan follows the day"). Runs inside the day write's
+ * transaction, on the AttendanceDay saving and deleting events: it never creates a plan row, drops the plan when the advance goes, and
+ * refuses (409) a drop or a cut below what was repaid. A restored day (the attendance lock) has no plan row left, so it passes.
+ */
+final class AdvanceDayPlans
+{
+    public function follow(AttendanceDay $day, bool $deleting = false): void
+    {
+        $old = Decimal::of((string) ($day->getOriginal('advance_amount') ?? '0'), 'advance_amount');
+        $new = $deleting ? '0' : Decimal::of((string) ($day->getAttribute('advance_amount') ?? '0'), 'advance_amount');
+        if (! $day->exists || bccomp($old, '0', 6) <= 0 || bccomp($new, $old, 6) >= 0) {
+            return;
+        }
+        $employeeId = (string) $day->employee_id;
+        AdvanceWrites::lock($employeeId);
+        $plan = EmployeeAdvance::where(['employee_id' => $employeeId, 'source' => 'day', 'date' => (string) $day->date])->first();
+        if ($plan === null) {
+            return;
+        }
+        $repaid = '0';
+        foreach (AdvanceRepayment::where('advance_id', $plan->id)->pluck('amount') as $amount) {
+            $repaid = bcadd($repaid, Decimal::of((string) $amount, 'amount'), 6);
+        }
+        if (bccomp($repaid, '0', 6) > 0 && bccomp($new, $repaid, 6) < 0) {
+            throw AttendanceRefused::because(AttendanceRefusal::AdvanceHasRepayments);
+        }
+        if (bccomp($new, '0', 6) === 0) {
+            AdvanceWrites::remove($plan, 'حُذفت السلفة من اليوم');
+        }
+    }
+}

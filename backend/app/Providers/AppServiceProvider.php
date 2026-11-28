@@ -2,11 +2,13 @@
 
 namespace App\Providers;
 
+use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
 use App\Modules\Employees\Application\EmployeeOpenItems;
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Identity\Infrastructure\BearerSessionResolver;
 use App\Modules\Identity\Infrastructure\RolePermissions;
 use App\Modules\Leave\Application\LeaveRequests;
+use App\Modules\Payroll\Application\AdvanceDayPlans;
 use App\Modules\Payroll\Application\AdvanceLedger;
 use App\Modules\Payroll\Application\AdvanceWrites;
 use App\Modules\Pdf\Domain\Contracts\PdfRendererInterface;
@@ -59,6 +61,10 @@ class AppServiceProvider extends ServiceProvider
 
             return app(AdvanceLedger::class)->remainingAfter($e->employeeId, $e->date);
         });
+
+        // A day's advance plan follows its day: dropped when the advance goes, refused while repayments stand on it.
+        AttendanceDay::saving(fn (AttendanceDay $d) => app(AdvanceDayPlans::class)->follow($d));
+        AttendanceDay::deleting(fn (AttendanceDay $d) => app(AdvanceDayPlans::class)->follow($d, true));
 
         Auth::viaRequest('hrms-bearer-session', fn (Request $r) => app(BearerSessionResolver::class)->forRequest($r));
 

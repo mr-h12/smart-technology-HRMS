@@ -34,13 +34,15 @@ enum AttendanceRefusal: string
     case CrewMovedHasDay = 'crew_moved_has_day';
     // the site workbook's confirm (W15): the stored days changed since the preview
     case PreviewStale = 'preview_stale';
+    // the advances ledger: the day's advance has repayments recorded against its installment plan
+    case AdvanceHasRepayments = 'advance_has_repayments';
     // the fingerprint import: no sheet's row 1 is the device's header
     case NotFingerprintFile = 'not_fingerprint_file';
 
     public function status(): int
     {
         return match ($this) {
-            self::PeriodAlreadyLocked, self::LeaveDaysBlocked, self::PreviewStale => 409,
+            self::PeriodAlreadyLocked, self::LeaveDaysBlocked, self::PreviewStale, self::AdvanceHasRepayments => 409,
             self::PeriodLocked => 423,
             self::FutureDate, self::EmployeeNotActive, self::MissingDaysUnconfirmed, self::PeriodNotLocked, self::LeaveTypeMissing,
             self::TemplateMismatch, self::UnreadableFile, self::TooManyRows, self::SiteNotInReach, self::LeaveNeedsRequest,
