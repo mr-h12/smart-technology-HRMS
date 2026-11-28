@@ -1633,6 +1633,7 @@
       "show": "Show installments",
       "hide": "Hide installments",
       "n": "No.",
+      "range": "{{from}} – {{to}}",
       "period": "Period",
       "amount": "Scheduled",
       "deducted": "Deducted",
@@ -1642,7 +1643,7 @@
       "deducted": "Deducted",
       "due": "Due"
     },
-    "frozen": "The attendance period {{period}} is locked, so a change that touches its installments is not allowed.",
+    "frozen": "The attendance period ({{group}}) starting {{start}} is locked, so a change that touches its installments is not allowed.",
     "add": {
       "open": "Add advance",
       "title": "Add advance",

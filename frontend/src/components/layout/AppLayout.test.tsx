@@ -54,6 +54,13 @@ test('the breadcrumb shows one crumb when the group and the page share a name', 
   expect(crumb).toHaveTextContent(/^الإعدادات$/)
 })
 
+test('the breadcrumb does not name a page the user may not open', async () => {
+  signedIn(['employee.view.all'])
+  renderApp('/advances')
+  await screen.findByRole('link', { name: 'الموظفون' })
+  expect(screen.queryByRole('navigation', { name: 'مسار التنقل' })).toBeNull()
+})
+
 test('the profile menu shows the account and signs out from there', async () => {
   signedIn(['employee.view.all'])
   renderApp('/employees')

@@ -1,13 +1,13 @@
 import { ChevronDown, ChevronRight, HandCoins } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DataList } from '@/components/common/DataList'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorBanner, ltrDates, type Row, useMoney } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/misc'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { type Advance, type Ledger, ledgerPath, type Repayment } from '@/lib/advances'
+import { type Advance, type Installment, type Ledger, ledgerPath, type Repayment } from '@/lib/advances'
 import { AddAdvance, DeleteDialog, PlanDialog, RepayDialog } from './advance-dialogs'
 import { useAuth } from '@/lib/auth'
 import { useApi } from '@/lib/query'
@@ -23,8 +23,9 @@ export function Advances({ emp, readOnly = false }: { emp: Row; readOnly?: boole
   const money = useMoney()
   // fresh: attendance edits (a day's advance) change the ledger without refreshing this query
   const { data, err, ready } = useApi<Ledger>(ledgerPath(emp.id), { fresh: true })
-  const [open, setOpen] = useState<Set<string>>(new Set())
-  const toggle = (k: string) => setOpen((s) => (s.delete(k) ? new Set(s) : new Set(s.add(k))))
+  // one advance's installments at a time: a table row cannot hold a table on a phone card
+  const [selected, setSelected] = useState<string | null>(null)
+  const chosen = data?.advances.find((a) => keyOf(a) === selected)
 
   return (
     <div className="space-y-6">
@@ -49,59 +50,52 @@ export function Advances({ emp, readOnly = false }: { emp: Row; readOnly?: boole
               {data.advances.length === 0 ? (
                 <EmptyState icon={HandCoins} title={t('advances.empty')} />
               ) : (
-                <Table aria-label={t('advances.title')}>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('advances.col.date')}</TableHead>
-                      <TableHead>{t('advances.col.source')}</TableHead>
-                      <TableHead className="text-end">{t('advances.col.amount')}</TableHead>
-                      <TableHead className="text-end">{t('advances.col.installments')}</TableHead>
-                      <TableHead className="text-end">{t('advances.col.repaid')}</TableHead>
-                      <TableHead className="text-end">{t('advances.col.balance')}</TableHead>
-                      {manage && <TableHead><span className="sr-only">{t('common.actions')}</span></TableHead>}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.advances.map((a) => {
+                <>
+                <DataList<Advance>
+                  label={t('advances.title')}
+                  rows={data.advances}
+                  rowKey={keyOf}
+                  title={{
+                    header: t('advances.col.date'),
+                    cell: (a) => {
                       const k = keyOf(a)
-                      const shown = open.has(k)
+                      const shown = selected === k
                       const Chevron = shown ? ChevronDown : ChevronRight
                       return (
-                        <Fragment key={k}>
-                          <TableRow>
-                            <TableCell>
-                              <button type="button" aria-expanded={shown} aria-controls={`adv-${k}`} title={t(shown ? 'advances.schedule.hide' : 'advances.schedule.show')} className="inline-flex min-h-tap items-center gap-1" onClick={() => toggle(k)}>
-                                <Chevron aria-hidden className="size-4 rtl:-scale-x-100" />
-                                <bdi dir="ltr">{a.date}</bdi>
-                              </button>
-                            </TableCell>
-                            <TableCell>{t(`advances.source.${a.source}`)}</TableCell>
-                            <TableCell className="text-end">{money(a.amount)}</TableCell>
-                            <TableCell className="text-end">{a.id === null ? t('advances.onePayment') : a.installments}</TableCell>
-                            <TableCell className="text-end">{money(a.repaid)}</TableCell>
-                            <TableCell className="text-end">{money(a.balance)}</TableCell>
-                            {manage && (
-                              <TableCell className="text-end">
-                                <div className="flex flex-wrap justify-end gap-1">
-                                  <PlanDialog employeeId={emp.id} advance={a} />
-                                  <RepayDialog employeeId={emp.id} advance={a} />
-                                  {a.source === 'manual' && <DeleteDialog employeeId={emp.id} row={a} kind="advance" />}
-                                </div>
-                              </TableCell>
-                            )}
-                          </TableRow>
-                          {shown && (
-                            <TableRow id={`adv-${k}`} className="bg-muted/30">
-                              <TableCell colSpan={manage ? 7 : 6} className="whitespace-normal">
-                                <Schedule advance={a} />
-                              </TableCell>
-                            </TableRow>
-                          )}
-                        </Fragment>
+                        <button type="button" aria-expanded={shown} aria-controls={`adv-${k}`} title={t(shown ? 'advances.schedule.hide' : 'advances.schedule.show')} className="inline-flex min-h-tap items-center gap-1" onClick={() => setSelected(shown ? null : k)}>
+                          <Chevron aria-hidden className="size-4 rtl:-scale-x-100" />
+                          <bdi dir="ltr" className="whitespace-nowrap">{a.date}</bdi>
+                        </button>
                       )
-                    })}
-                  </TableBody>
-                </Table>
+                    },
+                  }}
+                  fields={[
+                    { header: t('advances.col.source'), cell: (a) => t(`advances.source.${a.source}`) },
+                    { header: t('advances.col.amount'), numeric: true, cell: (a) => money(a.amount) },
+                    { header: t('advances.col.installments'), numeric: true, tableFrom: 'xl', cell: (a) => (a.id === null ? t('advances.onePayment') : a.installments) },
+                    { header: t('advances.col.repaid'), numeric: true, tableFrom: 'xl', cell: (a) => money(a.repaid) },
+                    { header: t('advances.col.balance'), numeric: true, cell: (a) => money(a.balance) },
+                    ...(manage
+                      ? [{
+                          header: t('common.actions'),
+                          cell: (a: Advance) => (
+                            <div className="flex flex-wrap justify-end gap-1">
+                              <PlanDialog employeeId={emp.id} advance={a} />
+                              <RepayDialog employeeId={emp.id} advance={a} />
+                              {a.source === 'manual' && <DeleteDialog employeeId={emp.id} row={a} kind="advance" />}
+                            </div>
+                          ),
+                        }]
+                      : []),
+                  ]}
+                />
+                {chosen && (
+                  <div id={`adv-${selected}`} className="space-y-2 border-t pt-4">
+                    <h3 className="px-5 text-sm font-medium">{t('advances.schedule.title')} · <bdi dir="ltr">{chosen.date}</bdi></h3>
+                    <Schedule advance={chosen} />
+                  </div>
+                )}
+                </>
               )}
             </>
           )}
@@ -122,28 +116,18 @@ function Repayments({ ledger, employeeId, manage }: { ledger: Ledger; employeeId
         <CardTitle>{t('advances.repayments.title')}</CardTitle>
       </CardHeader>
       <CardContent className="p-0">
-        <Table aria-label={t('advances.repayments.title')}>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('advances.field.date')}</TableHead>
-              <TableHead>{t('advances.repayments.advance')}</TableHead>
-              <TableHead className="text-end">{t('advances.field.amount')}</TableHead>
-              <TableHead>{t('advances.field.note')}</TableHead>
-              {manage && <TableHead><span className="sr-only">{t('common.actions')}</span></TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {ledger.repayments.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell><bdi dir="ltr">{r.date}</bdi></TableCell>
-                <TableCell><bdi dir="ltr">{dateOf(r) ?? '—'}</bdi></TableCell>
-                <TableCell className="text-end">{money(r.amount)}</TableCell>
-                <TableCell className="whitespace-normal">{r.note ?? '—'}</TableCell>
-                {manage && <TableCell className="text-end"><DeleteDialog employeeId={employeeId} row={r} kind="repayment" /></TableCell>}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataList<Repayment>
+          label={t('advances.repayments.title')}
+          rows={ledger.repayments}
+          rowKey={(r) => r.id}
+          title={{ header: t('advances.field.date'), cell: (r) => <bdi dir="ltr">{r.date}</bdi> }}
+          fields={[
+            { header: t('advances.repayments.advance'), cell: (r) => <bdi dir="ltr">{dateOf(r) ?? '—'}</bdi> },
+            { header: t('advances.field.amount'), numeric: true, cell: (r) => money(r.amount) },
+            { header: t('advances.field.note'), cell: (r) => r.note ?? '—' },
+          ]}
+          actions={manage ? (r) => <DeleteDialog employeeId={employeeId} row={r} kind="repayment" /> : undefined}
+        />
       </CardContent>
     </Card>
   )
@@ -153,29 +137,31 @@ function Schedule({ advance: a }: { advance: Advance }) {
   const { t } = useTranslation()
   const money = useMoney()
   return (
-    <Table aria-label={t('advances.schedule.title')}>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t('advances.schedule.n')}</TableHead>
-          <TableHead>{t('advances.schedule.period')}</TableHead>
-          <TableHead className="text-end">{t('advances.schedule.amount')}</TableHead>
-          <TableHead className="text-end">{t('advances.schedule.deducted')}</TableHead>
-          <TableHead>{t('advances.schedule.status')}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {a.schedule.map((s) => (
-          <TableRow key={s.n}>
-            <TableCell>{s.n}</TableCell>
-            <TableCell>{ltrDates(`${s.period_start} → ${s.period_end}`)}</TableCell>
-            <TableCell className="text-end">{money(s.amount)}</TableCell>
-            <TableCell className="text-end">{money(s.deducted)}</TableCell>
-            <TableCell>
-              {t(`advances.status.${s.status}`)} {s.overridden && <Badge variant="info">{t('advances.overridden')}</Badge>}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <DataList<Installment>
+      label={t('advances.schedule.title')}
+      rows={a.schedule}
+      rowKey={(s) => String(s.n)}
+      title={{
+        header: t('advances.schedule.period'),
+        cell: (s) => (
+          <>
+            <span className="me-2 text-muted-foreground">{s.n}</span>
+            {ltrDates(t('advances.schedule.range', { from: s.period_start, to: s.period_end }))}
+          </>
+        ),
+      }}
+      fields={[
+        { header: t('advances.schedule.amount'), numeric: true, cell: (s) => money(s.amount) },
+        { header: t('advances.schedule.deducted'), numeric: true, cell: (s) => money(s.deducted) },
+      ]}
+      status={{
+        header: t('advances.schedule.status'),
+        cell: (s) => (
+          <>
+            {t(`advances.status.${s.status}`)} {s.overridden && <Badge variant="info">{t('advances.overridden')}</Badge>}
+          </>
+        ),
+      }}
+    />
   )
 }

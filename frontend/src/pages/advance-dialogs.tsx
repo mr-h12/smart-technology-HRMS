@@ -24,7 +24,7 @@ function useWrite(employeeId: string) {
       let message: string | undefined
       if (e.status === 423) {
         const [group = '', start = ''] = (e.details.find((d) => d.field === 'period')?.message ?? '').split(' ')
-        message = t('advances.frozen', { period: `${t(`enum.type.${group}`, { defaultValue: group })} ⁦${start}⁩` })
+        message = t('advances.frozen', { group: t(`enum.type.${group}`, { defaultValue: group }), start: `⁦${start}⁩` })
       } else if (e.code === 'concurrency_conflict' || REFUSALS.includes(e.code)) message = t(`advances.error.${e.code}`)
       throw message ? new ApiError(e.code, message, e.status, [], [], [], e.body) : e
     }
@@ -41,9 +41,12 @@ function Preview({ amounts }: { amounts: string[] | null }) {
   return (
     <div className="grid gap-1 text-sm">
       <p className="text-muted-foreground">{t('advances.plan.preview')}</p>
-      <ol className="list-inside list-decimal">
+      <ol>
         {amounts.map((x, i) => (
-          <li key={i}>{money(x)}</li>
+          <li key={i} className="flex gap-2">
+            <span className="w-5 text-muted-foreground">{i + 1}</span>
+            {money(x)}
+          </li>
         ))}
       </ol>
     </div>

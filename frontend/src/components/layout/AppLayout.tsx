@@ -304,7 +304,8 @@ function ViewAsBanner() {
 function Navbar({ onOpenMobile }: { onOpenMobile: () => void }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-  const page = NAV.flatMap(({ group, items }) => items.map((item) => ({ ...item, group })))
+  const { can } = useAuth()
+  const page = NAV.flatMap(({ group, items }) => items.filter((item) => item.abilities.some(can)).map((item) => ({ ...item, group })))
     .filter((item) => pathname === item.path || pathname.startsWith(`${item.path}/`))
     .sort((a, b) => b.path.length - a.path.length)[0]
   return (
