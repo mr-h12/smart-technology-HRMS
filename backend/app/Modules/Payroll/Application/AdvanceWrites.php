@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Payroll\Application;
 
+use App\Modules\Attendance\Domain\AttendanceRefused;
 use App\Modules\Attendance\Domain\Employment;
+use App\Modules\Attendance\Domain\Period;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
 use App\Modules\Attendance\Infrastructure\PeriodGuard;
 use App\Modules\Employees\Application\EmployeeRoster;
@@ -143,12 +145,22 @@ final class AdvanceWrites
             $after = $this->ledger->deductionsByPeriod($employeeId);
             foreach ($before + $after as $key => $unused) {
                 if (bccomp($before[$key]['amount'] ?? '0', $after[$key]['amount'] ?? '0', 6) !== 0) {
-                    PeriodGuard::assertOpen(($after[$key] ?? $before[$key])['period']);
+                    $this->assertOpen(($after[$key] ?? $before[$key])['period']);
                 }
             }
 
             return $this->ledger->ledger($employeeId, now('Africa/Cairo')->toDateString());
         });
+    }
+
+    /** The attendance refusal, with the locked period (its group and start) in the details so the page can name it. */
+    private function assertOpen(Period $p): void
+    {
+        try {
+            PeriodGuard::assertOpen($p);
+        } catch (AttendanceRefused $r) {
+            throw AttendanceRefused::because($r->reason, $r->params, [['field' => 'period', 'code' => $r->reason->value, 'message' => "{$p->group->value} {$p->start}"]]);
+        }
     }
 
     /** The advance named by id, or the day's plan row (null while the day has none); a day that holds no advance is a 404. */

@@ -95,7 +95,9 @@ final class AdvanceLedger
     /**
      * Everyone who still owes as of $asOf (today when null), by code.
      *
-     * @return list<array{employee: array{id: string, code: int, name_ar: string, name_en: string|null}, balance: numeric-string}>
+     * Each carries the next installment: the first period not yet ended and what the employee's advances schedule in it.
+     *
+     * @return list<array{employee: array{id: string, code: int, name_ar: string, name_en: string|null}, balance: numeric-string, next_installment: array{period_group: string, period_start: string, period_end: string, amount: numeric-string}|null}>
      */
     public function balances(?string $asOf): array
     {
@@ -112,7 +114,7 @@ final class AdvanceLedger
             $balance = array_reduce($advances, fn (string $sum, array $a) => bcadd($sum, self::owed($a, array_filter($cells, fn (array $c) => $c['key'] === $a['key']), $asOf), 6), '0');
             if (bccomp($balance, '0', 6) > 0) {
                 $e = $employees[$id];
-                $rows[] = ['employee' => ['id' => $id, 'code' => $e['code'], 'name_ar' => $e['name_ar'], 'name_en' => $e['name_en']], 'balance' => $balance];
+                $rows[] = ['employee' => ['id' => $id, 'code' => $e['code'], 'name_ar' => $e['name_ar'], 'name_en' => $e['name_en']], 'balance' => $balance, 'next_installment' => self::next($cells, $asOf)];
             }
         }
         usort($rows, fn (array $x, array $y) => $x['employee']['code'] <=> $y['employee']['code']);
@@ -184,6 +186,28 @@ final class AdvanceLedger
         }
 
         return $out;
+    }
+
+    /**
+     * @param  list<array{period: Period, scheduled: numeric-string}>  $cells  every advance's
+     * @return array{period_group: string, period_start: string, period_end: string, amount: numeric-string}|null
+     */
+    private static function next(array $cells, string $asOf): ?array
+    {
+        $ahead = array_values(array_filter($cells, fn (array $c) => $c['period']->end > $asOf));
+        if ($ahead === []) {
+            return null;
+        }
+        $first = $ahead[0]['period'];
+        foreach ($ahead as $c) {
+            $first = $c['period']->start < $first->start ? $c['period'] : $first;
+        }
+        $sum = '0';
+        foreach ($ahead as $c) {
+            $sum = $c['period']->group === $first->group && $c['period']->start === $first->start ? bcadd($sum, $c['scheduled'], 6) : $sum;
+        }
+
+        return ['period_group' => $first->group->value, 'period_start' => $first->start, 'period_end' => $first->end, 'amount' => $sum];
     }
 
     /**
