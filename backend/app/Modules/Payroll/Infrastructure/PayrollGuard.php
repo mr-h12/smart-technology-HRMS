@@ -24,6 +24,15 @@ final class PayrollGuard
         }
     }
 
+    /** Payments are recorded only while approved: shared lock, then a fresh query; any other state, or no row, is `payroll_wrong_state`. */
+    public static function assertApproved(Period $p): void
+    {
+        DB::select('select pg_advisory_xact_lock_shared(hashtextextended(?, 0))', [self::key($p)]);
+        if (! PayrollPeriod::where(['employee_type' => $p->group->value, 'period_start' => $p->start, 'state' => 'approved'])->exists()) {
+            throw PayrollRefused::because(PayrollRefusal::WrongState);
+        }
+    }
+
     /** The transition's form: waits for every open write on the period and blocks new ones until the caller's transaction ends. */
     public static function exclusive(Period $p): void
     {
