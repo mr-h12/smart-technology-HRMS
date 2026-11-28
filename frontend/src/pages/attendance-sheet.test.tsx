@@ -599,7 +599,7 @@ test('a field row without a last site has its Present button disabled with the r
   const tbl = await table()
   const present = within(tbl).getByRole('button', { name: 'حاضر Engineer-3' })
   expect(present).toBeDisabled()
-  expect(present).toHaveAccessibleDescription('بدون موقع سابق')
+  expect(present).toHaveAccessibleDescription('بدون موقع')
   expect(within(tbl).getByRole('button', { name: 'حاضر Engineer-1' })).toBeEnabled()
   await user.click(within(tbl).getByRole('checkbox', { name: 'تحديد Engineer-1' }))
   await user.click(within(tbl).getByRole('checkbox', { name: 'تحديد Engineer-3' }))
@@ -908,7 +908,7 @@ test('an editable card with no last site shows the «اختر موقعًا» chi
   const card = within(screen.getByRole('list', { name: 'الموظف' })).getByText('Engineer-3').closest('li')!
   const present = within(card).getByRole('button', { name: 'حاضر Engineer-3' })
   expect(present).toBeDisabled()
-  expect(present).toHaveAccessibleDescription('بدون موقع سابق')
+  expect(present).toHaveAccessibleDescription('بدون موقع')
   expect(within(card).getByRole('button', { name: 'تعيين موقع: اختر موقعًا، Engineer-3' })).toBeInTheDocument()
   expect(within(card).queryByText('بدون موقع سابق')).not.toBeInTheDocument()
 })
@@ -1223,7 +1223,7 @@ test('a disabled Present keeps the no-last-site reason as its tooltip in the tab
   mockFetch(routes)
   edit()
   const tr = within(await table()).getByText('Engineer-3').closest('tr')!
-  expect(within(tr).getByRole('button', { name: 'حاضر Engineer-3' })).toHaveAttribute('title', 'بدون موقع سابق')
+  expect(within(tr).getByRole('button', { name: 'حاضر Engineer-3' })).toHaveAttribute('title', 'بدون موقع')
 })
 
 test('the table totals sit in two content-sized columns, so their labels never overlap', async () => {
