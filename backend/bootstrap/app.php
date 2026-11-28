@@ -24,6 +24,7 @@ use App\Modules\Leave\Domain\LeaveRefused;
 use App\Modules\Leave\Domain\NoLeaveBalance;
 use App\Modules\Leave\Presentation\AlertAnniversaryCommand;
 use App\Modules\Payroll\Application\AdvanceRefused;
+use App\Modules\Payroll\Domain\PayrollRefused;
 use App\Modules\Payroll\Presentation\Console\ExcelDifferencesCommand;
 use App\Modules\Sites\Domain\FareRequestPending;
 use App\Support\Database\ConcurrencyConflict;
@@ -103,6 +104,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(fn (AttendanceRefused $e, Request $request) => ApiEnvelope::error(
             $request, $e->reason->status(), $e->reason->value, __('attendance.refusal.'.$e->reason->value, $e->params), $e->details,
+        ));
+
+        // A frozen payroll or a wrong-state transition is an answer, not a fault.
+        $exceptions->dontReport(PayrollRefused::class);
+
+        $exceptions->render(fn (PayrollRefused $e, Request $request) => ApiEnvelope::error(
+            $request, $e->reason->status(), $e->reason->value, __('errors.'.$e->reason->value, $e->params), $e->details,
         ));
 
         $exceptions->dontReport([ConcurrencyConflict::class, NoLeaveBalance::class, LeaveRefused::class, AdvanceRefused::class]);
