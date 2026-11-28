@@ -193,8 +193,15 @@ A value HR types in place of one the system computed, with a reason.
 _Avoid_: manual edit, adjustment
 
 **Payroll sheet** (المرتبات):
-One group's payroll for one period: a line per employee who holds the group's type on some day of the period (leavers included), with each component's computed value, payroll override and final value, the net, the flags and a totals row; each line opens to its days. It is computed on read from attendance and the payroll entries, and stays editable after the attendance lock until payroll close exists.
+One group's payroll for one period: a line per employee who holds the group's type on some day of the period (leavers included), with each component's computed value, payroll override and final value, the net, the flags and a totals row; each line opens to its days. It is computed on read from attendance and the payroll entries while the period is open (editable, also after the attendance lock), and served from the payroll snapshot while the period is closed or approved (read-only).
 _Avoid_: payroll run, payslip (that is one employee's PDF)
+
+**Payroll close** (إغلاق المرتبات):
+HR's freeze of one group's payroll period, after the attendance lock. The CEO then approves it (mandatory for every period) or refuses it with a reason, which reopens it to HR; HR can withdraw a closed period, and reopen an approved one with a reason. A frozen period (closed or approved) refuses entries, overrides and advance changes that alter its deduction.
+_Avoid_: lock (that is the attendance lock)
+
+**Payroll snapshot** (لقطة المرتبات):
+The sheet, settings and rates stored when HR closes a period; the frozen period is served from it. Withdraw, refusal and reopen keep it as an old version and the next close stores a new one.
 
 **Payroll entry** (مدخلات المرتبات):
 HR's inputs for one employee in one period, the values payroll cannot compute: a bonus (office, day laborers); a deduction with its reason (field types); office's negligence deduction, lateness exemption, travel and tower days and overtime minutes (advances are no entry field: they come from the Advances ledger); the insurance shares and income tax (monthly staff); a note. A type takes only its own fields; blank counts as 0. The English UI calls it Payroll inputs or HR's inputs; in code: the table `payroll_entries`.
@@ -219,7 +226,7 @@ Cash HR receives against one advance, dated. It lowers the balance and the insta
 What the employee still owes on an advance (or in total) as of a date: the amount less what ended periods deducted and the repayments to that date. A balance left after the last pay period holds back a termination date.
 
 **Period** (فترة):
-One payroll cycle for one employee type: calendar month, 26th → 25th, or half month. A closed period is read-only.
+One payroll cycle for one employee type: calendar month, 26th → 25th, or half month. A period whose payroll is closed or approved is read-only.
 _Avoid_: month (for non-office types), payroll run
 
 ## Leaving
