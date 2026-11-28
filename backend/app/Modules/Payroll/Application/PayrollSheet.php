@@ -33,13 +33,13 @@ use Illuminate\Validation\ValidationException;
 final class PayrollSheet
 {
     /** HR's entry fields (payroll_entries): amounts, whole minutes or days, and text. Which ones a type uses is the API's validation. */
-    public const AMOUNTS = ['bonus', 'deduction', 'negligence', 'advances', 'insurance_employee', 'insurance_company', 'income_tax'];
+    public const AMOUNTS = ['bonus', 'deduction', 'negligence', 'insurance_employee', 'insurance_company', 'income_tax'];
 
     public const COUNTS = ['lateness_exemption_minutes', 'travel_days', 'tower_days', 'ot_minutes'];
 
     public const FIELDS = [...self::AMOUNTS, ...self::COUNTS, 'deduction_reason', 'note'];
 
-    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs) {}
+    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs, private readonly AdvanceLedger $advances) {}
 
     /**
      * A line per employee employed as the group's type on some day of the period (leavers archived since included), by code, the
@@ -172,13 +172,14 @@ final class PayrollSheet
         $overrides = PayrollOverride::whereIn('employee_id', $ids)->where($key)->get()->groupBy('employee_id');
         $inputs = $this->inputs->forPeriod($p, $employees);
         $rates = $this->inputs->rates($p->group);
+        $advances = $this->advances->dueForPeriod($p, $employees);
 
         $lines = [];
         foreach ($employees as $e) {
             $id = (string) $e['id'];
             $in = $inputs[$id];
             $entry = $entries->get($id);
-            $values = [...self::engineEntry($entry), 'insured_basic' => $in['insured_basic']];
+            $values = [...self::engineEntry($entry), 'advances' => $advances[$id], 'insured_basic' => $in['insured_basic']];
             $computed = match ($p->group) {
                 EmployeeType::Office => OfficeEngine::compute($in['days'], $rates, $values),
                 EmployeeType::Engineer, EmployeeType::PermanentWorker => MonthlyFieldEngine::compute($p->group, $in['days'], $rates, $values),
@@ -250,7 +251,7 @@ final class PayrollSheet
     /**
      * The entry as the engines read it; blank = 0 there.
      *
-     * @return array{bonus: numeric-string|null, deduction: numeric-string|null, negligence: numeric-string|null, advances: numeric-string|null, insurance_employee: numeric-string|null, insurance_company: numeric-string|null, income_tax: numeric-string|null, lateness_exemption_minutes: int|null, travel_days: int|null, tower_days: int|null, ot_minutes: int|null}
+     * @return array{bonus: numeric-string|null, deduction: numeric-string|null, negligence: numeric-string|null, insurance_employee: numeric-string|null, insurance_company: numeric-string|null, income_tax: numeric-string|null, lateness_exemption_minutes: int|null, travel_days: int|null, tower_days: int|null, ot_minutes: int|null}
      */
     private static function engineEntry(?PayrollEntry $entry): array
     {
@@ -259,8 +260,7 @@ final class PayrollSheet
 
         return [
             'bonus' => $amount('bonus'), 'deduction' => $amount('deduction'), 'negligence' => $amount('negligence'),
-            'advances' => $amount('advances'), 'insurance_employee' => $amount('insurance_employee'),
-            'insurance_company' => $amount('insurance_company'), 'income_tax' => $amount('income_tax'),
+            'insurance_employee' => $amount('insurance_employee'), 'insurance_company' => $amount('insurance_company'), 'income_tax' => $amount('income_tax'),
             'lateness_exemption_minutes' => $count('lateness_exemption_minutes'), 'travel_days' => $count('travel_days'),
             'tower_days' => $count('tower_days'), 'ot_minutes' => $count('ot_minutes'),
         ];

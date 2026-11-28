@@ -13,7 +13,7 @@ final class MonthlyFieldEngine
 {
     /**
      * @param  list<DayInput>  $days  the period's days in date order
-     * @param  array{deduction?: numeric-string|null, insurance_employee?: numeric-string|null, insurance_company?: numeric-string|null, income_tax?: numeric-string|null, insured_basic?: numeric-string|null}  $entry  HR's inputs for the period and the pay row's insured basic; blank = 0
+     * @param  array{deduction?: numeric-string|null, advances?: numeric-string|null, insurance_employee?: numeric-string|null, insurance_company?: numeric-string|null, income_tax?: numeric-string|null, insured_basic?: numeric-string|null}  $entry  HR's inputs for the period and the pay row's insured basic; blank = 0
      */
     public static function compute(EmployeeType $type, array $days, Rates $r, array $entry): Line
     {
@@ -51,7 +51,7 @@ final class MonthlyFieldEngine
             Component::Deduction->value => $entry['deduction'] ?? '0',
             Component::InsuranceEmployee->value => $entry['insurance_employee'] ?? '0',
             Component::IncomeTax->value => $entry['income_tax'] ?? '0',
-            Component::Advances->value => $sum['advances'],
+            Component::Advances->value => $entry['advances'] ?? '0',
             Component::InsuranceCompany->value => $entry['insurance_company'] ?? '0',   // a company cost (§9), not in the net
             Component::InsuredBasic->value => $insuredBasic,
             Component::Incentives->value => Money::sub($salary, $insuredBasic),         // the payslip's split of the salary (§1)

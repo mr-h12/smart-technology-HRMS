@@ -28,7 +28,7 @@ class PayrollApiTest extends TestCase
 
     /** The entry fields each type takes besides `note` (controller ruling: office has negligence, never a deduction). */
     private const USED = [
-        'office' => ['bonus', 'negligence', 'lateness_exemption_minutes', 'travel_days', 'tower_days', 'ot_minutes', 'advances', 'insurance_employee', 'insurance_company', 'income_tax'],
+        'office' => ['bonus', 'negligence', 'lateness_exemption_minutes', 'travel_days', 'tower_days', 'ot_minutes', 'insurance_employee', 'insurance_company', 'income_tax'],
         'engineer' => ['deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
         'permanent_worker' => ['deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
         'day_laborer' => ['bonus', 'deduction', 'deduction_reason'],
@@ -36,7 +36,7 @@ class PayrollApiTest extends TestCase
 
     /** A valid value for every entry field. */
     private const VALUES = [
-        'bonus' => '10', 'deduction' => '30', 'negligence' => '5', 'advances' => '100', 'insurance_employee' => '50',
+        'bonus' => '10', 'deduction' => '30', 'negligence' => '5', 'insurance_employee' => '50',
         'insurance_company' => '70', 'income_tax' => '20', 'lateness_exemption_minutes' => 10, 'travel_days' => 1, 'tower_days' => 2,
         'ot_minutes' => 60, 'deduction_reason' => 'Late report', 'note' => 'Checked',
     ];
@@ -137,6 +137,19 @@ class PayrollApiTest extends TestCase
         $this->assertNull($this->getJson(self::PERIOD['engineer']."/employees/{$engineer}")->json('data.entry.version'));
     }
 
+    public function test_advances_are_no_entry_field_for_any_type_and_an_override_works_for_every_type(): void
+    {
+        foreach (self::USED as $type => $used) {
+            $id = $this->employee($type);
+            $url = self::PERIOD[$type]."/employees/{$id}";
+
+            // The ledger feeds the component (spec 2026-11-28): typing it on the entry is refused, overriding it is allowed.
+            $this->refused($this->putJson("{$url}/entry", ['advances' => '100']), 'advances');
+            $this->postJson("{$url}/overrides", ['component' => 'advances', 'amount' => '0', 'reason' => 'Nothing to deduct'])
+                ->assertCreated()->assertJsonPath('data.components.advances.override.amount', '0.000000');
+        }
+    }
+
     public function test_each_type_takes_exactly_its_entry_fields(): void
     {
         foreach (self::USED as $type => $used) {
@@ -196,13 +209,12 @@ class PayrollApiTest extends TestCase
         $this->refused($this->putJson(self::PERIOD['office']."/employees/{$id}/entry", [
             'bonus' => 100,                  // a JSON number: money travels as a decimal string
             'negligence' => '-1',
-            'advances' => '1.1234567',       // 7 decimals
             'income_tax' => 'abc',
             'ot_minutes' => -1,
             'travel_days' => 1.5,
             'tower_days' => '2',             // a string: counts are JSON integers
             'note' => str_repeat('x', 501),
-        ]), 'bonus', 'negligence', 'advances', 'income_tax', 'ot_minutes', 'travel_days', 'tower_days', 'note');
+        ]), 'bonus', 'negligence', 'income_tax', 'ot_minutes', 'travel_days', 'tower_days', 'note');
     }
 
     public function test_stale_entry_version_conflicts(): void

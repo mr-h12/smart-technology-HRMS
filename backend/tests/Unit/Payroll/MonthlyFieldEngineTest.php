@@ -207,7 +207,7 @@ class MonthlyFieldEngineTest extends TestCase
             $this->day(date: '2026-10-01', otMinutes: 60, lateMinutes: 25, outsideMinutes: 30, fare: '50', advance: '100'),
             $this->day(date: '2026-10-02', state: 'leave', leaveCode: 'absent'),
             $this->day(date: '2026-10-03', state: 'leave', leaveCode: 'friday', advance: '50'),
-        ], ['deduction' => '75', 'insurance_employee' => '400', 'income_tax' => '120', 'insurance_company' => '700', 'insured_basic' => '5000']);
+        ], ['deduction' => '75', 'insurance_employee' => '400', 'income_tax' => '120', 'insurance_company' => '700', 'insured_basic' => '5000', 'advances' => '150']);
 
         $this->assertSame([
             'salary' => '9000.000000',
@@ -236,10 +236,19 @@ class MonthlyFieldEngineTest extends TestCase
             $this->day(date: '2026-10-02', state: 'leave', leaveCode: 'unpaid', transport: 'none'),
             $this->day(date: '2026-10-03', state: 'leave', leaveCode: 'friday', transport: 'none'),
         ];
-        $worker = $this->worker($days, ['deduction' => '50', 'insurance_employee' => '400', 'income_tax' => null]);
+        $worker = $this->worker($days, ['deduction' => '50', 'insurance_employee' => '400', 'income_tax' => null, 'advances' => '100']);
         // 9000 + 84.375 + 15 + 20 − 6.25 − 300 − 50 − 400 − 100
         $this->assertSame('8263.125000', $this->component($worker, Component::Net));
-        $this->assertSame('8713.125000', $this->component($this->worker($days), Component::Net));   // a blank entry deducts nothing
+        $this->assertSame('8713.125000', $this->component($this->worker($days, ['advances' => '100']), Component::Net));   // a blank entry deducts nothing
+    }
+
+    public function test_the_advances_component_is_the_entrys_not_the_days_sum(): void
+    {
+        $line = $this->engineer([$this->day(date: '2026-10-01', advance: '100')], ['advances' => '40']);
+
+        $this->assertSame('40.000000', $line->components['advances']);
+        $this->assertSame('100.000000', $line->days[0]->parts[Component::Advances->value]);   // the day still shows its disbursement
+        $this->assertSame('0.000000', $this->engineer([$this->day(date: '2026-10-01', advance: '100')])->components['advances']);
     }
 
     /**

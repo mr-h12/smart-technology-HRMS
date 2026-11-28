@@ -25,7 +25,7 @@ import { cn, FOCUS } from '@/lib/utils'
 const GROUPS = ['office', 'engineer', 'permanent_worker', 'day_laborer']
 /** HR's entry fields per type besides `note`, as the payroll API takes them (PayrollRules::ENTRY_FIELDS); it refuses any other. */
 const FIELDS: Record<string, string[]> = {
-  office: ['bonus', 'negligence', 'lateness_exemption_minutes', 'travel_days', 'tower_days', 'ot_minutes', 'advances', 'insurance_employee', 'insurance_company', 'income_tax'],
+  office: ['bonus', 'negligence', 'lateness_exemption_minutes', 'travel_days', 'tower_days', 'ot_minutes', 'insurance_employee', 'insurance_company', 'income_tax'],
   engineer: ['deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
   permanent_worker: ['deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
   day_laborer: ['bonus', 'deduction', 'deduction_reason'],
