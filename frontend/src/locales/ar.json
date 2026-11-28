@@ -1500,6 +1500,34 @@
       "body": "تصبح الفترة المعتمدة قابلة للتعديل وتعود مفتوحة. يُحفظ السبب في سجل التدقيق.",
       "reason": "السبب",
       "reasonRequired": "اكتب سبب إعادة الفتح."
+    },
+    "approve": {
+      "action": "اعتماد",
+      "confirm": "اعتماد مرتبات هذه الفترة؟ تبقى الأرقام مجمّدة."
+    },
+    "refuse": {
+      "title": "رفض الإغلاق",
+      "action": "رفض",
+      "body": "يُخطَر قسم الموارد البشرية وتعود الفترة مفتوحة ويظهر سببك عليها حتى الإغلاق التالي.",
+      "reason": "السبب",
+      "reasonRequired": "اكتب سبب الرفض."
+    },
+    "review": {
+      "totals": "إجماليات للمراجعة",
+      "gross": "المستحقات",
+      "deductions": "الاستقطاعات",
+      "employees_zero": "لا موظفين",
+      "employees_one": "موظف واحد",
+      "employees_two": "موظفان",
+      "employees_few": "{{count}} موظفين",
+      "employees_many": "{{count}} موظفًا",
+      "employees_other": "{{count}} موظف",
+      "overrides_zero": "لا قيم بديلة",
+      "overrides_one": "قيمة بديلة واحدة",
+      "overrides_two": "قيمتان بديلتان",
+      "overrides_few": "{{count}} قيم بديلة",
+      "overrides_many": "{{count}} قيمة بديلة",
+      "overrides_other": "{{count}} قيمة بديلة"
     }
   },
   "hrForms": {

@@ -4,8 +4,9 @@ import { Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Alert } from '@/components/common/Alert'
-import { Field, FormDialog, useCairoTime } from '@/components/form'
+import { Field, FormDialog, useCairoTime, useMoney } from '@/components/form'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -88,16 +89,19 @@ function TransitionButton({ action, path, version, reason = false, disabled, des
   )
 }
 
-/** HR's transitions of the period: close, withdraw and reopen. Nothing renders when none applies. */
+/** The period's transitions for who may make them: HR close, withdraw and reopen; the CEO approve and refuse. Nothing renders when none applies. */
 export function PayrollActions({ payroll: p, locked, path }: { payroll: PayrollStatus; locked: boolean; path: string }) {
   const { t } = useTranslation()
   const { can } = useAuth()
   const hr = can('payroll.close')
+  const ceo = can('payroll.approve') && p.state === 'closed'
   const common = { path, version: p.version }
   const buttons = [
     hr && p.state === 'open' && <TransitionButton key="close" action="close" {...common} disabled={!locked} describedBy={locked ? undefined : 'payroll-close-blocked'} />,
     hr && p.state === 'closed' && <TransitionButton key="withdraw" action="withdraw" {...common} variant="outline" />,
     hr && p.state === 'approved' && <TransitionButton key="reopen" action="reopen" {...common} reason variant="outline" />,
+    ceo && <TransitionButton key="approve" action="approve" {...common} />,
+    ceo && <TransitionButton key="refuse" action="refuse" {...common} reason variant="outline" />,
   ].filter(Boolean)
   if (!buttons.length) return null
   return (
@@ -105,5 +109,37 @@ export function PayrollActions({ payroll: p, locked, path }: { payroll: PayrollS
       {buttons}
       {hr && p.state === 'open' && !locked && <p id="payroll-close-blocked" className="min-w-0 text-sm text-muted-foreground">{t('payroll.close.blockedNoLock')}</p>}
     </div>
+  )
+}
+
+/** Components that reduce the net (Component::sign() = -1); every other total but the net counts toward the gross side. */
+const DEDUCTIONS = ['lateness', 'absence', 'unpaid_leave', 'sick_cut', 'not_employed', 'deduction', 'negligence', 'insurance_employee', 'income_tax', 'advances']
+/** Display-only components: the company's insurance share and the insured-basic split are in no side of the net. */
+const SHOWN_ONLY = ['insurance_company', 'insured_basic', 'incentives']
+
+/** The CEO's review summary: the sheet's own column totals grouped by side, the net, how many employees and how many overridden cells. Adds nothing up. */
+export function ReviewTotals({ totals, lines }: { totals: Record<string, string>; lines: { components: Record<string, { override: unknown }> }[] }) {
+  const { t } = useTranslation()
+  const money = useMoney()
+  const keys = Object.keys(totals).filter((c) => c !== 'net' && !SHOWN_ONLY.includes(c))
+  const overrides = lines.reduce((n, l) => n + Object.values(l.components).filter((a) => a.override).length, 0)
+  const side = (title: string, cs: string[]) => (
+    <section className="min-w-0">
+      <h3 className="mb-1 text-sm font-semibold">{title}</h3>
+      <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-sm">
+        {cs.map((c) => <div key={c} className="contents"><dt className="min-w-0 text-muted-foreground">{t(`payroll.component.${c}`)}</dt><dd className="text-end">{money(totals[c])}</dd></div>)}
+      </dl>
+    </section>
+  )
+  return (
+    <Card data-testid="payroll-review" className="m-4 grid gap-4 p-4">
+      <h2 className="text-base font-semibold">{t('payroll.review.totals')}</h2>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {side(t('payroll.review.gross'), keys.filter((c) => !DEDUCTIONS.includes(c)))}
+        {side(t('payroll.review.deductions'), keys.filter((c) => DEDUCTIONS.includes(c)))}
+      </div>
+      <p className="flex flex-wrap items-baseline justify-between gap-2 border-t pt-3 font-semibold"><span>{t('payroll.component.net')}</span><span>{money(totals.net)}</span></p>
+      <p className="text-sm text-muted-foreground">{t('payroll.review.employees', { count: lines.length })} · {t('payroll.review.overrides', { count: overrides })}</p>
+    </Card>
   )
 }

@@ -588,3 +588,67 @@ test('a 423 on an override save is a toast and the sheet reloads', async () => {
   expect(toast.success).not.toHaveBeenCalled()
   await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(1))
 })
+
+const CEO_APPROVE = [...CEO, 'payroll.approve.all']
+const closedSheet = () => lockedSheet({ state: 'closed', version: 2, number: 1, closed_by: hr, closed_at: closedAt })
+
+test('CEO sees approve and refuse only when closed', async () => {
+  mockFetch(closedSheet())
+  open(CEO_APPROVE)
+  expect(await button('اعتماد')).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'رفض' })).toBeEnabled()
+})
+
+test('CEO sees no approve or refuse on an open or approved period', async () => {
+  mockFetch(lockedSheet({ state: 'approved', version: 3, number: 1 }))
+  open(CEO_APPROVE)
+  await table()
+  expect(screen.queryByRole('button', { name: 'اعتماد' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'رفض' })).toBeNull()
+})
+
+test('approve posts the version', async () => {
+  const post = vi.fn(() => json(200, { data: { ...sheet, locked: true, payroll: { ...openStatus, state: 'approved', version: 3, number: 1 } } }))
+  mockFetch({ ...closedSheet(), [`POST ${BASE}/approve`]: post })
+  open(CEO_APPROVE)
+  await user.click(await button('اعتماد'))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'اعتماد' }))
+  await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(sent(post)).toEqual({ version: 2 })
+})
+
+test('refuse requires a reason and posts it with the version', async () => {
+  const post = vi.fn(() => json(200, { data: { ...sheet, locked: true, payroll: openStatus } }))
+  mockFetch({ ...closedSheet(), [`POST ${BASE}/refuse`]: post })
+  open(CEO_APPROVE)
+  await user.click(await button('رفض'))
+  const dialog = await screen.findByRole('dialog')
+  await user.click(within(dialog).getByRole('button', { name: 'رفض' }))
+  expect(await within(dialog).findByText('اكتب سبب الرفض.')).toBeInTheDocument()
+  expect(post).not.toHaveBeenCalled()
+  await user.type(within(dialog).getByRole('textbox'), 'Check the overtime')
+  await user.click(within(dialog).getByRole('button', { name: 'رفض' }))
+  await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(sent(post)).toEqual({ version: 2, reason: 'Check the overtime' })
+})
+
+test('CEO gets the totals card with employee and override counts and no edit controls', async () => {
+  mockFetch(closedSheet())
+  open(CEO_APPROVE)
+  const card = await screen.findByTestId('payroll-review')
+  expect(card).toHaveTextContent('18,000.00') // salary total, from sheet.totals
+  expect(card).toHaveTextContent('9,600.00') // deduction total
+  expect(card).toHaveTextContent('8,500.00') // net
+  expect(card).toHaveTextContent('موظفان') // 2 lines
+  expect(card).toHaveTextContent('قيمة بديلة واحدة') // the one overridden cell
+  expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+})
+
+test('HR does not see approve or refuse, nor the CEO totals card', async () => {
+  mockFetch(closedSheet())
+  open(HR_CLOSE)
+  await button('سحب الإغلاق')
+  expect(screen.queryByRole('button', { name: 'اعتماد' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'رفض' })).toBeNull()
+  expect(screen.queryByTestId('payroll-review')).toBeNull()
+})
