@@ -23,6 +23,7 @@ use App\Modules\Identity\Presentation\CreateUserCommand;
 use App\Modules\Leave\Domain\LeaveRefused;
 use App\Modules\Leave\Domain\NoLeaveBalance;
 use App\Modules\Leave\Presentation\AlertAnniversaryCommand;
+use App\Modules\Payroll\Application\AdvanceRefused;
 use App\Modules\Payroll\Presentation\Console\ExcelDifferencesCommand;
 use App\Modules\Sites\Domain\FareRequestPending;
 use App\Support\Database\ConcurrencyConflict;
@@ -104,7 +105,9 @@ return Application::configure(basePath: dirname(__DIR__))
             $request, $e->reason->status(), $e->reason->value, __('attendance.refusal.'.$e->reason->value, $e->params), $e->details,
         ));
 
-        $exceptions->dontReport([ConcurrencyConflict::class, NoLeaveBalance::class, LeaveRefused::class]);
+        $exceptions->dontReport([ConcurrencyConflict::class, NoLeaveBalance::class, LeaveRefused::class, AdvanceRefused::class]);
+
+        $exceptions->render(fn (AdvanceRefused $e, Request $request) => ApiEnvelope::error($request, $e->status, $e->reason, __('errors.'.$e->reason)));
 
         $exceptions->render(fn (ConcurrencyConflict $e, Request $request) => ApiEnvelope::error(
             $request, 409, ConcurrencyConflict::CODE, ConcurrencyConflict::message(), $e->details,

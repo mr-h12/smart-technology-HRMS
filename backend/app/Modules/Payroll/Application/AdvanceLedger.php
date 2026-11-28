@@ -167,6 +167,26 @@ final class AdvanceLedger
     }
 
     /**
+     * What the employee's advances deduct in each period they reach, overrides included: the freeze check compares it before and after a write.
+     *
+     * @return array<string, array{period: Period, amount: numeric-string}> by "group|period start"
+     *
+     * @throws ModelNotFoundException
+     */
+    public function deductionsByPeriod(string $employeeId): array
+    {
+        $employee = $this->roster->find($employeeId, true) ?? throw new ModelNotFoundException;
+        $advances = $this->load([$employeeId], null)[$employeeId] ?? [];
+        $out = [];
+        foreach ($this->walk($employee, $advances, $this->overrides([$employeeId])[$employeeId] ?? [], null) as $c) {
+            $key = "{$c['period']->group->value}|{$c['period']->start}";
+            $out[$key] = ['period' => $c['period'], 'amount' => bcadd($out[$key]['amount'] ?? '0', $c['deducted'], 6)];
+        }
+
+        return $out;
+    }
+
+    /**
      * What an advance still owes on $asOf: its amount less what the periods that ended by then deducted and the repayments dated by then.
      * $anyPeriod counts every cell given whatever its end (the termination check: the last period deducts from the final pay).
      *

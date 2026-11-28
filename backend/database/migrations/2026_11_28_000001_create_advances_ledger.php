@@ -21,6 +21,7 @@ return new class extends Migration
             $t->smallInteger('installments');
             $t->text('note')->nullable();
             $t->uuid('legacy_entry_id')->nullable();
+            $t->text('delete_reason')->nullable();   // HR's reason, saved in the update that precedes the soft delete (as payroll_overrides.revert_reason)
             $t->integer('version')->default(1);
             $t->index(['employee_id', 'date']);
         });
@@ -37,6 +38,7 @@ return new class extends Migration
             $t->date('date');
             $t->money('amount');
             $t->text('note')->nullable();
+            $t->text('delete_reason')->nullable();
             $t->integer('version')->default(1);
             $t->index(['employee_id', 'date']);
         });
