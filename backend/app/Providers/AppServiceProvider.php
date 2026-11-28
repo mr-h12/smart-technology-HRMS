@@ -7,6 +7,8 @@ use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Identity\Infrastructure\BearerSessionResolver;
 use App\Modules\Identity\Infrastructure\RolePermissions;
 use App\Modules\Leave\Application\LeaveRequests;
+use App\Modules\Payroll\Application\AdvanceLedger;
+use App\Modules\Payroll\Application\AdvanceWrites;
 use App\Modules\Pdf\Domain\Contracts\PdfRendererInterface;
 use App\Modules\Pdf\Infrastructure\BrowsershotPdfRenderer;
 use App\Modules\Settings\Application\BusinessRules;
@@ -47,6 +49,16 @@ class AppServiceProvider extends ServiceProvider
 
         // Leave's open requests hold back a termination date, the same way (owner, 2026-11-11).
         Event::listen(EmployeeOpenItems::class, fn (EmployeeOpenItems $e) => app(LeaveRequests::class)->openRequests($e->employeeId));
+
+        // So does an advance balance left after the last pay period; the lock keeps a ledger write from moving it meanwhile.
+        Event::listen(EmployeeOpenItems::class, function (EmployeeOpenItems $e): array {
+            if ($e->date === null) {
+                return [];
+            }
+            AdvanceWrites::lock($e->employeeId);
+
+            return app(AdvanceLedger::class)->remainingAfter($e->employeeId, $e->date);
+        });
 
         Auth::viaRequest('hrms-bearer-session', fn (Request $r) => app(BearerSessionResolver::class)->forRequest($r));
 
