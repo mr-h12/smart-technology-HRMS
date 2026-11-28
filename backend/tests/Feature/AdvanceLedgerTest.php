@@ -10,6 +10,7 @@ use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\AdvanceLedger;
 use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
+use App\Modules\Payroll\Infrastructure\Eloquent\PayrollOverride;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\AttendanceFixtures;
@@ -203,6 +204,141 @@ class AdvanceLedgerTest extends TestCase
         $this->assertSame(['30.000000', '30.000000', '30.000000'], $this->dueRun($e, EmployeeType::Office, ['2026-10-01', '2026-11-01', '2026-12-01']));
     }
 
+    public function test_override_lower_than_due_re_spreads(): void
+    {
+        $e = $this->employee('office');
+        $this->manual($e, '2026-10-10', '100', 3);
+        $this->override($e, EmployeeType::Office, '2026-10-01', '10');
+
+        $this->assertSame(['45.000000', '45.000000'], $this->dueRun($e, EmployeeType::Office, ['2026-11-01', '2026-12-01']));
+    }
+
+    public function test_period_p_own_override_is_not_applied_by_due_for_period(): void
+    {
+        $e = $this->employee('office');
+        $this->manual($e, '2026-10-10', '100', 3);
+        $this->override($e, EmployeeType::Office, '2026-10-01', '10');
+
+        $this->assertSame('33.333333', $this->due($e, EmployeeType::Office, '2026-10-01'));
+    }
+
+    public function test_override_on_last_installment_carries_to_next_period(): void
+    {
+        $e = $this->employee('office');
+        $this->manual($e, '2026-10-10', '100', 2);
+        $this->override($e, EmployeeType::Office, '2026-11-01', '20');
+
+        $this->assertSame(['50.000000', '50.000000', '30.000000', '0'], $this->dueRun($e, EmployeeType::Office, ['2026-10-01', '2026-11-01', '2026-12-01', '2027-01-01']));
+    }
+
+    public function test_override_across_two_advances_allocates_oldest_first(): void
+    {
+        $e = $this->employee('office');
+        $this->manual($e, '2026-10-02', '100', 2);   // scheduled 50
+        $this->manual($e, '2026-10-05', '60', 2);   // scheduled 30
+        $this->override($e, EmployeeType::Office, '2026-10-01', '60');   // the older takes its 50, the younger the 10 left
+
+        $this->assertSame('100.000000', $this->due($e, EmployeeType::Office, '2026-11-01'));   // 50 + 50 left on each
+    }
+
+    public function test_override_above_total_due_goes_to_oldest_balances(): void
+    {
+        $e = $this->employee('office');
+        $this->manual($e, '2026-10-02', '100', 2);
+        $this->manual($e, '2026-10-05', '60', 2);
+        $this->override($e, EmployeeType::Office, '2026-10-01', '100');   // 50 + 30 scheduled, the 20 more to the older: 70 and 30
+
+        $this->assertSame('60.000000', $this->due($e, EmployeeType::Office, '2026-11-01'));   // 30 + 30 left
+    }
+
+    public function test_balance_counts_overrides_up_to_its_date(): void
+    {
+        $e = $this->employee('office');
+        $this->manual($e, '2026-10-10', '100', 3);
+        $this->override($e, EmployeeType::Office, '2026-10-01', '10');
+
+        $this->assertSame('90.000000', app(AdvanceLedger::class)->ledger($e, '2026-10-31')['balance']);
+    }
+
+    public function test_balance_as_of_counts_unended_period_as_owed(): void
+    {
+        $e = $this->employee('office');
+        $this->manual($e, '2026-10-10', '100', 3);
+
+        $this->assertSame(['100.000000', '66.666667'], [app(AdvanceLedger::class)->ledger($e, '2026-10-20')['balance'], app(AdvanceLedger::class)->ledger($e, '2026-11-02')['balance']]);
+    }
+
+    public function test_ledger_marks_overridden_period_and_shows_deducted_amount(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->manual($e, '2026-10-10', '100', 3);
+        $this->override($e, EmployeeType::Office, '2026-10-01', '10');
+        $r = $this->repay($a, '2026-10-12', '5');
+
+        $ledger = app(AdvanceLedger::class)->ledger($e, '2026-11-05');
+
+        $advance = $ledger['advances'][0];
+        $this->assertSame([$a->id, 'manual', '2026-10-10', '100.000000', 3, 1, '5.000000', '85.000000'], [$advance['id'], $advance['source'], $advance['date'], $advance['amount'], $advance['installments'], $advance['version'], $advance['repaid'], $advance['balance']]);
+        $this->assertSame(['2026-10-01', '2026-10-31', '10.000000', true, 'deducted'], [$advance['schedule'][0]['period_start'], $advance['schedule'][0]['period_end'], $advance['schedule'][0]['deducted'], $advance['schedule'][0]['overridden'], $advance['schedule'][0]['status']]);
+        $this->assertSame([2, false, 'due'], [$advance['schedule'][1]['n'], $advance['schedule'][1]['overridden'], $advance['schedule'][1]['status']]);
+        $this->assertSame([$r->id, '5.000000'], [$ledger['repayments'][0]['id'], $ledger['repayments'][0]['amount']]);
+        $this->assertSame(['85.000000', '2026-11-05'], [$ledger['balance'], $ledger['as_of']]);
+    }
+
+    public function test_unplanned_day_advance_joins_the_chain_after_an_override(): void
+    {
+        $e = $this->employee('day_laborer');
+        $this->manual($e, '2026-10-02', '100', 1);
+        $this->dayAdvance($e, '2026-10-05', '40');
+        $this->override($e, EmployeeType::DayLaborer, '2026-10-01', '100');   // the older takes it all, the day's 40 is carried
+
+        $this->assertSame(['40.000000', '0'], $this->dueRun($e, EmployeeType::DayLaborer, ['2026-10-16', '2026-11-01']));
+    }
+
+    public function test_balances_lists_only_employees_who_owe(): void
+    {
+        $owes = $this->employee('office');
+        $this->manual($owes, '2026-10-10', '100', 3);
+        $this->manual($this->employee('office'), '2026-10-10', '50', 1);   // its one installment is in a period that has ended
+
+        $rows = app(AdvanceLedger::class)->balances(null);
+
+        $this->assertSame([[$owes, '33.333334']], array_map(fn (array $r) => [$r['employee']['id'], $r['balance']], $rows));
+    }
+
+    public function test_balance_due_at_is_the_balance_before_the_periods_own_override(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->manual($e, '2026-10-10', '100', 3);
+        $this->override($e, EmployeeType::Office, '2026-10-01', '10');
+        $this->override($e, EmployeeType::Office, '2026-11-01', '1');
+        $this->repay($a, '2026-11-20', '15');
+
+        $this->assertSame(['100.000000', '75.000000'], [
+            app(AdvanceLedger::class)->balanceDueAt($e, Period::startingAt(EmployeeType::Office, '2026-10-01')),
+            app(AdvanceLedger::class)->balanceDueAt($e, Period::startingAt(EmployeeType::Office, '2026-11-01')),
+        ]);
+    }
+
+    public function test_remaining_after_counts_the_override_of_the_period_holding_the_date(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->manual($e, '2026-10-10', '100', 3);
+        $this->assertSame([['kind' => 'advance_balance', 'id' => $a->id, 'amount' => '66.666667']], app(AdvanceLedger::class)->remainingAfter($e, '2026-10-20'));
+
+        $this->override($e, EmployeeType::Office, '2026-10-01', '10');
+
+        $this->assertSame([['kind' => 'advance_balance', 'id' => $a->id, 'amount' => '90.000000']], app(AdvanceLedger::class)->remainingAfter($e, '2026-10-20'));
+    }
+
+    public function test_remaining_after_count1_advance_is_zero(): void
+    {
+        $e = $this->employee('office');
+        $this->manual($e, '2026-10-10', '100', 1);
+
+        $this->assertSame([], app(AdvanceLedger::class)->remainingAfter($e, '2026-10-20'));
+    }
+
     public function test_the_query_count_does_not_grow_with_the_employees(): void
     {
         $ids = [];
@@ -230,6 +366,14 @@ class AdvanceLedgerTest extends TestCase
     private function repay(EmployeeAdvance $advance, string $date, string $amount): AdvanceRepayment
     {
         return AdvanceRepayment::create(['employee_id' => $advance->employee_id, 'advance_id' => $advance->id, 'date' => $date, 'amount' => $amount, 'version' => 1]);
+    }
+
+    private function override(string $employeeId, EmployeeType $group, string $start, string $amount): void
+    {
+        PayrollOverride::create([
+            'employee_id' => $employeeId, 'employee_type' => $group->value, 'period_start' => $start, 'component' => 'advances',
+            'amount' => $amount, 'reason' => 'test', 'computed_at_override' => '0', 'version' => 1,
+        ]);
     }
 
     private function dayAdvance(string $employeeId, string $date, string $amount): AttendanceDay
