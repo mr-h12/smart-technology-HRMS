@@ -144,11 +144,7 @@ final class AdvanceWrites
             $change();
             $after = $this->ledger->deductionsByPeriod($employeeId);
             $this->ledger->assertOverridesWithinBalance($employeeId);
-            foreach ($before + $after as $key => $unused) {
-                if (bccomp($before[$key]['amount'] ?? '0', $after[$key]['amount'] ?? '0', 6) !== 0) {
-                    $this->assertOpen(($after[$key] ?? $before[$key])['period']);
-                }
-            }
+            AdvanceLedger::assertChangedPeriodsOpen($before, $after, $this->assertOpen(...));
 
             return $this->ledger->ledger($employeeId, now('Africa/Cairo')->toDateString());
         });

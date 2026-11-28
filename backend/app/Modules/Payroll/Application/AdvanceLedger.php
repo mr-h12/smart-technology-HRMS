@@ -14,6 +14,7 @@ use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollOverride;
 use App\Support\Money\Decimal;
+use Closure;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
@@ -202,6 +203,23 @@ final class AdvanceLedger
         }
 
         return $out;
+    }
+
+    /**
+     * Calls $assertOpen for every period (but $except) whose deduction differs between two deductionsByPeriod() results; a refusal propagates.
+     *
+     * @param  array<string, array{period: Period, amount: numeric-string}>  $before
+     * @param  array<string, array{period: Period, amount: numeric-string}>  $after
+     * @param  Closure(Period): void  $assertOpen
+     */
+    public static function assertChangedPeriodsOpen(array $before, array $after, Closure $assertOpen, ?Period $except = null): void
+    {
+        foreach ($before + $after as $key => $unused) {
+            $p = ($after[$key] ?? $before[$key])['period'];
+            if (bccomp($before[$key]['amount'] ?? '0', $after[$key]['amount'] ?? '0', 6) !== 0 && ! ($p->group === $except?->group && $p->start === $except->start)) {
+                $assertOpen($p);
+            }
+        }
     }
 
     /**

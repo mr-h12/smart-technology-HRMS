@@ -22,6 +22,7 @@ use App\Modules\Payroll\Infrastructure\Eloquent\PayrollEntry;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollOverride;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollSnapshot;
+use App\Modules\Payroll\Infrastructure\PayrollGuard;
 use App\Modules\Settings\Application\BusinessRules;
 use App\Support\Database\ConcurrencyConflict;
 use App\Support\Money\Decimal;
@@ -176,7 +177,8 @@ final class PayrollSheet
         $this->employeeOn($p, $employeeId);
         $key = ['employee_id' => $employeeId, 'employee_type' => $p->group->value, 'period_start' => $p->start];
         try {
-            DB::transaction(function () use ($key, $fields, $version): void {
+            DB::transaction(function () use ($p, $key, $fields, $version): void {
+                PayrollGuard::assertOpen($p);
                 $row = PayrollEntry::where($key)->lockForUpdate()->first();
                 if ($row?->version !== $version) {
                     throw new ConcurrencyConflict;
@@ -215,16 +217,21 @@ final class PayrollSheet
         try {
             DB::transaction(function () use ($p, $employeeId, $component, $amount, $reason, $computed): void {
                 // The Advances override is the amount deducted, so it may not exceed what is owed; the lock keeps a ledger write from moving the balance meanwhile.
-                if ($component === Component::Advances->value) {
-                    AdvanceWrites::lock($employeeId);
+                // Lock order: the ledger's, then the payroll key.
+                $advances = $component === Component::Advances->value;
+                $advances && AdvanceWrites::lock($employeeId);
+                PayrollGuard::assertOpen($p);
+                if ($advances) {
                     if (bccomp(Decimal::of($amount, 'amount'), $this->advances->balanceDueAt($employeeId, $p), 6) > 0) {
                         throw new AdvanceRefused('advances_override_exceeds_balance');
                     }
+                    $before = $this->advances->deductionsByPeriod($employeeId);
                 }
                 PayrollOverride::create([
                     'employee_id' => $employeeId, 'employee_type' => $p->group->value, 'period_start' => $p->start,
                     'component' => $component, 'amount' => $amount, 'reason' => $reason, 'computed_at_override' => $computed,
                 ]);
+                isset($before) && $this->assertOtherPeriodsOpen($employeeId, $before, $p);
             });
         } catch (UniqueConstraintViolationException) {
             throw new ConcurrencyConflict;
@@ -246,18 +253,30 @@ final class PayrollSheet
         $this->employeeOn($p, $employeeId);
         DB::transaction(function () use ($p, $employeeId, $overrideId, $reason): void {
             // An Advances override moves the schedule, so its revert takes the ledger's lock as addOverride does (before the row lock, the ledger's order).
-            if (PayrollOverride::where(['id' => $overrideId, 'employee_id' => $employeeId])->value('component') === Component::Advances->value) {
-                AdvanceWrites::lock($employeeId);
-            }
+            $advances = PayrollOverride::where(['id' => $overrideId, 'employee_id' => $employeeId])->value('component') === Component::Advances->value;
+            $advances && AdvanceWrites::lock($employeeId);
+            PayrollGuard::assertOpen($p);
+            $before = $advances ? $this->advances->deductionsByPeriod($employeeId) : null;
             $override = PayrollOverride::where(['id' => $overrideId, 'employee_id' => $employeeId, 'employee_type' => $p->group->value, 'period_start' => $p->start])
                 ->lockForUpdate()->firstOrFail();
             $override->revert_reason = $reason;
             $override->version = $override->version + 1;
             $override->save();
             $override->delete();
+            $before === null || $this->assertOtherPeriodsOpen($employeeId, $before, $p);
         });
 
         return $this->employee($p, $employeeId);
+    }
+
+    /**
+     * An Advances override moves later installments: a frozen period other than $p whose deduction changed refuses (423), rolling the write back.
+     *
+     * @param  array<string, array{period: Period, amount: numeric-string}>  $before
+     */
+    private function assertOtherPeriodsOpen(string $employeeId, array $before, Period $p): void
+    {
+        AdvanceLedger::assertChangedPeriodsOpen($before, $this->advances->deductionsByPeriod($employeeId), PayrollGuard::assertOpen(...), $p);
     }
 
     /**
