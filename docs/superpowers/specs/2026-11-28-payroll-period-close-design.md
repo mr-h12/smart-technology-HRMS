@@ -1,11 +1,11 @@
 # Payroll period close (Release 2, item 5): design
 
-Date: 2026-11-28. Status: draft for the owner. Inputs: the owner's eight decisions of 2026-11-28
+Date: 2026-11-28. Status: approved by the owner 2026-11-28 (decisions and the assumptions marked ⚑). Inputs: the owner's eight decisions of 2026-11-28
 (`reports/قرارات-البند-5-إغلاق-المرتبات-2026-11-28.md`, outside the repo; the binding ones are restated in "Decisions"),
 `docs/hrms-module-plan.md` Release 2 item 5 and the "Period lock" row (line 33), `docs/calculations.md` §9 and §6 "Freeze",
 ADR 0003, the payroll engines spec (2026-11-09) and the advances ledger spec (2026-11-28). No code in this PR.
 
-Every point marked ⚑ is an assumption of this spec, not an owner decision. They are collected in "Open points".
+Points marked ⚑ refer to the list "Owner-approved assumptions (2026-11-28)" at the end; the owner approved all of them.
 
 ## Decisions (binding, from the owner)
 
@@ -50,7 +50,7 @@ open ──close (HR)──► closed ──approve (CEO)──► approved
 | refuse | `payroll.approve.all` | closed | required | open; snapshot stale; HR notified with the reason |
 | reopen | `payroll.close.all` | approved | required | open; snapshot stale; the cycle starts again |
 
-Preconditions of close: the group's attendance lock is in force (else 422 `attendance_not_locked`). Nothing else blocks it: warning
+Preconditions of close: the group's attendance lock is in force (else 422 `period_not_locked`). Nothing else blocks it: warning
 flags (`no_wage`, `negative_net`, `inputs_changed` …) stay visible to HR and the CEO, as they are on the sheet today ⚑.
 Periods close independently, in any order ⚑ (an Advances change that would alter a closed later period is refused, see "Write guards").
 
@@ -62,11 +62,12 @@ is 409 `conflict` (`ConcurrencyConflict`). A transition from a state the table d
 **Locking.** The payroll lock mirrors `PeriodGuard` (`Attendance/Infrastructure/PeriodGuard.php:18-30`): a Postgres transaction
 advisory lock, key `payroll:{group}:{period_start}`, shared for writers, exclusive for the transition. New class
 `Payroll\Infrastructure\PayrollGuard` with `assertOpen(Period)` (shared lock, then 423 when frozen), `exclusive(Period)`,
-`isFrozen(Period)`. One global order, attendance key then payroll key, so the two exclusive takers cannot deadlock:
+`isFrozen(Period)`. The one global lock order is attendance key → advances ledger lock (`AdvanceWrites::lock`, per employee) → payroll key; `PayrollGuard` never takes the ledger lock. The two exclusive takers (attendance lock/reopen, payroll transition) therefore cannot deadlock:
 
 - close: `PeriodGuard` attendance key **shared** (new `PeriodGuard::assertLocked(Period)`: shared lock, refuses when not locked), then payroll key exclusive.
 - attendance reopen (`AttendanceLocks::reopen`, `AttendanceLocks.php:124-138`): attendance key exclusive (as now), then `PayrollGuard::assertOpen` (shared); frozen refuses with 423 `payroll_period_closed`.
-- every payroll write: payroll key shared only.
+- every payroll write: payroll key shared only; an Advances override add or revert takes `AdvanceWrites::lock` first, then `PayrollGuard::assertOpen`.
+- `isFrozen` is a fresh query run after the lock is granted, inside the writing transaction, and is never cached.
 
 A close racing an attendance reopen therefore serializes: either the reopen commits first and close sees the lock gone, or close
 commits first and the reopen sees a frozen period. Payroll writes that hold the shared key make close wait; a write that takes the
@@ -82,7 +83,7 @@ Table `payroll_snapshots` (standard columns; one row per close):
 |---|---|
 | `payroll_period_id` | FK, restrict on delete |
 | `number` | 1, 2, … per period; unique with `payroll_period_id` |
-| `data` | jsonb: `lines` (the sheet lines **with `days`**: computed, override, final, `inputs_changed`, flags, entry as read, versions), `totals`, `settings` (every `BusinessRules::all()` key and value used), `rates` (the group's `Rates`), `line_count` |
+| `data` | jsonb: `lines` (the sheet lines **with `days`**: computed, override, final, `inputs_changed`, flags, entry as read, versions), `component_order` (the component keys of a line, in engine order), `totals`, `settings` (the exact `BusinessRules::all()` array the lines were computed from), `rates` (the group's `Rates`), `line_count` |
 | `closed_by`, `closed_at` | HR |
 | `outcome` | `pending` → `approved` / `refused` / `withdrawn` / `reopened` |
 | `decided_by`, `decided_at`, `decision_reason` | CEO (approve, refuse) or HR (withdraw, reopen) |
@@ -94,11 +95,11 @@ number, so NUMERIC(18,6) semantics survive the jsonb round trip; the audit encod
 this is the smaller design; payslip and archive items read the same `data`.
 
 **Computing it.** `PayrollSheet::lines()` (private, `PayrollSheet.php:181`) becomes the one compute path (`compute(Period)`:
-lines, totals, settings, rates). Close runs it inside the exclusive section, after the attendance and payroll locks, from the
+lines, totals, settings, rates). `PayrollInputs::rates()` and `forPeriod()` each call `BusinessRules::all()` and settings edits take no lock, so `compute()` reads the settings once and passes that array down to both; the stored `settings` is exactly what the lines used. Close runs it inside the exclusive section, after the attendance and payroll locks, from the
 same roster as `sheet()` (`withArchived()->allOfType`, leavers included).
 
 **Serving it.** `sheet()` and `employee()` (`PayrollSheet.php:50`, `:74`) read `data` of the period's current snapshot (the one
-with `stale_at` null) while the state is `closed` or `approved`, else compute live as today. Their response shapes do not change
+with `stale_at` null) while the state is `closed` or `approved`, else compute live as today. jsonb does not keep object key order and the page builds its columns from `Object.keys(lines[0].components)` (`payroll.tsx:53-63`), so serving re-keys every line's `components` (and `totals`) by `component_order`; a test asserts `array_keys(components)` is identical live and served, not only equal values. Their response shapes do not change
 except for the added `payroll` block ("API"). While frozen, nothing a sheet needs is read from a live table or from settings.
 
 **After reopen.** The snapshot stays (kept, `stale_at` set, outcome `reopened`/`refused`/`withdrawn`); the sheet is live again;
@@ -115,16 +116,16 @@ sheet equals the pre-close live sheet exactly (lines, totals, every component st
 The freeze is: refuse while the period is `closed` or `approved`. One code for all of them: **423 `payroll_period_closed`**, the
 status the repo already uses for a locked period (`AttendanceRefusal::PeriodLocked`, `AttendanceRefusal.php:status`), with its own
 code so the page can say "payroll closed, withdraw or ask HR" instead of "attendance locked" ⚑. Raised as a new `PayrollRefused`
-exception (reason string and status, like `AdvanceRefused`, registered in `bootstrap/app.php` next to it, lang under `errors.*`).
+exception modelled on `AttendanceRefused` (`::because($reason, $params, $details)`, rendered like `bootstrap/app.php:104-106`, since `AdvanceRefused` has no details). The new codes' messages live under `errors.*`; existing refusals, including the reused `AttendanceRefusal::PeriodNotLocked` (`period_not_locked`, 422), stay under `attendance.refusal.*`.
 The error `details` name the period (`{field: "period", code, message: "{group} {start}"}`), as the advances writes do
 (`AdvanceWrites.php:158-165`).
 
 | Write | Check |
 |---|---|
 | `PayrollSheet::saveEntry` (PUT entry) | `PayrollGuard::assertOpen($p)` first in its transaction |
-| `PayrollSheet::addOverride`, `revertOverride` | same; an Advances override also takes the ledger lock first (existing order), then the payroll key |
+| `PayrollSheet::addOverride`, `revertOverride` | same; an Advances override takes `AdvanceWrites::lock` first (global order), then `PayrollGuard::assertOpen` |
 | Advance ledger writes (`AdvanceWrites::write`, `AdvanceWrites.php:139-156`: add, plan, repay, delete advance, delete repayment) | replace `PeriodGuard::assertOpen` by `PayrollGuard::assertOpen` for every period whose deduction the write altered |
-| A day's `advance_amount` edit | unchanged: the day's own attendance lock refuses it; close requires that lock, so a frozen period's days are always locked |
+| A day's `advance_amount` edit | the day's own period: attendance lock, unchanged (`AttendanceDays::guard`, ~:477). A day with a plan (installments > 1) in an attendance-unlocked period can also change a later frozen period: `AdvanceDayPlans::follow`/`settled` compare `AdvanceLedger::deductionsByPeriod` before and after (the ⚑8 rule) and refuse with 423 `payroll_period_closed` naming the frozen period. It is wired through `AppServiceProvider`, so no new Attendance → Payroll edge |
 | Attendance reopen | `PayrollGuard::assertOpen` after the attendance exclusive lock |
 | Close, withdraw, approve, refuse, reopen | exclusive, with the state table above |
 
@@ -143,8 +144,8 @@ holidays, terminations) is refused for any date inside a locked period by `Perio
 (`PeriodGuard.php:18`, `:41`; callers: `EmployeeService.php:648`, `FareService.php:305`, `SiteService.php:113`,
 `SiteWorkbookImport.php:315`, `OfficialHolidays.php:130`, `AttendanceDays.php:254`, `:477`). Because payroll cannot be frozen
 without the attendance lock, and the lock cannot be reopened while frozen, those writes stay refused for the whole freeze with no
-new code. **Settings** edits stay allowed (`BusinessRules::update`) and cannot change a frozen sheet: the snapshot carries its own
-copy. Undated edits (an employee's name, archive) change what live screens show but not the snapshot.
+new code, with these exceptions. Leave approval and cancel are covered (`AttendanceDays.php:254`, `:477`). `DayCrew::decide` (owner exception 2026-11-11, module plan ~:267) is not: approving a new laborer's wage writes the pay row from the hire date with no lock check, and refusing writes `termination_date` (`DayCrew.php:339-348`). It stays allowed and is snapshot-immune; its difference shows only after a reopen. The same holds for undated edits (residence, shift overrides, name). **Settings** edits stay allowed (`BusinessRules::update`) and cannot change a frozen sheet: the snapshot carries its own
+copy. Undated edits change what live screens show but not the snapshot.
 
 ## Permissions (data, checked by name)
 
@@ -159,7 +160,7 @@ the closer is not made (the developer may do both) ⚑.
 
 `routes/api.php` and `bootstrap/app.php` are shared files: the owner's side adds the routes and the exception render; this spec
 only defines them. All are `POST`, body JSON, response 200 with the same single-envelope sheet as `GET …/` (so the page re-renders
-from one call), 422 for validation, 404 for an unknown group or a period that does not start one, 403 without the permission.
+from one call), 422 for validation, 422 for an unknown group or a date that does not start a period (`PayrollController::period()`), 404 for an employee off the sheet, 403 without the permission.
 
 | Route | Permission | Body |
 |---|---|---|
@@ -184,7 +185,7 @@ from one call), 422 for validation, 404 for an unknown group or a period that do
 ```
 
 `number` and the `closed_*`/`decided_*` fields describe the current cycle while frozen, and the last one while open (so HR reads the
-CEO's refusal reason on the page). Error codes: 423 `payroll_period_closed`, 422 `attendance_not_locked`, 409 `payroll_wrong_state`,
+CEO's refusal reason on the page). Error codes: 423 `payroll_period_closed`, 422 `period_not_locked`, 409 `payroll_wrong_state`,
 409 `conflict` (stale version or lost race). Messages Arabic and English in `lang/*/errors.php`.
 
 ## Audit and notifications
@@ -229,7 +230,7 @@ events); the CEO sees a reopened period's state on opening it. No email or other
   `payroll.close.action|confirm|blockedNoLock`, `payroll.withdraw.action|confirm`, `payroll.approve.action|confirm`,
   `payroll.refuse.title|body|reason|action`, `payroll.reopen.title|body|reason|action`, `payroll.banner.closedBy`,
   `payroll.banner.approvedBy`, `payroll.banner.refusedBy`, `payroll.banner.number`, `payroll.review.totals|employees|overrides`,
-  `payroll.frozen`, `notifications.payrollClosed|payrollApproved|payrollRefused`, `errors.payroll_period_closed|attendance_not_locked|payroll_wrong_state`.
+  `payroll.frozen`, `notifications.payrollClosed|payrollApproved|payrollRefused`, `errors.payroll_period_closed|payroll_wrong_state` (and the existing `attendance.refusal.period_not_locked`).
   The existing `payroll.notLocked` text stays.
 
 ## Docs to update in the build PR
@@ -253,24 +254,24 @@ totals versus per employee (R28; this build shows both), opening balances and go
 
 ## Build slices
 
-**Slice 1: backend** (TDD, one PR with Slice 2 or separate at the owner's choice). Migrations (`payroll_periods`, `payroll_snapshots`,
+**Slice 1: backend** (TDD; its own PR, merged before Slice 2 starts). Migrations (`payroll_periods`, `payroll_snapshots`,
 permissions); `PayrollGuard`, `PeriodGuard::assertLocked`; `PayrollClose` application service with the five transitions;
 `PayrollSheet` compute/serve split; guards in the write table; notifications and audit; controller, rules and routes; lang. Tests
 (PHPUnit): every transition and every illegal one (409 `payroll_wrong_state`), version conflict, close without attendance lock
 (422), attendance reopen refused while closed and approved, each write refused (entry, override add and revert, ledger add, plan,
-repayment, deletes, Advances override altering a later frozen period), allowed again after withdraw, refuse, reopen, snapshot
-equality to the live sheet (October fixtures, all three types) and immunity to a later settings edit, stale marking and kept
+repayment, deletes, Advances override altering a later frozen period, a day `advance_amount` edit with a plan altering a later frozen period), allowed again after withdraw, refuse, reopen, snapshot
+equality to the live sheet (October fixtures, all three types; identical `array_keys` of components live and served) and immunity to a later settings edit, stale marking and kept
 versions with `number + 1`, audit rows with before/after, notifications to the right holders and none to the actor, permission grants
 by migration, a concurrency test of close against attendance reopen (lock order). Gates: `./vendor/bin/pint --test`, `phpstan`,
 `deptrac`, PHPUnit including `PayrollOctoberTest` unchanged.
 
-**Slice 2: UI.** Banner, actions, dialogs, CEO totals card, read-only rendering, bell types, i18n both languages. Gates: vitest (page
+**Slice 2: UI** (second PR, after Slice 1 merges). Banner, actions, dialogs, CEO totals card, read-only rendering, bell types, i18n both languages. Gates: vitest (page
 states, permissions, dialogs, locale parity test), `npm run build`, lint, then a screenshot gate at 375, 1024 and 1440, Arabic
 and English, light and dark, for open, closed (HR and CEO views), approved and refused states, which the owner approves before merge.
 
 One review per PR (`code-review`; `security-review` for the permission grants), then the other developer reviews.
 
-## Open points (⚑, for the owner to confirm)
+## Owner-approved assumptions (2026-11-28)
 
 1. Permission names `payroll.close.all` and `payroll.approve.all`, and who gets them (the owner's proposal, restated).
 2. Withdraw needs no reason (the decisions require one only for refuse and reopen).
@@ -279,7 +280,7 @@ One review per PR (`code-review`; `security-review` for the permission grants), 
 5. A new code `payroll_period_closed` (423) rather than reusing `period_locked`, so the page can name the right lock.
 6. Attendance → Payroll dependency for the reopen check (allowed by deptrac, which constrains layers only).
 7. Snapshot in jsonb with the days included; old versions have no screen in this item.
-8. An Advances override add or revert is refused when it would change the deduction of another, frozen period.
+8. An Advances override add or revert, and a day `advance_amount` edit on a day with a plan, is refused when it would change the deduction of another, frozen period.
 9. Notification recipients are all holders of the permission, not only the closer; the refusal reason travels in the notification data despite §9; withdraw and reopen notify nobody.
 10. No separation of duties: the developer may close and approve the same period; the CEO cannot close.
 11. Reopen from `approved` is allowed regardless of a later "paid" mark until item 6 decides it.
