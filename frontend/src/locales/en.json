@@ -1453,7 +1453,23 @@
       "refusedTitle": "Close refused",
       "reason": "Reason: {{reason}}"
     },
-    "frozen": "Frozen: the figures cannot be edited."
+    "frozen": "Frozen: the figures cannot be edited.",
+    "close": {
+      "action": "Close period",
+      "confirm": "Close this period for the CEO's approval? Entries and overrides are frozen until the CEO decides or you withdraw the close.",
+      "blockedNoLock": "Lock the period's attendance first; a period cannot be closed before."
+    },
+    "withdraw": {
+      "action": "Withdraw close",
+      "confirm": "Withdraw the close and edit the period again?"
+    },
+    "reopen": {
+      "title": "Reopen period",
+      "action": "Reopen",
+      "body": "The approved period becomes editable again and goes back to open. The reason is kept in the audit log.",
+      "reason": "Reason",
+      "reasonRequired": "Write the reason for reopening."
+    }
   },
   "hrForms": {
     "leaveRequest": "Leave request PDF",

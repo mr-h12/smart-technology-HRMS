@@ -491,3 +491,100 @@ test('a 423 on save shows the toast and reloads the sheet', async () => {
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith('أُغلقت هذه الفترة؛ أُعيد تحميل الكشف.'))
   await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(1))
 })
+
+const HR_CLOSE = [...HR, 'payroll.close.all']
+const lockedSheet = (payroll: object = {}) => ({ ...routes, [`GET ${BASE}`]: () => json(200, { data: { ...sheet, locked: true, payroll: { ...openStatus, ...payroll } } }) })
+const button = (name: string | RegExp) => screen.findByRole('button', { name })
+
+test('HR sees close when open and locked, disabled with the reason when not locked', async () => {
+  mockFetch(routes) // not locked
+  open(HR_CLOSE)
+  const close = await button('إغلاق الفترة')
+  expect(close).toBeDisabled()
+  expect(screen.getByText(/اقفل حضور الفترة أولاً/)).toBeVisible()
+  expect(close).toHaveAccessibleDescription(/اقفل حضور الفترة أولاً/)
+})
+
+test('close is enabled once attendance is locked', async () => {
+  mockFetch(lockedSheet())
+  open(HR_CLOSE)
+  expect(await button('إغلاق الفترة')).toBeEnabled()
+  expect(screen.queryByText(/اقفل حضور الفترة أولاً/)).toBeNull()
+})
+
+test('close posts the version read (null before the first close)', async () => {
+  const closed = { ...sheet, locked: true, payroll: { ...openStatus, state: 'closed', version: 1, number: 1 } }
+  let done = false // the refetch the save starts must see the closed period, as the API would answer
+  const post = vi.fn(() => { done = true; return json(200, { data: closed }) })
+  mockFetch({ ...routes, [`GET ${BASE}`]: () => json(200, { data: done ? closed : { ...sheet, locked: true } }), [`POST ${BASE}/close`]: post })
+  open(HR_CLOSE)
+  await user.click(await button('إغلاق الفترة'))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'إغلاق الفترة' }))
+  await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(sent(post)).toEqual({ version: null })
+  expect(await screen.findByTestId('payroll-banner')).toHaveTextContent('بانتظار اعتماد الرئيس التنفيذي') // the returned envelope replaced the sheet
+})
+
+test('withdraw shows only when closed and posts without a reason', async () => {
+  const post = vi.fn(() => json(200, { data: { ...sheet, locked: true, payroll: openStatus } }))
+  mockFetch({ ...lockedSheet({ state: 'closed', version: 2, number: 1 }), [`POST ${BASE}/withdraw`]: post })
+  open(HR_CLOSE)
+  expect(screen.queryByRole('button', { name: 'إغلاق الفترة' })).toBeNull()
+  await user.click(await button('سحب الإغلاق'))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'سحب الإغلاق' }))
+  await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(sent(post)).toEqual({ version: 2 })
+})
+
+test('reopen dialog blocks an empty reason and posts version and reason', async () => {
+  const post = vi.fn(() => json(200, { data: { ...sheet, locked: true, payroll: openStatus } }))
+  mockFetch({ ...lockedSheet({ state: 'approved', version: 3, number: 1 }), [`POST ${BASE}/reopen`]: post })
+  open(HR_CLOSE)
+  await user.click(await button('إعادة الفتح'))
+  const dialog = await screen.findByRole('dialog')
+  await user.click(within(dialog).getByRole('button', { name: 'إعادة الفتح' }))
+  expect(await within(dialog).findByText('اكتب سبب إعادة الفتح.')).toBeInTheDocument()
+  expect(post).not.toHaveBeenCalled()
+  await user.type(within(dialog).getByRole('textbox'), 'Correct an advance')
+  await user.click(within(dialog).getByRole('button', { name: 'إعادة الفتح' }))
+  await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(sent(post)).toEqual({ version: 3, reason: 'Correct an advance' })
+})
+
+test('a user without payroll.close sees none of the three', async () => {
+  for (const state of ['open', 'closed', 'approved']) {
+    mockFetch(lockedSheet({ state, version: 1, number: 1 }))
+    const { unmount } = open(HR)
+    await table()
+    for (const name of ['إغلاق الفترة', 'سحب الإغلاق', 'إعادة الفتح']) expect(screen.queryByRole('button', { name })).toBeNull()
+    unmount()
+  }
+})
+
+test('a 409 reloads the sheet', async () => {
+  const get = vi.fn(() => json(200, { data: { ...sheet, locked: true, payroll: openStatus } }))
+  const post = vi.fn(() => json(409, { error: { code: 'payroll_wrong_state', message: 'x' } }))
+  mockFetch({ ...routes, [`GET ${BASE}`]: get, [`POST ${BASE}/close`]: post })
+  open(HR_CLOSE)
+  await user.click(await button('إغلاق الفترة'))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'إغلاق الفترة' }))
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('تغيّرت حالة هذه الفترة؛ أُعيد تحميل الكشف.'))
+  await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(1))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+test('a 423 on an override save is a toast and the sheet reloads', async () => {
+  const get = vi.fn(() => json(200, { data: sheet }))
+  const post = vi.fn(() => json(423, { error: { code: 'payroll_period_closed', message: 'closed' } }))
+  mockFetch({ ...routes, [`GET ${BASE}`]: get, [`POST ${BASE}/employees/e2/overrides`]: post })
+  open()
+  await table()
+  await user.click(within(rowOf('Engineer-2')).getByRole('button', { name: /^المرتب - Engineer-2/ }))
+  const dialog = await screen.findByRole('dialog')
+  await user.type(within(dialog).getByRole('textbox', { name: 'القيمة البديلة' }), '9100')
+  await user.type(within(dialog).getByRole('textbox', { name: 'السبب' }), 'r')
+  await user.click(within(dialog).getByRole('button', { name: 'حفظ القيمة البديلة' }))
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('أُغلقت هذه الفترة؛ أُعيد تحميل الكشف.'))
+  expect(toast.success).not.toHaveBeenCalled()
+  await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(1))
+})

@@ -22,7 +22,7 @@ import { useAuth } from '@/lib/auth'
 import { queryKey, SITES, useApi, useSave } from '@/lib/query'
 import { advancesTab } from '@/lib/advances'
 import { cn, FOCUS } from '@/lib/utils'
-import { PayrollBanner, type PayrollStatus } from './payroll-close'
+import { PayrollActions, PayrollBanner, type PayrollStatus, staleToast } from './payroll-close'
 
 const GROUPS = ['office', 'engineer', 'permanent_worker', 'day_laborer']
 /** HR's entry fields per type besides `note`, as the payroll API takes them (PayrollRules::ENTRY_FIELDS); it refuses any other. */
@@ -118,6 +118,7 @@ export function PayrollPage() {
         </div>
         {(err ?? periodErr) !== undefined && <div className="border-b p-4"><ErrorBanner err={err ?? periodErr} shown={[]} /></div>}
         {sheet && <PayrollBanner payroll={sheet.payroll} />}
+        {sheet && path && <PayrollActions payroll={sheet.payroll} locked={sheet.locked} path={path} />}
         {sheet && !sheet.locked && <div className="border-b p-4"><Alert tone="warning">{t('payroll.notLocked')}</Alert></div>}
         {!sheet ? (
           (err ?? periodErr) === undefined && <TableSkeleton rows={8} />
@@ -351,8 +352,15 @@ function OverrideDialog({ line, component, path, onClose }: { line: Line; compon
     <FormDialog open onOpenChange={(v) => !v && onClose()} title={t(o ? 'payroll.override.revertTitle' : 'payroll.override.title', names)} description={t(o ? 'payroll.override.revertBody' : 'payroll.override.body')}
       init={{ amount: '', reason: '' }} shown={['amount', 'reason']} footer={o ? 'payroll.override.revert' : 'payroll.override.save'}
       validate={(f) => ({ ...(!o && !f.amount.trim() && { amount: t('payroll.override.amountRequired') }), ...(!f.reason.trim() && { reason: t(o ? 'payroll.override.revertReasonRequired' : 'payroll.override.reasonRequired') }) })}
-      submit={(f) => (o ? send(`${base}/${o.id}`, { method: 'DELETE', body: { reason: f.reason } }) : send(base, { body: { component, amount: f.amount, reason: f.reason } }))}
-      onDone={() => toast.success(t('common.saved'))}>
+      submit={async (f) => {
+        try {
+          return await (o ? send(`${base}/${o.id}`, { method: 'DELETE', body: { reason: f.reason } }) : send(base, { body: { component, amount: f.amount, reason: f.reason } }))
+        } catch (e) {
+          if (staleToast(e, t, [423])) return false as const // closed meanwhile: a toast, and the sheet reloads frozen
+          throw e
+        }
+      }}
+      onDone={(r) => r !== false && toast.success(t('common.saved'))}>
       {({ values, set, errs }) => (
         <>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
