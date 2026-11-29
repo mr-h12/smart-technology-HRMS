@@ -42,6 +42,19 @@ final class PayslipSource
         ];
     }
 
+    /**
+     * The period's id and current approved snapshot number, without locks, or null when it is not approved (the read side of the payslip list).
+     *
+     * @return array{id: string, number: int}|null
+     */
+    public function current(Period $p): ?array
+    {
+        $id = PayrollPeriod::where(['employee_type' => $p->group->value, 'period_start' => $p->start])->value('id');
+        $number = $id === null ? null : $this->currentNumber((string) $id);
+
+        return $number === null ? null : ['id' => (string) $id, 'number' => $number];
+    }
+
     /** The approved snapshot's number, or null when the period is not approved. */
     public function currentNumber(string $periodId): ?int
     {
