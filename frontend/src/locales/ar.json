@@ -549,7 +549,8 @@
       "time": "الأجر وساعات العمل",
       "lateness": "التأخير",
       "schedule": "الوردية والراحة الأسبوعية",
-      "leave": "الإجازات"
+      "leave": "الإجازات",
+      "company": "الشركة"
     },
     "month_days": "عدد أيام الشهر",
     "day_hours": "عدد ساعات اليوم",
@@ -569,7 +570,8 @@
     "worker_shift_start": "بدء وردية العاملين بالمواقع",
     "worker_shift_end": "انتهاء وردية العاملين بالمواقع",
     "sick_leave_pay_percent": "نسبة أجر الإجازة المرضية (%)",
-    "manager_yesterday_until": "آخر موعد لتعديل مدير الموقع ليوم أمس"
+    "manager_yesterday_until": "آخر موعد لتعديل مدير الموقع ليوم أمس",
+    "company_insurance_number": "رقم تأمينات الشركة"
   },
   "weekday": {
     "saturday": "السبت",
@@ -1595,6 +1597,23 @@
     "method": {
       "cash": "نقدًا",
       "bank_transfer": "تحويل بنكي"
+    },
+    "payslip": {
+      "head": "مفردات المرتب",
+      "issue": "إصدار المفردات",
+      "issueOne": "إصدار مفردات",
+      "reissue": "إعادة إصدار",
+      "issueAction": "إصدار",
+      "downloadAll": "تحميل الكل",
+      "building": "جارٍ تجهيز الملف…",
+      "notReady": "لم تصدر المفردات لكل موظفي الكشف بعد.",
+      "failed": "تعذر تجهيز الملف.",
+      "retry": "إعادة المحاولة",
+      "confirmTitle": "إصدار المفردات مرة أخرى",
+      "confirm": "سيصدر رقم مسلسل جديد لكل موظف",
+      "dismiss": "إغلاق",
+      "skipped": "لم تصدر مفردات هؤلاء الموظفين",
+      "skippedNetOverridden": "صافي الراتب معدّل يدويًا: ألغِ التعديل لإصدار المفردات."
     }
   },
   "hrForms": {
@@ -1647,7 +1666,8 @@
     "serialNumber": "الرقم المسلسل",
     "issuedAt": "تاريخ الإصدار",
     "none": "لا توجد نماذج صادرة",
-    "approvedViaViewAs": "اعتُمدت بالعرض بحساب آخر"
+    "approvedViaViewAs": "اعتُمدت بالعرض بحساب آخر",
+    "payslip": "مفردات المرتب"
   },
   "attendanceRequests": {
     "paperDateOptional": "تاريخ القرار الورقي (اختياري)",

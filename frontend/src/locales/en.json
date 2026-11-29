@@ -545,7 +545,8 @@
       "time": "Pay and working hours",
       "lateness": "Lateness",
       "schedule": "Shift and weekly rest",
-      "leave": "Leave"
+      "leave": "Leave",
+      "company": "Company"
     },
     "month_days": "Days per month",
     "day_hours": "Hours per day",
@@ -565,7 +566,8 @@
     "worker_shift_start": "Field shift start",
     "worker_shift_end": "Field shift end",
     "sick_leave_pay_percent": "Sick leave pay (%)",
-    "manager_yesterday_until": "Site manager can edit yesterday until"
+    "manager_yesterday_until": "Site manager can edit yesterday until",
+    "company_insurance_number": "Company insurance number"
   },
   "weekday": {
     "saturday": "Saturday",
@@ -1556,6 +1558,23 @@
     "method": {
       "cash": "Cash",
       "bank_transfer": "Bank transfer"
+    },
+    "payslip": {
+      "head": "Payslip",
+      "issue": "Issue payslips",
+      "issueOne": "Issue payslip",
+      "reissue": "Re-issue",
+      "issueAction": "Issue",
+      "downloadAll": "Download all",
+      "building": "Preparing the file…",
+      "notReady": "Payslips have not been issued for every employee of the sheet yet.",
+      "failed": "The file could not be prepared.",
+      "retry": "Retry",
+      "confirmTitle": "Issue payslips again",
+      "confirm": "A new serial number will be issued for every employee",
+      "dismiss": "Dismiss",
+      "skipped": "No payslip was issued for these employees",
+      "skippedNetOverridden": "The net was overridden: revert it to issue the payslip."
     }
   },
   "hrForms": {
@@ -1608,7 +1627,8 @@
     "serialNumber": "Serial",
     "issuedAt": "Issued at",
     "none": "No issued forms",
-    "approvedViaViewAs": "Approved through View as"
+    "approvedViaViewAs": "Approved through View as",
+    "payslip": "Payslip"
   },
   "attendanceRequests": {
     "paperDateOptional": "Paper decision date (optional)",
