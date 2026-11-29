@@ -78,6 +78,8 @@
 @endif
 @yield('document')
 </main>
+@if ($paper !== 'bare')
 <div class="serial">الرقم المسلسل <bdi>{{ $serial }}</bdi></div>
+@endif
 </body>
 </html>

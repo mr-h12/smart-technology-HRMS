@@ -382,8 +382,10 @@ def check(form, pdf):
                 run = []
                 if not LEAVE_VALUE_WHITE[0] <= white <= LEAVE_VALUE_WHITE[1]:
                     found.append('%s: %.2f pt from the value to its first dot (%.1f to %.1f)' % (at, white, *LEAVE_VALUE_WHITE))
+    elif form == 'payslip':
+        pass  # the generic word-gap rule above is its only layout rule
     else:
-        raise SystemExit('check takes leave-request, experience-certificate, advance-request or overtime-request')
+        raise SystemExit('check takes leave-request, experience-certificate, advance-request, overtime-request or payslip')
     print('check %s %s' % (form, pdf))
     for f in found:
         print('  ' + f)

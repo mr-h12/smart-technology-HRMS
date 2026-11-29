@@ -20,6 +20,7 @@ use App\Modules\Leave\Presentation\LeaveRequestController;
 use App\Modules\Notifications\Presentation\NotificationController;
 use App\Modules\Payroll\Presentation\AdvanceController;
 use App\Modules\Payroll\Presentation\PayrollController;
+use App\Modules\Pdf\Presentation\PayslipController;
 use App\Modules\Pdf\Presentation\PdfController;
 use App\Modules\Pdf\Presentation\SignatureController;
 use App\Modules\Settings\Presentation\SettingController;
@@ -213,6 +214,12 @@ Route::middleware('auth')->group(function (): void {
         Route::post('payments', 'recordPayment')->middleware('permission:payroll.pay');
         Route::post('payments/bulk', 'recordBulk')->middleware('permission:payroll.pay');
         Route::post('payments/{payment}/cancel', 'cancelPayment')->middleware('permission:payroll.pay');
+    });
+
+    // Payslips of an approved period: both permissions are required (two middleware); the use case also needs pay visibility, and no scope.
+    Route::prefix('payroll/{group}/{period_start}/payslips')->controller(PayslipController::class)->group(function (): void {
+        Route::post('/', 'store')->middleware(['permission:hr_forms.generate', 'permission:payroll.view']);
+        Route::get('/', 'index')->middleware(['permission:hr_forms.view', 'permission:payroll.view']);
     });
 
     // Payroll's permissions, no `.own` scope: site managers get 403 on every route (spec 2026-11-28, "API").

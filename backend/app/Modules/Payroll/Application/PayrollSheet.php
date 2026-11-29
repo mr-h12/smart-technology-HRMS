@@ -168,7 +168,7 @@ final class PayrollSheet
      * @param  array<string, mixed>  $data  a snapshot's data
      * @return array{lines: list<array<string, mixed>>, totals: array<string, string>}
      */
-    private static function rekeyed(array $data): array
+    public static function rekeyed(array $data): array
     {
         $order = array_flip($data['component_order']);
         $sort = fn (array $m) => array_intersect_key(array_replace($order, $m), $m);
