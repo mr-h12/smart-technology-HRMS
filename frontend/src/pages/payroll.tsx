@@ -22,6 +22,7 @@ import { useAuth } from '@/lib/auth'
 import { queryKey, SITES, useApi, useSave } from '@/lib/query'
 import { advancesTab } from '@/lib/advances'
 import { cn, FOCUS } from '@/lib/utils'
+import { PayrollActions, PayrollBanner, type PayrollStatus, ReviewTotals, staleToast } from './payroll-close'
 
 const GROUPS = ['office', 'engineer', 'permanent_worker', 'day_laborer']
 /** HR's entry fields per type besides `note`, as the payroll API takes them (PayrollRules::ENTRY_FIELDS); it refuses any other. */
@@ -44,7 +45,7 @@ type Override = { id: string; amount: string; reason: string; inputs_changed: bo
 type Amount = { computed: string; override: Override | null; final: string }
 type Entry = Record<string, string | number | null>
 type Line = { employee: Row; components: Record<string, Amount>; entry: Entry; flags: string[] }
-type Sheet = { lines: Line[]; totals: Record<string, string>; locked: boolean }
+type Sheet = { lines: Line[]; totals: Record<string, string>; locked: boolean; payroll: PayrollStatus }
 type Day = { date: string; state: string; leave_code: string | null; site_id: string | null; parts: Record<string, string>; day_cost: string; flags: string[] }
 /** A column: a component (HR's input when the type's entry carries it, else computed), or an entry field with no component. */
 type Col = ['component' | 'field', string]
@@ -101,7 +102,8 @@ export function PayrollPage() {
   const pressed = useRef(false)
   // read from the sheet, not kept from the click: a row saved on the way to the dialog refetches the line it shows
   const overridden = overriding && sheet?.lines.find((l) => l.employee.id === overriding.id)
-  const editable = can('payroll.manage')
+  // a closed or approved period is frozen: the API refuses every write (423), so the sheet offers none
+  const editable = can('payroll.manage') && sheet?.payroll.state === 'open'
   const cols = sheet?.lines.length ? columns(group, Object.keys(sheet.lines[0].components)) : []
 
   return (
@@ -115,6 +117,9 @@ export function PayrollPage() {
           <PeriodArrows period={period} onMove={(s) => go(group, s)} />
         </div>
         {(err ?? periodErr) !== undefined && <div className="border-b p-4"><ErrorBanner err={err ?? periodErr} shown={[]} /></div>}
+        {sheet && <PayrollBanner payroll={sheet.payroll} />}
+        {sheet && path && <PayrollActions payroll={sheet.payroll} locked={sheet.locked} path={path} />}
+        {sheet && !can('payroll.manage') && <ReviewTotals totals={sheet.totals} lines={sheet.lines} />}
         {sheet && !sheet.locked && <div className="border-b p-4"><Alert tone="warning">{t('payroll.notLocked')}</Alert></div>}
         {!sheet ? (
           (err ?? periodErr) === undefined && <TableSkeleton rows={8} />
@@ -232,6 +237,10 @@ function LineRow({ line, cols, group, path, editable, onOpen, onOverride }: { li
       if (e instanceof ApiError && e.status === 409) {
         toast.error(t('payroll.conflict', { name }))
         done = true
+      } else if (e instanceof ApiError && e.status === 423) {
+        // closed meanwhile: drop the typing; the refetch below brings the frozen sheet
+        toast.error(t('errors.payroll_period_closed'))
+        done = true
       } else if (alive.current && e instanceof ApiError && e.details.some((d) => d.field && fields.includes(d.field))) {
         flushSync(() => setErrs(toErrs(e)))
         // the first refused field may sit under a pinned column or past the edge: when HR is still on this row (or on no control),
@@ -344,8 +353,15 @@ function OverrideDialog({ line, component, path, onClose }: { line: Line; compon
     <FormDialog open onOpenChange={(v) => !v && onClose()} title={t(o ? 'payroll.override.revertTitle' : 'payroll.override.title', names)} description={t(o ? 'payroll.override.revertBody' : 'payroll.override.body')}
       init={{ amount: '', reason: '' }} shown={['amount', 'reason']} footer={o ? 'payroll.override.revert' : 'payroll.override.save'}
       validate={(f) => ({ ...(!o && !f.amount.trim() && { amount: t('payroll.override.amountRequired') }), ...(!f.reason.trim() && { reason: t(o ? 'payroll.override.revertReasonRequired' : 'payroll.override.reasonRequired') }) })}
-      submit={(f) => (o ? send(`${base}/${o.id}`, { method: 'DELETE', body: { reason: f.reason } }) : send(base, { body: { component, amount: f.amount, reason: f.reason } }))}
-      onDone={() => toast.success(t('common.saved'))}>
+      submit={async (f) => {
+        try {
+          return await (o ? send(`${base}/${o.id}`, { method: 'DELETE', body: { reason: f.reason } }) : send(base, { body: { component, amount: f.amount, reason: f.reason } }))
+        } catch (e) {
+          if (staleToast(e, t, [423])) return false as const // closed meanwhile: a toast, and the sheet reloads frozen
+          throw e
+        }
+      }}
+      onDone={(r) => r !== false && toast.success(t('common.saved'))}>
       {({ values, set, errs }) => (
         <>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">

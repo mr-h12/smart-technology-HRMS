@@ -1033,6 +1033,9 @@
     "loadFailed": "تعذّر تحميل الإشعارات.",
     "unread": "غير مقروء،",
     "pause": "،",
+    "payrollClosed": "أُقفلت الرواتب (الدورة {{number}}) للاعتماد",
+    "payrollApproved": "اعتُمدت الرواتب (الدورة {{number}})",
+    "payrollRefused": "رُفضت الرواتب (الدورة {{number}})",
     "missingDays": {
       "title": "متابعة الحضور حتى {{date}}",
       "line": "أيام غير مسجلة — {{group}}: {{count}}",
@@ -1495,6 +1498,63 @@
       "amountRequired": "اكتب القيمة البديلة.",
       "reasonRequired": "اكتب سبب القيمة البديلة.",
       "revertReasonRequired": "اكتب سبب الإرجاع."
+    },
+    "status": {
+      "open": "مفتوحة",
+      "closed": "بانتظار اعتماد الرئيس التنفيذي",
+      "approved": "معتمدة"
+    },
+    "banner": {
+      "closed": "أقفلها {{name}} في {{time}} (الدورة {{number}}).",
+      "approved": "اعتمدها {{name}} في {{time}} (الدورة {{number}}).",
+      "refused": "رفضها {{name}} في {{time}} (الدورة {{number}}).",
+      "refusedTitle": "رُفض الإقفال",
+      "reason": "السبب: {{reason}}"
+    },
+    "frozen": "مجمّد: لا يمكن تعديل الأرقام.",
+    "close": {
+      "action": "إغلاق الفترة",
+      "confirm": "إغلاق هذه الفترة لاعتماد الرئيس التنفيذي؟ تُجمَّد المدخلات والقيم البديلة حتى يقرر الرئيس التنفيذي أو تسحب الإغلاق.",
+      "blockedNoLock": "اقفل حضور الفترة أولاً؛ لا يمكن إغلاقها قبل ذلك."
+    },
+    "withdraw": {
+      "action": "سحب الإغلاق",
+      "confirm": "سحب الإغلاق وتعديل الفترة من جديد؟"
+    },
+    "reopen": {
+      "title": "إعادة فتح الفترة",
+      "action": "إعادة الفتح",
+      "body": "تصبح الفترة المعتمدة قابلة للتعديل وتعود مفتوحة. يُحفظ السبب في سجل التدقيق.",
+      "reason": "السبب",
+      "reasonRequired": "اكتب سبب إعادة الفتح."
+    },
+    "approve": {
+      "action": "اعتماد",
+      "confirm": "اعتماد مرتبات هذه الفترة؟ تبقى الأرقام مجمّدة."
+    },
+    "refuse": {
+      "title": "رفض الإغلاق",
+      "action": "رفض",
+      "body": "يُخطَر قسم الموارد البشرية وتعود الفترة مفتوحة ويظهر سببك عليها حتى الإغلاق التالي.",
+      "reason": "السبب",
+      "reasonRequired": "اكتب سبب الرفض."
+    },
+    "review": {
+      "totals": "إجماليات للمراجعة",
+      "gross": "المستحقات",
+      "deductions": "الاستقطاعات",
+      "employees_zero": "لا موظفين",
+      "employees_one": "موظف واحد",
+      "employees_two": "موظفان",
+      "employees_few": "{{count}} موظفين",
+      "employees_many": "{{count}} موظفًا",
+      "employees_other": "{{count}} موظف",
+      "overrides_zero": "لا قيم بديلة",
+      "overrides_one": "قيمة بديلة واحدة",
+      "overrides_two": "قيمتان بديلتان",
+      "overrides_few": "{{count}} قيم بديلة",
+      "overrides_many": "{{count}} قيمة بديلة",
+      "overrides_other": "{{count}} قيمة بديلة"
     }
   },
   "hrForms": {
@@ -1772,5 +1832,9 @@
       "probation_end": "نهاية فترة الاختبار",
       "document_expiry": "انتهاء مستند"
     }
+  },
+  "errors": {
+    "payroll_period_closed": "أُغلقت هذه الفترة؛ أُعيد تحميل الكشف.",
+    "payroll_wrong_state": "تغيّرت حالة هذه الفترة؛ أُعيد تحميل الكشف."
   }
 }

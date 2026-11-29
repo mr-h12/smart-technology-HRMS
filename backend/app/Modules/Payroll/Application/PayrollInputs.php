@@ -33,10 +33,14 @@ final class PayrollInputs
         private readonly BusinessRules $rules,
     ) {}
 
-    /** The settings an engine needs, with the lateness multiplier of the sheet's type (§0a); the grace is every type's (§0a). */
-    public function rates(EmployeeType $type): Rates
+    /**
+     * The settings an engine needs, with the lateness multiplier of the sheet's type (§0a); the grace is every type's (§0a).
+     *
+     * @param  array<string, string>|null  $settings  one BusinessRules::all() read the caller threads through; read here when null
+     */
+    public function rates(EmployeeType $type, ?array $settings = null): Rates
     {
-        $s = $this->rules->all();
+        $s = $settings ?? $this->rules->all();
 
         return new Rates(
             Decimal::of($s['month_days'], 'month_days'),
@@ -54,11 +58,12 @@ final class PayrollInputs
      * "no fare" from 0); and `leave_on_holiday` for a stored leave day on an official holiday.
      *
      * @param  list<array<string, mixed>>  $employees  EmployeeRoster rows
+     * @param  array<string, string>|null  $settings  one BusinessRules::all() read, threaded by PayrollSheet::compute; read here when null
      * @return array<string, array{days: list<DayInput>, insured_basic: numeric-string|null, flags: list<string>}> by employee id
      */
-    public function forPeriod(Period $p, array $employees): array
+    public function forPeriod(Period $p, array $employees, ?array $settings = null): array
     {
-        $s = $this->rules->all();
+        $s = $settings ?? $this->rules->all();
         $effective = $this->effectiveDays->forPeriod($p, $employees);
         $rules = [];
         if ($p->group === EmployeeType::DayLaborer) {

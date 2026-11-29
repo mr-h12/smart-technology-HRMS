@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Modules\Attendance\Application\AttendanceLocks;
+use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
+use App\Modules\Payroll\Application\PayrollClose;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -151,14 +153,16 @@ class AdvanceApiTest extends TestCase
         $this->deleteJson("{$url}/advances/{$a}", ['reason' => 'x', 'version' => 1])->assertStatus(422)->assertJsonPath('error.code', 'advance_has_repayments');
     }
 
-    public function test_a_locked_period_is_423_with_the_period_in_details(): void
+    public function test_a_frozen_period_is_423_with_the_period_in_details(): void
     {
         $e = $this->employee('office');
         $a = $this->advance($e, '90', 3);
-        app(AttendanceLocks::class)->lock(EmployeeType::Office, '2026-10-01', true);
+        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        app(PayrollClose::class)->close($p, null);
 
         $r = $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a, 'installments' => 2, 'version' => 1])
-            ->assertStatus(423)->assertJsonPath('error.code', 'period_locked');
+            ->assertStatus(423)->assertJsonPath('error.code', 'payroll_period_closed');
         $this->assertStringContainsString('2026-10-01', json_encode($r->json('error.details')));
     }
 

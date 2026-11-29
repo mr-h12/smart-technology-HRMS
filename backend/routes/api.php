@@ -206,6 +206,11 @@ Route::middleware('auth')->group(function (): void {
         Route::put('employees/{employee}/entry', 'entry')->middleware('permission:payroll.manage');
         Route::post('employees/{employee}/overrides', 'addOverride')->middleware('permission:payroll.manage');
         Route::delete('employees/{employee}/overrides/{override}', 'revertOverride')->middleware('permission:payroll.manage');
+        Route::post('close', 'close')->middleware('permission:payroll.close');
+        Route::post('withdraw', 'withdraw')->middleware('permission:payroll.close');
+        Route::post('reopen', 'reopen')->middleware('permission:payroll.close');
+        Route::post('approve', 'approve')->middleware('permission:payroll.approve');
+        Route::post('refuse', 'refuse')->middleware('permission:payroll.approve');
     });
 
     // Payroll's permissions, no `.own` scope: site managers get 403 on every route (spec 2026-11-28, "API").

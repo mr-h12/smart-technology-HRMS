@@ -86,4 +86,6 @@ return [
     'not_a_day_laborer_on_date' => 'This employee is no longer a day laborer on this date, or left before it. Choose another date or refuse the proposal.',
     'later_pay_change' => 'A pay change for this laborer starts on :date, and the wage would go back to it from then. Choose a date after :date.',
     'wage_proposal_pending' => 'This laborer already has a proposed wage waiting for HR. Wait for the decision before proposing another.',
+    'payroll_period_closed' => 'The payroll for this period is closed. Withdraw it or ask HR to reopen it first.',
+    'payroll_wrong_state' => 'This payroll is not in the right state for this action. Reload the page.',
 ];

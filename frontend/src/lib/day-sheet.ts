@@ -84,7 +84,7 @@ export function bulkRows(action: SheetAction, rows: SheetRow[], leaveTypeId: (co
     const stored = d.state === 'stored'
     const base = { employee_id: r.employee.id, version: d.version }
     if (action.kind === 'present') {
-      const site = office ? null : r.last_site_id
+      const site = office ? null : (r.site_id ?? r.last_site_id)
       if (!office && !site) skipped.push(r)
       else if (!(stored && d.site_id === site && d.leave_code === null)) out.push({ ...base, site_id: site })
     } else if (action.kind === 'leave') {

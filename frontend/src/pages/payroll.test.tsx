@@ -33,7 +33,8 @@ const lines = [
     { entry: { ...blank, version: 3, deduction: '100.000000', deduction_reason: 'Late report' }, flags: ['missing', 'inputs_changed'] }),
   line(2, { salary: c('9000.000000'), overtime: c('0.000000'), deduction: c('9500.000000'), insurance_employee: c('0.000000'), net: c('-500.000000') }, { flags: ['negative_net'] }),
 ]
-const sheet = { lines, totals: { salary: '18000.000000', overtime: '100.000000', deduction: '9600.000000', insurance_employee: '0.000000', net: '8500.000000' }, locked: false }
+const openStatus = { state: 'open', version: null, number: null, closed_by: null, closed_at: null, decided_by: null, decided_at: null, decision_reason: null, history: [] as object[] }
+const sheet = { lines, totals: { salary: '18000.000000', overtime: '100.000000', deduction: '9600.000000', insurance_employee: '0.000000', net: '8500.000000' }, locked: false, payroll: openStatus }
 const zero = { transport: '0.000000', overtime: '0.000000', outside: '0.000000', lateness: '0.000000', advances: '0.000000' }
 const days = [
   { date: '2026-09-26', state: 'missing', leave_code: null, site_id: null, parts: zero, day_cost: '300.000000', flags: ['missing'] },
@@ -78,7 +79,7 @@ test('renders a row per line and a totals row, with the columns of the type, the
 
 test('the advances cell comes from the ledger: no input for office, an override button like any computed cell', async () => {
   const officeLine = line(1, { bonus: c('0.000000'), advances: c('150.000000'), net: c('8850.000000') })
-  mockFetch({ ...routes, 'GET /api/v1/payroll/office/2026-10-01': () => json(200, { data: { lines: [officeLine], totals: { bonus: '0.000000', advances: '150.000000', net: '8850.000000' }, locked: false } }) })
+  mockFetch({ ...routes, 'GET /api/v1/payroll/office/2026-10-01': () => json(200, { data: { lines: [officeLine], totals: { bonus: '0.000000', advances: '150.000000', net: '8850.000000' }, locked: false, payroll: openStatus } }) })
   open(HR, '/payroll?group=office')
   await table()
   expect(screen.getByRole('textbox', { name: 'المكافأة - Engineer-1' })).toBeInTheDocument() // the sheet is up and its entry fields are inputs
@@ -196,7 +197,7 @@ test('changing the period saves the row first, and a refusal that arrives after 
   let answer = () => {}
   const refused = new Promise<void>((resolve) => { answer = resolve })
   const put = vi.fn(() => refused.then(() => json(422, { error: { code: 'validation_failed', message: 'The given data was invalid.', details: [{ field: 'deduction_reason', code: 'invalid', message: 'حقل سبب الخصم مطلوب.' }] } })))
-  const earlier = () => json(200, { data: { lines: [], totals: {}, locked: true } })
+  const earlier = () => json(200, { data: { lines: [], totals: {}, locked: true, payroll: openStatus } })
   mockFetch({ ...routes, [`PUT ${BASE}/employees/e2/entry`]: put as unknown as () => Response, 'GET /api/v1/payroll/engineer/2026-08-26': earlier })
   open()
   await table()
@@ -218,7 +219,7 @@ test('leaving for a cached period that has the same employee drops the typing: a
   mockFetch({
     ...routes,
     'GET /api/v1/attendance/period': (url: string) => json(200, { data: url.includes('period_start=2026-08-26') ? { ...period, start: '2026-08-26', end: '2026-09-25', prev_start: '2026-07-26', next_start: '2026-09-26' } : period }),
-    [`GET ${AUGUST}`]: () => json(200, { data: { lines: [august], totals: { salary: '9000.000000', deduction: '40.000000', net: '8960.000000' }, locked: true } }),
+    [`GET ${AUGUST}`]: () => json(200, { data: { lines: [august], totals: { salary: '9000.000000', deduction: '40.000000', net: '8960.000000' }, locked: true, payroll: openStatus } }),
     [`PUT ${BASE}/employees/e2/entry`]: putSeptember as unknown as () => Response,
     [`PUT ${AUGUST}/employees/e2/entry`]: putAugust,
   })
@@ -395,8 +396,8 @@ test('a payroll.view user reads the sheet with no input cells and no override co
 })
 
 test('the group and period pickers choose the sheet', async () => {
-  const office = vi.fn(() => json(200, { data: { lines: [], totals: {}, locked: true } }))
-  const previous = vi.fn(() => json(200, { data: { lines: [], totals: {}, locked: true } }))
+  const office = vi.fn(() => json(200, { data: { lines: [], totals: {}, locked: true, payroll: openStatus } }))
+  const previous = vi.fn(() => json(200, { data: { lines: [], totals: {}, locked: true, payroll: openStatus } }))
   mockFetch({ ...routes, 'GET /api/v1/payroll/office/2026-10-01': office, 'GET /api/v1/payroll/office/2026-09-01': previous })
   open()
   await table()
@@ -422,4 +423,232 @@ test('the nav item is hidden without payroll.view, and /payroll is not found', a
   renderApp('/payroll')
   expect(await screen.findByRole('link', { name: 'المرتبات' })).toHaveAttribute('href', '/payroll')
   expect(await screen.findByRole('heading', { level: 1, name: 'المرتبات' })).toBeInTheDocument()
+})
+
+const hr = { id: 'u1', name: 'Hadi HR' }
+const ceo = { id: 'u2', name: 'Cora CEO' }
+const closedAt = '2026-10-26T09:30:00Z'
+const withStatus = (payroll: object) => ({ ...routes, [`GET ${BASE}`]: () => json(200, { data: { ...sheet, locked: true, payroll: { ...openStatus, ...payroll } } }) })
+
+test('renders no banner when open with no history', async () => {
+  mockFetch(routes)
+  open()
+  await table()
+  expect(screen.queryByTestId('payroll-banner')).toBeNull()
+})
+
+test('renders the closed banner with closer, time and cycle number', async () => {
+  mockFetch(withStatus({ state: 'closed', version: 2, number: 2, closed_by: hr, closed_at: closedAt }))
+  open()
+  const banner = await screen.findByTestId('payroll-banner')
+  expect(banner).toHaveTextContent('بانتظار اعتماد الرئيس التنفيذي')
+  expect(banner).toHaveTextContent('Hadi HR')
+  expect(banner).toHaveTextContent('2026') // Africa/Cairo wall time
+  expect(banner).toHaveTextContent(/الدورة 2/)
+  expect(banner).toHaveTextContent('مجمّد') // the frozen label next to the lock icon
+  expect(banner.querySelector('svg.lucide-lock')).not.toBeNull()
+})
+
+test('renders the approved banner', async () => {
+  mockFetch(withStatus({ state: 'approved', version: 3, number: 1, closed_by: hr, closed_at: closedAt, decided_by: ceo, decided_at: '2026-10-27T10:00:00Z' }))
+  open()
+  const banner = await screen.findByTestId('payroll-banner')
+  expect(banner).toHaveTextContent('Cora CEO')
+  expect(banner).toHaveTextContent(/اعتمدها/)
+  expect(banner).toHaveTextContent(/الدورة 1/)
+})
+
+test('renders the refusal reason on an open period after a refusal', async () => {
+  const history = [{ number: 1, closed_at: closedAt, outcome: 'refused', decision_reason: 'Check the overtime', decided_at: '2026-10-27T10:00:00Z' }]
+  mockFetch(withStatus({ state: 'open', version: 4, number: 1, closed_by: hr, closed_at: closedAt, decided_by: ceo, decided_at: '2026-10-27T10:00:00Z', decision_reason: 'Check the overtime', history }))
+  open()
+  const banner = await screen.findByTestId('payroll-banner')
+  expect(banner).toHaveTextContent('Check the overtime')
+  expect(banner).toHaveTextContent('Cora CEO')
+  expect(banner.querySelector('svg.lucide-lock')).toBeNull() // open again: not frozen
+})
+
+test('entry cells and override buttons are not editable when closed or approved, even with payroll.manage', async () => {
+  for (const state of ['closed', 'approved']) {
+    mockFetch(withStatus({ state, version: 2, number: 1, closed_by: hr, closed_at: closedAt }))
+    const { unmount } = open()
+    await table()
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /^المرتب - Engineer-1/ })).toBeNull() // a computed cell is text, not an override button
+    unmount()
+  }
+})
+
+test('a 423 on save shows the toast and reloads the sheet', async () => {
+  const get = vi.fn(() => json(200, { data: sheet }))
+  const put = vi.fn(() => json(423, { error: { code: 'payroll_period_closed', message: 'closed' } }))
+  mockFetch({ ...routes, [`GET ${BASE}`]: get, [`PUT ${BASE}/employees/e1/entry`]: put })
+  open()
+  await table()
+  const deduction = screen.getByRole('textbox', { name: 'الخصم - Engineer-1' })
+  await user.clear(deduction)
+  await user.type(deduction, '150{Enter}')
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('أُغلقت هذه الفترة؛ أُعيد تحميل الكشف.'))
+  await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(1))
+})
+
+const HR_CLOSE = [...HR, 'payroll.close.all']
+const lockedSheet = (payroll: object = {}) => ({ ...routes, [`GET ${BASE}`]: () => json(200, { data: { ...sheet, locked: true, payroll: { ...openStatus, ...payroll } } }) })
+const button = (name: string | RegExp) => screen.findByRole('button', { name })
+
+test('HR sees close when open and locked, disabled with the reason when not locked', async () => {
+  mockFetch(routes) // not locked
+  open(HR_CLOSE)
+  const close = await button('إغلاق الفترة')
+  expect(close).toBeDisabled()
+  expect(screen.getByText(/اقفل حضور الفترة أولاً/)).toBeVisible()
+  expect(close).toHaveAccessibleDescription(/اقفل حضور الفترة أولاً/)
+})
+
+test('close is enabled once attendance is locked', async () => {
+  mockFetch(lockedSheet())
+  open(HR_CLOSE)
+  expect(await button('إغلاق الفترة')).toBeEnabled()
+  expect(screen.queryByText(/اقفل حضور الفترة أولاً/)).toBeNull()
+})
+
+test('close posts the version read (null before the first close)', async () => {
+  const closed = { ...sheet, locked: true, payroll: { ...openStatus, state: 'closed', version: 1, number: 1 } }
+  let done = false // the refetch the save starts must see the closed period, as the API would answer
+  const post = vi.fn(() => { done = true; return json(200, { data: closed }) })
+  mockFetch({ ...routes, [`GET ${BASE}`]: () => json(200, { data: done ? closed : { ...sheet, locked: true } }), [`POST ${BASE}/close`]: post })
+  open(HR_CLOSE)
+  await user.click(await button('إغلاق الفترة'))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'إغلاق الفترة' }))
+  await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(sent(post)).toEqual({ version: null })
+  expect(await screen.findByTestId('payroll-banner')).toHaveTextContent('بانتظار اعتماد الرئيس التنفيذي') // the returned envelope replaced the sheet
+})
+
+test('withdraw shows only when closed and posts without a reason', async () => {
+  const post = vi.fn(() => json(200, { data: { ...sheet, locked: true, payroll: openStatus } }))
+  mockFetch({ ...lockedSheet({ state: 'closed', version: 2, number: 1 }), [`POST ${BASE}/withdraw`]: post })
+  open(HR_CLOSE)
+  expect(screen.queryByRole('button', { name: 'إغلاق الفترة' })).toBeNull()
+  await user.click(await button('سحب الإغلاق'))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'سحب الإغلاق' }))
+  await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(sent(post)).toEqual({ version: 2 })
+})
+
+test('reopen dialog blocks an empty reason and posts version and reason', async () => {
+  const post = vi.fn(() => json(200, { data: { ...sheet, locked: true, payroll: openStatus } }))
+  mockFetch({ ...lockedSheet({ state: 'approved', version: 3, number: 1 }), [`POST ${BASE}/reopen`]: post })
+  open(HR_CLOSE)
+  await user.click(await button('إعادة الفتح'))
+  const dialog = await screen.findByRole('dialog')
+  await user.click(within(dialog).getByRole('button', { name: 'إعادة الفتح' }))
+  expect(await within(dialog).findByText('اكتب سبب إعادة الفتح.')).toBeInTheDocument()
+  expect(post).not.toHaveBeenCalled()
+  await user.type(within(dialog).getByRole('textbox'), 'Correct an advance')
+  await user.click(within(dialog).getByRole('button', { name: 'إعادة الفتح' }))
+  await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(sent(post)).toEqual({ version: 3, reason: 'Correct an advance' })
+})
+
+test('a user without payroll.close sees none of the three', async () => {
+  for (const state of ['open', 'closed', 'approved']) {
+    mockFetch(lockedSheet({ state, version: 1, number: 1 }))
+    const { unmount } = open(HR)
+    await table()
+    for (const name of ['إغلاق الفترة', 'سحب الإغلاق', 'إعادة الفتح']) expect(screen.queryByRole('button', { name })).toBeNull()
+    unmount()
+  }
+})
+
+test('a 409 reloads the sheet', async () => {
+  const get = vi.fn(() => json(200, { data: { ...sheet, locked: true, payroll: openStatus } }))
+  const post = vi.fn(() => json(409, { error: { code: 'payroll_wrong_state', message: 'x' } }))
+  mockFetch({ ...routes, [`GET ${BASE}`]: get, [`POST ${BASE}/close`]: post })
+  open(HR_CLOSE)
+  await user.click(await button('إغلاق الفترة'))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'إغلاق الفترة' }))
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('تغيّرت حالة هذه الفترة؛ أُعيد تحميل الكشف.'))
+  await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(1))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+test('a 423 on an override save is a toast and the sheet reloads', async () => {
+  const get = vi.fn(() => json(200, { data: sheet }))
+  const post = vi.fn(() => json(423, { error: { code: 'payroll_period_closed', message: 'closed' } }))
+  mockFetch({ ...routes, [`GET ${BASE}`]: get, [`POST ${BASE}/employees/e2/overrides`]: post })
+  open()
+  await table()
+  await user.click(within(rowOf('Engineer-2')).getByRole('button', { name: /^المرتب - Engineer-2/ }))
+  const dialog = await screen.findByRole('dialog')
+  await user.type(within(dialog).getByRole('textbox', { name: 'القيمة البديلة' }), '9100')
+  await user.type(within(dialog).getByRole('textbox', { name: 'السبب' }), 'r')
+  await user.click(within(dialog).getByRole('button', { name: 'حفظ القيمة البديلة' }))
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('أُغلقت هذه الفترة؛ أُعيد تحميل الكشف.'))
+  expect(toast.success).not.toHaveBeenCalled()
+  await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(1))
+})
+
+const CEO_APPROVE = [...CEO, 'payroll.approve.all']
+const closedSheet = () => lockedSheet({ state: 'closed', version: 2, number: 1, closed_by: hr, closed_at: closedAt })
+
+test('CEO sees approve and refuse only when closed', async () => {
+  mockFetch(closedSheet())
+  open(CEO_APPROVE)
+  expect(await button('اعتماد')).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'رفض' })).toBeEnabled()
+})
+
+test('CEO sees no approve or refuse on an open or approved period', async () => {
+  mockFetch(lockedSheet({ state: 'approved', version: 3, number: 1 }))
+  open(CEO_APPROVE)
+  await table()
+  expect(screen.queryByRole('button', { name: 'اعتماد' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'رفض' })).toBeNull()
+})
+
+test('approve posts the version', async () => {
+  const post = vi.fn(() => json(200, { data: { ...sheet, locked: true, payroll: { ...openStatus, state: 'approved', version: 3, number: 1 } } }))
+  mockFetch({ ...closedSheet(), [`POST ${BASE}/approve`]: post })
+  open(CEO_APPROVE)
+  await user.click(await button('اعتماد'))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'اعتماد' }))
+  await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(sent(post)).toEqual({ version: 2 })
+})
+
+test('refuse requires a reason and posts it with the version', async () => {
+  const post = vi.fn(() => json(200, { data: { ...sheet, locked: true, payroll: openStatus } }))
+  mockFetch({ ...closedSheet(), [`POST ${BASE}/refuse`]: post })
+  open(CEO_APPROVE)
+  await user.click(await button('رفض'))
+  const dialog = await screen.findByRole('dialog')
+  await user.click(within(dialog).getByRole('button', { name: 'رفض' }))
+  expect(await within(dialog).findByText('اكتب سبب الرفض.')).toBeInTheDocument()
+  expect(post).not.toHaveBeenCalled()
+  await user.type(within(dialog).getByRole('textbox'), 'Check the overtime')
+  await user.click(within(dialog).getByRole('button', { name: 'رفض' }))
+  await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(sent(post)).toEqual({ version: 2, reason: 'Check the overtime' })
+})
+
+test('CEO gets the totals card with employee and override counts and no edit controls', async () => {
+  mockFetch(closedSheet())
+  open(CEO_APPROVE)
+  const card = await screen.findByTestId('payroll-review')
+  expect(card).toHaveTextContent('18,000.00') // salary total, from sheet.totals
+  expect(card).toHaveTextContent('9,600.00') // deduction total
+  expect(card).toHaveTextContent('8,500.00') // net
+  expect(card).toHaveTextContent('موظفان') // 2 lines
+  expect(card).toHaveTextContent('قيمة بديلة واحدة') // the one overridden cell
+  expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+})
+
+test('HR does not see approve or refuse, nor the CEO totals card', async () => {
+  mockFetch(closedSheet())
+  open(HR_CLOSE)
+  await button('سحب الإغلاق')
+  expect(screen.queryByRole('button', { name: 'اعتماد' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'رفض' })).toBeNull()
+  expect(screen.queryByTestId('payroll-review')).toBeNull()
 })

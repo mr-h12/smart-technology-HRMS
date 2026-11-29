@@ -23,6 +23,15 @@ final class PeriodGuard
         }
     }
 
+    /** Shared, like assertOpen: a reopen (exclusive) waits for the caller, so the period stays locked until the caller's transaction ends. */
+    public static function assertLocked(Period $p): void
+    {
+        DB::select('select pg_advisory_xact_lock_shared(hashtextextended(?, 0))', [self::key($p)]);
+        if (! self::isLocked($p)) {
+            throw AttendanceRefused::because(AttendanceRefusal::PeriodNotLocked);
+        }
+    }
+
     /** The lock-taker's form: waits for every open write on the period and blocks new ones until the caller's transaction ends. */
     public static function exclusive(Period $p): void
     {
