@@ -305,14 +305,18 @@ test('leave: the request list is asked for the employee and the chosen request i
 test('advance: the request list carries type=advance and every status', async () => {
   const user = userEvent.setup()
   const reqs = vi.fn((_url: string) => page([{ id: 'a1', type: 'advance', status: 'approved', date: '2026-11-05', amount: '500.000000', minutes: null }]))
-  issueRoutes({ 'GET /api/v1/attendance/requests': reqs })
+  const { exports } = issueRoutes({ 'GET /api/v1/attendance/requests': reqs })
   renderWithAuth(<IssuedFormsPage />, ALL)
   const dialog = await openIssue(user, 'advance_request')
   await pickEmployee(user, dialog)
-  await within(dialog).findByRole('combobox', { name: 'الطلب المسجل' })
+  await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'الطلب المسجل' }), 'a1')
   expect(calls(reqs)[0]).toContain('employee_id=e1')
   expect(calls(reqs)[0]).toContain('type=advance')
   expect(calls(reqs)[0]).toContain('status=all')
+  await waitFor(() => expect(calls(exports).at(-1)).toContain('type=advance_request&subject_id=a1'))
+  await user.selectOptions(within(dialog).getByRole('combobox', { name: 'النموذج' }), 'overtime_request')
+  await pickEmployee(user, dialog)
+  await waitFor(() => expect(calls(reqs).at(-1)).toContain('type=overtime'))
 })
 
 test('changing the form or the employee clears the picks after it', async () => {
@@ -328,7 +332,7 @@ test('changing the form or the employee clears the picks after it', async () => 
   expect(within(dialog).getByRole('combobox', { name: 'الموظف' })).toHaveValue('')
   expect(within(dialog).queryByRole('combobox', { name: 'الطلب المسجل' })).toBeNull()
   const seen = exports.mock.calls.length
-  await new Promise((r) => setTimeout(r, 50))
+  await act(async () => {})
   expect(exports.mock.calls.length).toBe(seen)
 })
 

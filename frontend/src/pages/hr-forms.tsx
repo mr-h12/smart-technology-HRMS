@@ -136,7 +136,7 @@ function IssueFormDialog({ close }: { close: () => void }) {
   const [employee, setEmployee] = useState('')
   const [archived, setArchived] = useState(false)
   const [request, setRequest] = useState('')
-  const kinds = (Object.keys(PDF_TYPES) as PdfType[]).filter((k): k is Kind => k !== 'payslip' && (k === 'experience_certificate' || (k === 'leave_request' ? can('leave.view') : can('attendance_request.decide'))))
+  const kinds = (Object.keys(PDF_TYPES) as PdfType[]).filter((k): k is Kind => k !== 'payslip' && (k === 'experience_certificate' || (k === 'leave_request' ? can('leave.view.all') : can('attendance_request.decide'))))
   const needsRequest = !!type && type !== 'experience_certificate'
   const subject = needsRequest ? request : employee
   const pick = (patch: { type?: string; employee?: string; archived?: boolean }) => {
