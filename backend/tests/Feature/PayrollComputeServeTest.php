@@ -75,7 +75,7 @@ class PayrollComputeServeTest extends TestCase
         $sheet = app(PayrollSheet::class)->sheet($p);
         $out = app(PayrollSheet::class)->compute($p);
 
-        $this->assertSame(['lines', 'totals', 'locked', 'payroll'], array_keys($sheet));
+        $this->assertSame(['lines', 'totals', 'locked', 'payroll', 'payout'], array_keys($sheet));
         $this->assertSame($out['totals'], $sheet['totals']);
         $this->assertArrayNotHasKey('days', $sheet['lines'][0]);
         $this->assertSame('9000.000000', $sheet['totals']['net']);

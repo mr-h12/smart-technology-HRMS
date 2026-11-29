@@ -191,12 +191,12 @@ final class EmployeeRoster
 
     /**
      * @param  list<string>  $ids
-     * @return array<array-key, array<string, mixed>> keyed by id (a UUID, so never cast to int); unknown ids are left out
+     * @return array<array-key, array<string, mixed>> keyed by id (a UUID, so never cast to int); unknown ids are left out, deleted ones too unless $withTrashed
      */
-    public function findMany(array $ids): array
+    public function findMany(array $ids, bool $withTrashed = false): array
     {
         $rows = [];
-        foreach (Employee::with(self::RELATIONS)->whereKey($ids)->get() as $e) {
+        foreach (Employee::with(self::RELATIONS)->when($withTrashed, fn (Builder $q) => $q->withTrashed())->whereKey($ids)->get() as $e) {
             $rows[(string) $e->id] = $this->row($e);
         }
 

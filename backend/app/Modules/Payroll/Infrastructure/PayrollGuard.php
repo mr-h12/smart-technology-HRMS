@@ -13,14 +13,29 @@ use Illuminate\Support\Facades\DB;
 /** Writes that would change a closed payroll take the period's advisory lock shared; a transition takes it exclusive. */
 final class PayrollGuard
 {
+    /** The shared lock alone: a payment write that needs a state check of its own. Released at the caller's commit. */
+    public static function shared(Period $p): void
+    {
+        DB::select('select pg_advisory_xact_lock_shared(hashtextextended(?, 0))', [self::key($p)]);
+    }
+
     /** Call inside the caller's transaction: the lock is released at its commit. */
     public static function assertOpen(Period $p): void
     {
-        DB::select('select pg_advisory_xact_lock_shared(hashtextextended(?, 0))', [self::key($p)]);
+        self::shared($p);
         if (self::isFrozen($p)) {
             throw PayrollRefused::because(PayrollRefusal::PeriodClosed, [], [
                 ['field' => 'period', 'code' => PayrollRefusal::PeriodClosed->value, 'message' => $p->group->value.' '.$p->start],
             ]);
+        }
+    }
+
+    /** Payments are recorded only while approved: shared lock, then a fresh query; any other state, or no row, is `payroll_wrong_state`. */
+    public static function assertApproved(Period $p): void
+    {
+        self::shared($p);
+        if (! PayrollPeriod::where(['employee_type' => $p->group->value, 'period_start' => $p->start, 'state' => 'approved'])->exists()) {
+            throw PayrollRefused::because(PayrollRefusal::WrongState);
         }
     }
 

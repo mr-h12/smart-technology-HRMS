@@ -16,4 +16,8 @@ final class PayrollAuditEvents
     public const REFUSED = 'PAYROLL_PERIOD_REFUSED';
 
     public const REOPENED = 'PAYROLL_PERIOD_REOPENED';
+
+    public const PAYMENT_RECORDED = 'PAYROLL_PAYMENT_RECORDED';
+
+    public const PAYMENT_CANCELLED = 'PAYROLL_PAYMENT_CANCELLED';
 }

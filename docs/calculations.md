@@ -260,6 +260,7 @@ Day cost comes from the engineer (section 2), permanent worker (section 3) or da
 - Company cost = Σ gross + Σ company insurance share
 - **Close and approval.** Spec: `docs/superpowers/specs/2026-11-28-payroll-period-close-design.md`. One state per group and period: open → closed (HR, needs the attendance lock; 422 `period_not_locked`) → approved (CEO, mandatory for every period). HR withdraws a closed period; the CEO refuses it with a required reason; HR reopens an approved one with a required reason; each of the three returns it to open. A period is frozen while closed or approved: entries, overrides and advance changes that alter its deduction are refused (423 `payroll_period_closed`), and attendance cannot be reopened. A stale version or lost race is 409 `conflict`; a transition from the wrong state is 409 `payroll_wrong_state`.
 - **Snapshot.** Close stores the sheet it computed (every line with its days, computed, override and final values, flags, the entry as read, the totals), the business settings and the group's rates it was computed from. A frozen period is served from it, so later changes to settings or to undated data don't change it. Reopen, withdraw and refuse mark it stale and keep it; the next close stores number + 1. No formula changes.
+- **Payout.** Payout does not change a formula. Per line while the period is approved: due = max(net, 0) with the net of the current snapshot rounded half-up to 2 decimals, payments in at most 2 decimals, paid = Σ active payments, remaining = max(due − paid, 0), overpaid = max(paid − due, 0); status is unpaid, partial, paid or overpaid; a line is a difference when it is not paid and an active payment was made under an earlier snapshot whose due differs from the current due. Payments survive withdraw, refuse and reopen; the system never recovers an overpayment.
 
 ## 10. New hires, leavers, changes and end of service
 - Days not employed in a period (before hire, after leaving) → absence deduction over **30** days (section 1). HR can edit.
@@ -362,6 +363,6 @@ How HR's per-site file becomes stored days: one site, one sheet per date, and pe
 
 ## Not calculated by the system
 - Bonuses, negligence deductions, penalties, lateness exemptions, insurance shares and income tax: entered by HR.
-- Bank transfers: HR only marks "paid" and writes how the money was received.
+- Bank transfers: HR records each payment (amount, date, method); the system sends nothing to a bank.
 
 The end-of-service form is postponed (owner, 2026-11-13): its code is deleted and it is rebuilt with its module. The bonus suggestion stays as written in §10, with its open question (client question 15).

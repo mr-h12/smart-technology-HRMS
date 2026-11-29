@@ -200,7 +200,7 @@ Route::middleware('auth')->group(function (): void {
     });
 
     // No `.own` scope: payroll is HR's and the CEO's (design 2026-11-09), so site managers get 403. The controller checks the period.
-    Route::prefix('payroll/{group}/{period_start}')->controller(PayrollController::class)->whereUuid(['employee', 'override'])->group(function (): void {
+    Route::prefix('payroll/{group}/{period_start}')->controller(PayrollController::class)->whereUuid(['employee', 'override', 'payment'])->group(function (): void {
         Route::get('/', 'sheet')->middleware('permission:payroll.view');
         Route::get('employees/{employee}', 'employee')->middleware('permission:payroll.view');
         Route::put('employees/{employee}/entry', 'entry')->middleware('permission:payroll.manage');
@@ -211,6 +211,9 @@ Route::middleware('auth')->group(function (): void {
         Route::post('reopen', 'reopen')->middleware('permission:payroll.close');
         Route::post('approve', 'approve')->middleware('permission:payroll.approve');
         Route::post('refuse', 'refuse')->middleware('permission:payroll.approve');
+        Route::post('payments', 'recordPayment')->middleware('permission:payroll.pay');
+        Route::post('payments/bulk', 'recordBulk')->middleware('permission:payroll.pay');
+        Route::post('payments/{payment}/cancel', 'cancelPayment')->middleware('permission:payroll.pay');
     });
 
     // Payroll's permissions, no `.own` scope: site managers get 403 on every route (spec 2026-11-28, "API").

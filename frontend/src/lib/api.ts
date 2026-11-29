@@ -95,6 +95,11 @@ export async function api<T = unknown>(path: string, opts?: Options): Promise<T>
   return (await call(path, opts))?.data as T
 }
 
+/** Like api(), for a write whose envelope also carries `meta` (the payout bulk's `meta.skipped`). */
+export async function apiEnvelope<T = unknown>(path: string, opts?: Options): Promise<{ data: T; meta?: Record<string, unknown> }> {
+  return call(path, opts)
+}
+
 /** Like api(), for list endpoints: also returns `meta` (meta.pagination). */
 export async function apiList<T = unknown>(path: string, opts?: { signal?: AbortSignal }): Promise<{ data: T[]; meta: { pagination: Pagination } }> {
   const j = await call(path, opts)
