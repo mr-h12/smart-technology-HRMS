@@ -27,7 +27,7 @@
 <td class="n"><bdi>{{ $row['kind'] === 'add' ? $money($row['amount']) : '' }}</bdi></td>
 <td class="n"><bdi>{{ $row['kind'] === 'deduct' ? $money($row['amount']) : '' }}</bdi></td>
 {{-- The row's net is signed, so the column adds up to the total (the Excel sheet printed a deduction as a plus). --}}
-<td class="n"><bdi>{{ $row['kind'] === 'deduct' && bccomp($row['amount'], '0', 6) !== 0 ? '-' : '' }}{{ $money($row['amount']) }}</bdi></td>
+<td class="n"><bdi>{{ $money($row['kind'] === 'deduct' ? \App\Modules\Payroll\Domain\Money::sub('0', $row['amount']) : $row['amount']) }}</bdi></td>
 @if ($loop->first)
 <td class="notes" rowspan="{{ $loop->count + 1 }}">
 @foreach ($snapshot['notes'] as $note)

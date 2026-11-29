@@ -108,6 +108,26 @@ final class PayslipViewTest extends TestCase
         $this->assertStringNotContainsString('000000', $text);
     }
 
+    public function test_the_net_column_signs_each_row_and_adds_up_to_the_total_row(): void
+    {
+        // A negative deduction (a refund) is a plus in the net column, never a double minus; a deduction smaller than a cent prints 0.00, never -0.00.
+        $html = $this->html(self::snapshot('engineer', [], ['deduction' => '-5.000000', 'negligence' => '0.001000', 'net' => '9024.999000']));
+
+        preg_match_all('/<tr[^>]*>(.*?)<\/tr>/s', substr($html, (int) strpos($html, '<tbody>')), $rows);
+        $nets = [];
+        foreach ($rows[1] as $row) {
+            preg_match_all('/<td class="n"><bdi>(.*?)<\/bdi><\/td>/s', $row, $cells);
+            $nets[] = $cells[1][2] ?? null;
+        }
+        $total = array_pop($nets);
+        $this->assertSame('9025.00', $total);
+        $this->assertNotContains(null, $nets);
+        $this->assertStringContainsString('-20.00', implode(' ', $nets), 'a deduction prints negative');
+        $this->assertStringNotContainsString('--', implode(' ', $nets));
+        $this->assertStringNotContainsString('-0.00', implode(' ', $nets));
+        $this->assertEqualsWithDelta((float) $total, array_sum(array_map('floatval', $nets)), 0.011, 'the column adds up to the total row');
+    }
+
     public function test_field_types_print_transport_and_outside_not_travel(): void
     {
         $text = $this->text(self::snapshot('permanent_worker', [], ['transport' => '40.000000', 'outside' => '60.000000', 'net' => '9120.000000']));
