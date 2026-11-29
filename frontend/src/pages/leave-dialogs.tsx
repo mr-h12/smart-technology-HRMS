@@ -92,7 +92,7 @@ function PreviewLine({ values: v }: { values: Row }) {
  * it opens the list inline under it, typing searches, and a pick sets `name` to the employee's id. A combobox per the WAI-ARIA
  * pattern: the arrow keys move the highlight, Enter picks, and Escape closes the list before the dialog.
  */
-function EmployeeCombobox({ name, label, values, set, errs }: FormApi & { name: string; label: string }) {
+export function EmployeeCombobox({ name, label, values, set, errs, archived = false }: FormApi & { name: string; label: string; archived?: boolean }) {
   const { t, i18n } = useTranslation()
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
@@ -102,7 +102,7 @@ function EmployeeCombobox({ name, label, values, set, errs }: FormApi & { name: 
   const search = useDebounced(text, 250)
   // while a pick is shown the text is its label, not a search
   const [picked, setPicked] = useState<Row>()
-  const { rows, loading, err } = useList(`/employees?${new URLSearchParams({ per_page: '20', ...(search && !picked && { search }) })}`)
+  const { rows, loading, err } = useList(`/employees?${new URLSearchParams({ per_page: '20', ...(archived && { archived: 'true' }), ...(search && !picked && { search }) })}`)
   const labelOf = (r: Row) => `${localName(r, i18n.language)} (${r.code})`
   // Radix closes the dialog on an Escape it hears on the document (capture phase); the window hears it first
   useEffect(() => {

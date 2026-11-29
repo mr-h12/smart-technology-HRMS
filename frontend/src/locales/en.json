@@ -1628,7 +1628,11 @@
     "issuedAt": "Issued at",
     "none": "No issued forms",
     "approvedViaViewAs": "Approved through View as",
-    "payslip": "Payslip"
+    "payslip": "Payslip",
+    "issue": "Issue a form",
+    "issueFor": "Recorded request",
+    "issueArchived": "Former (archived) employees only",
+    "noRequests": "No recorded requests for this employee"
   },
   "attendanceRequests": {
     "paperDateOptional": "Paper decision date (optional)",

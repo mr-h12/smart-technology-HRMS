@@ -224,3 +224,126 @@ test('payslip rows are listed with the type label, can be downloaded, and the ty
   expect(within(first!).getByRole('button', { name: 'تنزيل PDF' })).toBeInTheDocument()
   expect(within(screen.getByRole('combobox', { name: 'النموذج' })).getByRole('option', { name: 'مفردات المرتب' })).toHaveValue('payslip')
 })
+
+// ── «إصدار نموذج» ──
+const ALL = [...HR, 'leave.view.all', 'attendance_request.decide.all']
+const EMP = { id: 'e1', code: 1042, name_ar: 'سارة علي', name_en: 'Sara Ali' }
+const page = (rows: unknown[]) => json(200, { data: rows, meta: { pagination: { ...pagination, total: rows.length } } })
+const calls = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map(([u]) => String(u))
+function issueRoutes(extra: Record<string, (url: string) => Response> = {}) {
+  const employees = vi.fn((_url: string) => page([EMP]))
+  const exports = answer([])
+  mockFetch({ [LIST]: exports, 'GET /api/v1/employees': employees, ...extra })
+  return { employees, exports }
+}
+async function openIssue(user: ReturnType<typeof userEvent.setup>, type?: string) {
+  await user.click(await screen.findByRole('button', { name: 'إصدار نموذج' }))
+  const dialog = await screen.findByRole('dialog', { name: 'إصدار نموذج' })
+  if (type) await user.selectOptions(within(dialog).getByRole('combobox', { name: 'النموذج' }), type)
+  return dialog
+}
+async function pickEmployee(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
+  await user.click(within(dialog).getByRole('combobox', { name: 'الموظف' }))
+  await user.click(await within(dialog).findByRole('option', { name: /سارة علي/ }))
+}
+
+test('the issue button shows with hr_forms.generate.all and is hidden for the CEO', async () => {
+  issueRoutes()
+  const { unmount } = renderWithAuth(<IssuedFormsPage />, ALL)
+  expect(await screen.findByRole('button', { name: 'إصدار نموذج' })).toBeInTheDocument()
+  unmount()
+  renderWithAuth(<IssuedFormsPage />, ['hr_forms.view.all'])
+  await screen.findByText('لا توجد نماذج صادرة')
+  expect(screen.queryByRole('button', { name: 'إصدار نموذج' })).toBeNull()
+})
+
+test.each([
+  [HR, ['experience_certificate']],
+  [[...HR, 'leave.view.all'], ['experience_certificate', 'leave_request']],
+  [[...HR, 'attendance_request.decide.all'], ['experience_certificate', 'advance_request', 'overtime_request']],
+])('the form choices follow the pickers the caller may read (%j), never the payslip', async (permissions, kinds) => {
+  const user = userEvent.setup()
+  issueRoutes()
+  renderWithAuth(<IssuedFormsPage />, permissions)
+  const dialog = await openIssue(user)
+  const select = within(dialog).getByRole('combobox', { name: 'النموذج' })
+  expect(within(select).getAllByRole('option').map((o) => (o as HTMLOptionElement).value).filter(Boolean)).toEqual(kinds)
+})
+
+test('certificate: the employee is the subject, former employees are asked for only when ticked, and the list refetches after Generate', async () => {
+  const user = userEvent.setup()
+  const post = vi.fn(() => json(202, { data: row({ id: 'n1' }) }))
+  const { employees, exports } = issueRoutes({ 'POST /api/v1/hr-form-exports': post })
+  renderWithAuth(<IssuedFormsPage />, ALL)
+  const dialog = await openIssue(user, 'experience_certificate')
+  expect(calls(employees).some((u) => u.includes('archived'))).toBe(false)
+  await user.click(within(dialog).getByRole('checkbox', { name: 'من الموظفين السابقين (المؤرشفين) فقط' }))
+  await waitFor(() => expect(calls(employees).at(-1)).toContain('archived=true'))
+  await pickEmployee(user, dialog)
+  await waitFor(() => expect(calls(exports).at(-1)).toContain('subject_id=e1'))
+  expect(calls(exports).at(-1)).toContain('type=experience_certificate')
+  const before = exports.mock.calls.length
+  await user.type(await within(dialog).findByRole('textbox', { name: 'المسمى الوظيفي' }), 'محاسبة')
+  await user.click(within(dialog).getByRole('button', { name: 'إنشاء' }))
+  expect(post).toHaveBeenCalledOnce()
+  await waitFor(() => expect(exports.mock.calls.length).toBeGreaterThan(before + 1))
+})
+
+test('leave: the request list is asked for the employee and the chosen request is the subject; no archived box', async () => {
+  const user = userEvent.setup()
+  const leave = vi.fn((_url: string) => page([{ id: 'l1', kind: 'annual', from_date: '2026-11-01', to_date: '2026-11-03', days: 3, status: 'approved' }]))
+  const { exports } = issueRoutes({ 'GET /api/v1/leave/requests': leave })
+  renderWithAuth(<IssuedFormsPage />, ALL)
+  const dialog = await openIssue(user, 'leave_request')
+  expect(within(dialog).queryByRole('checkbox')).toBeNull()
+  await pickEmployee(user, dialog)
+  await waitFor(() => expect(calls(leave)[0]).toContain('employee_id=e1'))
+  await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'الطلب المسجل' }), 'l1')
+  await waitFor(() => expect(calls(exports).at(-1)).toContain('type=leave_request&subject_id=l1'))
+})
+
+test('advance: the request list carries type=advance and every status', async () => {
+  const user = userEvent.setup()
+  const reqs = vi.fn((_url: string) => page([{ id: 'a1', type: 'advance', status: 'approved', date: '2026-11-05', amount: '500.000000', minutes: null }]))
+  const { exports } = issueRoutes({ 'GET /api/v1/attendance/requests': reqs })
+  renderWithAuth(<IssuedFormsPage />, ALL)
+  const dialog = await openIssue(user, 'advance_request')
+  await pickEmployee(user, dialog)
+  await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'الطلب المسجل' }), 'a1')
+  expect(calls(reqs)[0]).toContain('employee_id=e1')
+  expect(calls(reqs)[0]).toContain('type=advance')
+  expect(calls(reqs)[0]).toContain('status=all')
+  await waitFor(() => expect(calls(exports).at(-1)).toContain('type=advance_request&subject_id=a1'))
+  await user.selectOptions(within(dialog).getByRole('combobox', { name: 'النموذج' }), 'overtime_request')
+  await pickEmployee(user, dialog)
+  await waitFor(() => expect(calls(reqs).at(-1)).toContain('type=overtime'))
+})
+
+test('changing the form or the employee clears the picks after it', async () => {
+  const user = userEvent.setup()
+  const leave = vi.fn((_url: string) => page([{ id: 'l1', kind: 'annual', from_date: '2026-11-01', to_date: '2026-11-03', days: 3, status: 'approved' }]))
+  const { exports } = issueRoutes({ 'GET /api/v1/leave/requests': leave })
+  renderWithAuth(<IssuedFormsPage />, ALL)
+  const dialog = await openIssue(user, 'leave_request')
+  await pickEmployee(user, dialog)
+  await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'الطلب المسجل' }), 'l1')
+  await waitFor(() => expect(calls(exports).at(-1)).toContain('subject_id=l1'))
+  await user.selectOptions(within(dialog).getByRole('combobox', { name: 'النموذج' }), 'experience_certificate')
+  expect(within(dialog).getByRole('combobox', { name: 'الموظف' })).toHaveValue('')
+  expect(within(dialog).queryByRole('combobox', { name: 'الطلب المسجل' })).toBeNull()
+  const seen = exports.mock.calls.length
+  await act(async () => {})
+  expect(exports.mock.calls.length).toBe(seen)
+})
+
+test('a failed request list shows the banner; an empty one says there are no requests', async () => {
+  const user = userEvent.setup()
+  issueRoutes({ 'GET /api/v1/leave/requests': () => json(403, { error: { code: 'forbidden', message: 'ممنوع' } }), 'GET /api/v1/attendance/requests': () => page([]) })
+  renderWithAuth(<IssuedFormsPage />, ALL)
+  const dialog = await openIssue(user, 'leave_request')
+  await pickEmployee(user, dialog)
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('ممنوع')
+  await user.selectOptions(within(dialog).getByRole('combobox', { name: 'النموذج' }), 'overtime_request')
+  await pickEmployee(user, dialog)
+  expect(await within(dialog).findByText('لا توجد طلبات مسجلة لهذا الموظف')).toBeInTheDocument()
+})
