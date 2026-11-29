@@ -382,7 +382,7 @@ test('leave: the new-request button needs leave.request, opens the leave dialog 
   expect(await within(dialog).findByRole('combobox', { name: 'الطلب المسجل' })).toHaveValue('l9')
 })
 
-test.each(['advance_request', 'overtime_request'])('%s: a link to the employee's Attendance tab replaces the create button, empty list or not, and needs attendance.edit', async (type) => {
+test.each(['advance_request', 'overtime_request'])('%s: a link to the Attendance tab replaces the create button, empty list or not, and needs attendance.edit', async (type) => {
   const user = userEvent.setup()
   issueRoutes({ 'GET /api/v1/attendance/requests': () => page([]) })
   renderWithAuth(<IssuedFormsPage />, [...ALL, 'leave.request', 'attendance.edit.all'])
@@ -393,7 +393,7 @@ test.each(['advance_request', 'overtime_request'])('%s: a link to the employee's
   expect(within(dialog).queryByRole('button', { name: 'تسجيل طلب جديد' })).toBeNull()
 })
 
-test('advance: the site-day link also shows next to the picker', async () => {
+test('advance: the Attendance link also shows next to the picker', async () => {
   const user = userEvent.setup()
   issueRoutes({ 'GET /api/v1/attendance/requests': () => page([{ id: 'a1', type: 'advance', status: 'approved', date: '2026-11-05', amount: '500.000000', minutes: null }]) })
   renderWithAuth(<IssuedFormsPage />, [...ALL, 'attendance.edit.all'])
@@ -403,7 +403,7 @@ test('advance: the site-day link also shows next to the picker', async () => {
   expect(within(dialog).getByRole('link', { name: 'سجّلها من الحضور والانصراف' })).toHaveAttribute('href', '/employees/e1?tab=attendance')
 })
 
-test('the site-day link is hidden without attendance.edit', async () => {
+test('the Attendance link is hidden without attendance.edit', async () => {
   const user = userEvent.setup()
   issueRoutes({ 'GET /api/v1/attendance/requests': () => page([]) })
   renderWithAuth(<IssuedFormsPage />, ALL)
