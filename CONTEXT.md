@@ -200,6 +200,23 @@ _Avoid_: payroll run, payslip (that is one employee's PDF)
 HR's freeze of one group's payroll period, after the attendance lock. The CEO then approves it (mandatory for every period) or refuses it with a reason, which reopens it to HR; HR can withdraw a closed period, and reopen an approved one with a reason. A frozen period (closed or approved) refuses entries, overrides and advance changes that alter its deduction.
 _Avoid_: lock (that is the attendance lock)
 
+**Payout** (الصرف):
+HR's recording of how and when each employee's net was paid, line by line, while the group's payroll period is approved. The system sends nothing to a bank. Payments survive withdraw, refuse and reopen.
+_Avoid_: payslip (item 7), advance (a loan)
+
+**Payment** (دفعة):
+One recorded amount paid to one employee for one group-period, with its paid date and method. HR can cancel it with a reason; the row stays.
+_Avoid_: advance (a loan, see Advance)
+
+**Payment method** (طريقة الصرف):
+How a payment was made: cash or bank transfer.
+
+**Remaining** (المتبقي):
+A line's due (the net, rounded to 2 decimals, never below zero) minus its active payments, never below zero. A payment cannot exceed it.
+
+**Payout difference** (فرق الصرف):
+A line whose payments no longer match its approved net after a reopen: remaining to pay, or overpaid (مدفوع زيادة). The system never recovers an overpayment.
+
 **Payroll snapshot** (لقطة المرتبات):
 The sheet, settings and rates stored when HR closes a period; the frozen period is served from it. Withdraw, refusal and reopen keep it as an old version and the next close stores a new one.
 
