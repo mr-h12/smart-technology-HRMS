@@ -376,6 +376,7 @@ final class PayslipBundleTest extends TestCase
         $this->assertSame(240, $timeout);
         $this->assertSame(300, (new RenderPayslipBundle('x', 'y'))->timeout);
         $this->assertSame(1, (new RenderPayslipBundle('x', 'y'))->tries);
+        $this->assertGreaterThan(300, config('queue.connections.redis.retry_after'), 'a queue that re-releases at 90 s would run the 300 s render twice');
         $this->assertSame('pdf', (new RenderPayslipBundle('x', 'y'))->queue);
 
         $id = (string) DB::table('hr_form_exports')->where('form_type', 'payslip')->value('id');
