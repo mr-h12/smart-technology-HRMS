@@ -9,6 +9,7 @@ use App\Modules\Identity\Domain\Rbac\AuthorizationRefused;
 use App\Modules\Payroll\Application\PayslipSource;
 use App\Modules\Payroll\Domain\PayrollRefusal;
 use App\Modules\Payroll\Domain\PayrollRefused;
+use App\Modules\Pdf\Application\Types\PayslipRows;
 use App\Modules\Pdf\Domain\PdfType;
 use App\Modules\Pdf\Infrastructure\FilePdfAssets;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -130,8 +131,11 @@ final class PayslipBundle
         $current = $this->source->current($p) ?? throw PayrollRefused::because(PayrollRefusal::WrongState);
         $rows = $this->rowsOf($current['id'], $current['number']);
         $ready = collect($rows)->where('status', 'ready')->pluck('employee_id')->map(fn ($id) => (string) $id)->all();
-        $lines = $this->source->lineEmployeeIds($current['id']) ?? throw PayrollRefused::because(PayrollRefusal::WrongState);
-        if ($lines === [] || array_diff($lines, $ready) !== []) {
+        $lines = $this->source->currentLines($current['id']) ?? throw PayrollRefused::because(PayrollRefusal::WrongState);
+        // A line the bulk skips for an overridden net has no row and does not block (owner, 2026-11-29); any other line needs a ready one.
+        $needed = array_values(array_filter(array_map(fn (array $line) => PayslipRows::netOverridden($p->group->value, $line['components'])
+            ? null : (string) $line['employee']['id'], $lines)));
+        if ($needed === [] || array_diff($needed, $ready) !== []) {
             throw PayrollRefused::because(PayrollRefusal::PayslipsNotReady);
         }
         $key = $this->key($rows);

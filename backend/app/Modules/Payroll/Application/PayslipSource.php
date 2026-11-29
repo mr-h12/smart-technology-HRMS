@@ -66,16 +66,16 @@ final class PayslipSource
     }
 
     /**
-     * The employees of the approved snapshot's lines, or null when the period is not approved (no locks: the bundle's readiness check).
+     * The approved snapshot's lines, or null when the period is not approved (no locks: the bundle's readiness check).
      *
-     * @return list<string>|null
+     * @return list<array<string, mixed>>|null
      */
-    public function lineEmployeeIds(string $periodId): ?array
+    public function currentLines(string $periodId): ?array
     {
         $number = $this->currentNumber($periodId);
         $snapshot = $number === null ? null : PayrollSnapshot::where('payroll_period_id', $periodId)->where('number', $number)->first();
 
-        return $snapshot === null ? null : array_map(fn (array $line) => (string) $line['employee']['id'], PayrollSheet::rekeyed($snapshot->data)['lines']);
+        return $snapshot === null ? null : PayrollSheet::rekeyed($snapshot->data)['lines'];
     }
 
     /**

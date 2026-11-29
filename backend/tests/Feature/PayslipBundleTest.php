@@ -8,6 +8,7 @@ use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Identity\Infrastructure\Eloquent\Permission;
 use App\Modules\Identity\Infrastructure\Eloquent\Role;
 use App\Modules\Payroll\Application\PayrollClose;
+use App\Modules\Payroll\Application\PayrollSheet;
 use App\Modules\Pdf\Application\PayslipBundle;
 use App\Modules\Pdf\Application\RenderPayslipBundle;
 use App\Modules\Pdf\Application\RenderPdf;
@@ -164,6 +165,41 @@ final class PayslipBundleTest extends TestCase
         $this->postJson($this->url('/bundle'))->assertConflict()->assertJsonPath('error.code', 'payslips_not_ready');
         Queue::assertNotPushed(RenderPayslipBundle::class);
         $this->assertSame('none', app(PayslipBundle::class)->state($p)['status']);
+    }
+
+    public function test_a_net_overridden_line_does_not_block_the_bundle_and_is_left_out(): void
+    {
+        // Owner, 2026-11-29: the combined PDF holds every ready payslip and leaves out the lines the bulk skips for an overridden net.
+        $ids = array_map(fn () => $this->employee('engineer'), range(1, 3));
+        $p = Period::startingAt(EmployeeType::Engineer, self::START);
+        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        app(PayrollSheet::class)->addOverride($p, $ids[0], 'net', '1234.500000', 'fixture');
+        app(PayrollClose::class)->close($p, null);
+        app(PayrollClose::class)->approve($p, $this->periodVersion($p));
+        $this->postJson($this->url(), ['version' => $this->periodVersion($p), 'idempotency_key' => (string) Str::uuid()])
+            ->assertAccepted()->assertJsonPath('data.skipped.0.code', 'net_overridden');
+        $this->markReady();
+
+        $this->postJson($this->url('/bundle'))->assertStatus(202);
+        $html = '';
+        $this->render($p, html: $html);
+        $this->assertSame(2, substr_count($html, 'class="sheet'));
+        $this->assertStringNotContainsString('Engineer-1', $html);
+    }
+
+    public function test_a_net_overridden_line_plus_another_line_without_a_row_is_still_not_ready(): void
+    {
+        $ids = array_map(fn () => $this->employee('engineer'), range(1, 3));
+        $p = Period::startingAt(EmployeeType::Engineer, self::START);
+        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        app(PayrollSheet::class)->addOverride($p, $ids[0], 'net', '1234.500000', 'fixture');
+        app(PayrollClose::class)->close($p, null);
+        app(PayrollClose::class)->approve($p, $this->periodVersion($p));
+        $this->postJson($this->url(), ['version' => $this->periodVersion($p), 'idempotency_key' => (string) Str::uuid()])->assertAccepted();
+        $this->markReady();
+        DB::table('hr_form_exports')->where('employee_id', $ids[2])->delete();
+
+        $this->postJson($this->url('/bundle'))->assertConflict()->assertJsonPath('error.code', 'payslips_not_ready');
     }
 
     public function test_request_is_wrong_state_when_not_approved(): void
