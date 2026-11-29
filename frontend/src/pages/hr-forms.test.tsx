@@ -214,3 +214,13 @@ test.each([
     expect(within(nav).queryByRole('link', { name: 'النماذج الصادرة' })).toBeNull()
   }
 })
+
+test('payslip rows are listed with the type label, can be downloaded, and the type is a filter option', async () => {
+  const list = answer([row({ id: 'p1', type: 'payslip', serial_number: 7, file_name: 'payslip-7.pdf' })])
+  mockFetch({ [LIST]: list })
+  renderWithAuth(<IssuedFormsPage />, HR)
+  const [, first] = within(await table()).getAllByRole('row')
+  expect(first).toHaveTextContent('مفردات المرتب')
+  expect(within(first!).getByRole('button', { name: 'تنزيل PDF' })).toBeInTheDocument()
+  expect(within(screen.getByRole('combobox', { name: 'النموذج' })).getByRole('option', { name: 'مفردات المرتب' })).toHaveValue('payslip')
+})

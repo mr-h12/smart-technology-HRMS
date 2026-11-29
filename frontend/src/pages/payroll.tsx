@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Alert } from '@/components/common/Alert'
+import type { PdfExport } from '@/components/PdfPanel'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { PeriodArrows, type PeriodRange } from '@/components/common/PeriodArrows'
@@ -23,6 +24,7 @@ import { queryKey, SITES, useApi, useSave } from '@/lib/query'
 import { advancesTab } from '@/lib/advances'
 import { cn, FOCUS } from '@/lib/utils'
 import { BulkDialog, owes, PayoutCells, PayoutFilter, type PayoutFilterValue, PayoutHead, type PayoutWrite, PayoutTotalCells, PayoutTotalsCard, type Payout, type PayoutTotals, filterLines } from './payroll-payout'
+import { PayslipActions, PayslipRowAction, payslipsOn, usePayslips } from './payroll-payslips'
 import { PayrollActions, PayrollBanner, type PayrollStatus, ReviewTotals, staleToast } from './payroll-close'
 
 const GROUPS = ['office', 'engineer', 'permanent_worker', 'day_laborer']
@@ -123,6 +125,9 @@ export function PayrollPage() {
   const allTicked = visible.length > 0 && visible.every((l) => selected.has(l.employee.id))
   const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n })
   const toggleAll = () => setSelected(allTicked ? new Set() : new Set(visible.map((l) => l.employee.id)))
+  // the payslip column: the period's current rows by employee, only once the list has answered
+  const slips = usePayslips(path, payslipsOn(can, group, state))
+  const slip = payslipsOn(can, group, state) && sheet ? { rows: new Map((slips.data?.rows ?? []).map((r) => [r.employee_id, r])), loaded: !!slips.data, version: sheet.payroll.version } : undefined
   const shown = sheet ? (state === 'approved' ? filterLines(sheet.lines, payoutFilter) : sheet.lines) : []
 
   return (
@@ -140,6 +145,7 @@ export function PayrollPage() {
         {(err ?? periodErr) !== undefined && <div className="border-b p-4"><ErrorBanner err={err ?? periodErr} shown={[]} /></div>}
         {sheet && <PayrollBanner payroll={sheet.payroll} />}
         {sheet && path && <PayrollActions payroll={sheet.payroll} locked={sheet.locked} path={path} />}
+        {sheet && path && start && <PayslipActions key={path} group={group} start={start} path={path} payroll={sheet.payroll} />}
         {sheet?.payout && state === 'approved' && <PayoutTotalsCard payout={sheet.payout} />}
         {sheet && !can('payroll.manage') && <ReviewTotals totals={sheet.totals} lines={sheet.lines.filter((l): l is Line => !l.not_in_sheet)} />}
         {sheet && !sheet.locked && <div className="border-b p-4"><Alert tone="warning">{t('payroll.notLocked')}</Alert></div>}
@@ -158,6 +164,7 @@ export function PayrollPage() {
                 <TableHead className={cn(PIN_START, 'bg-secondary')}>{t('attendance.employee')}</TableHead>
                 <TableHead>{t('payroll.flags')}</TableHead>
                 {payoutOn && <PayoutHead state={state!} pick={bulk ? { checked: allTicked, toggle: toggleAll } : undefined} />}
+                {slip && <TableHead className="min-w-40 whitespace-normal">{t('payroll.payslip.head')}</TableHead>}
                 {cols.map((col) => <TableHead key={col.join(':')} className={cn('min-w-24 whitespace-normal', !TEXTS.includes(col[1]) && 'text-end', col[1] === 'net' && cn(PIN_END, 'bg-secondary'))}>{colLabel(t, col)}</TableHead>)}
               </TableRow>
             </TableHeader>
@@ -177,9 +184,9 @@ export function PayrollPage() {
                 e.target.closest('td')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
               }}>
               {shown.map((line) => line.not_in_sheet ? (
-                <SyntheticRow key={`${path}|${line.employee.id}`} line={line} cols={cols.length} state={state!} write={write!} pick={bulk ? null : undefined} />
+                <SyntheticRow key={`${path}|${line.employee.id}`} line={line} cols={cols.length} state={state!} write={write!} pick={bulk ? null : undefined} payslip={!!slip} />
               ) : (
-                <LineRow key={`${path}|${line.employee.id}`} line={line} cols={cols} group={group} path={path!} editable={editable} payoutState={payoutOn ? state : undefined} write={write} pick={bulk ? (pickable(line) ? { checked: selected.has(line.employee.id), toggle: () => toggle(line.employee.id) } : null) : undefined}
+                <LineRow key={`${path}|${line.employee.id}`} line={line} cols={cols} group={group} path={path!} editable={editable} payoutState={payoutOn ? state : undefined} write={write} slip={slip} pick={bulk ? (pickable(line) ? { checked: selected.has(line.employee.id), toggle: () => toggle(line.employee.id) } : null) : undefined}
                   onOpen={() => setPanel(line.employee)} onOverride={(component) => setOverriding({ id: line.employee.id, component })} />
               ))}
             </TableBody>
@@ -188,6 +195,7 @@ export function PayrollPage() {
                 <TableCell className={cn(PIN_START, 'bg-secondary')}>{t('payroll.total')}</TableCell>
                 <TableCell />
                 {payoutOn && <PayoutTotalCells totals={sheet.payout!} state={state!} pick={bulk} />}
+                {slip && <TableCell />}
                 {cols.map(([kind, key]) => <TableCell key={`${kind}:${key}`} className={cn('text-end', key === 'net' && cn(PIN_END, 'bg-secondary'))}>{kind === 'component' && money(sheet.totals[key])}</TableCell>)}
               </tr>
             </tfoot>
@@ -208,7 +216,7 @@ export function PayrollPage() {
  * version, so a refetch meanwhile cannot turn the write into an overwrite). A 409 drops the typing and reloads. A refusal that
  * arrives once the row is gone is a toast naming the employee; closing the tab with typing on a row asks first.
  */
-function LineRow({ line, cols, group, path, editable, payoutState, write, pick, onOpen, onOverride }: { line: Line; cols: Col[]; group: string; path: string; editable: boolean; payoutState?: string; write?: PayoutWrite; pick?: { checked: boolean; toggle: () => void } | null; onOpen: () => void; onOverride: (component: string) => void }) {
+function LineRow({ line, cols, group, path, editable, payoutState, write, slip, pick, onOpen, onOverride }: { line: Line; cols: Col[]; group: string; path: string; editable: boolean; payoutState?: string; write?: PayoutWrite; slip?: { rows: Map<string | null, PdfExport>; loaded: boolean; version: number | null }; pick?: { checked: boolean; toggle: () => void } | null; onOpen: () => void; onOverride: (component: string) => void }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const save = useSave()
@@ -363,13 +371,14 @@ function LineRow({ line, cols, group, path, editable, payoutState, write, pick, 
       </TableCell>
       <TableCell className="min-w-32 whitespace-normal"><Flags flags={line.flags} /></TableCell>
       {payoutState && write && <PayoutCells line={line} state={payoutState} write={write} pick={pick} />}
+      {slip && <TableCell className="min-w-40 whitespace-normal">{slip.loaded && <PayslipRowAction employeeId={line.employee.id} row={slip.rows.get(line.employee.id)} path={path} version={slip.version} />}</TableCell>}
       {cols.map(cell)}
     </TableRow>
   )
 }
 
 /** A payment kept for an employee the sheet no longer lists: name and payout cells only, no days panel, no entry, no override. */
-function SyntheticRow({ line, cols, state, write, pick }: { line: Synthetic; cols: number; state: string; write: PayoutWrite; pick?: null }) {
+function SyntheticRow({ line, cols, state, write, pick, payslip }: { line: Synthetic; cols: number; state: string; write: PayoutWrite; pick?: null; payslip: boolean }) {
   const { t, i18n } = useTranslation()
   const name = localName(line.employee, i18n.language)
   return (
@@ -382,6 +391,7 @@ function SyntheticRow({ line, cols, state, write, pick }: { line: Synthetic; col
       </TableCell>
       <TableCell className="min-w-32 whitespace-normal"><StatusBadge variant="warning" dot={false} label={t('payroll.payout.notInSheet')} /></TableCell>
       <PayoutCells line={line} state={state} write={write} pick={pick} />
+      {payslip && <TableCell />}
       <TableCell colSpan={cols} />
     </TableRow>
   )

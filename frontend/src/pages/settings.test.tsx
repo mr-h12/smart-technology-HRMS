@@ -619,3 +619,16 @@ describe('fares', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('تعذر التحميل')
   })
 })
+
+test('the company insurance number is a numeric field in the company group and saves digits only', async () => {
+  const put = vi.fn(() => json(200, { data: { ...rules, company_insurance_number: '123456' } }))
+  mockFetch({ 'GET /api/v1/settings': () => json(200, { data: { ...rules, company_insurance_number: '2836522' } }), 'PUT /api/v1/settings': put })
+  renderWithAuth(<SettingsPage />, RULES, { path: '/settings?tab=rules' })
+  const field = await screen.findByLabelText('رقم تأمينات الشركة')
+  expect(field).toHaveValue('2836522')
+  expect(field).toHaveAttribute('inputmode', 'numeric')
+  await user.clear(field)
+  await user.type(field, '123456')
+  await user.click(screen.getByRole('button', { name: 'حفظ التغييرات' }))
+  expect(body(put).company_insurance_number).toBe('123456')
+})
