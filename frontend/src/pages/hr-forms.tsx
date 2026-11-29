@@ -1,4 +1,4 @@
-import { ScrollText } from 'lucide-react'
+import { FilePlus, ScrollText } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
@@ -6,17 +6,19 @@ import { DataList } from '@/components/common/DataList'
 import { FilterSelect, SearchInput } from '@/components/common/Filters'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
-import { ErrorBanner, localName, useCairoTime } from '@/components/form'
-import { NoPayBadge, PDF_TYPES, PdfRowActions, STATUS, ViewAsBadge, type PdfExport, type PdfType } from '@/components/PdfPanel'
+import { ErrorBanner, Field, localName, selectCls, useCairoTime, useMoney, type Row } from '@/components/form'
+import { NoPayBadge, PDF_TYPES, PdfPanel, PdfRowActions, STATUS, ViewAsBadge, type PdfExport, type PdfType } from '@/components/PdfPanel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useDebounced } from '@/hooks/useDebounced'
 import { apiBlob } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useApi, useList, useSave } from '@/lib/query'
 import { cn, FOCUS } from '@/lib/utils'
+import { EmployeeCombobox } from './leave-dialogs'
 
 const exportsPath = '/hr-form-exports'
 const signaturePath = '/me/hr-signature'
@@ -55,6 +57,8 @@ function IssuedForms() {
   const search = useDebounced(q, 250)
   const page = Number(pageParam) || 1
   const qs = new URLSearchParams(Object.entries({ page: String(page), per_page: String(PAGE), ...chosen, q: search }).filter(([, v]) => v))
+  const { can } = useAuth()
+  const [issuing, setIssuing] = useState(false)
   const { rows, total, err, loading, reload } = useList(`${exportsPath}?${qs}`)
   const polling = rows.some((r) => r.status === 'pending')
   useEffect(() => {
@@ -65,7 +69,8 @@ function IssuedForms() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('hrForms.issued')} />
+      <PageHeader title={t('hrForms.issued')} {...(can('hr_forms.generate.all') && { action: { label: t('hrForms.issue'), icon: FilePlus, onClick: () => setIssuing(true) } })} />
+      {issuing && <IssueFormDialog close={() => setIssuing(false)} />}
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b p-4">
           <SearchInput value={q} onChange={(v) => filter({ q: v })} placeholder={t('hrForms.search')} maxLength={100} className="sm:w-full sm:max-w-md" />
@@ -118,6 +123,85 @@ function IssuedForms() {
         />
       </Card>
     </div>
+  )
+}
+
+type Kind = Exclude<PdfType, 'payslip'>
+
+/** Issues one of the four HR forms: the form, the employee, and (leave, advance, overtime) one of that employee's recorded requests. */
+function IssueFormDialog({ close }: { close: () => void }) {
+  const { t } = useTranslation()
+  const { can } = useAuth()
+  const [type, setType] = useState('')
+  const [employee, setEmployee] = useState('')
+  const [archived, setArchived] = useState(false)
+  const [request, setRequest] = useState('')
+  const kinds = (Object.keys(PDF_TYPES) as PdfType[]).filter((k): k is Kind => k !== 'payslip' && (k === 'experience_certificate' || (k === 'leave_request' ? can('leave.view') : can('attendance_request.decide'))))
+  const needsRequest = !!type && type !== 'experience_certificate'
+  const subject = needsRequest ? request : employee
+  const pick = (patch: { type?: string; employee?: string; archived?: boolean }) => {
+    if (patch.type !== undefined) setType(patch.type)
+    if (patch.archived !== undefined) setArchived(patch.archived)
+    setEmployee(patch.employee ?? '')
+    setRequest('')
+  }
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) close() }}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader><DialogTitle>{t('hrForms.issue')}</DialogTitle></DialogHeader>
+        <DialogBody className="grid gap-4">
+          <Field name="type" label={t('hrForms.form')} errs={{}}>
+            {(p) => (
+              <select {...p} className={selectCls} value={type} onChange={(e) => pick({ type: e.target.value, archived: false })}>
+                <option value="" />
+                {kinds.map((k) => <option key={k} value={k}>{t(PDF_TYPES[k].title)}</option>)}
+              </select>
+            )}
+          </Field>
+          {type && (
+            <EmployeeCombobox key={`${type}:${archived}`} name="employee" label={t('employee.employee')} values={{ employee }} set={(_, v) => pick({ employee: String(v) })} errs={{}} archived={archived} />
+          )}
+          {type === 'experience_certificate' && (
+            <label className="flex min-h-tap items-center gap-3 text-sm font-medium">
+              <input type="checkbox" className={cn(FOCUS, 'size-4 accent-primary')} checked={archived} onChange={(e) => pick({ archived: e.target.checked })} />
+              {t('hrForms.issueArchived')}
+            </label>
+          )}
+          {needsRequest && employee && <RequestPicker key={`${type}:${employee}`} type={type as Kind} employee={employee} value={request} onChange={setRequest} />}
+          {subject && <PdfPanel key={`${type}:${subject}`} type={type as PdfType} subject={subject} />}
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ponytail: the newest 100 requests of one employee, enough for a year's worth; add paging when someone has more.
+function RequestPicker({ type, employee, value, onChange }: { type: Kind; employee: string; value: string; onChange: (id: string) => void }) {
+  const { t } = useTranslation()
+  const money = useMoney()
+  const leave = type === 'leave_request'
+  // the same requests the leave and attendance-request pages open a form for: every status
+  const query = new URLSearchParams({ employee_id: employee, per_page: '100', ...(!leave && { type: type === 'advance_request' ? 'advance' : 'overtime', status: 'all' }) })
+  const { rows, err, loading } = useList(`${leave ? '/leave/requests' : '/attendance/requests'}?${query}`)
+  const dates = (s: string) => `\u2066${s}\u2069`
+  const label = (r: Row) => leave
+    ? `${t(`attendance.leaveName.${r.kind}`)} · ${dates(r.from_date)} – ${dates(r.to_date)} · ${t('leave.request.days', { count: r.days })} · ${t(`leave.status.${r.status}`)}`
+    : `${dates(r.date)} · ${type === 'advance_request' ? money(r.amount) : t('attendanceRequests.minutes', { count: r.minutes ?? 0 })} · ${t(type === 'advance_request' && r.status === 'approved' ? 'attendanceRequests.paid' : `attendanceRequests.status.${r.status}`)}`
+  return (
+    <>
+      <ErrorBanner err={err} shown={[]} />
+      {!err && !loading && !rows.length && <p className="text-sm text-muted-foreground">{t('hrForms.noRequests')}</p>}
+      {!err && !!rows.length && (
+        <Field name="request" label={t('hrForms.issueFor')} errs={{}}>
+          {(p) => (
+            <select {...p} className={selectCls} value={value} onChange={(e) => onChange(e.target.value)}>
+              <option value="" />
+              {rows.map((r) => <option key={r.id} value={r.id}>{label(r)}</option>)}
+            </select>
+          )}
+        </Field>
+      )}
+    </>
   )
 }
 
