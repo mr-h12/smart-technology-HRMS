@@ -386,6 +386,29 @@ final class PayslipIssueTest extends TestCase
         $this->issue($p)->assertStatus(202);
     }
 
+    public function test_another_actor_replaying_a_key_makes_their_own_rows_and_never_reads_the_first_actors(): void
+    {
+        [$p] = $this->approved(2);
+        $key = (string) Str::uuid();
+        $first = $this->issue($p, [], $key)->assertStatus(202);
+        $this->signIn('developer');
+
+        $second = $this->issue($p, [], $key)->assertStatus(202);
+
+        $this->assertEmpty(array_intersect($first->json('data.rows.*.id'), $second->json('data.rows.*.id')));
+        $this->assertCount(4, $this->rows());
+    }
+
+    public function test_group_is_case_sensitive_and_a_malformed_or_off_boundary_start_is_422(): void
+    {
+        $body = ['version' => 1, 'idempotency_key' => (string) Str::uuid()];
+        $this->postJson($this->url('Engineer'), $body)->assertStatus(422);
+        $this->postJson($this->url('engineer', '2026-09-27'), $body)->assertStatus(422);
+        $this->postJson($this->url('engineer', '26-09-2026'), $body)->assertStatus(422);
+        $this->getJson($this->url('engineer', '2026-09-27'))->assertStatus(422);
+        $this->assertSame([], $this->rows());
+    }
+
     public function test_ceo_gets_403_on_issue(): void
     {
         [$p] = $this->approved(1);
