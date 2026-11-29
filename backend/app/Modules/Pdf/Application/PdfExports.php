@@ -15,6 +15,7 @@ use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
 use App\Modules\Pdf\Application\Types\ExperienceCertificatePdf;
 use App\Modules\Pdf\Application\Types\LeaveRequestPdf;
 use App\Modules\Pdf\Application\Types\OvertimeRequestPdf;
+use App\Modules\Pdf\Application\Types\PayslipPdf;
 use App\Modules\Pdf\Application\Types\PdfDocument;
 use App\Modules\Pdf\Domain\PdfType;
 use App\Support\Database\ConcurrencyConflict;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 use stdClass;
 
 /** The store of `hr_form_exports` rows, shared by every PdfType, with every read and write gate on them. */
@@ -40,6 +42,7 @@ final class PdfExports
             PdfType::LeaveRequest => LeaveRequestPdf::class,
             PdfType::AdvanceRequest => AdvanceRequestPdf::class,
             PdfType::OvertimeRequest => OvertimeRequestPdf::class,
+            PdfType::Payslip => PayslipPdf::class,
         });
     }
 
@@ -53,6 +56,9 @@ final class PdfExports
      */
     public function create(PdfType $type, string $subjectId, string $key, array $fields, Authenticatable $actor, ?string $scope): array
     {
+        if ($type === PdfType::Payslip) {
+            throw new LogicException('Payslips are issued by PayslipIssuer, never through create().');
+        }
         if ($scope !== null && ! $type->ownScope()) {
             throw AuthorizationRefused::of('hr_forms.generate');
         }
@@ -158,18 +164,20 @@ final class PdfExports
     }
 
     /**
-     * @param  array<string, mixed>  $filters  type, subject_id (with type), employee_id, stage, status, awaiting_approval, q, page, per_page
+     * @param  array<string, mixed>  $filters  type, subject_id (with type), period_id (with type), employee_id, stage, status, awaiting_approval, q, page, per_page
      * @return LengthAwarePaginator<int, stdClass>
      */
     public function list(array $filters, Authenticatable $actor, ?string $scope): LengthAwarePaginator
     {
         $query = DB::table('hr_form_exports')->whereNull('deleted_at')->whereIn('form_type', self::served());
         if (! $this->canViewPay($actor)) {
-            $query->whereRaw("not (form_type = ? and coalesce(snapshot->>'shows_pay', 'true') <> 'false')", [PdfType::AdvanceRequest->value]);
+            $query->whereRaw("not (form_type = ? and coalesce(snapshot->>'shows_pay', 'true') <> 'false')", [PdfType::AdvanceRequest->value])
+                ->where('form_type', '<>', PdfType::Payslip->value);
         }
         $type = PdfType::tryFrom((string) ($filters['type'] ?? ''));
         if ($type !== null) {
             $query->where('form_type', $type->value)
+                ->when($filters['period_id'] ?? null, fn (Builder $q, string $period) => $q->where('payroll_period_id', $period))
                 ->when($filters['subject_id'] ?? null, fn (Builder $q, string $subject) => $q->where(self::document($type)->subjectColumn(), $subject));
         }
         if ($scope !== null) {
@@ -309,9 +317,13 @@ final class PdfExports
         return (int) $row->template_version === PdfType::from((string) $row->form_type)->templateVersion();
     }
 
-    /** True or false for an advance (the copy with or without the salary; a snapshot older than the flag has the salary), null for the types that never carry pay. */
+    /** True or false for an advance (the copy with or without the salary; a snapshot older than the flag has the salary), true for a payslip, null for the types that never carry pay. */
     public static function showsPay(stdClass $row): ?bool
     {
+        if ($row->form_type === PdfType::Payslip->value) {
+            return true;
+        }
+
         return $row->form_type === PdfType::AdvanceRequest->value
             ? (json_decode((string) $row->snapshot, true, flags: JSON_THROW_ON_ERROR)['shows_pay'] ?? true) !== false
             : null;
@@ -379,30 +391,46 @@ final class PdfExports
         }
     }
 
-    /** @param array<string, mixed> $snapshot */
-    private function storeUnsigned(PdfType $type, string $employee, string $actor, string $key, array $snapshot, ?string $previousId): stdClass
+    /**
+     * Reserves $count consecutive serials of the type in the caller's transaction and returns the first; a rollback frees them.
+     * The counter row is locked, so concurrent callers queue behind it.
+     */
+    public function reserveSerials(PdfType $type, int $count): int
+    {
+        DB::table('hr_form_serial_counters')->insertOrIgnore(['form_type' => $type->value, 'last_serial' => 0]);
+        $counter = DB::table('hr_form_serial_counters')->where('form_type', $type->value);
+        $first = (int) $counter->lockForUpdate()->firstOrFail()->last_serial + 1;
+        $counter->update(['last_serial' => $first + $count - 1]);
+
+        return $first;
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     * @param  int|null  $serial  one already reserved with reserveSerials(); null reserves the next one
+     */
+    public function storeUnsigned(PdfType $type, string $employee, string $actor, string $key, array $snapshot, ?string $previousId, ?string $periodId = null, ?int $serial = null): stdClass
     {
         $id = (string) Str::uuid7();
         $now = now();
-        DB::table('hr_form_serial_counters')->insertOrIgnore(['form_type' => $type->value, 'last_serial' => 0]);
-        $counter = DB::table('hr_form_serial_counters')->where('form_type', $type->value);
-        $serial = (int) $counter->lockForUpdate()->firstOrFail()->last_serial + 1;
-        $counter->update(['last_serial' => $serial]);
+        $serial ??= $this->reserveSerials($type, 1);
         DB::table('hr_form_exports')->insert([
             'id' => $id, 'form_type' => $type->value, 'serial_number' => $serial,
             'stage' => 'unsigned', 'status' => 'pending', 'employee_id' => $employee,
             'requested_by' => $actor, 'idempotency_key' => $key, 'template_version' => $type->templateVersion(),
             'snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR),
-            'storage_path' => "hr-forms/{$id}.pdf", 'regenerated_from_id' => $previousId,
+            'storage_path' => "hr-forms/{$id}.pdf", 'regenerated_from_id' => $previousId, 'payroll_period_id' => $periodId,
             'created_by' => $actor, 'updated_by' => $actor, 'created_at' => $now, 'updated_at' => $now,
         ]);
 
         return $this->find($id);
     }
 
-    private function subjectRows(PdfType $type, string $subjectId): Builder
+    /** @param  string|null  $periodId  a payslip's subject is the employee within one payroll period */
+    public function subjectRows(PdfType $type, string $subjectId, ?string $periodId = null): Builder
     {
-        return DB::table('hr_form_exports')->where('form_type', $type->value)->where(self::document($type)->subjectColumn(), $subjectId);
+        return DB::table('hr_form_exports')->where('form_type', $type->value)->where(self::document($type)->subjectColumn(), $subjectId)
+            ->when($periodId, fn (Builder $q, string $period) => $q->where('payroll_period_id', $period));
     }
 
     /**

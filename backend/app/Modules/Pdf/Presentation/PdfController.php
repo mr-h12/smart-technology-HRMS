@@ -37,6 +37,7 @@ final class PdfController
             'type' => [Rule::requiredIf($own), 'nullable', 'required_with:subject_id',
                 Rule::enum(PdfType::class)->when($own, fn (Enum $rule) => $rule->only(array_filter(PdfType::cases(), fn (PdfType $type) => $type->ownScope())))],
             'subject_id' => [Rule::requiredIf($own), 'nullable', 'uuid'],
+            'period_id' => ['nullable', 'uuid'],
             'employee_id' => ['nullable', 'uuid'],
             'stage' => ['nullable', 'in:unsigned,signed'],
             'status' => ['nullable', 'in:pending,ready,failed'],
@@ -59,7 +60,7 @@ final class PdfController
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'type' => ['required', Rule::enum(PdfType::class)],
+            'type' => ['required', Rule::enum(PdfType::class)->except([PdfType::Payslip])],
             'subject_id' => ['required', 'uuid'],
             'idempotency_key' => ['required', 'uuid'],
             'fields' => ['required', 'array'],
