@@ -90,4 +90,6 @@ return [
     'payment_exceeds_remaining' => 'This payment is more than what is left to pay this employee. Lower the amount.',
     'payment_cancelled' => 'This payment is already cancelled.',
     'payroll_wrong_state' => 'This payroll is not in the right state for this action. Reload the page.',
+    'payslip_net_mismatch' => 'The payslip for employee :code cannot be issued: their net was edited by hand and no longer equals the sum of the payslip rows.',
+    'payslips_not_ready' => 'Payslips have not been issued for every employee of this payroll yet. Issue them and wait until they finish.',
 ];
