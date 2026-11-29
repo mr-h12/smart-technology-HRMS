@@ -12,11 +12,12 @@
     $date = fn (string $value): string => str_replace('-', '/', $value);
     [$endYear, $endMonth] = explode('-', $snapshot['period_end']);
 @endphp
-<div class="sheet">
+<div @class(['sheet', 'dense' => count($snapshot['rows']) > 12])>
 <h1>راتب شهر <bdi>{{ (int) $endMonth }}/{{ $endYear }}</bdi></h1>
 <div class="dates">من <bdi>{{ $date($snapshot['period_start']) }}</bdi> إلى <bdi>{{ $date($snapshot['period_end']) }}</bdi></div>
 <div class="head"><span>اسم الشركة/ سمارت تكنولوجى للأنظمة المتكاملة</span><span>الرقم التأمينى/ <bdi>{{ $snapshot['company_insurance_number'] }}</bdi></span></div>
 <div class="head"><span>{{ $feminine ? 'اسم الموظفة/' : 'اسم الموظف/' }} <bdi>{{ $snapshot['name_ar'] }}</bdi></span><span>الرقم التأمينى/ <bdi>{{ $snapshot['insurance_no'] }}</bdi></span><span>الرقم القومى/ <bdi>{{ $snapshot['national_id'] }}</bdi></span></div>
+<div class="grid">
 <table>
 <colgroup><col style="width: 41mm"><col style="width: 27mm"><col style="width: 27mm"><col style="width: 27mm"><col style="width: 58mm"></colgroup>
 <thead><tr><th>البنود</th><th>أضافة</th><th>خصم</th><th>الصافى</th><th>ملاحظات</th></tr></thead>
@@ -50,6 +51,7 @@
 </tr>
 </tbody>
 </table>
+</div>
 <div class="sign"><span>{{ $feminine ? 'توقيع الموظفة/' : 'توقيع الموظف/' }}</span><span class="rule"></span></div>
 <div class="serial">الرقم المسلسل <bdi>{{ $serial }}</bdi></div>
 </div>
