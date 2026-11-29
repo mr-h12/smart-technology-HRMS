@@ -59,6 +59,12 @@ class PayslipSchemaTest extends TestCase
         $this->putJson('/api/v1/settings', ['company_insurance_number' => '123'])->assertOk()->assertJsonPath('data.company_insurance_number', '123');
     }
 
+    public function test_company_insurance_number_accepts_arabic_indic_digits(): void
+    {
+        $this->signIn('developer');
+        $this->putJson('/api/v1/settings', ['company_insurance_number' => '٢٨٣٦٥٢٢'])->assertOk()->assertJsonPath('data.company_insurance_number', '2836522');
+    }
+
     public function test_down_removes_column_and_setting(): void
     {
         foreach (array_reverse(self::MIGRATIONS) as $name) {
