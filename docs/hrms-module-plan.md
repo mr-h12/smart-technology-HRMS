@@ -25,7 +25,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 | Rounding | None, as in the Excel; NUMERIC(18,6), display 2 dp |
 | Advances | HR chooses one payment or installments for every advance |
 | Weekly off | Per type: office Fri + Sat, field Fri; paid for monthly staff |
-| Payout | Mark "paid" + HR writes how it was received. No bank files |
+| Payout | HR records payments per employee (amount, date, cash or bank transfer, note) on an approved period, singly or in bulk; the status is derived (unpaid, partial, paid, overpaid); a payment is cancelled with a reason, never deleted. No bank files |
 | HR notes | On employee profile, visible to HR + CEO, optional reminder date |
 | Signing | Manager marks "signed" for the employee (electronic) or uploads a scanned paper copy. HR/CEO saved signature images are stamped on approval |
 | Communication | HR picks the recipient (manager or employee). Channels: in-app to manager, email, and a wa.me WhatsApp button. Every message is logged on the employee file. WhatsApp API → phase 2 |
@@ -92,6 +92,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 5. **Period close**: HR closes → CEO approves → lock / HR reopen.
    - **Status (2026-11-28):** Both slices built: Slice 1 (backend, PR #95) and Slice 2 (UI, PR #96: the payroll page banner, the actions for close, withdraw, approve, refuse and reopen, the review totals card and the notification-bell links; `frontend/src/pages/payroll-close.tsx`). Spec `docs/superpowers/specs/2026-11-28-payroll-period-close-design.md`, plan `docs/superpowers/plans/2026-11-28-payroll-period-close.md`; formulas in `docs/calculations.md` §9. Built: per group and period state (open, closed, approved) with snapshot at close, close, withdraw, approve, refuse and reopen (API `POST /api/v1/payroll/{group}/{start}/…`, permissions `payroll.close.all` for HR and `payroll.approve.all` for the CEO, both for the developer), in-app notifications, write guards (entries, overrides, advances freeze moved from the attendance lock to the payroll lock, attendance cannot reopen while frozen). R17 (channels) and R28 (totals or per employee) stay open: built in-app only, totals plus all lines.
 6. **Payout**: paid flag + how received.
+   - **Status (2026-11-29):** Both slices built: Slice 1 (backend, PR #101) and Slice 2 (UI, this PR: paid, remaining and status columns, the filter, record, bulk and cancel dialogs, the payments list, the payout totals card and the reopen warning that payments stay; `frontend/src/pages/payroll-payout.tsx`). Spec `docs/superpowers/specs/2026-11-28-payout-design.md`; formulas in `docs/calculations.md`. Built: payments per employee and period with method, date and note, recorded only on an approved period (single or bulk), cancelled with a reason (the row stays, struck through), status unpaid, partial, paid or overpaid, API `POST /api/v1/payroll/{group}/{start}/payments`, `…/payments/bulk` and `…/payments/{payment}/cancel`, permission `payroll.pay.all`.
 7. **Payslip PDF** (template: مفردات مرتب).
 8. **Migration step 2**: historical payroll archive (read-only) with error flags.
 9. **Parallel run** against Excel starts this month and continues through Month 4.

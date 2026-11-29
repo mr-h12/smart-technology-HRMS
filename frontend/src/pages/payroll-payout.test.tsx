@@ -264,3 +264,92 @@ test('the payout filter resets to all when the group changes', async () => {
   await user.selectOptions(screen.getByRole('combobox', { name: 'المجموعة' }), 'engineer')
   expect(await screen.findByRole('combobox', { name: 'تصفية الصرف' })).toHaveValue('all')
 })
+
+// ---- Task 11: bulk, totals card, reopen warning
+const bulkBtn = () => screen.getByRole('button', { name: /صرف المحدد/ })
+const BULK = 'POST /api/v1/payroll/engineer/2026-09-26/payments/bulk'
+
+test('bulk needs a selection and posts employee_ids, date, method, note', async () => {
+  const t = track()
+  openWith('approved', PAY, [], { [BULK]: t.route(() => json(200, { data: body('approved'), meta: { skipped: [] } })) })
+  await screen.findByRole('table')
+  expect(bulkBtn()).toBeDisabled()
+  await user.click(screen.getByRole('checkbox', { name: 'تحديد Unpaid-One' }))
+  await user.click(screen.getByRole('checkbox', { name: 'تحديد Partial-Two' }))
+  await user.click(bulkBtn())
+  const dlg = await screen.findByRole('dialog')
+  expect(within(dlg).getByLabelText('تاريخ الصرف')).toHaveValue(today)
+  await user.selectOptions(within(dlg).getByLabelText('الطريقة'), 'bank_transfer')
+  await user.type(within(dlg).getByLabelText('ملاحظة (اختياري)'), 'Oct batch')
+  await user.click(within(dlg).getByRole('button', { name: 'صرف' }))
+  await vi.waitFor(() => expect(sent(t.calls, '/payments/bulk')).toBeTruthy())
+  expect(JSON.parse(String(sent(t.calls, '/payments/bulk')!.init!.body))).toEqual({ version: 3, employee_ids: ['e1', 'e2'], paid_on: today, method: 'bank_transfer', note: 'Oct batch' })
+})
+
+test('bulk result lists skipped lines', async () => {
+  openWith('approved', PAY, [], { [BULK]: () => json(200, { data: body('approved'), meta: { skipped: [{ employee_id: 'e2', reason: 'nothing_remaining' }] } }) })
+  await screen.findByRole('table')
+  await user.click(screen.getByRole('checkbox', { name: 'تحديد Unpaid-One' }))
+  await user.click(screen.getByRole('checkbox', { name: 'تحديد Partial-Two' }))
+  await user.click(bulkBtn())
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'صرف' }))
+  const note = await screen.findByTestId('payout-skipped')
+  expect(note).toHaveTextContent('Partial-Two')
+  expect(note).not.toHaveTextContent('Unpaid-One')
+})
+
+test('select-all skips lines with nothing remaining and the synthetic row', async () => {
+  openWith('approved', PAY)
+  await screen.findByRole('table')
+  await user.click(screen.getByRole('checkbox', { name: 'تحديد الكل' }))
+  expect(screen.getByRole('checkbox', { name: 'تحديد Unpaid-One' })).toBeChecked()
+  expect(screen.getByRole('checkbox', { name: 'تحديد Partial-Two' })).toBeChecked()
+  expect(screen.queryByRole('checkbox', { name: `تحديد ${LONG}` })).toBeNull()
+  expect(within(rowOf('Gone-Employee')).queryByRole('checkbox')).toBeNull()
+})
+
+test('the checkbox column and bulk button need payroll.pay and an approved period', async () => {
+  openWith('closed', PAY)
+  await screen.findByRole('table')
+  expect(screen.queryByRole('checkbox')).toBeNull()
+  expect(screen.queryByRole('button', { name: /صرف المحدد/ })).toBeNull()
+})
+
+test('totals card shows paid, remaining, overpaid and each method for HR and the CEO', async () => {
+  for (const perms of [PAY, ['payroll.view.all', 'attendance.view.all', 'payroll.approve']]) {
+    const { unmount } = open('approved', perms)
+    const card = await screen.findByTestId('payout-totals')
+    expect(card).toHaveTextContent('3,000.00')
+    expect(card).toHaveTextContent('1,850.00')
+    expect(card).toHaveTextContent('1,400.00')
+    expect(card).toHaveTextContent('250.00')
+    expect(within(card).getByText('نقدًا')).toBeInTheDocument()
+    expect(within(card).getByText('تحويل بنكي')).toBeInTheDocument()
+    unmount()
+  }
+})
+
+test('totals card is absent outside approved', async () => {
+  open('closed', PAY)
+  await screen.findByRole('table')
+  expect(screen.queryByTestId('payout-totals')).toBeNull()
+})
+
+test('CEO sees the totals card and columns but no pay, bulk or cancel action', async () => {
+  openWith('approved', ['payroll.view.all', 'attendance.view.all', 'payroll.approve'], [live('p1')])
+  await screen.findByRole('table')
+  expect(screen.getByTestId('payout-totals')).toBeInTheDocument()
+  expect(await heads()).toContain('المتبقي')
+  expect(screen.queryByRole('checkbox')).toBeNull()
+  expect(screen.queryByRole('button', { name: /صرف المحدد/ })).toBeNull()
+  expect(within(screen.getByRole('table')).queryByRole('button', { name: 'صرف' })).toBeNull()
+  await user.click(within(rowOf('Partial-Two')).getByRole('button', { name: /الدفعات/ }))
+  expect(within(await screen.findByRole('dialog')).queryByRole('button', { name: 'إلغاء' })).toBeNull()
+})
+
+test('reopen dialog shows that recorded payments stay', async () => {
+  openWith('approved', [...PAY, 'payroll.close.all'])
+  await screen.findByRole('table')
+  await user.click(screen.getByRole('button', { name: 'إعادة الفتح' }))
+  expect(await within(await screen.findByRole('dialog')).findByText(/الدفعات المسجلة تبقى/)).toBeInTheDocument()
+})

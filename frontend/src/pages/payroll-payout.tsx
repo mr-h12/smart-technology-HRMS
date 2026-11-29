@@ -4,13 +4,15 @@ import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import type { BadgeVariant } from '@/components/ui/badge'
-import { cairoToday, Field, FormDialog, type Row, SelectField, TextField, useCairoTime, useMoney } from '@/components/form'
+import { cairoToday, Field, FormDialog, localName, type Row, SelectField, TextField, useCairoTime, useMoney } from '@/components/form'
+import { Alert } from '@/components/common/Alert'
+import { Card } from '@/components/ui/card'
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/input'
 import { TableCell, TableHead } from '@/components/ui/table'
-import { ApiError } from '@/lib/api'
+import { ApiError, apiEnvelope } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { queryKey, useSave } from '@/lib/query'
+import { queryKey } from '@/lib/query'
 import { staleToast } from './payroll-close'
 
 export type PayoutStatus = 'unpaid' | 'partial' | 'paid' | 'overpaid'
@@ -61,11 +63,12 @@ export function PayoutFilter({ value, onChange }: { value: PayoutFilterValue; on
 
 const num = 'min-w-24 whitespace-normal text-end'
 
-/** The payout header cells: the paid column always, remaining and status only in `approved`. */
-export function PayoutHead({ state }: { state: string }) {
+/** The payout header cells: the select-all box when bulk applies, the paid column always, remaining and status only in `approved`. */
+export function PayoutHead({ state, pick }: { state: string; pick?: { checked: boolean; toggle: () => void } }) {
   const { t } = useTranslation()
   return (
     <>
+      {pick && <TableHead className="w-10"><input type="checkbox" aria-label={t('payroll.payout.selectAll')} checked={pick.checked} onChange={pick.toggle} /></TableHead>}
       <TableHead className={num}>{t('payroll.payout.paid')}</TableHead>
       {state === 'approved' && <TableHead className={num}>{t('payroll.payout.remaining')}</TableHead>}
       {state === 'approved' && <TableHead className="min-w-32 whitespace-normal">{t('payroll.payout.statusHead')}</TableHead>}
@@ -74,18 +77,20 @@ export function PayoutHead({ state }: { state: string }) {
   )
 }
 
-/** The sheet a write returns replaces the cached one. A 409 that is not "wrong state" or "cancelled" is a stale page: a toast and a reload (false). */
+/** The sheet a write returns replaces the cached one; the ids it skipped (a bulk's `meta.skipped`) come back. A 409 that is not "wrong state" or "cancelled" is a stale page: a toast and a reload (false). */
 function usePayWrite(path: string) {
   const { t } = useTranslation()
-  const send = useSave()
   const qc = useQueryClient()
-  return async (url: string, body: object) => {
+  return async (url: string, body: object): Promise<string[] | false> => {
     try {
-      const sheet = await send(url, { body })
-      qc.setQueryData(queryKey(path), (old: object | undefined) => old && { ...old, data: sheet })
+      const { data, meta } = await apiEnvelope(url, { method: 'POST', body })
+      qc.setQueryData(queryKey(path), (old: object | undefined) => old && { ...old, data })
+      return ((meta?.skipped ?? []) as { employee_id: string }[]).map((s) => s.employee_id)
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && !['payroll_wrong_state', 'payment_cancelled'].includes(e.code) && staleToast(e, t, [409])) return false
       throw e
+    } finally {
+      for (const p of [queryKey(path)[0] ?? '', '/audit-log']) void qc.invalidateQueries({ queryKey: queryKey(p) })
     }
   }
 }
@@ -172,13 +177,17 @@ export function PaymentsList({ payments, canCancel, path, version }: { payments:
   )
 }
 
+/** A line with something left to pay (the API's remaining is a positive 6-decimal string). */
+export const owes = (p: Payout | undefined): p is Payout => !!p && /[1-9]/.test(p.remaining ?? '') && !p.remaining!.startsWith('-')
+
 /** What the payout cells need to write: the sheet's path and version and the period start (the earliest payment date). */
 export type PayoutWrite = { path: string; version: number | null; period: string }
 
 /** One line's payout cells: paid always; remaining and status only in `approved`; then the actions cell (pay in `approved` with something remaining, the payments list in any state, inline when `inline`). */
-export function PayoutCells({ line, state, write, inline }: { line: Filterable & { employee: Row }; state: string; write: PayoutWrite; inline?: boolean }) {
+/** `pick` adds the bulk checkbox cell: a box for a selectable line, an empty cell (null) for one that cannot be selected. */
+export function PayoutCells({ line, state, write, inline, pick }: { line: Filterable & { employee: Row }; state: string; write: PayoutWrite; inline?: boolean; pick?: { checked: boolean; toggle: () => void } | null }) {
   const money = useMoney()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { can } = useAuth()
   const [open, setOpen] = useState(false)
   const p = line.payout
@@ -188,12 +197,13 @@ export function PayoutCells({ line, state, write, inline }: { line: Filterable &
   const list = <PaymentsList payments={payments} canCancel={pays} path={write.path} version={write.version} />
   return (
     <>
+      {pick !== undefined && <TableCell className="w-10">{pick && <input type="checkbox" aria-label={t('payroll.payout.select', { name: localName(line.employee, i18n.language) })} checked={pick.checked} onChange={pick.toggle} />}</TableCell>}
       <TableCell className="text-end">{money(p?.paid)}</TableCell>
       {approved && <TableCell className="text-end">{money(p?.remaining)}</TableCell>}
       {approved && <TableCell className="min-w-32 whitespace-normal">{p?.status && <PayoutBadge status={p.status} difference={p.has_difference} />}</TableCell>}
       <TableCell className="min-w-40 whitespace-normal">
         <div className="grid gap-2">
-          {pays && approved && p && /[1-9]/.test(p.remaining ?? '') && !p.remaining!.startsWith('-') && <PayDialog line={{ employee: line.employee, payout: p }} path={write.path} version={write.version} period={write.period} />}
+          {pays && approved && owes(p) && <PayDialog line={{ employee: line.employee, payout: p }} path={write.path} version={write.version} period={write.period} />}
           {inline ? list : payments.length > 0 && (
             <>
               <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>{t('payroll.payout.payments', { count: payments.length })}</Button>
@@ -212,14 +222,73 @@ export function PayoutCells({ line, state, write, inline }: { line: Filterable &
 }
 
 /** The totals row's payout cells (the sheet block's own sums). */
-export function PayoutTotalCells({ totals, state }: { totals: PayoutTotals; state: string }) {
+export function PayoutTotalCells({ totals, state, pick }: { totals: PayoutTotals; state: string; pick?: boolean }) {
   const money = useMoney()
   return (
     <>
+      {pick && <TableCell />}
       <TableCell className="text-end">{money(totals.paid)}</TableCell>
       {state === 'approved' && <TableCell className="text-end">{money(totals.remaining)}</TableCell>}
       {state === 'approved' && <TableCell />}
       <TableCell />
     </>
+  )
+}
+
+/** The sheet's own payout sums (due, paid, remaining, overpaid) and the paid money by method; shown to everyone with `payroll.view` once approved. Adds nothing up. */
+export function PayoutTotalsCard({ payout }: { payout: PayoutTotals }) {
+  const { t } = useTranslation()
+  const money = useMoney()
+  const row = (label: string, v: string | null) => <div key={label} className="contents"><dt className="min-w-0 text-muted-foreground">{label}</dt><dd className="text-end">{money(v)}</dd></div>
+  return (
+    <Card data-testid="payout-totals" className="m-4 grid gap-3 p-4">
+      <h2 className="text-base font-semibold">{t('payroll.payout.totals.title')}</h2>
+      <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-sm">
+        {row(t('payroll.payout.totals.due'), payout.due)}
+        {row(t('payroll.payout.paid'), payout.paid)}
+        {row(t('payroll.payout.remaining'), payout.remaining)}
+        {row(t('payroll.payout.totals.overpaid'), payout.overpaid)}
+      </dl>
+      <h3 className="border-t pt-2 text-sm font-semibold">{t('payroll.payout.totals.byMethod')}</h3>
+      <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-sm">
+        {(['cash', 'bank_transfer'] as const).map((m) => row(t(`payroll.method.${m}`), payout.by_method[m]))}
+      </dl>
+    </Card>
+  )
+}
+
+/** One dialog (date, method, note) over the selected lines; each is paid its remaining. The skipped lines (nothing left to pay) are listed under the button after. */
+export function BulkDialog({ lines, path, version, period, onDone }: { lines: { employee: Row; payout: Payout }[]; path: string; version: number | null; period: string; onDone: () => void }) {
+  const { t, i18n } = useTranslation()
+  const write = usePayWrite(path)
+  const [skipped, setSkipped] = useState<string[]>([])
+  const today = cairoToday()
+  const k = (x: string) => t(`payroll.payout.pay.${x}`)
+  return (
+    <div className="grid gap-2">
+      <FormDialog
+        title={t('payroll.payout.bulk.title')} description={t('payroll.payout.bulk.body', { count: lines.length })} footer="payroll.payout.bulk.submit"
+        trigger={<Button type="button" disabled={!lines.length}>{t('payroll.payout.bulk.action')}{lines.length > 0 && ` (${lines.length})`}</Button>}
+        init={{ paid_on: today, method: 'cash', note: '' }} shown={['paid_on', 'method', 'note']}
+        validate={(f): Record<string, string> => (!f.paid_on || f.paid_on > today || f.paid_on < period ? { paid_on: k('dateInvalid') } : {})}
+        submit={async (f) => {
+          const ids = await write(`${path}/payments/bulk`, { version, employee_ids: lines.map((l) => l.employee.id), paid_on: f.paid_on, method: f.method, ...(f.note.trim() && { note: f.note.trim() }) })
+          return ids && lines.filter((l) => ids.includes(l.employee.id)).map((l) => localName(l.employee, i18n.language))
+        }}
+        onDone={(names) => { if (names === false) return; setSkipped(names); onDone() }}>
+        {({ values, set, errs }) => (
+          <>
+            <TextField name="paid_on" label={k('paidOn')} type="date" min={period} max={today} dir="ltr" values={values} set={set} errs={errs} />
+            <SelectField name="method" label={k('method')} values={values} set={set} errs={errs} options={(['cash', 'bank_transfer'] as const).map((m) => [m, t(`payroll.method.${m}`)])} />
+            <TextField name="note" label={k('note')} maxLength={REASON_MAX} values={values} set={set} errs={errs} />
+          </>
+        )}
+      </FormDialog>
+      {skipped.length > 0 && (
+        <div data-testid="payout-skipped">
+          <Alert tone="warning" title={t('payroll.payout.bulk.skipped')}><p className="break-words">{skipped.join('، ')}</p></Alert>
+        </div>
+      )}
+    </div>
   )
 }

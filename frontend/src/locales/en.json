@@ -1471,7 +1471,8 @@
       "action": "Reopen",
       "body": "The approved period becomes editable again and goes back to open. The reason is kept in the audit log.",
       "reason": "Reason",
-      "reasonRequired": "Write the reason for reopening."
+      "reasonRequired": "Write the reason for reopening.",
+      "paymentsStay": "Recorded payments stay as they are after reopening; they are removed only by cancelling them."
     },
     "approve": {
       "action": "Approve",
@@ -1534,6 +1535,21 @@
         "body": "The payment stays in the list, struck through, and no longer counts as paid.",
         "reason": "Reason",
         "reasonRequired": "Write the reason for cancelling."
+      },
+      "select": "Select {{name}}",
+      "selectAll": "Select all",
+      "bulk": {
+        "action": "Pay selected",
+        "title": "Pay the selected lines",
+        "body": "Each of the {{count}} selected lines is paid its remaining amount.",
+        "submit": "Pay",
+        "skipped": "Skipped, nothing left to pay:"
+      },
+      "totals": {
+        "title": "Payout totals",
+        "due": "Due",
+        "overpaid": "Overpaid",
+        "byMethod": "Paid by method"
       }
     },
     "method": {
