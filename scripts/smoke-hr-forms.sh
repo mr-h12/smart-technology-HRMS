@@ -24,6 +24,10 @@ case "$form" in
     # prefix of «راتب الموظفة», so a male hr run also forbids the female label, and a female manager run also forbids the male stem
     # (the hr run of the same request holds it inside the female label, which proves the guard can be found).
     salary_female=('راتب الموظفة') salary_male=('راتب الموظف') other_male=('راتب الموظفة') stem_female=('راتب الموظف');;
+  # The payslip is never signed. Phrases are labels as Poppler extracts the first render: «مالحظات» is a correct «ملاحظات», «األسايس» a correct
+  # «الأساسي», «اجماىل» a correct «اجمالى» (wording only; PHPUnit checks the notes and the figures).
+  payslip) fonts='MarkaziText-Bold'
+    phrases=('راتب شهر' 'اسم الشركة' 'سمارت تكنولوجى' 'المتكاملة' 'الرقم القومى' 'البنود' 'مالحظات' 'الراتب األسايس' 'اجماىل الراتب' 'تأخير' 'توقيع');;
   # Written as Poppler extracts a correct page: it reverses some of Markazi's two-letter ligatures.
   leave-request) fonts='MarkaziText-Bold|Carlito-Bold'; phrases=('نموذج طلب إجازة' 'برجاء من سيادتكم' 'توقيع مدير الشركة' 'توقيع الموارد البشرية' 'Smart Technology');;
   # «أدىن»: Poppler extracts Markazi's «نى» ligature of a correct «أدنى» in this order.
@@ -117,7 +121,7 @@ for run in $(docker exec "$app" php tests/Smoke/render-hr-form.php runs); do
   docker exec "$app" php tests/Smoke/render-hr-form.php export "$unsigned" > "$dir/unsigned.pdf"
   serial=$(docker exec "$db" psql -U hrms -d hrms_test -tAc "select serial_number from hr_form_exports where id = '$unsigned'")
   stages=(unsigned)
-  if [[ "$form" != advance-request && "$form" != overtime-request ]]; then
+  if [[ "$form" != advance-request && "$form" != overtime-request && "$form" != payslip ]]; then
     signed=$(docker exec -e HRMS_SMOKE_RUN="$run" "$app" php tests/Smoke/render-hr-form.php approve "$unsigned")
     docker exec "$app" php artisan queue:work redis --queue=pdf --once --tries=3 -v
     docker exec "$app" php tests/Smoke/render-hr-form.php export "$signed" > "$dir/signed.pdf"
