@@ -9,7 +9,7 @@ use Spatie\Browsershot\Browsershot;
 
 final class BrowsershotPdfRenderer implements PdfRendererInterface
 {
-    public function pdf(string $html): string
+    public function pdf(string $html, int $timeout = 45): string
     {
         return Browsershot::html($html)
             ->setNodeModulePath('/opt/hrms-pdf/node_modules')
@@ -27,7 +27,7 @@ final class BrowsershotPdfRenderer implements PdfRendererInterface
             ])
             ->format('A4')
             ->showBackground()
-            ->timeout(45)
+            ->timeout($timeout)
             ->pdf();
     }
 }

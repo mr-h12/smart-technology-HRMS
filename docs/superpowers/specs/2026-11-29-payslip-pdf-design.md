@@ -89,7 +89,7 @@ The company insurance number is a setting (CLAUDE.md "Business rules": no litera
 2. In one transaction the service checks the state is `approved` and reads the current approved snapshot, then makes one row per monthly employee line: normal `snapshot()` (employee fields, gender, insurance and national numbers, pay method,
    active payments, the line's components) frozen into the row, a consecutive serial each, one audit entry each.
 3. The rows are queued and rendered like the other forms (`RenderPdf`). A failed row is retried with the existing retry action.
-4. «Download all» builds one PDF, one A4 page per row in serial order, from the stored snapshots, with each page's own serial.
+4. «Download all» builds one PDF, one A4 page per row in serial order, from the stored snapshots, with each page's own serial. It holds every ready payslip of the current snapshot and leaves out the employees the bulk skipped for an overridden `net` (owner, 2026-11-29); any other line without a ready payslip refuses it.
 5. From an employee's row, the same call with one employee makes one payslip (a reprint is a new serial).
 
 ## Permissions

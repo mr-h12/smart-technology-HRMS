@@ -30,6 +30,7 @@ final class PayslipIssuer
         private readonly PdfExports $exports,
         private readonly AuthorizeAction $authorize,
         private readonly BusinessRules $rules,
+        private readonly PayslipBundle $bundle,
     ) {}
 
     /**
@@ -115,10 +116,7 @@ final class PayslipIssuer
             return [];
         }
 
-        return array_values(DB::table('hr_form_exports')->where('form_type', PdfType::Payslip->value)->where('payroll_period_id', $current['id'])
-            ->whereNull('deleted_at')->whereRaw("(snapshot->>'snapshot_number')::int = ?", [$current['number']])
-            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('hr_form_exports as successor')->whereColumn('successor.regenerated_from_id', 'hr_form_exports.id'))
-            ->orderBy('serial_number')->get()->all());
+        return $this->bundle->rowsOf($current['id'], $current['number']);
     }
 
     private function authorizeIssue(Authenticatable $actor, ?string $scope): void

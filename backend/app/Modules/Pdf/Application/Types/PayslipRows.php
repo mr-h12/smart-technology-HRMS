@@ -24,6 +24,22 @@ final class PayslipRows
     private const NEVER = ['salary', 'net', 'insurance_company', 'incentives', 'insured_basic'];
 
     /**
+     * The one rule of «net overridden»: the line's printed rows no longer add up to its net. The bulk issuer and the bundle both ask `of()`.
+     *
+     * @param  array<string, array{computed: numeric-string, override: mixed, final: numeric-string}>  $components
+     */
+    public static function netOverridden(string $group, array $components): bool
+    {
+        try {
+            self::of($group, $components);
+
+            return false;
+        } catch (PayrollRefused $e) {
+            return $e->reason === PayrollRefusal::PayslipNetMismatch ? true : throw $e;
+        }
+    }
+
+    /**
      * @param  array<string, array{computed: numeric-string, override: mixed, final: numeric-string}>  $components
      * @param  string  $code  the employee code, named in the refusal
      * @return array{rows: list<array{key: string, kind: 'add'|'deduct', amount: numeric-string}>, additions: numeric-string, deductions: numeric-string, net: numeric-string}
