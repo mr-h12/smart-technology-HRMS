@@ -20,7 +20,11 @@ on 2026-11-29, which changes that line and needs the client's agreement.
 5. **Every 15 minutes**, plus «سحب الآن» for HR.
 6. **Developer only** sets the device address and turns the link on or off; HR sees the status.
 7. **HR's notice:** one bell notice per pull that leaves days waiting, and the waiting list.
-8. **Protocol:** a small composer package for the ZKTeco protocol. The owner sees its name, version and maintenance state before it is added (`AGENTS.md`-style rule: no major dependency without approval). Candidates found 2026-11-29 on Packagist, not yet reviewed: `hafizasifali/zkteco-php` (TCP and UDP, Laravel 11–13, PHP 8.2+), `msaied/zkteco` (a pyzk port). None is an official ZKTeco SDK.
+8. **Protocol:** a small composer package for the ZKTeco protocol. The owner sees its name, version and maintenance state before it is added (`AGENTS.md`-style rule: no major dependency without approval). Reviewed 2026-11-29 (source read, nothing run; none is an official ZKTeco SDK):
+   - **Proposed: `msaied/zkteco` v0.2.2** (MIT, PHP ^8.3, only `ext-iconv`; a framework-free core, 58 Pest tests with CI, reads verified on a real MB2000/ID). Pinned to the exact version, its Laravel bridge kept out (`dont-discover`), and the adapter calls only the read methods (attendance, users, device time). Risks: TCP only (no UDP), one maintainer, no commit since 2026-06-28, one open issue «MB560-vl not connecting».
+   - Fallback: `coding-libs/zkteco-php` v0.0.35 (MIT, the most used: about 16k downloads; UDP only; one test; its `Ping` helper runs a shell `ping`, which the adapter would never call).
+   - Rejected: `hafizasifali/zkteco-php` (no tagged release), `0mithun/php-zkteco` and `taha-rafi/php-zkteco` (few tests, little use).
+   - The device model (F6) decides: a device that answers TCP takes the proposed package, a UDP-only one the fallback. Both sit behind `PunchSourceInterface`, so switching touches one adapter.
 9. **A kept day** stays kept until a new punch arrives for it.
 10. **Failures:** one notice to HR and the Developer after an hour of failed pulls.
 11. **Comm key:** the Developer types it; stored encrypted, never shown or logged.
