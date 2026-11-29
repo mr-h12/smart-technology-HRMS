@@ -1513,6 +1513,7 @@
         "difference": "With a difference"
       },
       "notInSheet": "Not in the sheet",
+      "noMatch": "No lines match this filter.",
       "actions": "Payout",
       "payments": "Payments ({{count}})",
       "paymentsTitle": "Payments",

@@ -134,8 +134,8 @@ export function PayrollPage() {
             <SelectField name="group" label={t('attendance.groupLabel')} values={{ group }} set={(_, v) => go(v)} errs={{}} options={GROUPS.map((g) => [g, t(`attendance.group.${g}`)])} />
           </div>
           <PeriodArrows period={period} onMove={(s) => go(group, s)} />
-          {payoutOn && state === 'approved' && <PayoutFilter value={payoutFilter} onChange={setPayoutFilter} />}
-          {bulk && write && <BulkDialog lines={ticked.map((l) => ({ employee: l.employee, payout: l.payout! }))} path={write.path} version={write.version} period={write.period} onDone={() => setSelected(new Set())} />}
+          {payoutOn && state === 'approved' && <PayoutFilter value={payoutFilter} onChange={(v) => { setPayoutFilter(v); setSelected(new Set()) }} />}
+          {bulk && write && <BulkDialog key={path} lines={ticked.map((l) => ({ employee: l.employee, payout: l.payout! }))} path={write.path} version={write.version} period={write.period} onDone={() => setSelected(new Set())} />}
         </div>
         {(err ?? periodErr) !== undefined && <div className="border-b p-4"><ErrorBanner err={err ?? periodErr} shown={[]} /></div>}
         {sheet && <PayrollBanner payroll={sheet.payroll} />}
@@ -193,6 +193,7 @@ export function PayrollPage() {
             </tfoot>
           </Table>
         )}
+        {sheet && sheet.lines.length > 0 && !shown.length && <p data-testid="payout-no-match" className="p-4 text-sm text-muted-foreground">{t('payroll.payout.noMatch')}</p>}
       </Card>
       {panel && path && <DaysPanel employee={panel} path={path} onClose={() => setPanel(undefined)} />}
       {overriding && overridden && path && <OverrideDialog line={overridden} component={overriding.component} path={path} onClose={() => setOverriding(undefined)} />}

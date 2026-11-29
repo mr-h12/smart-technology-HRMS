@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import i18n from '@/i18n'
+import { queryClient } from '@/lib/query'
 import { json, mockFetch, pagination, renderWithAuth } from '@/test-utils'
 import { PayrollPage } from './payroll'
 import { PayoutBadge, type Payout } from './payroll-payout'
@@ -52,7 +53,7 @@ test.each(['open', 'closed'])('a %s sheet shows only the paid column', async (st
 })
 
 test('badge for each status and the difference marker', () => {
-  for (const [status, label] of [['unpaid', 'لم يُصرف'], ['partial', 'صرف جزئي'], ['paid', 'مصروف'], ['overpaid', 'صرف زائد']] as const) {
+  for (const [status, label] of [['unpaid', 'لم يُصرف'], ['partial', 'صرف جزئي'], ['paid', 'مصروف'], ['overpaid', 'مدفوع زيادة']] as const) {
     const { unmount } = render(<PayoutBadge status={status} difference={false} />)
     expect(screen.getByText(label)).toBeInTheDocument()
     expect(screen.queryByText('فرق')).toBeNull()
@@ -83,7 +84,7 @@ test('synthetic row shows its paid amount, status overpaid, and cannot be expand
   await screen.findByRole('table')
   const row = rowOf('Gone-Employee')
   expect(row).toHaveTextContent('250.00')
-  expect(row).toHaveTextContent('صرف زائد')
+  expect(row).toHaveTextContent('مدفوع زيادة')
   expect(within(row).queryByRole('button')).toBeNull()
   expect(within(row).queryByRole('textbox')).toBeNull()
 })
@@ -352,4 +353,56 @@ test('reopen dialog shows that recorded payments stay', async () => {
   await screen.findByRole('table')
   await user.click(screen.getByRole('button', { name: 'إعادة الفتح' }))
   expect(await within(await screen.findByRole('dialog')).findByText(/الدفعات المسجلة تبقى/)).toBeInTheDocument()
+})
+
+test('bulk never includes a ticked line the filter now hides', async () => {
+  const t = track()
+  openWith('approved', PAY, [], { [BULK]: t.route(() => json(200, { data: body('approved'), meta: { skipped: [] } })) })
+  await screen.findByRole('table')
+  await user.click(screen.getByRole('checkbox', { name: 'تحديد Unpaid-One' }))
+  await user.click(screen.getByRole('checkbox', { name: 'تحديد Partial-Two' }))
+  await user.selectOptions(screen.getByRole('combobox', { name: 'تصفية الصرف' }), 'partial')
+  await user.click(screen.getByRole('checkbox', { name: 'تحديد Partial-Two' }))
+  await user.click(bulkBtn())
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'صرف' }))
+  await vi.waitFor(() => expect(sent(t.calls, '/payments/bulk')).toBeTruthy())
+  expect(JSON.parse(String(sent(t.calls, '/payments/bulk')!.init!.body)).employee_ids).toEqual(['e2'])
+})
+
+test('a filter with no matching line says so', async () => {
+  const b = body('approved')
+  b.lines = b.lines.map((l) => ({ ...l, payout: { ...l.payout, has_difference: false } }))
+  mockFetch({ 'GET /api/v1/attendance/period': () => json(200, { data: period }), [`GET ${BASE}`]: () => json(200, { data: b }), 'GET /api/v1/sites': () => json(200, { data: [], meta: { pagination } }) })
+  renderWithAuth(<PayrollPage />, PAY, { path: '/payroll?group=engineer' })
+  await screen.findByRole('table')
+  expect(screen.queryByTestId('payout-no-match')).toBeNull()
+  await user.selectOptions(screen.getByRole('combobox', { name: 'تصفية الصرف' }), 'difference')
+  expect(screen.getByTestId('payout-no-match')).toHaveTextContent('لا توجد سطور تطابق هذه التصفية')
+})
+
+test('the pay amount takes Arabic-Indic digits', async () => {
+  const t = track()
+  openWith('approved', PAY, [], { 'POST /api/v1/payroll/engineer/2026-09-26/payments': t.route(() => json(200, { data: body('approved') })) })
+  await screen.findByRole('table')
+  await user.click(payBtn(rowOf('Partial-Two')))
+  const dlg = await screen.findByRole('dialog')
+  await user.clear(within(dlg).getByLabelText('المبلغ'))
+  await user.type(within(dlg).getByLabelText('المبلغ'), '٤٠٫٥')
+  await user.click(within(dlg).getByRole('button', { name: 'صرف' }))
+  await vi.waitFor(() => expect(sent(t.calls, '/payments')).toBeTruthy())
+  expect(JSON.parse(String(sent(t.calls, '/payments')!.init!.body)).amount).toBe('40.5')
+})
+
+test('the pay amount follows the remaining when the sheet reloads while the dialog is open', async () => {
+  let remaining = '400.000000'
+  openWith('approved', PAY, [], {
+    [`GET ${BASE}`]: () => { const b = body('approved'); b.lines[1] = real(2, 'Partial-Two', pay('partial', '600.000000', { remaining })); return json(200, { data: b }) },
+  })
+  await screen.findByRole('table')
+  await user.click(payBtn(rowOf('Partial-Two')))
+  const dlg = await screen.findByRole('dialog')
+  expect(within(dlg).getByLabelText('المبلغ')).toHaveValue('400.00')
+  remaining = '150.000000'
+  await act(() => queryClient.invalidateQueries())
+  await vi.waitFor(() => expect(within(screen.getByRole('dialog')).getByLabelText('المبلغ')).toHaveValue('150.00'))
 })

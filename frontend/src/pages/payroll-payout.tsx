@@ -13,6 +13,7 @@ import { TableCell, TableHead } from '@/components/ui/table'
 import { ApiError, apiEnvelope } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { queryKey } from '@/lib/query'
+import { cn, FOCUS } from '@/lib/utils'
 import { staleToast } from './payroll-close'
 
 export type PayoutStatus = 'unpaid' | 'partial' | 'paid' | 'overpaid'
@@ -27,13 +28,12 @@ export type Payment = {
 export type Payout = {
   due: string | null; paid: string; remaining: string | null; overpaid: string | null; status: PayoutStatus | null; has_difference: boolean; payments: Payment[]
 }
-/** The sheet's payout block: the sums, the paid money by method, and the line counts (null outside `approved`). */
+/** The sheet's payout block: the sums and the paid money by method. */
 export type PayoutTotals = {
   due: string | null; paid: string; remaining: string | null; overpaid: string | null; by_method: Record<PayoutMethod, string>
-  lines_unpaid: number | null; lines_partial: number | null; lines_difference: number | null
 }
 export type PayoutFilterValue = 'all' | 'unpaid' | 'partial' | 'difference'
-type Filterable = { payout?: Payout; employee?: Row }
+type Filterable = { payout?: Payout }
 
 const VARIANT: Record<PayoutStatus, BadgeVariant> = { unpaid: 'neutral', partial: 'warning', paid: 'success', overpaid: 'danger' }
 
@@ -68,7 +68,7 @@ export function PayoutHead({ state, pick }: { state: string; pick?: { checked: b
   const { t } = useTranslation()
   return (
     <>
-      {pick && <TableHead className="w-10"><input type="checkbox" aria-label={t('payroll.payout.selectAll')} checked={pick.checked} onChange={pick.toggle} /></TableHead>}
+      {pick && <TableHead className="w-10"><input type="checkbox" className={cn(FOCUS, 'size-4 accent-primary')} aria-label={t('payroll.payout.selectAll')} checked={pick.checked} onChange={pick.toggle} /></TableHead>}
       <TableHead className={num}>{t('payroll.payout.paid')}</TableHead>
       {state === 'approved' && <TableHead className={num}>{t('payroll.payout.remaining')}</TableHead>}
       {state === 'approved' && <TableHead className="min-w-32 whitespace-normal">{t('payroll.payout.statusHead')}</TableHead>}
@@ -109,7 +109,7 @@ export function PayDialog({ line, path, version, period }: { line: { employee: R
   const k = (x: string) => t(`payroll.payout.pay.${x}`)
   return (
     <FormDialog
-      title={k('title')} description={k('body')} footer="payroll.payout.pay.action"
+      title={k('title')} description={k('body')} footer="payroll.payout.pay.action" reloadKey={line.payout.remaining ?? undefined}
       trigger={<Button type="button" size="sm">{k('action')}</Button>}
       init={{ amount: cents(line.payout.remaining), paid_on: today, method: 'cash', note: '' }} shown={['amount', 'paid_on', 'method', 'note']}
       validate={(f) => ({
@@ -183,8 +183,10 @@ export const owes = (p: Payout | undefined): p is Payout => !!p && /[1-9]/.test(
 /** What the payout cells need to write: the sheet's path and version and the period start (the earliest payment date). */
 export type PayoutWrite = { path: string; version: number | null; period: string }
 
-/** One line's payout cells: paid always; remaining and status only in `approved`; then the actions cell (pay in `approved` with something remaining, the payments list in any state, inline when `inline`). */
-/** `pick` adds the bulk checkbox cell: a box for a selectable line, an empty cell (null) for one that cannot be selected. */
+/**
+ * One line's payout cells: paid always; remaining and status only in `approved`; then the actions cell (pay in `approved` with something remaining,
+ * the payments list in any state, inline when `inline`). `pick` adds the bulk checkbox cell: a box for a selectable line, an empty cell (null) for one that cannot be selected.
+ */
 export function PayoutCells({ line, state, write, inline, pick }: { line: Filterable & { employee: Row }; state: string; write: PayoutWrite; inline?: boolean; pick?: { checked: boolean; toggle: () => void } | null }) {
   const money = useMoney()
   const { t, i18n } = useTranslation()
@@ -197,7 +199,7 @@ export function PayoutCells({ line, state, write, inline, pick }: { line: Filter
   const list = <PaymentsList payments={payments} canCancel={pays} path={write.path} version={write.version} />
   return (
     <>
-      {pick !== undefined && <TableCell className="w-10">{pick && <input type="checkbox" aria-label={t('payroll.payout.select', { name: localName(line.employee, i18n.language) })} checked={pick.checked} onChange={pick.toggle} />}</TableCell>}
+      {pick !== undefined && <TableCell className="w-10">{pick && <input type="checkbox" className={cn(FOCUS, 'size-4 accent-primary')} aria-label={t('payroll.payout.select', { name: localName(line.employee, i18n.language) })} checked={pick.checked} onChange={pick.toggle} />}</TableCell>}
       <TableCell className="text-end">{money(p?.paid)}</TableCell>
       {approved && <TableCell className="text-end">{money(p?.remaining)}</TableCell>}
       {approved && <TableCell className="min-w-32 whitespace-normal">{p?.status && <PayoutBadge status={p.status} difference={p.has_difference} />}</TableCell>}

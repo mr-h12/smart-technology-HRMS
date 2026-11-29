@@ -1542,7 +1542,7 @@
         "unpaid": "لم يُصرف",
         "partial": "صرف جزئي",
         "paid": "مصروف",
-        "overpaid": "صرف زائد"
+        "overpaid": "مدفوع زيادة"
       },
       "filter": {
         "label": "تصفية الصرف",
@@ -1552,6 +1552,7 @@
         "difference": "بها فرق"
       },
       "notInSheet": "ليس في الكشف",
+      "noMatch": "لا توجد سطور تطابق هذه التصفية",
       "actions": "الصرف",
       "payments": "الدفعات ({{count}})",
       "paymentsTitle": "الدفعات",
