@@ -220,6 +220,8 @@ Route::middleware('auth')->group(function (): void {
     Route::prefix('payroll/{group}/{period_start}/payslips')->controller(PayslipController::class)->group(function (): void {
         Route::post('/', 'store')->middleware(['permission:hr_forms.generate', 'permission:payroll.view']);
         Route::get('/', 'index')->middleware(['permission:hr_forms.view', 'permission:payroll.view']);
+        Route::post('bundle', 'bundle')->middleware(['permission:hr_forms.view', 'permission:payroll.view']);
+        Route::get('bundle/download', 'download')->middleware(['permission:hr_forms.view', 'permission:payroll.view']);
     });
 
     // Payroll's permissions, no `.own` scope: site managers get 403 on every route (spec 2026-11-28, "API").

@@ -8,14 +8,17 @@ use App\Modules\Attendance\Application\AttendanceGrid;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Identity\Presentation\RequestScope;
+use App\Modules\Pdf\Application\PayslipBundle;
 use App\Modules\Pdf\Application\PayslipIssuer;
 use App\Support\Http\ApiEnvelope;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use stdClass;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** The payslips of one payroll period (design 2026-11-29): issue them for the group or one employee, and list the current ones. */
 final class PayslipController
@@ -26,7 +29,7 @@ final class PayslipController
         'employee_id' => ['nullable', 'uuid'],
     ];
 
-    public function __construct(private readonly PayslipIssuer $issuer, private readonly AttendanceGrid $grid, private readonly ExportRows $presenter) {}
+    public function __construct(private readonly PayslipIssuer $issuer, private readonly AttendanceGrid $grid, private readonly ExportRows $presenter, private readonly PayslipBundle $bundle) {}
 
     public function store(Request $request, string $group, string $periodStart): JsonResponse
     {
@@ -50,7 +53,29 @@ final class PayslipController
 
         return ApiEnvelope::single($request, [
             'rows' => array_map(fn (stdClass $row) => $this->presenter->row($row, $actor), $rows),
-            'bundle' => ['status' => 'none', 'rows' => count($rows)],
+            'bundle' => $this->bundle->state($p),
+        ]);
+    }
+
+    /** Ready (200) when the current set's file exists, else queued once (202). */
+    public function bundle(Request $request, string $group, string $periodStart): JsonResponse
+    {
+        $result = $this->bundle->request($this->period($group, $periodStart), $request->user() ?? throw new AuthenticationException,
+            RequestScope::narrowestOwnerId($request, 'hr_forms.view', 'payroll.view'));
+
+        return ApiEnvelope::single($request, $result, $result['status'] === 'ready' ? 200 : 202);
+    }
+
+    public function download(Request $request, string $group, string $periodStart): StreamedResponse
+    {
+        $p = $this->period($group, $periodStart);
+        $path = $this->bundle->file($p, $request->user() ?? throw new AuthenticationException, RequestScope::narrowestOwnerId($request, 'hr_forms.view', 'payroll.view'));
+        abort_if($path === null, 404);
+
+        return Storage::disk('local')->download($path, "payslips-{$group}-{$periodStart}.pdf", [
+            'Content-Type' => 'application/pdf',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

@@ -66,6 +66,19 @@ final class PayslipSource
     }
 
     /**
+     * The employees of the approved snapshot's lines, or null when the period is not approved (no locks: the bundle's readiness check).
+     *
+     * @return list<string>|null
+     */
+    public function lineEmployeeIds(string $periodId): ?array
+    {
+        $number = $this->currentNumber($periodId);
+        $snapshot = $number === null ? null : PayrollSnapshot::where('payroll_period_id', $periodId)->where('number', $number)->first();
+
+        return $snapshot === null ? null : array_map(fn (array $line) => (string) $line['employee']['id'], PayrollSheet::rekeyed($snapshot->data)['lines']);
+    }
+
+    /**
      * The period's payments that were not cancelled, by employee, oldest first. The free note stays in Payroll.
      *
      * @param  list<string>  $employeeIds
