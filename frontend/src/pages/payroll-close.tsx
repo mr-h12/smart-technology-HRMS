@@ -80,10 +80,15 @@ function TransitionButton({ action, path, version, reason = false, disabled, des
           if (!staleToast(e, t, [409, 423])) throw e
         }
       }}>
-      {({ values, set, errs }) => reason && (
-        <Field name="reason" label={k('reason')} errs={errs}>
-          {(p) => <Textarea {...p} required maxLength={REASON_MAX} value={values.reason} onChange={(e) => set('reason', e.target.value)} />}
-        </Field>
+      {({ values, set, errs }) => (
+        <>
+          {action === 'reopen' && <p className="text-sm text-muted-foreground">{t('payroll.reopen.paymentsStay')}</p>}
+          {reason && (
+            <Field name="reason" label={k('reason')} errs={errs}>
+              {(p) => <Textarea {...p} required maxLength={REASON_MAX} value={values.reason} onChange={(e) => set('reason', e.target.value)} />}
+            </Field>
+          )}
+        </>
       )}
     </FormDialog>
   )

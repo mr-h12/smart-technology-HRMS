@@ -1471,7 +1471,8 @@
       "action": "Reopen",
       "body": "The approved period becomes editable again and goes back to open. The reason is kept in the audit log.",
       "reason": "Reason",
-      "reasonRequired": "Write the reason for reopening."
+      "reasonRequired": "Write the reason for reopening.",
+      "paymentsStay": "Recorded payments stay as they are after reopening; they are removed only by cancelling them."
     },
     "approve": {
       "action": "Approve",
@@ -1492,6 +1493,69 @@
       "employees_other": "{{count}} employees",
       "overrides_one": "{{count}} overridden amount",
       "overrides_other": "{{count}} overridden amounts"
+    },
+    "payout": {
+      "paid": "Paid",
+      "remaining": "Remaining",
+      "statusHead": "Payout status",
+      "difference": "Difference",
+      "status": {
+        "unpaid": "Unpaid",
+        "partial": "Partly paid",
+        "paid": "Paid",
+        "overpaid": "Overpaid"
+      },
+      "filter": {
+        "label": "Payout filter",
+        "all": "All",
+        "unpaid": "Unpaid",
+        "partial": "Partly paid",
+        "difference": "With a difference"
+      },
+      "notInSheet": "Not in the sheet",
+      "noMatch": "No lines match this filter.",
+      "actions": "Payout",
+      "payments": "Payments ({{count}})",
+      "paymentsTitle": "Payments",
+      "recordedBy": "Recorded by <b>{{name}}</b> · <b>{{time}}</b>",
+      "cancelledBy": "Cancelled by <b>{{name}}</b> · <b>{{time}}</b> — <b>{{reason}}</b>",
+      "pay": {
+        "action": "Pay",
+        "title": "Record a payment",
+        "body": "The amount paid to this employee and how it was handed over.",
+        "amount": "Amount",
+        "paidOn": "Paid on",
+        "method": "Method",
+        "note": "Note (optional)",
+        "amountInvalid": "Enter an amount above zero with at most 2 decimals.",
+        "dateInvalid": "The date must be within the period and not in the future."
+      },
+      "cancel": {
+        "action": "Cancel",
+        "title": "Cancel this payment",
+        "body": "The payment stays in the list, struck through, and no longer counts as paid.",
+        "reason": "Reason",
+        "reasonRequired": "Write the reason for cancelling."
+      },
+      "select": "Select {{name}}",
+      "selectAll": "Select all",
+      "bulk": {
+        "action": "Pay selected",
+        "title": "Pay the selected lines",
+        "body": "Each of the {{count}} selected lines is paid its remaining amount.",
+        "submit": "Pay",
+        "skipped": "Skipped, nothing left to pay:"
+      },
+      "totals": {
+        "title": "Payout totals",
+        "due": "Due",
+        "overpaid": "Overpaid",
+        "byMethod": "Paid by method"
+      }
+    },
+    "method": {
+      "cash": "Cash",
+      "bank_transfer": "Bank transfer"
     }
   },
   "hrForms": {
@@ -1741,6 +1805,8 @@
   },
   "errors": {
     "payroll_period_closed": "This period was closed; the sheet is reloaded.",
-    "payroll_wrong_state": "This period changed state; the sheet is reloaded."
+    "payroll_wrong_state": "This period changed state; the sheet is reloaded.",
+    "payment_exceeds_remaining": "The amount is more than this employee's remaining.",
+    "payment_cancelled": "This payment is already cancelled."
   }
 }
