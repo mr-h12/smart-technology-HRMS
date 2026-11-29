@@ -19,17 +19,24 @@ payslip PDF for every monthly employee, from the approved figures, with a serial
    (a) From the payroll page, one action for the whole group and period creates one payslip per employee in that snapshot at once (consecutive serials), plus a «download all» that gives ONE PDF,
    one A4 page per employee, each page showing its own serial.
    (b) From an employee's row, a payslip for that one employee (for example to reprint).
-4. **Rows.** The template rows always appear, in the template order, even when zero: «الراتب الأساسي» (`insured_basic`), «حوافز» (`incentives`), «بدل سفر» (`travel`; office only),
+4. **Rows.** The sheet is built from the line's components in the snapshot. `salary` and `net` never print as rows (`salary` is already split into the first two rows below, so printing it would count it twice).
+   The template rows always appear, in the template order, even when zero: «الراتب الأساسي» (`insured_basic`) and «حوافز» (`incentives`), both under «أضافة»; «بدل سفر» (`travel`; office only),
    «وقت أضافى» (`overtime`), «بدل انتقالات» (`transport`), «تأخير» (`lateness`), «سلفه» (`advances`), «غياب» (`absence`). Engineers and permanent workers show «بدل انتقالات» and «خارج الإسكندرية»
-   (`outside`) instead of «بدل سفر». Every other component of that type's line that is non-zero appears as its own row after the template rows and before the total (bonus «مكافأة», tower, `unpaid_leave`,
-   `sick_cut`, `not_employed`, negligence, `deduction`, `insurance_employee`, `income_tax`, …). `insurance_company` is never shown (a company cost). Columns: «البنود», «أضافة», «خصم», «الصافى», «ملاحظات».
-   Additions and deductions follow `Component::sign()`.
+   (`outside`) instead of «بدل سفر». A template row whose component the type's line does not produce prints 0.00. ⚠️ open: owner question: for office staff the Excel row «بدل انتقالات» carried the **tower** pay
+   (column I, `tower`; `transport` does not exist on the office line), so for office either «بدل انتقالات» prints `tower` or `tower` stays an extra row and the template row prints 0.00. Every other component of that
+   type's line that is non-zero appears as its own row after the template rows and before the total (bonus «مكافأة», tower unless the question above moves it, `unpaid_leave`, `sick_cut`, `not_employed`, negligence,
+   `deduction`, `insurance_employee`, `income_tax`, …). `insurance_company` never prints (a company cost). Any component not named above prints by `Component::sign()`: +1 under «أضافة», −1 under «خصم».
+   The total row «اجمالى الراتب» shows the sum of the printed additions, the sum of the printed deductions and the snapshot's `net` under «الصافى». Columns: «البنود», «أضافة», «خصم», «الصافى», «ملاحظات».
    - The net is the snapshot's correct net (additions minus deductions). The sheet does **not** reproduce Excel error #3 (the template's total adds the deductions).
    - An overridden component prints its `final` value only: no highlight, no reason (it is the employee's sheet).
-   - For the builder to verify: `insured_basic + incentives = salary`; check the template's row semantics against `salary` for a mid-month joiner (the `absence` and `not_employed` rows carry the cut).
-5. **Notes cell («ملاحظات»).** If the employee has non-cancelled `payroll_payments` for that period, one line per payment: method, bank account (if bank) and date, for example
-   «تم تحويل الراتب على حساب بنكي رقم/ 1234 بتاريخ 2026/12/01» or «استلام نقدي بتاريخ …». If there is none yet, the employee's `pay_method` and `bank_account` in wording that does not claim payment happened:
-   «يُصرف بتحويل على حساب بنكي رقم/ …» or «يُصرف نقدًا». The payment's free `note` is never printed. The sheet is frozen at generation like every form; to reflect a later payment HR generates it again (new serial).
+   - Checked against the code: `incentives = salary − insured_basic` in `OfficeEngine.php:57` (compute, last line of the components) and `MonthlyFieldEngine.php:57`, so `insured_basic + incentives = salary` always, also when the insured basic is blank (0, all of the salary is incentives) or exceeds the salary (incentives print negative under «أضافة»); a mid-month joiner's or leaver's cut is in `not_employed` (`MonthlyBase::salary`, capped at the salary) and absence, unpaid leave and sick cut are their own components, so the identity holds. Override case: an overridden `salary` is the builder's to verify (does `insured_basic + incentives` still equal the printed salary).
+
+5. **Notes cell («ملاحظات»).** If the employee has non-cancelled `payroll_payments` for that period, one line per payment, by its `method` (`cash`, `bank_transfer`, the only two values) and its date:
+   - `bank_transfer`: «تم تحويل الراتب على حساب بنكي رقم/ 1234 بتاريخ 2026/12/01»;
+   - `cash`: «استلام نقدي بتاريخ 2026/12/01».
+   The bank account printed is the employee record's `bank_account` read at generation time (the payment row has no account column). If a `bank_transfer` payment exists but the employee has no bank account, the line prints without a number
+   («تم تحويل الراتب على حساب بنكي بتاريخ …»). If there is no payment yet, the employee's `pay_method` (`bank` or `cash`; a bank employee must have an account, `EmployeeService::assertBank`) in wording that does not claim payment happened:
+   «يُصرف بتحويل على حساب بنكي رقم/ …» (without the number if blank) or «يُصرف نقدًا». The payment's free `note` is never printed. The sheet is frozen at generation like every form; to reflect a later payment HR generates it again (new serial).
 6. **Wording, signature, header.** Masculine or feminine from the employee's gender (only «اسم الموظف/الموظفة/» and «توقيع الموظف/الموظفة/» change). Only the employee's signature line: no HR or CEO stamp and no
    signed stage for this type (approval already happened at period level). Title «راتب شهر M/YYYY»: office is its calendar month; engineer and permanent_worker are the month the 26→25 period ends, with the period
    dates in small print below («من 2026/10/26 إلى 2026/11/25»). Header: «اسم الشركة/ سمارت تكنولوجى للأنظمة المتكاملة» and the company insurance number (2836522) as an editable **setting** (not a code literal),
@@ -85,8 +92,19 @@ The company insurance number is a setting (CLAUDE.md "Business rules": no litera
 
 ## Permissions
 
-By permission name, never role. Generating needs `hr_forms.generate` (HR and the Developer hold it) together with pay visibility; the payroll-page action also needs `payroll.view` to see the sheet. The CEO holds
-`hr_forms.view` (and may download) but not generate; site managers hold neither. A payslip row is never visible to a site manager.
+By permission name, never role. Generating needs `hr_forms.generate` at scope All (HR and the Developer hold `hr_forms.generate.all`) together with pay visibility; the payroll-page action also needs `payroll.view` to see the sheet.
+The CEO holds `hr_forms.view.all` (view and download) but neither `hr_forms.generate` nor, for this type, an approval (`approvePermission()` is null).
+Site managers do hold own-scope `hr_forms.generate` and `hr_forms.view` (migration `2026_11_14_180000_grant_manager_advance_pdf`, for the advance request), so the payslip must be kept from them by the code, and is, as long as the type stays out of `ownScope()`:
+`PdfExports::create` refuses a scoped caller for a type whose `ownScope()` is false; `list` restricts a scoped caller to the own-scope types; `shows()` (behind show and download, 404) requires `ownScope()` for a scoped caller.
+`PdfType::ownScope()` must stay false for `payslip`. Pay visibility: `canViewPay` (`employee.view` at All) today gates only the advance, through `showsPay()` and the list filter; the builder extends both to the payslip (every payslip is pay-bearing).
+
+## Calls made in writing (not discussed with the owner)
+
+Proposals for the owner to confirm or change:
+- Issued payslips stay after a period is reopened (historical rows with their frozen figures and serial); generating needs the period approved again, and then issues new serials.
+- A reprint, or a second bulk run, issues new serials. A new payslip for the same employee and period supersedes the earlier unsigned row, as the other forms do: the earlier row stays listed, marked superseded.
+- The CEO can view and download payslips but not generate them.
+- The bulk issues a payslip for every monthly line in the snapshot, even for employees who already have one (they get a new serial and supersede the earlier row).
 
 ## Left to the builder
 
@@ -94,15 +112,12 @@ By permission name, never role. Generating needs `hr_forms.generate` (HR and the
 - How the combined PDF is made: one Browsershot render of all pages from the stored snapshots, queued; and whether it is stored (and for how long) or rebuilt on each request.
 - Endpoint shapes (where the bulk and the combined download live, and their bodies and responses), idempotency keys for a bulk (one per row, derived from one request key).
 - Permission names: reuse `hr_forms.generate` and `payroll.*` as fits, state the check by name, and make sure a pay-bearing PDF needs pay visibility.
-- What happens when a period is reopened after payslips were issued. Proposal: issued payslips stay as historical rows (they carry their frozen figures and serial); generating needs the period approved again, then
-  new serials are issued.
-- Regeneration and superseding rules: whether a new payslip for the same employee and period supersedes the earlier unsigned row, as other forms do, and how the bulk treats employees who already have one.
 - Frontend placement: the group action and «download all» on `frontend/src/pages/payroll.tsx` (a new component file, as `payroll-close.tsx` did), the per-row action, the row in `pages/hr-forms.tsx`, the `PdfPanel` form for the type.
 - The settings key and default for the company insurance number; the Blade view and page breaks; the Arabic wording of period-end months.
 
 ## Testing
 
 PHPUnit: row selection per type (office shows «بدل سفر», engineers and permanent workers show «بدل انتقالات» and «خارج الإسكندرية», zero template rows still print, non-zero extras print before the total, `insurance_company` never prints);
-the net equals the snapshot's net (additions minus deductions) and an override prints `final`; the notes cell (payments, none and bank, none and cash, no claim of payment, the note never printed); gender wording;
-the approval gate (open, closed, a stale snapshot all refused; day laborers refused); consecutive serials in one bulk and one transaction; permissions (HR and Developer yes, CEO and site manager no); an October payslip does not supersede
+the net equals the snapshot's net (additions minus deductions) and an override prints `final`; for each of the three types the printed additions minus the printed deductions equals the snapshot net (no `salary` row, no double count); a template row the type does not produce prints 0.00; the notes cell (payments, none and bank, none and cash, no claim of payment, the note never printed); gender wording;
+the approval gate (open, closed, a stale snapshot all refused; day laborers refused); consecutive serials in one bulk and one transaction; permissions (HR and Developer yes, CEO view and download only, site manager no; a manager holding the own-scope `hr_forms.generate` and `hr_forms.view` grants cannot list, show, download or generate a payslip); an October payslip does not supersede
 September's; the combined PDF has one page per row with each serial. Before merge, verify-hrms screenshots of the PDF pages and the UI (375, 1024, 1440; Arabic and English; light and dark), approved by the owner.
