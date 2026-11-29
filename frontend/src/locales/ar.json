@@ -1673,7 +1673,7 @@
     "issueArchived": "من الموظفين السابقين (المؤرشفين) فقط",
     "noRequests": "لا توجد طلبات مسجلة لهذا الموظف",
     "newRequest": "تسجيل طلب جديد",
-    "recordOnSiteDay": "سجّلها من يوم الموقع"
+    "recordOnSiteDay": "سجّلها من الحضور والانصراف"
   },
   "attendanceRequests": {
     "paperDateOptional": "تاريخ القرار الورقي (اختياري)",

@@ -182,7 +182,7 @@ function RequestPicker({ type, employee, value, onChange }: { type: Kind; employ
   const leave = type === 'leave_request'
   const { can } = useAuth()
   const [creating, setCreating] = useState(false)
-  // Leave has its own create dialog. Advance and overtime are created only by saving a site day (no create endpoint), so they link there.
+  // Leave has its own create dialog. Advance and overtime are created only by saving a day (no create endpoint); HR does that in the employee's Attendance tab (attendance.edit, held by HR and the Developer).
   const create = leave
     ? can('leave.request') && (
       <>
@@ -190,7 +190,7 @@ function RequestPicker({ type, employee, value, onChange }: { type: Kind; employ
         {creating && <RequestDialog open onOpenChange={setCreating} employee={{ id: employee }} onCreated={onChange} />}
       </>
     )
-    : can('attendance.record') && <Link to="/site-day" className={cn('inline-flex min-h-tap items-center rounded text-sm font-medium text-primary hover:underline', FOCUS)}>{t('hrForms.recordOnSiteDay')}</Link>
+    : can('attendance.edit') && <Link to={`/employees/${employee}?tab=attendance`} className={cn('inline-flex min-h-tap items-center rounded text-sm font-medium text-primary hover:underline', FOCUS)}>{t('hrForms.recordOnSiteDay')}</Link>
   // the same requests the leave and attendance-request pages open a form for: every status
   const query = new URLSearchParams({ employee_id: employee, per_page: '100', ...(!leave && { type: type === 'advance_request' ? 'advance' : 'overtime', status: 'all' }) })
   const { rows, err, loading } = useList(`${leave ? '/leave/requests' : '/attendance/requests'}?${query}`)

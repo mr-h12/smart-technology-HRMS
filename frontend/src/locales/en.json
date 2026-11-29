@@ -1634,7 +1634,7 @@
     "issueArchived": "Former (archived) employees only",
     "noRequests": "No recorded requests for this employee",
     "newRequest": "Record a new request",
-    "recordOnSiteDay": "Record it on the site day"
+    "recordOnSiteDay": "Record it in Attendance"
   },
   "attendanceRequests": {
     "paperDateOptional": "Paper decision date (optional)",
