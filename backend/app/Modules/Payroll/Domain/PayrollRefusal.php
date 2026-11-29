@@ -9,12 +9,15 @@ enum PayrollRefusal: string
 {
     case PeriodClosed = 'payroll_period_closed';
     case WrongState = 'payroll_wrong_state';
+    case PaymentExceedsRemaining = 'payment_exceeds_remaining';
+    case PaymentCancelled = 'payment_cancelled';
 
     public function status(): int
     {
         return match ($this) {
             self::PeriodClosed => 423,
-            self::WrongState => 409,
+            self::WrongState, self::PaymentCancelled => 409,
+            self::PaymentExceedsRemaining => 422,
         };
     }
 }

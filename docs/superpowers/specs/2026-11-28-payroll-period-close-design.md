@@ -248,7 +248,7 @@ is listed so that nobody reads close as having resolved it.
 
 ## Out of scope
 
-Payout (item 6: reopen after "paid" is decided there; until then reopen is allowed from `approved` regardless), payslip PDF (item 7),
+Payout (item 6, settled: reopen from `approved` stays allowed after payments, and the payments stay; see the payout design 2026-11-28), payslip PDF (item 7),
 historical archive (item 8), email, WhatsApp and other channels (R17), who receives what beyond the in-app bell (R17), approving
 totals versus per employee (R28; this build shows both), opening balances and go-live (R29), UI for old snapshot versions.
 
@@ -283,4 +283,4 @@ One review per PR (`code-review`; `security-review` for the permission grants), 
 8. An Advances override add or revert, and a day `advance_amount` edit on a day with a plan, is refused when it would change the deduction of another, frozen period.
 9. Notification recipients are all holders of the permission, not only the closer; the refusal reason travels in the notification data despite §9; withdraw and reopen notify nobody.
 10. No separation of duties: the developer may close and approve the same period; the CEO cannot close.
-11. Reopen from `approved` is allowed regardless of a later "paid" mark until item 6 decides it.
+11. Reopen from `approved` is allowed regardless of payments. Item 6 settled it: reopen stays allowed, the payments stay, and a line whose payments no longer match its new net shows as a payout difference.

@@ -8,6 +8,7 @@ use App\Modules\Attendance\Application\AttendanceGrid;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\PayrollClose;
+use App\Modules\Payroll\Application\PayrollPayouts;
 use App\Modules\Payroll\Application\PayrollSheet;
 use App\Support\Http\ApiEnvelope;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +22,7 @@ use Illuminate\Validation\Rule;
  */
 final class PayrollController
 {
-    public function __construct(private readonly PayrollSheet $sheet, private readonly AttendanceGrid $grid, private readonly PayrollClose $closing) {}
+    public function __construct(private readonly PayrollSheet $sheet, private readonly AttendanceGrid $grid, private readonly PayrollClose $closing, private readonly PayrollPayouts $payouts) {}
 
     public function sheet(Request $request, string $group, string $periodStart): JsonResponse
     {
@@ -103,6 +104,39 @@ final class PayrollController
         $this->closing->reopen($p, (int) $data['version'], $data['reason']);
 
         return ApiEnvelope::single($request, $this->sheet->sheet($p));
+    }
+
+    public function recordPayment(Request $request, string $group, string $periodStart): JsonResponse
+    {
+        $p = $this->period($group, $periodStart);
+        $d = $request->validate(PayrollRules::PAYMENT);
+        $this->payouts->record($p, self::version($d), $d['employee_id'], $d['amount'], $d['paid_on'], $d['method'], $d['note'] ?? null);
+
+        return ApiEnvelope::single($request, $this->sheet->sheet($p));
+    }
+
+    public function recordBulk(Request $request, string $group, string $periodStart): JsonResponse
+    {
+        $p = $this->period($group, $periodStart);
+        $d = $request->validate(PayrollRules::BULK);
+        $skipped = $this->payouts->recordBulk($p, self::version($d), $d['employee_ids'], $d['paid_on'], $d['method'], $d['note'] ?? null);
+
+        return ApiEnvelope::single($request, $this->sheet->sheet($p), 200, ['skipped' => $skipped]);
+    }
+
+    public function cancelPayment(Request $request, string $group, string $periodStart, string $payment): JsonResponse
+    {
+        $p = $this->period($group, $periodStart);
+        $d = $request->validate(PayrollRules::CANCEL);
+        $this->payouts->cancel($p, self::version($d), $payment, $d['reason']);
+
+        return ApiEnvelope::single($request, $this->sheet->sheet($p));
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function version(array $data): ?int
+    {
+        return $data['version'] === null ? null : (int) $data['version'];
     }
 
     /** The route's group and period start; a date that does not start one of the group's periods is a 422, as on the attendance pages. */

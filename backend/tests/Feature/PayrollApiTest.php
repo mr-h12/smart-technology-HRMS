@@ -64,7 +64,7 @@ class PayrollApiTest extends TestCase
             ->assertJsonPath('data.lines.0.entry.version', null)
             ->assertJsonPath('data.totals.net', '9000.000000')
             ->json('data');
-        $this->assertSame(['lines', 'totals', 'locked', 'payroll'], array_keys($sheet));
+        $this->assertSame(['lines', 'totals', 'locked', 'payroll', 'payout'], array_keys($sheet));
         $this->assertArrayNotHasKey('days', $sheet['lines'][0]);
 
         $this->getJson(self::PERIOD['engineer']."/employees/{$id}")->assertOk()

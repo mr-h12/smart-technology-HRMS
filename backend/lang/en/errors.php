@@ -87,5 +87,7 @@ return [
     'later_pay_change' => 'A pay change for this laborer starts on :date, and the wage would go back to it from then. Choose a date after :date.',
     'wage_proposal_pending' => 'This laborer already has a proposed wage waiting for HR. Wait for the decision before proposing another.',
     'payroll_period_closed' => 'The payroll for this period is closed. Withdraw it or ask HR to reopen it first.',
+    'payment_exceeds_remaining' => 'This payment is more than what is left to pay this employee. Lower the amount.',
+    'payment_cancelled' => 'This payment is already cancelled.',
     'payroll_wrong_state' => 'This payroll is not in the right state for this action. Reload the page.',
 ];
