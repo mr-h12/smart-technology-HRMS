@@ -52,7 +52,7 @@ final class PayrollRules
     public const PAYMENT = [
         ...self::PAYMENT_COMMON,
         'employee_id' => ['required', 'uuid'],
-        'amount' => ['required', 'string', 'regex:/^\d+(\.\d{1,2})?$/', 'gt:0'],
+        'amount' => ['required', 'string', 'regex:/^\d+(\.\d{1,2})?\z/', 'gt:0'],
     ];
 
     public const BULK = [

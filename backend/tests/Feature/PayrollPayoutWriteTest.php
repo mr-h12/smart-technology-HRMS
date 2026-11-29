@@ -135,6 +135,17 @@ class PayrollPayoutWriteTest extends TestCase
         $this->assertSame(0, PayrollPayment::count());
     }
 
+    public function test_amount_with_a_trailing_newline_is_refused(): void
+    {
+        [$p, $id] = $this->payoutPeriod();
+        try {
+            $this->record($p, $id, "10\n");
+            $this->fail('accepted a trailing newline');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('amount', $e->errors());
+        }
+    }
+
     public function test_paid_on_edges(): void
     {
         [$p, $id] = $this->payoutPeriod('1000');

@@ -28,8 +28,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Payout, read side (design 2026-11-28-payout): each line's paid, remaining and status, derived on read from `payroll_payments`
- * and the current snapshot, never stored. PayrollSheet calls it, so it never calls PayrollSheet.
+ * Payout (design 2026-11-28-payout). Read side: each line's paid, remaining and status, derived on read from `payroll_payments`
+ * and the current snapshot, never stored (`serve`, `lineFor`, `dues`). PayrollSheet calls it, so it never calls PayrollSheet.
+ * Write side: `record`, `recordBulk` and `cancel` insert or cancel payment rows inside `locked()`, which audits each one.
  */
 final class PayrollPayouts
 {
@@ -124,7 +125,7 @@ final class PayrollPayouts
                     ['field' => 'amount', 'code' => PayrollRefusal::PaymentExceedsRemaining->value, 'message' => 'employee_id='.$employeeId.' remaining='.$remaining],
                 ]);
             }
-            $this->insert($row, $employeeId, $amount, $paidOn, $method, $note);
+            $this->insert($row, $this->currentSnapshot($row), $employeeId, $amount, $paidOn, $method, $note);
         });
     }
 
@@ -143,6 +144,7 @@ final class PayrollPayouts
         $this->locked($p, $version, true, function (PayrollPeriod $row) use ($p, $employeeIds, $paidOn, $method, $note, &$skipped): void {
             $this->validate($p, null, $paidOn, $method, $note);
             $dues = $this->dues($p);
+            $snapshot = $this->currentSnapshot($row);
             $ids = array_values(array_unique($employeeIds));
             foreach ($ids as $id) {
                 isset($dues[$id]) || throw new ModelNotFoundException;
@@ -154,7 +156,7 @@ final class PayrollPayouts
 
                     continue;
                 }
-                $this->insert($row, $id, $remaining, $paidOn, $method, $note);
+                $this->insert($row, $snapshot, $id, $remaining, $paidOn, $method, $note);
             }
         });
 
@@ -174,10 +176,14 @@ final class PayrollPayouts
         return Money::round2(bccomp(Money::round2($due), Money::round2($paid), 2) > 0 ? Money::sub($due, $paid) : '0');
     }
 
-    /** @param  numeric-string  $amount */
-    private function insert(PayrollPeriod $row, string $employeeId, string $amount, string $paidOn, string $method, ?string $note): void
+    private function currentSnapshot(PayrollPeriod $row): PayrollSnapshot
     {
-        $snapshot = PayrollSnapshot::where('payroll_period_id', $row->getKey())->whereNull('stale_at')->firstOrFail();
+        return PayrollSnapshot::where('payroll_period_id', $row->getKey())->whereNull('stale_at')->firstOrFail();
+    }
+
+    /** @param  numeric-string  $amount */
+    private function insert(PayrollPeriod $row, PayrollSnapshot $snapshot, string $employeeId, string $amount, string $paidOn, string $method, ?string $note): void
+    {
         $payment = PayrollPayment::create([
             'payroll_period_id' => $row->getKey(), 'employee_id' => $employeeId, 'payroll_snapshot_id' => $snapshot->getKey(),
             'amount' => Money::round6($amount), 'paid_on' => $paidOn, 'method' => $method, 'note' => $note,
@@ -226,12 +232,10 @@ final class PayrollPayouts
             if ($row?->version !== $version) {
                 throw new ConcurrencyConflict;
             }
-            if ($row === null) {
-                throw $approvedOnly ? PayrollRefused::because(PayrollRefusal::WrongState) : new ModelNotFoundException;
+            if ($approvedOnly) {
+                PayrollGuard::assertApproved($p);
             }
-            if ($approvedOnly && $row->state !== 'approved') {
-                throw PayrollRefused::because(PayrollRefusal::WrongState);
-            }
+            $row ?? throw new ModelNotFoundException;
             $work($row);
         });
     }
@@ -239,7 +243,7 @@ final class PayrollPayouts
     private function validate(Period $p, ?string $amount, string $paidOn, string $method, ?string $note): void
     {
         $errors = [];
-        if ($amount !== null && (preg_match('/^\d+(\.\d{1,2})?$/', $amount) !== 1 || ! is_numeric($amount) || bccomp($amount, '0', 2) <= 0)) {
+        if ($amount !== null && (preg_match('/^\d+(\.\d{1,2})?\z/', $amount) !== 1 || ! is_numeric($amount) || bccomp($amount, '0', 2) <= 0)) {
             $errors['amount'] = __('validation.regex', ['attribute' => 'amount']);
         }
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $paidOn);
