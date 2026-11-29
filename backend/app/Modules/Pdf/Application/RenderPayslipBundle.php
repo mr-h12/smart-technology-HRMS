@@ -49,8 +49,9 @@ final class RenderPayslipBundle implements ShouldQueue
                 } finally {
                     $disk->delete($temporary);
                 }
-                // The new file stands; the period's older sets are no longer served, so they are no longer kept.
-                $disk->delete(array_values(array_filter($disk->files(PayslipBundle::directory($this->periodId)), fn (string $file) => $file !== $path)));
+                // Only the file of the set that is current now stands: a slow job whose set was replaced meanwhile must not delete the newer file.
+                $keep = $bundle->path($this->periodId, $bundle->key($bundle->currentRows($this->periodId)));
+                $disk->delete(array_values(array_filter($disk->files(PayslipBundle::directory($this->periodId)), fn (string $file) => $file !== $keep)));
             }
             Cache::forget(PayslipBundle::pendingKey($this->key));
         } catch (Throwable) {

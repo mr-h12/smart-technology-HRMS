@@ -74,7 +74,7 @@ if [[ "$form" == payslip-bundle ]]; then
   [[ "$(pdfinfo "$dir/bundle.pdf" | sed -n 's/^Pages: *//p')" == "$n" ]] || fail "Not $n pages: $(pdfinfo "$dir/bundle.pdf" | grep Pages)"
   for ((i = 1; i <= n; i++)); do
     page=$(pdftotext -f "$i" -l "$i" -enc UTF-8 "$dir/bundle.pdf" - | flat)
-    [[ "$page" == *"الرقمالمسلسل$i"* || "$page" == *"$i"الرقمالمسلسل* ]] || fail "Page $i does not carry its own serial"
+    [[ "$page" =~ (الرقمالمسلسل${i}([^0-9]|$))|((^|[^0-9])${i}الرقمالمسلسل) ]] || fail "Page $i does not carry its own serial"
   done
   echo "$form/$case: $n pages, serial 1..$n in order, $(cat "$dir/render.txt")"
   exit 0

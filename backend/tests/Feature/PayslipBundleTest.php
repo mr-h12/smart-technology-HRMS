@@ -252,6 +252,35 @@ final class PayslipBundleTest extends TestCase
         $this->assertSame([$this->path($p, $new)], Storage::disk('local')->files('hr-forms/payslip-bundles/'.$this->periodId($p)));
     }
 
+    public function test_a_slow_job_of_an_old_set_never_deletes_the_newer_sets_file(): void
+    {
+        [$p, $ids] = $this->issued(2);
+        $old = $this->key($p);
+        $renderer = $this->createStub(PdfRendererInterface::class);
+        $renderer->method('pdf')->willReturnCallback(function () use ($p, $ids): string {
+            // While the old set renders, a reissue lands and its own job finishes first.
+            $this->issue($p, $ids[0]);
+            $this->markReady();
+            Storage::disk('local')->put($this->path($p), '%PDF-1.7 newer');
+
+            return '%PDF-1.7 older';
+        });
+
+        (new RenderPayslipBundle($this->periodId($p), $old))->handle($renderer, app(PayslipBundle::class));
+
+        Storage::disk('local')->assertExists($this->path($p));
+        Storage::disk('local')->assertMissing($this->path($p, $old));
+    }
+
+    public function test_an_unauthenticated_caller_gets_401_on_the_bundle_routes(): void
+    {
+        $this->issued(1);
+        $this->app['auth']->forgetGuards();
+        $this->postJson($this->url('/bundle'))->assertUnauthorized();
+        $this->getJson($this->url('/bundle/download'))->assertUnauthorized();
+        $this->getJson($this->url())->assertUnauthorized();
+    }
+
     public function test_a_stale_job_renders_nothing_and_clears_its_pending_key(): void
     {
         [$p, $ids] = $this->issued(2);
