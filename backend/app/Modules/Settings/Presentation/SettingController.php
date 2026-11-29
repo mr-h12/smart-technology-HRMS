@@ -21,6 +21,8 @@ final class SettingController
 
     private const DAYS = 'regex:/^(saturday|sunday|monday|tuesday|wednesday|thursday|friday)(,(saturday|sunday|monday|tuesday|wednesday|thursday|friday))*$/D';
 
+    private const DIGITS = 'regex:/^\d{1,20}$/D';
+
     public const RULES = [
         'month_days' => self::INTEGER,
         'day_hours' => self::DECIMAL,
@@ -41,6 +43,7 @@ final class SettingController
         'leave_days_one_year_plus' => self::INTEGER,
         'leave_casual_days' => self::INTEGER,
         'sick_leave_pay_percent' => self::PERCENT,
+        'company_insurance_number' => self::DIGITS,
     ];
 
     public function __construct(private readonly BusinessRules $rules) {}
