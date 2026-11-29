@@ -1,0 +1,62 @@
+# Fingerprint device link (design, draft)
+
+Date: 2026-11-29. Status: draft, awaiting the owner's approval of the ⚑ points. It extends the fingerprint import
+(`docs/superpowers/specs/2026-11-17-fingerprint-import-design.md`, built on `feature/fingerprint-import`) and reuses its matching,
+reduction and statuses. Until now a live device connection was out of scope (`CLAUDE.md`, Working agreement); the owner added it
+on 2026-11-29, which changes that line and needs the client's agreement.
+
+## ملخص للمالك
+- السيستم يسحب البصمات من جهاز ZKTeco على شبكة المكتب كل 15 دقيقة، وفيه زرار «سحب الآن» لـHR.
+- اليوم الجديد أو اللي البصمة نفسها كتبته قبل كده يتحفظ لوحده. اليوم اللي HR أو مدير الموقع كتبه، أو يوم الإجازة، ما يتغيرش: يستنى في قائمة «أيام بصمة تنتظر المراجعة»، وHR يوصلها جرس.
+- رفع الملف يفضل زي ما هو، احتياطي لو الجهاز أو الشبكة وقعوا.
+- عنوان الجهاز وتشغيل الربط وإيقافه للـDeveloper بس؛ HR تشوف الحالة وآخر سحب.
+- السيستم بيقرا من الجهاز بس: عمره ما يمسح بصمات من الجهاز ولا يغيّر فيه حاجة.
+
+## Owner decisions (2026-11-29)
+1. **Device:** ZKTeco (the export's columns match). The exact model and firmware are a client question (F6).
+2. **Network:** the HRMS server runs on the company's office network and pulls from the device (the device's TCP/UDP port, 4370 by default). No push or cloud mode.
+3. **Saving:** automatic for `new` and `refresh` days; `conflict` and `leave` days wait for HR, exactly as the file preview's ticks.
+4. **File upload stays** beside the link.
+5. **Every 15 minutes**, plus «سحب الآن» for HR.
+6. **Developer only** sets the device address and turns the link on or off; HR sees the status.
+7. **HR's notice:** one bell notice per pull that leaves days waiting, and the waiting list.
+8. **Protocol:** a small composer package for the ZKTeco protocol. The owner sees its name, version and maintenance state before it is added (`AGENTS.md`-style rule: no major dependency without approval). Candidates found 2026-11-29 on Packagist, not yet reviewed: `hafizasifali/zkteco-php` (TCP and UDP, Laravel 11–13, PHP 8.2+), `msaied/zkteco` (a pyzk port). None is an official ZKTeco SDK.
+
+## Design
+### Reading the device
+- `Attendance/Domain/Contracts/PunchSourceInterface.php`: `punchesSince(?string $after): array{punches: list<Punch>, users: int}` returning the device's attendance log as `Punch` values (device user ID, the user's name stored on the device, local date and time). The ZKTeco adapter in `Attendance/Infrastructure/` wraps the package; tests use a fake.
+- The device's name for a user is matched to `employees.fingerprint_name` exactly as the file's column C is (FP-2), so HR keeps one name per person for both ways in.
+- Read only: no clear-log, no user or time writes to the device.
+- Times are the device's local clock, taken as Africa/Cairo, as the file's are. ⚑ A device clock off by minutes changes lateness; the status page shows the device's time beside the server's so HR can see drift.
+
+### Storing punches
+- New table `fingerprint_punches`: `id` (uuid7), `device_user_id` int, `device_name` text, `date` date, `time` time, `origin` (`device` | `file`), `pulled_at` timestamptz, unique (`device_user_id`, `date`, `time`). A repeat pull inserts nothing new (`insert … on conflict do nothing`), so pulls are idempotent and the raw log is kept for review. ⚑ The file upload keeps working as today and does not write this table (proposed: no change to the built import).
+- Kept one year like the audit log? ⚑ Proposed: no pruning in this step.
+
+### Turning punches into days
+- After each pull, every person-day that gained a punch is planned with the import's rules (`FingerprintImport`'s status table), from all stored punches of that person-day, and the same refresh merge (a refresh never clears a stored time).
+- `new` and `refresh` are written through `AttendanceDays::writeCell()` with source `fingerprint`, HR's scope, one transaction per pull, as the file's confirm.
+- `conflict` and `leave` are not written; they show in the waiting list. `locked` and `not_office` are skipped.
+- **The waiting list** («أيام بصمة تنتظر المراجعة», under the attendance import's «ملف البصمة» tab, HR with `attendance.edit.all`): every person-day whose status is `conflict` or `leave` now, with the same columns and ticks as the file preview. «استبدال» writes it at the version HR saw; «إبقاء» stores HR's keep so the day stops showing until a new punch arrives for it. ⚑ New table `fingerprint_day_keeps` (employee, date, the stored day's version kept). Proposed so a kept day does not come back on every pull.
+
+### Schedule, button and failures
+- `attendance:pull-fingerprints` every 15 minutes (Africa/Cairo) on the `maintenance` queue, 3 tries with backoff 60 s / 300 s, one run at a time (a lock), skipped while the link is off.
+- «سحب الآن»: `POST /api/v1/attendance/fingerprint-device/pull`, HR (`attendance.view.all` and `attendance.edit.all`), queues the same job and answers at once.
+- Status: `GET /api/v1/attendance/fingerprint-device`: on or off, last successful pull time, last error code, punches stored, device time, unmatched device names (as the file preview lists them).
+- A failed pull is logged (`attendance.fingerprint_pull_failed`) with no personal data. ⚑ Proposed: after 4 failed pulls in a row (one hour) HR and the Developer get one bell notice, then none until a pull succeeds.
+
+### Settings and permission
+- Settings (Developer only, developer console): `fingerprint_device_enabled` (default off), `fingerprint_device_host`, `fingerprint_device_port` (4370), `fingerprint_device_protocol` (`tcp` | `udp`).
+- ⚑ The device's communication key, if the client set one: stored encrypted (Laravel `encrypted` cast), typed by the Developer in the console, never returned by the API or logged. Proposed so no one handles it in code or chat.
+- New permission `fingerprint_device.manage.all`, granted to the Developer only (by permission, never by role name). The two HR routes use the existing attendance permissions.
+
+### Not in this step
+- Push/ADMS or cloud mode, several devices ⚑ (proposed: one device now, the table keeps a `device` column later if needed), enrolling users on the device, setting its clock, deleting its log.
+
+## Tests and verification
+- Unit and feature tests with a fake `PunchSourceInterface`: idempotent pulls, auto-write of new and refresh, conflict and leave waiting, keep and replace, the lock, link off, failures and the notice rule, permissions.
+- The adapter cannot be proven here: **verification on the real device stays pending** until it is run on the office network (E3). Before go-live: back up the database, run one pull against the device with the link on in a test copy, compare a day with the file export.
+
+## Client questions to add (`docs/client-questions.md`)
+- **F6.** Device model and firmware, its IP on the office network, and whether a communication key is set.
+- **F7.** The live link changes the agreed scope (it was out of the 4 months): the client agrees, and the server will run on the office network.
