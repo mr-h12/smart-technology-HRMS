@@ -115,10 +115,10 @@ final class PayslipIssuer
             return [];
         }
 
-        return DB::table('hr_form_exports')->where('form_type', PdfType::Payslip->value)->where('payroll_period_id', $current['id'])
+        return array_values(DB::table('hr_form_exports')->where('form_type', PdfType::Payslip->value)->where('payroll_period_id', $current['id'])
             ->whereNull('deleted_at')->whereRaw("(snapshot->>'snapshot_number')::int = ?", [$current['number']])
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('hr_form_exports as successor')->whereColumn('successor.regenerated_from_id', 'hr_form_exports.id'))
-            ->orderBy('serial_number')->get()->values()->all();
+            ->orderBy('serial_number')->get()->all());
     }
 
     private function authorizeIssue(Authenticatable $actor, ?string $scope): void
@@ -162,6 +162,6 @@ final class PayslipIssuer
         $same = $found->every(fn (stdClass $row) => $row->deleted_at === null && $row->payroll_period_id === $periodId)
             && $found->pluck('employee_id')->map(fn ($id) => (string) $id)->sort()->values()->all() === collect($expected)->sort()->values()->all();
 
-        return $same ? $found->values()->all() : throw new ConcurrencyConflict;
+        return $same ? array_values($found->all()) : throw new ConcurrencyConflict;
     }
 }
