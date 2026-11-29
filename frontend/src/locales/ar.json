@@ -1531,6 +1531,30 @@
       "overrides_few": "{{count}} قيم بديلة",
       "overrides_many": "{{count}} قيمة بديلة",
       "overrides_other": "{{count}} قيمة بديلة"
+    },
+    "payout": {
+      "paid": "المصروف",
+      "remaining": "المتبقي",
+      "statusHead": "حالة الصرف",
+      "difference": "فرق",
+      "status": {
+        "unpaid": "لم يُصرف",
+        "partial": "صرف جزئي",
+        "paid": "مصروف",
+        "overpaid": "صرف زائد"
+      },
+      "filter": {
+        "label": "تصفية الصرف",
+        "all": "الكل",
+        "unpaid": "لم يُصرف",
+        "partial": "صرف جزئي",
+        "difference": "بها فرق"
+      },
+      "notInSheet": "ليس في الكشف"
+    },
+    "method": {
+      "cash": "نقدًا",
+      "bank_transfer": "تحويل بنكي"
     }
   },
   "hrForms": {
@@ -1780,6 +1804,8 @@
   },
   "errors": {
     "payroll_period_closed": "أُغلقت هذه الفترة؛ أُعيد تحميل الكشف.",
-    "payroll_wrong_state": "تغيّرت حالة هذه الفترة؛ أُعيد تحميل الكشف."
+    "payroll_wrong_state": "تغيّرت حالة هذه الفترة؛ أُعيد تحميل الكشف.",
+    "payment_exceeds_remaining": "المبلغ أكبر من المتبقي لهذا الموظف.",
+    "payment_cancelled": "هذه الدفعة ملغاة بالفعل."
   }
 }

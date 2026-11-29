@@ -1492,6 +1492,30 @@
       "employees_other": "{{count}} employees",
       "overrides_one": "{{count}} overridden amount",
       "overrides_other": "{{count}} overridden amounts"
+    },
+    "payout": {
+      "paid": "Paid",
+      "remaining": "Remaining",
+      "statusHead": "Payout status",
+      "difference": "Difference",
+      "status": {
+        "unpaid": "Unpaid",
+        "partial": "Partly paid",
+        "paid": "Paid",
+        "overpaid": "Overpaid"
+      },
+      "filter": {
+        "label": "Payout filter",
+        "all": "All",
+        "unpaid": "Unpaid",
+        "partial": "Partly paid",
+        "difference": "With a difference"
+      },
+      "notInSheet": "Not in the sheet"
+    },
+    "method": {
+      "cash": "Cash",
+      "bank_transfer": "Bank transfer"
     }
   },
   "hrForms": {
@@ -1741,6 +1765,8 @@
   },
   "errors": {
     "payroll_period_closed": "This period was closed; the sheet is reloaded.",
-    "payroll_wrong_state": "This period changed state; the sheet is reloaded."
+    "payroll_wrong_state": "This period changed state; the sheet is reloaded.",
+    "payment_exceeds_remaining": "The amount is more than this employee's remaining.",
+    "payment_cancelled": "This payment is already cancelled."
   }
 }
