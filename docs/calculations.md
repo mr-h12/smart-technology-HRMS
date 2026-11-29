@@ -271,7 +271,10 @@ Day cost comes from the engineer (section 2), permanent worker (section 3) or da
 
 ## 11. Reminders
 - Reminder date = event date − **lead days** for that date type. Defaults: contract end 30, probation end 14, ID/licence/permit expiry 30.
-- Probation end = hire date + **90** days
+- Probation end = hire date + **90** days (setting `probation_days`), for every employee type.
+- Lead days are settings: `reminder_days_contract_end`, `reminder_days_probation_end`, `reminder_days_document_expiry`.
+- A run on date T reminds every event with reminder date ≤ T ≤ event date, once per (HR user, type, event date, employee or document). A missed day is made up by the next run. An event already past is never reminded. Only employees not archived on T count.
+- Overdue (listed, never reminded): a contract end or document expiry before today whose employee is still employed. A past probation end is not listed.
 
 ## 12. Permissions (requests)
 - Late permission: max duration and max count per month are **settings** (blank = no limit). ⚠️ values from the client.

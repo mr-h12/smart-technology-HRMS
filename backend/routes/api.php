@@ -22,6 +22,7 @@ use App\Modules\Payroll\Presentation\AdvanceController;
 use App\Modules\Payroll\Presentation\PayrollController;
 use App\Modules\Pdf\Presentation\PdfController;
 use App\Modules\Pdf\Presentation\SignatureController;
+use App\Modules\Reminders\Presentation\ReminderController;
 use App\Modules\Settings\Presentation\SettingController;
 use App\Modules\Sites\Presentation\FareController;
 use App\Modules\Sites\Presentation\FareRequestController;
@@ -271,4 +272,7 @@ Route::middleware('auth')->group(function (): void {
         // Deciding also needs the permission the request's status asks for (pending: leave.decide, escalated: leave.decide_escalated); LeaveRequests checks it.
         Route::post('{id}/{action}', 'decide')->middleware('permission:leave.view')->whereUuid('id')->whereIn('action', ['approve', 'refuse', 'escalate']);
     });
+
+    // Date reminders: HR's upcoming and overdue contract ends, probation ends and document expiries.
+    Route::get('reminders', [ReminderController::class, 'index'])->middleware('permission:reminder.view');
 });

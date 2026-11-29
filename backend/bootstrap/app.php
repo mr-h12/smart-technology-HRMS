@@ -25,6 +25,7 @@ use App\Modules\Leave\Domain\NoLeaveBalance;
 use App\Modules\Leave\Presentation\AlertAnniversaryCommand;
 use App\Modules\Payroll\Application\AdvanceRefused;
 use App\Modules\Payroll\Presentation\Console\ExcelDifferencesCommand;
+use App\Modules\Reminders\Presentation\SendDateRemindersCommand;
 use App\Modules\Sites\Domain\FareRequestPending;
 use App\Support\Database\ConcurrencyConflict;
 use App\Support\Http\ApiEnvelope;
@@ -47,7 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
         apiPrefix: 'api/v1',
         commands: __DIR__.'/../routes/console.php',
     )
-    ->withCommands([CreateUserCommand::class, AlertMissingDaysCommand::class, ImportMasterDataCommand::class, AlertAnniversaryCommand::class, PruneLogsCommand::class, ExcelDifferencesCommand::class])
+    ->withCommands([CreateUserCommand::class, AlertMissingDaysCommand::class, ImportMasterDataCommand::class, AlertAnniversaryCommand::class, PruneLogsCommand::class, ExcelDifferencesCommand::class, SendDateRemindersCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
         // Global, not api-group: unmatched routes (404) never enter the api group.
         $middleware->prepend(AddRequestId::class);
