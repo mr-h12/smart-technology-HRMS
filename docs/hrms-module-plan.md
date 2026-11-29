@@ -94,6 +94,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 6. **Payout**: paid flag + how received.
    - **Status (2026-11-29):** Both slices built: Slice 1 (backend, PR #101) and Slice 2 (UI, PR #104: paid, remaining and status columns, the filter, record, bulk and cancel dialogs, the payments list, the payout totals card and the reopen warning that payments stay; `frontend/src/pages/payroll-payout.tsx`). Spec `docs/superpowers/specs/2026-11-28-payout-design.md`; formulas in `docs/calculations.md`. Built: payments per employee and period with method, date and note, recorded only on an approved period (single or bulk), cancelled with a reason (the row stays, struck through), status unpaid, partial, paid or overpaid, API `POST /api/v1/payroll/{group}/{start}/payments`, `…/payments/bulk` and `…/payments/{payment}/cancel`, permission `payroll.pay.all`.
 7. **Payslip PDF** (template: مفردات مرتب).
+   - **Plan (2026-11-29):** spec `docs/superpowers/specs/2026-11-29-payslip-pdf-design.md`, plan `docs/superpowers/plans/2026-11-29-payslip-pdf.md` (PR 0 contract, PR 1 PDF slice, PR 2 combined download, PR 3 UI).
 8. **Migration step 2**: historical payroll archive (read-only) with error flags.
 9. **Parallel run** against Excel starts this month and continues through Month 4.
 
