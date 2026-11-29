@@ -28,7 +28,7 @@ type Preview = { days: number; unpaid?: number; remaining_after?: number | null 
 const FIELDS = ['employee_id', 'kind', 'from_date', 'to_date', 'note']
 
 /** Filing a leave request. `employee` fixes and hides the employee (the employee page); without it one field searches the employees in reach. */
-export function RequestDialog({ open, onOpenChange, employee }: Required<Controlled> & { employee?: Row }) {
+export function RequestDialog({ open, onOpenChange, employee, onCreated }: Required<Controlled> & { employee?: Row; onCreated?: (id: string) => void }) {
   const { t } = useTranslation()
   const send = useSave()
   const submit = (f: Row) => {
@@ -42,7 +42,7 @@ export function RequestDialog({ open, onOpenChange, employee }: Required<Control
       onOpenChange={onOpenChange}
       init={{ employee_id: employee?.id ?? '', kind: 'annual', from_date: '', to_date: '', note: '' }}
       submit={submit}
-      onDone={() => toast.success(t('leave.request.sent'))}
+      onDone={(r) => { toast.success(t('leave.request.sent')); onCreated?.(r.id) }}
       shown={FIELDS}
       footer="leave.request.submit"
       clearErrOnEdit

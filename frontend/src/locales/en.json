@@ -1632,7 +1632,9 @@
     "issue": "Issue a form",
     "issueFor": "Recorded request",
     "issueArchived": "Former (archived) employees only",
-    "noRequests": "No recorded requests for this employee"
+    "noRequests": "No recorded requests for this employee",
+    "newRequest": "Record a new request",
+    "recordOnSiteDay": "Record it in Attendance"
   },
   "attendanceRequests": {
     "paperDateOptional": "Paper decision date (optional)",

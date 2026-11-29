@@ -18,7 +18,7 @@ import { apiBlob } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useApi, useList, useSave } from '@/lib/query'
 import { cn, FOCUS } from '@/lib/utils'
-import { EmployeeCombobox } from './leave-dialogs'
+import { EmployeeCombobox, RequestDialog } from './leave-dialogs'
 
 const exportsPath = '/hr-form-exports'
 const signaturePath = '/me/hr-signature'
@@ -180,6 +180,17 @@ function RequestPicker({ type, employee, value, onChange }: { type: Kind; employ
   const { t } = useTranslation()
   const money = useMoney()
   const leave = type === 'leave_request'
+  const { can } = useAuth()
+  const [creating, setCreating] = useState(false)
+  // Leave has its own create dialog. Advance and overtime are created only by saving a day (no create endpoint); HR does that in the employee's Attendance tab (attendance.edit, held by HR and the Developer).
+  const create = leave
+    ? can('leave.request') && (
+      <>
+        <Button type="button" variant="outline" size="sm" onClick={() => setCreating(true)}>{t('hrForms.newRequest')}</Button>
+        {creating && <RequestDialog open onOpenChange={setCreating} employee={{ id: employee }} onCreated={onChange} />}
+      </>
+    )
+    : can('attendance.edit') && <Link to={`/employees/${employee}?tab=attendance`} className={cn('inline-flex min-h-tap items-center rounded text-sm font-medium text-primary hover:underline', FOCUS)}>{t('hrForms.recordOnSiteDay')}</Link>
   // the same requests the leave and attendance-request pages open a form for: every status
   const query = new URLSearchParams({ employee_id: employee, per_page: '100', ...(!leave && { type: type === 'advance_request' ? 'advance' : 'overtime', status: 'all' }) })
   const { rows, err, loading } = useList(`${leave ? '/leave/requests' : '/attendance/requests'}?${query}`)
@@ -191,6 +202,7 @@ function RequestPicker({ type, employee, value, onChange }: { type: Kind; employ
     <>
       <ErrorBanner err={err} shown={[]} />
       {!err && !loading && !rows.length && <p className="text-sm text-muted-foreground">{t('hrForms.noRequests')}</p>}
+      {!err && !loading && !rows.length && create}
       {!err && !!rows.length && (
         <Field name="request" label={t('hrForms.issueFor')} errs={{}}>
           {(p) => (
@@ -201,6 +213,7 @@ function RequestPicker({ type, employee, value, onChange }: { type: Kind; employ
           )}
         </Field>
       )}
+      {!!rows.length && create}
     </>
   )
 }
