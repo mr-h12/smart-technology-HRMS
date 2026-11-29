@@ -27,6 +27,7 @@ import { DayEditor } from './attendance-day'
 import { ImportTab } from './attendance-import'
 import { DaySheet } from './attendance-sheet'
 import { SiteWorkbookTab } from './attendance-site-workbook'
+import { DeviceLink } from './fingerprint-device'
 import { FingerprintImportTab } from './fingerprint-import'
 import { NotFoundPage } from './pages'
 
@@ -208,7 +209,7 @@ export function AttendancePage() {
                 </TabsList>
                 <TabsContent value="type" className="space-y-4">{perType}</TabsContent>
                 <TabsContent value="site"><SiteWorkbookTab /></TabsContent>
-                <TabsContent value="fingerprint"><FingerprintImportTab /></TabsContent>
+                <TabsContent value="fingerprint" className="space-y-4"><DeviceLink /><FingerprintImportTab /></TabsContent>
               </Tabs>
             ) : perType}
           </TabsContent>

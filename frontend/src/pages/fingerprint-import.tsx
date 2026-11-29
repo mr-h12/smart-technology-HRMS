@@ -20,7 +20,7 @@ const STATUS: Record<FingerprintDayStatus, BadgeVariant> = {
   new: 'success', refresh: 'info', unchanged: 'neutral', conflict: 'warning', leave: 'warning', locked: 'danger', not_office: 'neutral',
 }
 const STATUSES = Object.keys(STATUS) as FingerprintDayStatus[]
-const dayKey = (d: { employee: { id: string }; date: string } | { employee_id: string; date: string }) => `${'employee' in d ? d.employee.id : d.employee_id}|${d.date}`
+export const dayKey = (d: { employee: { id: string }; date: string } | { employee_id: string; date: string }) => `${'employee' in d ? d.employee.id : d.employee_id}|${d.date}`
 const time = (v: string | null) => (v ? <bdi dir="ltr">{v}</bdi> : '—')
 const tickable = (d: FingerprintDay) => d.status === 'conflict' || d.status === 'leave'
 
@@ -86,6 +86,7 @@ export function FingerprintImportTab() {
   return (
     <div className="space-y-4">
       <Card className="grid gap-4 p-5">
+        <CardTitle>{t('attendance.fingerprint.fileTitle')}</CardTitle>
         <p className="text-sm text-muted-foreground">{t('attendance.fingerprint.desc')}</p>
         <ol role="list" className="grid gap-4">
           <li className="flex items-start gap-3">
@@ -151,9 +152,10 @@ export function FingerprintImportTab() {
 }
 
 // ponytail: every row renders on one page; the client's month is about 450 days, pass DataList a page if files grow past that
-function Days({ days, ticked, onTick }: { days: FingerprintDay[]; ticked: Set<string>; onTick: (d: FingerprintDay, on: boolean) => void }) {
+/** The days table, shared with the device link's waiting list; a conflict or leave day takes a tick labelled by `tick`. */
+export function Days({ days, ticked, onTick, title: titleKey = 'attendance.fingerprint.days', tick = 'replace' }: { days: FingerprintDay[]; ticked: Set<string>; onTick: (d: FingerprintDay, on: boolean) => void; title?: string; tick?: 'replace' | 'choose' }) {
   const { t, i18n } = useTranslation()
-  const title = t('attendance.fingerprint.days')
+  const title = t(titleKey)
   const who = (d: FingerprintDay) => localName(d.employee, i18n.language)
   return (
     <Card className="overflow-hidden">
@@ -204,9 +206,9 @@ function Days({ days, ticked, onTick }: { days: FingerprintDay[]; ticked: Set<st
               className={cn(FOCUS, 'size-4 accent-primary')}
               checked={ticked.has(dayKey(d))}
               onChange={(e) => onTick(d, e.target.checked)}
-              aria-label={t('attendance.fingerprint.replaceFor', { name: who(d), date: d.date })}
+              aria-label={t(tick === 'replace' ? 'attendance.fingerprint.replaceFor' : 'attendance.fingerprint.chooseFor', { name: who(d), date: d.date })}
             />
-            <span aria-hidden>{t('attendance.fingerprint.replace')}</span>
+            <span aria-hidden>{t(`attendance.fingerprint.${tick}`)}</span>
           </label>
         ) : null}
       />

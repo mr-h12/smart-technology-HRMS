@@ -61,6 +61,12 @@ on 2026-11-29, which changes that line and needs the client's agreement.
 ### Not in this step
 - Push/ADMS or cloud mode, several devices (owner, 2026-11-29: one device now; a `device` column can come later), enrolling users on the device, setting its clock, deleting its log.
 
+## Builder's calls while building (2026-11-29)
+- The device's settings and status live in their own one-row table `fingerprint_devices`, not in `settings`, so the encrypted key can never reach the settings API or cache. Its changes write one audit row with whether a key is set, never the key.
+- A pull is one try, not three: a failed pull is counted and the next 15-minute pull is the retry; the job is unique so «سحب الآن» during a pull adds nothing; the button is limited to 6 presses a minute.
+- The waiting list looks back 120 days (about four office periods).
+- A record whose device user ID is not a positive number is skipped and counted; a user with no name on the device is named by their ID, so they show as unmatched.
+
 ## Tests and verification
 - Unit and feature tests with a fake `PunchSourceInterface`: idempotent pulls, auto-write of new and refresh, conflict and leave waiting, keep and replace, the lock, link off, failures and the notice rule, permissions.
 - The adapter cannot be proven here: **verification on the real device stays pending** until it is run on the office network (E3). Before go-live: back up the database, run one pull against the device with the link on in a test copy, compare a day with the file export.

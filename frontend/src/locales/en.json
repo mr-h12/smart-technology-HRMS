@@ -963,7 +963,39 @@
         "bad_time": "A time in this row is not valid.",
         "future_date": "This row is dated in the future."
       },
-      "notSaved": "Days not saved"
+      "notSaved": "Days not saved",
+      "fileTitle": "Upload the fingerprint device file",
+      "choose": "Choose",
+      "chooseFor": "Choose {{name}}'s day on {{date}}",
+      "device": {
+        "title": "Live fingerprint device link",
+        "state": {
+          "on": "Connected",
+          "off": "Off",
+          "unset": "Not set up",
+          "down": "Cannot reach the device"
+        },
+        "lastSuccess": "Last successful pull",
+        "punches": "Punches pulled",
+        "deviceTime": "Device time",
+        "serverTime": "System time",
+        "down_one": "The device could not be reached on the last try.",
+        "down_other": "The device could not be reached on the last {{count}} tries.",
+        "desc": "The system pulls punches from the device every 15 minutes. New days are saved on their own; days HR typed and leave days wait for your decision here.",
+        "pull": "Pull now",
+        "waiting": "Fingerprint days waiting for review",
+        "waitingHint": "Choose days, then replace what is stored with the device's punches or keep what is stored.",
+        "replaceChosen": "Replace chosen",
+        "keepChosen": "Keep chosen",
+        "decided": "Done: {{replaced}} replaced, {{kept}} kept.",
+        "settings": "Fingerprint device settings",
+        "enabled": "Link on",
+        "host": "Device address on the network",
+        "port": "Port",
+        "commKey": "Communication key",
+        "commKeySet": "Saved; type a new one to change it",
+        "saved": "Settings saved."
+      }
     }
   },
   "holiday": {
