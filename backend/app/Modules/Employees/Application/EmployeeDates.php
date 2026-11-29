@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Employees\Application;
 
+use App\Modules\Employees\Domain\DocumentKind;
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Employees\Infrastructure\Eloquent\EmployeeDocument;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,12 +28,23 @@ final class EmployeeDates
         return $this->column('hire_date', $from, $to, $on);
     }
 
-    /** @return list<array{employee_id: string, date: string, document_id: string, kind: string}> live documents with an expiry date */
+    /**
+     * Live documents with an expiry date. Of each employee's kind only the latest upload counts, so a renewed copy retires the old
+     * one; if that latest upload has no expiry, the kind has none. Every «other» document counts on its own (owner, 2026-11-29).
+     *
+     * @return list<array{employee_id: string, date: string, document_id: string, kind: string}>
+     */
     public function documentExpiries(?string $from, ?string $to, string $on): array
     {
         $employees = $this->employedOn($on)->select('id');
+        $latest = EmployeeDocument::query()
+            ->whereIn('employee_id', $employees)
+            ->where('kind', '!=', DocumentKind::Other->value)
+            ->selectRaw('distinct on (employee_id, kind) id')
+            ->orderBy('employee_id')->orderBy('kind')->orderByDesc('created_at')->orderByDesc('id');
         $rows = EmployeeDocument::query()
             ->whereIn('employee_id', $employees)
+            ->where(fn (Builder $q) => $q->whereIn('id', $latest)->orWhere('kind', DocumentKind::Other->value))
             ->whereNotNull('expires_at')
             ->when($from !== null, fn (Builder $q) => $q->where('expires_at', '>=', $from))
             ->when($to !== null, fn (Builder $q) => $q->where('expires_at', '<=', $to))

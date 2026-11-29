@@ -142,6 +142,32 @@ class DateRemindersTest extends TestCase
         $this->assertEquals(['employee_id' => $e, 'event_date' => '2026-06-20', 'document_id' => $id, 'kind' => 'national_id_copy'], $n->data);
     }
 
+    public function test_only_the_latest_upload_of_each_kind_counts_and_each_other_document_counts_on_its_own(): void
+    {
+        $e = $this->employee('engineer', '2025-01-01');
+        $renewed = $this->document($e, 'national_id_copy', '2026-06-10');            // the old card, renewed below
+        $this->document($e, 'national_id_copy', '2033-06-10', '2026-06-01 09:00');
+        $this->document($e, 'criminal_record', '2026-06-15');                         // the newest copy has no expiry
+        $this->document($e, 'criminal_record', null, '2026-06-01 09:00');
+        $current = $this->document($e, 'qualification', '2026-06-12', '2026-06-01 09:00');
+        $this->document($e, 'qualification', '2026-06-25');                           // an older upload, even with a later date
+        $license = $this->document($e, 'other', '2026-06-18');
+        $permit = $this->document($e, 'other', '2026-06-22', '2026-06-01 09:00');
+
+        $this->send('2026-06-01');
+
+        $refs = Notification::where('user_id', $this->hr[0]->id)->orderBy('ref')->pluck('ref')->all();
+        $expected = [$current, $license, $permit];
+        sort($expected);
+        $this->assertSame($expected, $refs);
+        $this->assertNotContains($renewed, $refs);
+
+        $this->actingAs($this->hr[0], 'api');
+        $listed = array_map(fn (array $r) => $r['document_id'], [...$this->getJson('/api/v1/reminders')->json('data.due'), ...$this->getJson('/api/v1/reminders')->json('data.overdue')]);
+        sort($listed);
+        $this->assertSame($expected, $listed);
+    }
+
     public function test_archived_and_deleted_employees_and_deleted_documents_are_left_out(): void
     {
         $this->employee('engineer', '2025-01-01', ['contract_end_date' => '2026-06-20', 'termination_date' => '2026-05-31']);
@@ -240,11 +266,17 @@ class DateRemindersTest extends TestCase
         $this->artisan('reminders:send', ['date' => $date])->assertSuccessful();
     }
 
-    private function document(string $employeeId, string $kind, ?string $expiresAt): string
+    /** @param  ?string  $uploadedAt  a later upload than the setUp clock, for a renewed copy */
+    private function document(string $employeeId, string $kind, ?string $expiresAt, ?string $uploadedAt = null): string
     {
-        return (string) EmployeeDocument::create([
+        $id = (string) EmployeeDocument::create([
             'employee_id' => $employeeId, 'kind' => $kind, 'expires_at' => $expiresAt,
             'original_name' => 'scan.pdf', 'mime' => 'application/pdf', 'size_bytes' => 1,
         ])->id;
+        if ($uploadedAt !== null) {
+            EmployeeDocument::whereKey($id)->update(['created_at' => $uploadedAt]);
+        }
+
+        return $id;
     }
 }

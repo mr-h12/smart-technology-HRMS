@@ -15,7 +15,7 @@ Status: **approved by the owner** (2026-11-26). Plan: `docs/hrms-module-plan.md`
 |---|---|---|---|
 | `contract_end` | `employees.contract_end_date` | Employees | employee |
 | `probation_end` | `employees.hire_date` + `probation_days` | Employees | employee |
-| `document_expiry` | `employee_documents.expires_at`, any document kind | Employees | document |
+| `document_expiry` | `employee_documents.expires_at` of the latest upload of each employee's kind; every «other» document on its own | Employees | document |
 
 - Only employees who are not archived (no termination date on or before the run date) and not deleted. A blank date means no reminder.
 - **Probation applies to every employee type**, day laborers included, whenever a hire date is set (owner, 2026-11-26).
@@ -86,7 +86,7 @@ A new `Reminders` module (`Application`, `Presentation`; no tables). It reads em
 Each PR goes into `main` on upstream, passes every gate in `backend/CLAUDE.md` and `frontend/CLAUDE.md`, and gets Youssef's review.
 
 ## Open point (owner)
-- ⚑ **Renewed documents:** every document row with an expiry counts on its own. When HR uploads a renewed copy as a new row and keeps the old one, the old row stays overdue until HR deletes it or clears its expiry. The alternative is to count only the latest expiry per employee and kind.
+- **Renewed documents (owner, 2026-11-29):** of each employee's document kind, only the latest upload counts, so a renewed copy retires the old one; if that latest upload has no expiry, the kind has none. Every «other» document counts on its own, since one employee's «other» documents are often unrelated.
 
 ## Later (not in this version)
 Email once SMTP exists, the HR note reminder date, return from leave, the job-offer document deadline, and insurance forms.
