@@ -22,7 +22,7 @@ import { useAuth } from '@/lib/auth'
 import { queryKey, SITES, useApi, useSave } from '@/lib/query'
 import { advancesTab } from '@/lib/advances'
 import { cn, FOCUS } from '@/lib/utils'
-import { PayoutCells, PayoutFilter, type PayoutFilterValue, PayoutHead, PayoutTotalCells, type Payout, type PayoutTotals, filterLines } from './payroll-payout'
+import { PayoutCells, PayoutFilter, type PayoutFilterValue, PayoutHead, type PayoutWrite, PayoutTotalCells, type Payout, type PayoutTotals, filterLines } from './payroll-payout'
 import { PayrollActions, PayrollBanner, type PayrollStatus, ReviewTotals, staleToast } from './payroll-close'
 
 const GROUPS = ['office', 'engineer', 'permanent_worker', 'day_laborer']
@@ -95,13 +95,13 @@ export function PayrollPage() {
   const money = useMoney()
   const group = GROUPS.find((g) => g === params.get('group')) ?? 'engineer'
   const chosen = params.get('period')
-  const go = (g: string, start?: string) => setParams(start ? { group: g, period: start } : { group: g }, { replace: true })
+  const [payoutFilter, setPayoutFilter] = useState<PayoutFilterValue>('all')
+  const go = (g: string, start?: string) => { setPayoutFilter('all'); setParams(start ? { group: g, period: start } : { group: g }, { replace: true }) }
   const { data: period, err: periodErr } = useApi<PeriodRange>(`/attendance/period?${new URLSearchParams({ group, ...(chosen && { period_start: chosen }) })}`)
   const start = chosen ?? period?.start
   const path = start ? `/payroll/${group}/${start}` : null
   const { data: sheet, err } = useApi<Sheet>(path)
   const [panel, setPanel] = useState<Row>()
-  const [payoutFilter, setPayoutFilter] = useState<PayoutFilterValue>('all')
   const [overriding, setOverriding] = useState<{ id: string; component: string }>()
   const pressed = useRef(false)
   // read from the sheet, not kept from the click: a row saved on the way to the dialog refetches the line it shows
@@ -113,6 +113,7 @@ export function PayrollPage() {
   const state = sheet?.payroll.state
   // the payout columns come with the sheet's payout block; the filter is over statuses that exist only once approved
   const payoutOn = !!sheet?.payout && !!state
+  const write = path && start && sheet ? { path, version: sheet.payroll.version, period: start } : undefined
   const shown = sheet ? (state === 'approved' ? filterLines(sheet.lines, payoutFilter) : sheet.lines) : []
 
   return (
@@ -165,9 +166,9 @@ export function PayrollPage() {
                 e.target.closest('td')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
               }}>
               {shown.map((line) => line.not_in_sheet ? (
-                <SyntheticRow key={`${path}|${line.employee.id}`} line={line} cols={cols.length} state={state!} />
+                <SyntheticRow key={`${path}|${line.employee.id}`} line={line} cols={cols.length} state={state!} write={write!} />
               ) : (
-                <LineRow key={`${path}|${line.employee.id}`} line={line} cols={cols} group={group} path={path!} editable={editable} payoutState={payoutOn ? state : undefined}
+                <LineRow key={`${path}|${line.employee.id}`} line={line} cols={cols} group={group} path={path!} editable={editable} payoutState={payoutOn ? state : undefined} write={write}
                   onOpen={() => setPanel(line.employee)} onOverride={(component) => setOverriding({ id: line.employee.id, component })} />
               ))}
             </TableBody>
@@ -195,7 +196,7 @@ export function PayrollPage() {
  * version, so a refetch meanwhile cannot turn the write into an overwrite). A 409 drops the typing and reloads. A refusal that
  * arrives once the row is gone is a toast naming the employee; closing the tab with typing on a row asks first.
  */
-function LineRow({ line, cols, group, path, editable, payoutState, onOpen, onOverride }: { line: Line; cols: Col[]; group: string; path: string; editable: boolean; payoutState?: string; onOpen: () => void; onOverride: (component: string) => void }) {
+function LineRow({ line, cols, group, path, editable, payoutState, write, onOpen, onOverride }: { line: Line; cols: Col[]; group: string; path: string; editable: boolean; payoutState?: string; write?: PayoutWrite; onOpen: () => void; onOverride: (component: string) => void }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const save = useSave()
@@ -349,14 +350,14 @@ function LineRow({ line, cols, group, path, editable, payoutState, onOpen, onOve
         </button>
       </TableCell>
       <TableCell className="min-w-32 whitespace-normal"><Flags flags={line.flags} /></TableCell>
-      {payoutState && <PayoutCells line={line} state={payoutState} />}
+      {payoutState && write && <PayoutCells line={line} state={payoutState} write={write} />}
       {cols.map(cell)}
     </TableRow>
   )
 }
 
 /** A payment kept for an employee the sheet no longer lists: name and payout cells only, no days panel, no entry, no override. */
-function SyntheticRow({ line, cols, state }: { line: Synthetic; cols: number; state: string }) {
+function SyntheticRow({ line, cols, state, write }: { line: Synthetic; cols: number; state: string; write: PayoutWrite }) {
   const { t, i18n } = useTranslation()
   const name = localName(line.employee, i18n.language)
   return (
@@ -368,7 +369,7 @@ function SyntheticRow({ line, cols, state }: { line: Synthetic; cols: number; st
         </span>
       </TableCell>
       <TableCell className="min-w-32 whitespace-normal"><StatusBadge variant="warning" dot={false} label={t('payroll.payout.notInSheet')} /></TableCell>
-      <PayoutCells line={line} state={state} />
+      <PayoutCells line={line} state={state} write={write} inline />
       <TableCell colSpan={cols} />
     </TableRow>
   )

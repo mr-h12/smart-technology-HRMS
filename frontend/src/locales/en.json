@@ -1511,7 +1511,30 @@
         "partial": "Partly paid",
         "difference": "With a difference"
       },
-      "notInSheet": "Not in the sheet"
+      "notInSheet": "Not in the sheet",
+      "actions": "Payout",
+      "payments": "Payments ({{count}})",
+      "paymentsTitle": "Payments",
+      "recordedBy": "Recorded by {{name}} · {{time}}",
+      "cancelledBy": "Cancelled by {{name}} · {{time}} — {{reason}}",
+      "pay": {
+        "action": "Pay",
+        "title": "Record a payment",
+        "body": "The amount paid to this employee and how it was handed over.",
+        "amount": "Amount",
+        "paidOn": "Paid on",
+        "method": "Method",
+        "note": "Note (optional)",
+        "amountInvalid": "Enter an amount above zero with at most 2 decimals.",
+        "dateInvalid": "The date must be within the period and not in the future."
+      },
+      "cancel": {
+        "action": "Cancel",
+        "title": "Cancel this payment",
+        "body": "The payment stays in the list, struck through, and no longer counts as paid.",
+        "reason": "Reason",
+        "reasonRequired": "Write the reason for cancelling."
+      }
     },
     "method": {
       "cash": "Cash",

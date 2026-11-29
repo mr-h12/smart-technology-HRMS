@@ -1,6 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import i18n from '@/i18n'
 import { json, mockFetch, pagination, renderWithAuth } from '@/test-utils'
 import { PayrollPage } from './payroll'
@@ -105,4 +105,162 @@ test('payout columns of a long Arabic name row do not break the pinned columns',
   expect(within(row).getByText(LONG)).toHaveClass('truncate')
   expect(cells.filter((c) => c.classList.contains('md:sticky'))).toHaveLength(1) // the net only
   expect(row).toHaveTextContent('مصروف')
+})
+
+// ---- Task 10: record and cancel
+const PAY = ['payroll.view.all', 'attendance.view.all', 'payroll.pay']
+const live = (id: string, extra: object = {}) => ({ id, amount: '600.000000', paid_on: '2026-10-01', method: 'cash', note: null, snapshot_number: 1, created_by: { id: 'u1', name: 'Hana-HR' }, created_at: '2026-10-01T10:00:00Z', cancelled_at: null, cancelled_by: null, cancel_reason: null, ...extra })
+const withPayments = (state: string, payments: object[]) => {
+  const b = body(state)
+  b.lines[1] = real(2, 'Partial-Two', pay('partial', '600.000000', { payments: payments as Payout['payments'] }))
+  return b
+}
+const openWith = (state: string, perms: string[], payments: object[] = [], extra: Record<string, (u: string, i?: RequestInit) => Response> = {}) => {
+  mockFetch({ 'GET /api/v1/attendance/period': () => json(200, { data: period }), [`GET ${BASE}`]: () => json(200, { data: withPayments(state, payments) }), 'GET /api/v1/sites': () => json(200, { data: [], meta: { pagination } }), ...extra })
+  return renderWithAuth(<PayrollPage />, perms, { path: '/payroll?group=engineer' })
+}
+const sent = (calls: { url: string; init?: RequestInit }[], suffix: string) => calls.find((c) => c.url.endsWith(suffix) && c.init?.method === 'POST')
+const track = () => {
+  const calls: { url: string; init?: RequestInit }[] = []
+  return { calls, route: (res: () => Response) => (url: string, init?: RequestInit) => { calls.push({ url, init }); return res() } }
+}
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
+const payBtn = (row: HTMLElement) => within(row).getByRole('button', { name: 'صرف' })
+
+test('pay dialog defaults amount to the remaining and date to today and posts version, employee, amount, date, method', async () => {
+  const t = track()
+  openWith('approved', PAY, [], { 'POST /api/v1/payroll/engineer/2026-09-26/payments': t.route(() => json(200, { data: body('approved') })) })
+  await screen.findByRole('table')
+  await user.click(payBtn(rowOf('Partial-Two')))
+  const dlg = await screen.findByRole('dialog')
+  expect(within(dlg).getByLabelText('المبلغ')).toHaveValue('400.00')
+  expect(within(dlg).getByLabelText('تاريخ الصرف')).toHaveValue(today)
+  await user.click(within(dlg).getByRole('button', { name: 'صرف' }))
+  await vi.waitFor(() => expect(sent(t.calls, '/payments')).toBeTruthy())
+  expect(JSON.parse(String(sent(t.calls, '/payments')!.init!.body))).toEqual({ version: 3, employee_id: 'e2', amount: '400.00', paid_on: today, method: 'cash' })
+})
+
+test('pay dialog refuses a third decimal, a future date and a date before the period start before posting', async () => {
+  const t = track()
+  openWith('approved', PAY, [], { 'POST /api/v1/payroll/engineer/2026-09-26/payments': t.route(() => json(200, { data: body('approved') })) })
+  await screen.findByRole('table')
+  await user.click(payBtn(rowOf('Partial-Two')))
+  const dlg = await screen.findByRole('dialog')
+  const submit = () => user.click(within(dlg).getByRole('button', { name: 'صرف' }))
+  await user.clear(within(dlg).getByLabelText('المبلغ'))
+  await user.type(within(dlg).getByLabelText('المبلغ'), '10.123')
+  await submit()
+  expect(within(dlg).getByText(/خانتين عشريتين/)).toBeInTheDocument()
+  await user.clear(within(dlg).getByLabelText('المبلغ'))
+  await user.type(within(dlg).getByLabelText('المبلغ'), '10.12')
+  fireEvent.change(within(dlg).getByLabelText('تاريخ الصرف'), { target: { value: '2999-01-01' } })
+  await submit()
+  expect(within(dlg).getByText(/ضمن الفترة/)).toBeInTheDocument()
+  fireEvent.change(within(dlg).getByLabelText('تاريخ الصرف'), { target: { value: '2026-09-25' } })
+  await submit()
+  expect(within(dlg).getByText(/ضمن الفترة/)).toBeInTheDocument()
+  expect(t.calls.filter((c) => c.init?.method === 'POST')).toHaveLength(0)
+})
+
+test('pay action is absent for the CEO and when nothing remains', async () => {
+  openWith('approved', ['payroll.view.all', 'attendance.view.all', 'payroll.approve'])
+  await screen.findByRole('table')
+  expect(within(screen.getByRole('table')).queryByRole('button', { name: 'صرف' })).toBeNull()
+})
+
+test('pay action shows only on lines with something remaining', async () => {
+  openWith('approved', PAY)
+  await screen.findByRole('table')
+  expect(within(rowOf('Partial-Two')).getByRole('button', { name: 'صرف' })).toBeInTheDocument()
+  expect(within(rowOf(LONG)).queryByRole('button', { name: 'صرف' })).toBeNull() // paid: remaining 0
+})
+
+test('pay action is absent outside approved', async () => {
+  openWith('closed', PAY)
+  await screen.findByRole('table')
+  expect(within(screen.getByRole('table')).queryByRole('button', { name: 'صرف' })).toBeNull()
+})
+
+test('payments list strikes cancelled rows and shows who and when', async () => {
+  openWith('approved', PAY, [live('p1'), live('p2', { amount: '50.000000', cancelled_at: '2026-10-02T10:00:00Z', cancelled_by: { id: 'u2', name: 'Omar-CEO' }, cancel_reason: 'wrong person' })])
+  await screen.findByRole('table')
+  await user.click(within(rowOf('Partial-Two')).getByRole('button', { name: /الدفعات/ }))
+  const dlg = await screen.findByRole('dialog')
+  const items = within(dlg).getAllByRole('listitem')
+  expect(items[0]).toHaveTextContent('Hana-HR')
+  expect(within(items[0]).getByRole('button', { name: 'إلغاء' })).toBeInTheDocument()
+  expect(items[1]).toHaveTextContent('Omar-CEO')
+  expect(items[1]).toHaveTextContent('wrong person')
+  expect(items[1].querySelector('.line-through')).not.toBeNull()
+  expect(within(items[1]).queryByRole('button', { name: 'إلغاء' })).toBeNull()
+})
+
+test('cancel dialog blocks an empty reason and posts version and reason', async () => {
+  const t = track()
+  openWith('approved', PAY, [live('p1')], { 'POST /api/v1/payroll/engineer/2026-09-26/payments/p1/cancel': t.route(() => json(200, { data: body('approved') })) })
+  await screen.findByRole('table')
+  await user.click(within(rowOf('Partial-Two')).getByRole('button', { name: /الدفعات/ }))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'إلغاء' }))
+  const dlg = (await screen.findAllByRole('dialog')).at(-1)!
+  await user.click(within(dlg).getByRole('button', { name: 'إلغاء' }))
+  expect(within(dlg).getByText('اكتب سبب الإلغاء.')).toBeInTheDocument()
+  expect(t.calls).toHaveLength(0)
+  await user.type(within(dlg).getByLabelText('السبب'), 'typo')
+  await user.click(within(dlg).getByRole('button', { name: 'إلغاء' }))
+  await vi.waitFor(() => expect(t.calls).toHaveLength(1))
+  expect(JSON.parse(String(t.calls[0].init!.body))).toEqual({ version: 3, reason: 'typo' })
+})
+
+test('cancel works on an open period', async () => {
+  openWith('open', PAY, [live('p1')])
+  await screen.findByRole('table')
+  await user.click(within(rowOf('Partial-Two')).getByRole('button', { name: /الدفعات/ }))
+  expect(within(await screen.findByRole('dialog')).getByRole('button', { name: 'إلغاء' })).toBeInTheDocument()
+})
+
+test('the synthetic row lists its payments inline with cancel', async () => {
+  const b = body('approved')
+  b.lines[3] = { ...synthetic, payout: { ...synthetic.payout, payments: [live('p9', { amount: '250.000000' })] as Payout['payments'] } }
+  mockFetch({ 'GET /api/v1/attendance/period': () => json(200, { data: period }), [`GET ${BASE}`]: () => json(200, { data: b }), 'GET /api/v1/sites': () => json(200, { data: [], meta: { pagination } }) })
+  renderWithAuth(<PayrollPage />, PAY, { path: '/payroll?group=engineer' })
+  await screen.findByRole('table')
+  expect(within(rowOf('Gone-Employee')).getByRole('button', { name: 'إلغاء' })).toBeInTheDocument()
+})
+
+const fail = (status: number, code: string, message = 'msg') => json(status, { error: { code, message, details: [] } })
+
+test('a 409 concurrency_conflict reloads the sheet', async () => {
+  const t = track()
+  let gets = 0
+  openWith('approved', PAY, [], {
+    [`GET ${BASE}`]: () => { gets++; return json(200, { data: body('approved') }) },
+    'POST /api/v1/payroll/engineer/2026-09-26/payments': t.route(() => fail(409, 'concurrency_conflict')),
+  })
+  await screen.findByRole('table')
+  const before = gets
+  await user.click(payBtn(rowOf('Partial-Two')))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'صرف' }))
+  await vi.waitFor(() => expect(gets).toBeGreaterThan(before))
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+test('a 422 payment_exceeds_remaining shows the error in the dialog', async () => {
+  const t = track()
+  openWith('approved', PAY, [], { 'POST /api/v1/payroll/engineer/2026-09-26/payments': t.route(() => fail(422, 'payment_exceeds_remaining', 'More than the remaining.')) })
+  await screen.findByRole('table')
+  await user.click(payBtn(rowOf('Partial-Two')))
+  const dlg = await screen.findByRole('dialog')
+  await user.click(within(dlg).getByRole('button', { name: 'صرف' }))
+  expect(await within(dlg).findByText('More than the remaining.')).toBeInTheDocument()
+})
+
+test('the payout filter resets to all when the group changes', async () => {
+  openWith('approved', PAY, [], { 'GET /api/v1/payroll/office/2026-09-26': () => json(200, { data: body('approved') }) })
+  await screen.findByRole('table')
+  const filter = () => screen.getByRole('combobox', { name: 'تصفية الصرف' })
+  await user.selectOptions(filter(), 'unpaid')
+  expect(filter()).toHaveValue('unpaid')
+  await user.selectOptions(screen.getByRole('combobox', { name: 'المجموعة' }), 'office')
+  await user.selectOptions(screen.getByRole('combobox', { name: 'المجموعة' }), 'engineer')
+  expect(await screen.findByRole('combobox', { name: 'تصفية الصرف' })).toHaveValue('all')
 })
