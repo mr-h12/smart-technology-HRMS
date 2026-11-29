@@ -83,7 +83,7 @@ final class PayrollPayouts
         }
         $onSheet = array_flip(array_map(fn (array $l) => (string) $l['employee']['id'], $lines));
         $strays = $context['rows']->filter(fn (Collection $rows, string $id) => ! isset($onSheet[$id]) && $rows->contains(fn (PayrollPayment $r) => $r->cancelled_at === null));
-        $employees = $strays->isEmpty() ? [] : $this->roster->withArchived()->findMany(array_values($strays->keys()->all()));
+        $employees = $strays->isEmpty() ? [] : $this->roster->withArchived()->findMany(array_values($strays->keys()->all()), withTrashed: true);
         $synthetic = [];
         foreach ($strays->keys() as $id) {
             $e = $employees[$id] ?? ['id' => $id, 'code' => 0, 'name_ar' => '', 'name_en' => null];

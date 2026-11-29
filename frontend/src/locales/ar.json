@@ -1556,8 +1556,8 @@
       "actions": "الصرف",
       "payments": "الدفعات ({{count}})",
       "paymentsTitle": "الدفعات",
-      "recordedBy": "سجّلها {{name}} · {{time}}",
-      "cancelledBy": "ألغاها {{name}} · {{time}} — {{reason}}",
+      "recordedBy": "سجّلها <b>{{name}}</b> · <b>{{time}}</b>",
+      "cancelledBy": "ألغاها <b>{{name}}</b> · <b>{{time}}</b> — <b>{{reason}}</b>",
       "pay": {
         "action": "صرف",
         "title": "تسجيل دفعة",

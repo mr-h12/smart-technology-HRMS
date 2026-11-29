@@ -1517,8 +1517,8 @@
       "actions": "Payout",
       "payments": "Payments ({{count}})",
       "paymentsTitle": "Payments",
-      "recordedBy": "Recorded by {{name}} · {{time}}",
-      "cancelledBy": "Cancelled by {{name}} · {{time}} — {{reason}}",
+      "recordedBy": "Recorded by <b>{{name}}</b> · <b>{{time}}</b>",
+      "cancelledBy": "Cancelled by <b>{{name}}</b> · <b>{{time}}</b> — <b>{{reason}}</b>",
       "pay": {
         "action": "Pay",
         "title": "Record a payment",

@@ -193,6 +193,8 @@ test('payments list strikes cancelled rows and shows who and when', async () => 
   expect(items[1]).toHaveTextContent('Omar-CEO')
   expect(items[1]).toHaveTextContent('wrong person')
   expect(items[1].querySelector('.line-through')).not.toBeNull()
+  // bidi: each user name and the reason sit in their own <bdi>, so Arabic text does not scramble them
+  expect([...items[1].querySelectorAll('bdi')].map((b) => b.textContent)).toEqual(expect.arrayContaining(['Hana-HR', 'Omar-CEO', 'wrong person']))
   expect(within(items[1]).queryByRole('button', { name: 'إلغاء' })).toBeNull()
 })
 
@@ -219,13 +221,16 @@ test('cancel works on an open period', async () => {
   expect(within(await screen.findByRole('dialog')).getByRole('button', { name: 'إلغاء' })).toBeInTheDocument()
 })
 
-test('the synthetic row lists its payments inline with cancel', async () => {
+test('the synthetic row opens its payments in the same dialog, with cancel', async () => {
   const b = body('approved')
   b.lines[3] = { ...synthetic, payout: { ...synthetic.payout, payments: [live('p9', { amount: '250.000000' })] as Payout['payments'] } }
   mockFetch({ 'GET /api/v1/attendance/period': () => json(200, { data: period }), [`GET ${BASE}`]: () => json(200, { data: b }), 'GET /api/v1/sites': () => json(200, { data: [], meta: { pagination } }) })
   renderWithAuth(<PayrollPage />, PAY, { path: '/payroll?group=engineer' })
   await screen.findByRole('table')
-  expect(within(rowOf('Gone-Employee')).getByRole('button', { name: 'إلغاء' })).toBeInTheDocument()
+  expect(within(rowOf('Gone-Employee')).queryByRole('button', { name: 'إلغاء' })).toBeNull()
+  await user.click(within(rowOf('Gone-Employee')).getByRole('button', { name: /الدفعات/ }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByRole('button', { name: 'إلغاء' })).toBeInTheDocument()
 })
 
 const fail = (status: number, code: string, message = 'msg') => json(status, { error: { code, message, details: [] } })

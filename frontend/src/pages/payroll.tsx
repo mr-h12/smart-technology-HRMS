@@ -381,7 +381,7 @@ function SyntheticRow({ line, cols, state, write, pick }: { line: Synthetic; col
         </span>
       </TableCell>
       <TableCell className="min-w-32 whitespace-normal"><StatusBadge variant="warning" dot={false} label={t('payroll.payout.notInSheet')} /></TableCell>
-      <PayoutCells line={line} state={state} write={write} inline pick={pick} />
+      <PayoutCells line={line} state={state} write={write} pick={pick} />
       <TableCell colSpan={cols} />
     </TableRow>
   )

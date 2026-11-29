@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Button } from '@/components/ui/button'
 import type { BadgeVariant } from '@/components/ui/badge'
@@ -166,8 +166,8 @@ export function PaymentsList({ payments, canCancel, path, version }: { payments:
                 <span className="font-medium">{money(p.amount)}</span> · {t(`payroll.method.${p.method}`)} · <bdi dir="ltr">{p.paid_on}</bdi>
                 {p.note && <span className="break-words"> · {p.note}</span>}
               </p>
-              <p className="text-xs text-muted-foreground">{t('payroll.payout.recordedBy', { name: p.created_by?.name ?? '—', time: time(p.created_at) })}</p>
-              {gone && <p className="text-xs break-words text-destructive">{t('payroll.payout.cancelledBy', { name: p.cancelled_by?.name ?? '—', time: time(p.cancelled_at), reason: p.cancel_reason ?? '' })}</p>}
+              <p className="text-xs text-muted-foreground"><Trans i18nKey="payroll.payout.recordedBy" values={{ name: p.created_by?.name ?? '—', time: time(p.created_at) }} components={{ b: <bdi /> }} /></p>
+              {gone && <p className="text-xs break-words text-destructive"><Trans i18nKey="payroll.payout.cancelledBy" values={{ name: p.cancelled_by?.name ?? '—', time: time(p.cancelled_at), reason: p.cancel_reason ?? '' }} components={{ b: <bdi /> }} /></p>}
             </div>
             {canCancel && !gone && <CancelDialog payment={p} path={path} version={version} />}
           </li>
@@ -185,9 +185,9 @@ export type PayoutWrite = { path: string; version: number | null; period: string
 
 /**
  * One line's payout cells: paid always; remaining and status only in `approved`; then the actions cell (pay in `approved` with something remaining,
- * the payments list in any state, inline when `inline`). `pick` adds the bulk checkbox cell: a box for a selectable line, an empty cell (null) for one that cannot be selected.
+ * the payments button in any state). `pick` adds the bulk checkbox cell: a box for a selectable line, an empty cell (null) for one that cannot be selected.
  */
-export function PayoutCells({ line, state, write, inline, pick }: { line: Filterable & { employee: Row }; state: string; write: PayoutWrite; inline?: boolean; pick?: { checked: boolean; toggle: () => void } | null }) {
+export function PayoutCells({ line, state, write, pick }: { line: Filterable & { employee: Row }; state: string; write: PayoutWrite; pick?: { checked: boolean; toggle: () => void } | null }) {
   const money = useMoney()
   const { t, i18n } = useTranslation()
   const { can } = useAuth()
@@ -206,7 +206,7 @@ export function PayoutCells({ line, state, write, inline, pick }: { line: Filter
       <TableCell className="min-w-40 whitespace-normal">
         <div className="grid gap-2">
           {pays && approved && owes(p) && <PayDialog line={{ employee: line.employee, payout: p }} path={write.path} version={write.version} period={write.period} />}
-          {inline ? list : payments.length > 0 && (
+          {payments.length > 0 && (
             <>
               <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>{t('payroll.payout.payments', { count: payments.length })}</Button>
               <Dialog open={open} onOpenChange={setOpen}>

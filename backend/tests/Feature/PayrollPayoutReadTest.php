@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
+use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Payroll\Application\PayrollClose;
 use App\Modules\Payroll\Application\PayrollSheet;
 use App\Modules\Payroll\Domain\Money;
@@ -291,6 +292,24 @@ class PayrollPayoutReadTest extends TestCase
         $this->assertSame(1, $b['lines_unpaid']);
         $this->assertSame(1, $b['lines_difference']);
         $this->assertSame(1, PayrollSnapshot::whereNull('stale_at')->firstOrFail()->data['line_count']);
+    }
+
+    public function test_synthetic_line_of_a_deleted_employee_keeps_the_real_code_and_name(): void
+    {
+        [$p, , [, $dropped]] = $this->payoutPeriod('100.000000', 2);
+        $this->pay($p, $dropped, '60', snapshot: 1);
+        $close = app(PayrollClose::class);
+        $close->reopen($p, $this->periodVersion($p), 'fixture');
+        $this->dropFromSheet($dropped);
+        $close->close($p, $this->periodVersion($p));
+        $close->approve($p, $this->periodVersion($p));
+        $e = Employee::findOrFail($dropped);
+        $e->delete();
+
+        $line = app(PayrollSheet::class)->sheet($p)['lines'][1];
+        $this->assertTrue($line['not_in_sheet']);
+        $this->assertSame([$e->code, $e->name_ar], [$line['employee']['code'], $line['employee']['name_ar']]);
+        $this->assertNotSame('', $line['employee']['name_ar']);
     }
 
     public function test_synthetic_line_is_listed_outside_approved_with_null_payout_fields(): void
