@@ -87,6 +87,9 @@ export function PayslipActions({ group, start, path, payroll }: { group: string;
     const timer = window.setInterval(reload, 3000)
     return () => window.clearInterval(timer)
   }, [polling, reload])
+  // a payslip issued elsewhere (a row action) may be the one the not-ready answer named
+  const issued = data?.rows.map((r) => `${r.id}:${r.status}`).join()
+  useEffect(() => setNotReady(false), [issued])
   useEffect(() => {
     if (!waiting || (bundle !== 'ready' && bundle !== 'failed')) return
     setWaiting(false)
@@ -148,14 +151,14 @@ export function PayslipActions({ group, start, path, payroll }: { group: string;
           </Button>
         )}
         {(waiting || bundle === 'pending') && <p role="status" className="text-sm text-muted-foreground">{k('building')}</p>}
-        {bundle === 'failed' && !waiting && <p className="text-sm text-destructive">{k('failed')}</p>}
-        {notReady && <p className="text-sm text-muted-foreground">{k('notReady')}</p>}
+        {bundle === 'failed' && !waiting && <p role="alert" className="text-sm text-destructive">{k('failed')}</p>}
+        {notReady && <p role="alert" className="text-sm text-muted-foreground">{k('notReady')}</p>}
       </div>
       <ErrorBanner err={error} shown={[]} />
       {skipped.length > 0 && (
         <div data-testid="payslip-skipped" className="grid gap-2">
           <Alert tone="warning" title={k('skipped')}>
-            <ul className="list-disc ps-4">{names.map((n) => <li key={n} className="break-words">{n}: {k('skippedNetOverridden')}</li>)}</ul>
+            <ul className="list-disc ps-4">{names.map((n, i) => <li key={i} className="break-words">{n}: {k('skippedNetOverridden')}</li>)}</ul>
           </Alert>
           <Button type="button" size="sm" variant="ghost" className="justify-self-start" onClick={() => setSkipped([])}>{k('dismiss')}</Button>
         </div>

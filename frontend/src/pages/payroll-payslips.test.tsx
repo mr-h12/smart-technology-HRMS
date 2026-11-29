@@ -209,6 +209,23 @@ test('download all explains a 409 payslips_not_ready and downloads nothing', asy
   expect(toast.error).not.toHaveBeenCalled()
 })
 
+test('download all is enabled again once a row action issues the missing payslip', async () => {
+  const user = userEvent.setup()
+  let rows: PdfExport[] = []
+  mockFetch({
+    [`GET ${BASE}/payslips`]: () => json(200, list(rows)), [`GET ${BASE}`]: () => json(200, sheet),
+    [`POST ${BASE}/payslips/bundle`]: () => json(409, { error: { code: 'payslips_not_ready', message: 'x' } }),
+    [`POST ${BASE}/payslips`]: () => { rows = [slip()]; return json(202, { data: { rows, skipped: [] } }) },
+  })
+  renderWithAuth(<><PayslipActions group="engineer" start="2026-09-26" path={PATH} payroll={status()} /><PayslipRowAction employeeId="e1" row={undefined} path={PATH} version={3} /></>, GEN)
+  await user.click(await screen.findByRole('button', { name: 'تحميل الكل' }))
+  await screen.findByText('لم تصدر المفردات لكل موظفي الكشف بعد.')
+  expect(screen.getByRole('button', { name: 'تحميل الكل' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'إصدار مفردات' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'تحميل الكل' })).toBeEnabled())
+  expect(screen.queryByText('لم تصدر المفردات لكل موظفي الكشف بعد.')).toBeNull()
+})
+
 test('a failed bundle shows the failure and a retry', async () => {
   mockFetch({ [`GET ${BASE}/payslips`]: () => json(200, list([slip()], { status: 'failed', rows: 1 })), [`GET ${BASE}`]: () => json(200, sheet) })
   show()

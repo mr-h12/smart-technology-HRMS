@@ -145,7 +145,7 @@ export function PayrollPage() {
         {(err ?? periodErr) !== undefined && <div className="border-b p-4"><ErrorBanner err={err ?? periodErr} shown={[]} /></div>}
         {sheet && <PayrollBanner payroll={sheet.payroll} />}
         {sheet && path && <PayrollActions payroll={sheet.payroll} locked={sheet.locked} path={path} />}
-        {sheet && path && start && <PayslipActions group={group} start={start} path={path} payroll={sheet.payroll} />}
+        {sheet && path && start && <PayslipActions key={path} group={group} start={start} path={path} payroll={sheet.payroll} />}
         {sheet?.payout && state === 'approved' && <PayoutTotalsCard payout={sheet.payout} />}
         {sheet && !can('payroll.manage') && <ReviewTotals totals={sheet.totals} lines={sheet.lines.filter((l): l is Line => !l.not_in_sheet)} />}
         {sheet && !sheet.locked && <div className="border-b p-4"><Alert tone="warning">{t('payroll.notLocked')}</Alert></div>}
