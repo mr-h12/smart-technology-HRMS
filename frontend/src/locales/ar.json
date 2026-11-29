@@ -1671,7 +1671,8 @@
     "issue": "إصدار نموذج",
     "issueFor": "الطلب المسجل",
     "issueArchived": "من الموظفين السابقين (المؤرشفين) فقط",
-    "noRequests": "لا توجد طلبات مسجلة لهذا الموظف"
+    "noRequests": "لا توجد طلبات مسجلة لهذا الموظف",
+    "newRequest": "تسجيل طلب جديد"
   },
   "attendanceRequests": {
     "paperDateOptional": "تاريخ القرار الورقي (اختياري)",

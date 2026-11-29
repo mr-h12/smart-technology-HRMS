@@ -347,3 +347,47 @@ test('a failed request list shows the banner; an empty one says there are no req
   await pickEmployee(user, dialog)
   expect(await within(dialog).findByText('لا توجد طلبات مسجلة لهذا الموظف')).toBeInTheDocument()
 })
+
+test('leave: the new-request button needs leave.request, opens the leave dialog for the employee, and the saved request is picked and mounts the panel', async () => {
+  const user = userEvent.setup()
+  const made = { id: 'l9', kind: 'annual', from_date: '2026-12-01', to_date: '2026-12-02', days: 2, status: 'pending' }
+  let saved = false
+  const leave = vi.fn((_url: string) => page(saved ? [made] : []))
+  const post = vi.fn(() => { saved = true; return json(201, { data: made }) })
+  const { exports } = issueRoutes({
+    'GET /api/v1/leave/requests': leave,
+    'GET /api/v1/leave/requests/preview': () => json(200, { data: { days: 2 } }),
+    'POST /api/v1/leave/requests': post,
+  })
+  const { unmount } = renderWithAuth(<IssuedFormsPage />, ALL)
+  let dialog = await openIssue(user, 'leave_request')
+  await pickEmployee(user, dialog)
+  expect(await within(dialog).findByText('لا توجد طلبات مسجلة لهذا الموظف')).toBeInTheDocument()
+  expect(within(dialog).queryByRole('button', { name: 'تسجيل طلب جديد' })).toBeNull()
+  unmount()
+
+  renderWithAuth(<IssuedFormsPage />, [...ALL, 'leave.request'])
+  dialog = await openIssue(user, 'leave_request')
+  await pickEmployee(user, dialog)
+  await user.click(await within(dialog).findByRole('button', { name: 'تسجيل طلب جديد' }))
+  const form = await screen.findByRole('dialog', { name: 'طلب إجازة' })
+  // the employee is fixed: no employee field in the existing dialog
+  expect(within(form).queryByRole('combobox', { name: 'الموظف' })).toBeNull()
+  fireEvent.change(within(form).getByLabelText('من'), { target: { value: '2026-12-01' } })
+  fireEvent.change(within(form).getByLabelText('إلى'), { target: { value: '2026-12-02' } })
+  await user.click(within(form).getByRole('button', { name: 'إرسال الطلب' }))
+  expect(post).toHaveBeenCalledOnce()
+  expect(JSON.parse((post.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toMatchObject({ employee_id: 'e1' })
+  await waitFor(() => expect(calls(exports).at(-1)).toContain('type=leave_request&subject_id=l9'))
+  expect(await within(dialog).findByRole('combobox', { name: 'الطلب المسجل' })).toHaveValue('l9')
+})
+
+test('advance and overtime have no new-request button: they are made on a site-day row', async () => {
+  const user = userEvent.setup()
+  issueRoutes({ 'GET /api/v1/attendance/requests': () => page([]) })
+  renderWithAuth(<IssuedFormsPage />, [...ALL, 'leave.request'])
+  const dialog = await openIssue(user, 'advance_request')
+  await pickEmployee(user, dialog)
+  await within(dialog).findByText('لا توجد طلبات مسجلة لهذا الموظف')
+  expect(within(dialog).queryByRole('button', { name: 'تسجيل طلب جديد' })).toBeNull()
+})
