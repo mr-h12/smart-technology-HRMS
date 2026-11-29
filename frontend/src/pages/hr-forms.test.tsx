@@ -382,12 +382,33 @@ test('leave: the new-request button needs leave.request, opens the leave dialog 
   expect(await within(dialog).findByRole('combobox', { name: 'الطلب المسجل' })).toHaveValue('l9')
 })
 
-test('advance and overtime have no new-request button: they are made on a site-day row', async () => {
+test.each(['advance_request', 'overtime_request'])('%s: a link to the site day replaces the create button, empty list or not, and needs attendance.record', async (type) => {
   const user = userEvent.setup()
   issueRoutes({ 'GET /api/v1/attendance/requests': () => page([]) })
-  renderWithAuth(<IssuedFormsPage />, [...ALL, 'leave.request'])
+  renderWithAuth(<IssuedFormsPage />, [...ALL, 'leave.request', 'attendance.record'])
+  const dialog = await openIssue(user, type)
+  await pickEmployee(user, dialog)
+  await within(dialog).findByText('لا توجد طلبات مسجلة لهذا الموظف')
+  expect(within(dialog).getByRole('link', { name: 'سجّلها من يوم الموقع' })).toHaveAttribute('href', '/site-day')
+  expect(within(dialog).queryByRole('button', { name: 'تسجيل طلب جديد' })).toBeNull()
+})
+
+test('advance: the site-day link also shows next to the picker', async () => {
+  const user = userEvent.setup()
+  issueRoutes({ 'GET /api/v1/attendance/requests': () => page([{ id: 'a1', type: 'advance', status: 'approved', date: '2026-11-05', amount: '500.000000', minutes: null }]) })
+  renderWithAuth(<IssuedFormsPage />, [...ALL, 'attendance.record'])
+  const dialog = await openIssue(user, 'advance_request')
+  await pickEmployee(user, dialog)
+  await within(dialog).findByRole('combobox', { name: 'الطلب المسجل' })
+  expect(within(dialog).getByRole('link', { name: 'سجّلها من يوم الموقع' })).toHaveAttribute('href', '/site-day')
+})
+
+test('the site-day link is hidden without attendance.record', async () => {
+  const user = userEvent.setup()
+  issueRoutes({ 'GET /api/v1/attendance/requests': () => page([]) })
+  renderWithAuth(<IssuedFormsPage />, ALL)
   const dialog = await openIssue(user, 'advance_request')
   await pickEmployee(user, dialog)
   await within(dialog).findByText('لا توجد طلبات مسجلة لهذا الموظف')
-  expect(within(dialog).queryByRole('button', { name: 'تسجيل طلب جديد' })).toBeNull()
+  expect(within(dialog).queryByRole('link', { name: 'سجّلها من يوم الموقع' })).toBeNull()
 })
