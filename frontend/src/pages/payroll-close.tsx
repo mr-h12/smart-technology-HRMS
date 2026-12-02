@@ -4,7 +4,7 @@ import { Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Alert } from '@/components/common/Alert'
-import { Field, FormDialog, useCairoTime, useMoney } from '@/components/form'
+import { Field, FormDialog, localName, useCairoTime, useMoney } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/input'
@@ -113,6 +113,31 @@ export function PayrollActions({ payroll: p, locked, path }: { payroll: PayrollS
     <div className="flex flex-wrap items-center gap-2 border-b p-4">
       {buttons}
       {hr && p.state === 'open' && !locked && <p id="payroll-close-blocked" className="min-w-0 text-sm text-muted-foreground">{t('payroll.close.blockedNoLock')}</p>}
+    </div>
+  )
+}
+
+type Named = { id: string; code: number; name_ar: string; name_en: string | null }
+/** A line no site manager signed (AttendanceSignoffs::unsigned): manager is who reaches them on the period's last day, null when nobody does. */
+export type Unsigned = { employee: Named; manager: { id: string; name: string } | null }
+
+/** HR's warning before closing a field group (owner, 2026-12-02): who is not signed, and by whom they should be. It never blocks the close. */
+export function UnsignedWarning({ unsigned }: { unsigned: Unsigned[] }) {
+  const { t, i18n } = useTranslation()
+  const { can } = useAuth()
+  if (!can('payroll.close') || unsigned.length === 0) return null
+  return (
+    <div data-testid="payroll-unsigned" className="border-b p-4">
+      <Alert tone="warning" title={t('signoff.warning.title', { count: unsigned.length })}>
+        <p className="text-sm">{t('signoff.warning.body')}</p>
+        <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+          {unsigned.map((u) => (
+            <li key={u.employee.id} className="min-w-0">
+              <bdi>{localName(u.employee, i18n.language)}</bdi> <span className="text-muted-foreground">(<bdi dir="ltr">{u.employee.code}</bdi>) · {u.manager ? <bdi>{u.manager.name}</bdi> : t('signoff.warning.noManager')}</span>
+            </li>
+          ))}
+        </ul>
+      </Alert>
     </div>
   )
 }

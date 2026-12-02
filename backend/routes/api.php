@@ -3,6 +3,7 @@
 use App\Modules\Attendance\Presentation\AttendanceController;
 use App\Modules\Attendance\Presentation\AttendanceLockController;
 use App\Modules\Attendance\Presentation\AttendanceRequestController;
+use App\Modules\Attendance\Presentation\AttendanceSignoffController;
 use App\Modules\Attendance\Presentation\HolidayController;
 use App\Modules\Attendance\Presentation\SiteDayController;
 use App\Modules\Attendance\Presentation\SiteDayCrewController;
@@ -183,6 +184,12 @@ Route::middleware('auth')->group(function (): void {
         Route::get('laborers', 'search')->middleware(['permission:attendance.record', 'permission:employee.crew']);
         Route::post('crew', 'update')->middleware(['permission:attendance.record', 'permission:employee.crew']);
         Route::post('laborers', 'store')->middleware(['permission:attendance.record', 'permission:employee.propose_laborer']);
+    });
+
+    // the site manager's «تم التوقيع» of their people's period (owner, 2026-12-02)
+    Route::prefix('attendance/sign-off')->controller(AttendanceSignoffController::class)->group(function (): void {
+        Route::get('/', 'show')->middleware('permission:attendance.record');
+        Route::post('/', 'store')->middleware('permission:attendance.record');
     });
 
     Route::prefix('attendance/locks')->controller(AttendanceLockController::class)->group(function (): void {

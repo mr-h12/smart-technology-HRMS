@@ -35,11 +35,15 @@ const ALL = 'all'
 const PER_PAGE = 50
 const TABS = ['sheet', 'grid', 'import'] // import only with attendance.edit
 
+/** The groups a site manager signs (AttendanceSignoffs::GROUPS). */
+const SIGNED_GROUPS = ['engineer', 'permanent_worker', 'day_laborer']
+
 type Period = { group: string; start: string; end: string; prev_start: string; next_start: string | null; is_locked: boolean; lock: { locked_by: { name: string } | null; locked_at: string | null } | null; missing: number }
 /** `POST /attendance/locks`: the period header plus what a re-lock changed and the leave days on a holiday. */
 type Locked = Period & { holidays_removed: string[]; holidays_added: string[]; leave_on_holidays: (Row & { date: string; leave_code: string })[] }
 export type Day = { date: string; state: 'not_employed' | 'stored' | 'derived' | 'future' | 'missing'; source?: string | null; site_id: string | null; leave_code: string | null }
-type GridRow = { employee: Row; days: Day[] }
+/** signoff: the site manager's «تم التوقيع» of the row's period (field groups; owner, 2026-12-02), null when unsigned */
+type GridRow = { employee: Row; days: Day[]; signoff?: { by: { name: string }; at: string } | null }
 
 /** A day's state label and look, shared with the employee's attendance tab. */
 export const STATE_KEY: Partial<Record<Day['state'], string>> = { missing: 'attendance.state.missing', future: 'attendance.state.future', not_employed: 'attendance.state.notEmployed' }
@@ -257,6 +261,7 @@ function Grid({ group, start, site, search, withArchived, onOpenDay }: { group: 
   const { rows, total, err, loading } = useList(`/attendance/grid?${new URLSearchParams({ group, period_start: start, ...(site && { site_id: site }), ...(search && { search }), ...(withArchived && { with_archived: '1' }), page: String(page), per_page: String(PER_PAGE) })}`)
   const { data: sites = [], loading: sitesLoading } = useApi<Row[]>(SITES)
   const grid = rows as GridRow[]
+  const signed = SIGNED_GROUPS.includes(group)
   const today = cairoToday()
   const offDays = new Set(grid.flatMap((r) => r.days.filter((d) => d.state === 'derived' || d.source === 'derived').map((d) => d.date)))
   const siteName = (id: string) => {
@@ -290,13 +295,17 @@ function Grid({ group, start, site, search, withArchived, onOpenDay }: { group: 
           </TableRow>
         </TableHeader>
         <TableBody className="[&_tr:last-child>td]:border-b-0">
-          {grid.map(({ employee, days }) => (
+          {grid.map(({ employee, days, signoff }) => (
             <TableRow key={employee.id}>
               <TableCell className="sticky start-0 z-10 border-b bg-card">
                 <span className="flex items-center gap-2">
                   <span className="text-muted-foreground">{employee.code}</span>
                   <bdi>{localName(employee, i18n.language)}</bdi>
                   {employee.archived === true && <StatusBadge variant="neutral" dot={false} label={t('attendance.leftMark')} />}
+                  {/* the site manager's sign-off beside the name, so it stays in view while the days scroll (owner, 2026-12-02) */}
+                  {signed && (signoff
+                    ? <span title={t('signoff.by', { name: signoff.by.name })}><StatusBadge variant="success" label={t('signoff.signed')} /></span>
+                    : <StatusBadge variant="neutral" dot={false} label={t('signoff.notSigned')} />)}
                 </span>
               </TableCell>
               {days.map((d) => {

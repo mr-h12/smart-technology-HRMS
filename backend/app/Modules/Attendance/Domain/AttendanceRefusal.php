@@ -38,6 +38,10 @@ enum AttendanceRefusal: string
     case AdvanceHasRepayments = 'advance_has_repayments';
     // the fingerprint import: no sheet's row 1 is the device's header
     case NotFingerprintFile = 'not_fingerprint_file';
+    // the site manager's sign-off (owner, 2026-12-02): a signed period is HR's; signing waits for the period's last day and complete days
+    case SignedPeriod = 'signed_period';
+    case SignoffTooEarly = 'signoff_too_early';
+    case SignoffIncomplete = 'signoff_incomplete';
 
     public function status(): int
     {
@@ -47,7 +51,8 @@ enum AttendanceRefusal: string
             self::FutureDate, self::EmployeeNotActive, self::MissingDaysUnconfirmed, self::PeriodNotLocked, self::LeaveTypeMissing,
             self::TemplateMismatch, self::UnreadableFile, self::TooManyRows, self::SiteNotInReach, self::LeaveNeedsRequest,
             self::OutsideManagerWindow, self::HrDay, self::OpenEarlierDay, self::OpenDays, self::ClearNotAllowed, self::SiteNotForManager,
-            self::ArrivalRequired, self::DepartureOnly, self::CrewOnOtherSite, self::CrewHasDay, self::CrewMovedHasDay, self::NotFingerprintFile => 422,
+            self::ArrivalRequired, self::DepartureOnly, self::CrewOnOtherSite, self::CrewHasDay, self::CrewMovedHasDay, self::NotFingerprintFile,
+            self::SignedPeriod, self::SignoffTooEarly, self::SignoffIncomplete => 422,
         };
     }
 }

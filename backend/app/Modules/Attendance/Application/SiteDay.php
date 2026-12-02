@@ -80,12 +80,14 @@ final class SiteDay
         private readonly Notifier $notifier,
         private readonly PermissionHolders $holders,
         private readonly AttendanceRequests $requests,
+        private readonly AttendanceSignoffs $signoffs,
     ) {}
 
     /**
      * Each row carries the person's scheduled shift (their pay-row override, else the field shift setting) for the bulk fills,
      * and whether the site manager may change the day now. `why_not`:
      * - locked: the period is locked;
+     * - signed: the site manager signed the person's period; only HR edits it now (owner, 2026-11-29);
      * - window: the date is past the yesterday window (`departure_only` rows are the exception: an open day of theirs here, where only
      *   the departure can still be entered, owner 2026-11-05);
      * - hr_day: HR recorded it, or an approved request wrote it; only HR changes it (owner, 2026-11-04);
@@ -104,13 +106,14 @@ final class SiteDay
         $open = $this->openDays(array_map(fn (array $l) => $l[0], $listed), $date, $managerId);
 
         $requests = $this->requests->forSite($siteId, $date, $managerId, array_column(array_column($listed, 0), 'id'));
+        $signed = $this->signoffs->signedOn(array_column($listed, 0), $date);
 
         return [
             'site' => ['id' => (string) $site->getKey(), 'name_ar' => (string) $site->name_ar, 'name_en' => $site->name_en],
             'date' => $date,
             'today' => EffectiveDays::today(),
             'leave_day_types' => $this->managerLeaveDayTypes(),
-            'rows' => array_map(function (array $l) use ($days, $date, $siteId, $settings, $window, $open, $requests, &$locked): array {
+            'rows' => array_map(function (array $l) use ($days, $date, $siteId, $settings, $window, $open, $requests, $signed, &$locked): array {
                 [$e, $section] = $l;
                 $day = $days[$e['id']][$date];
                 $type = (string) $day['type'];
@@ -118,6 +121,7 @@ final class SiteDay
                 $departureOnly = ! $window && self::isOpenHere($day, $siteId, EmployeeType::from($type));
                 $whyNot = match (true) {
                     $locked[$type] => 'locked',
+                    isset($signed[$e['id']]) => 'signed',
                     ! $window && ! $departureOnly => 'window',
                     self::hrDay($day) => 'hr_day',
                     isset($open[$e['id']]) => 'open_day',
@@ -143,6 +147,7 @@ final class SiteDay
     /**
      * The site manager's save, all or nothing (owner, 2026-11-04). A row outside the day's list is 404. Every refused row is one detail
      * of the 422, with its stable code:
+     * - the site manager signed the person's period: only HR edits it now (`signed_period`, owner 2026-11-29);
      * - past the yesterday window, only an open day's departure here (`departure_only`; any other row `outside_manager_window`), until
      *   the period is locked; each such save is a past-day edit, and HR hears of it at once (owner, 2026-11-05);
      * - a day HR recorded (or an approved request wrote) is HR's to change or clear: `hr_day`;
@@ -171,6 +176,7 @@ final class SiteDay
             $window = $this->windowAllows($date, $settings);
             $allowedLeave = array_values($this->managerLeaveDayTypes());
             $open = $this->openDays(array_values(array_filter(array_map(fn (array $r) => $byId[(string) $r['employee_id']] ?? null, $rows))), $date, $managerId);
+            $signed = $this->signoffs->signedOn(array_values($byId), $date);
 
             $refused = [];
             $out = [];
@@ -183,6 +189,7 @@ final class SiteDay
                 $target = $clear ? null : ($row['site_id'] === null ? null : (string) $row['site_id']);
                 $type = EmployeeType::from((string) $stored['type']);
                 $reason = match (true) {
+                    isset($signed[$e['id']]) => [AttendanceRefusal::SignedPeriod, []],
                     ! $window && ! self::isOpenHere($stored, $siteId, $type) => [AttendanceRefusal::OutsideManagerWindow, ['until' => $settings['manager_yesterday_until']]],
                     ! $window && ! self::onlyDeparture($row, $stored, $siteId) => [AttendanceRefusal::DepartureOnly, []],
                     self::hrDay($stored) => [AttendanceRefusal::HrDay, []],
