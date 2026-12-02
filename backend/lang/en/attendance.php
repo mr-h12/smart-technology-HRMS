@@ -77,5 +77,12 @@ return [
         'bad_mobile' => 'Not a valid mobile number; write 11 digits starting 010, 011, 012 or 015.',
         'unknown_residence' => 'Unknown residence; choose one from the list.',
     ],
+    'fingerprint' => [
+        'bad_date' => 'The date in this row is not valid.',
+        'bad_device_user_id' => 'The device user ID in this row is not valid.',
+        'missing_name' => 'This row has no name.',
+        'bad_time' => 'A time in this row is not valid.',
+        'future_date' => 'This row is dated in the future.',
+    ],
     'workbook_range' => 'The range is at most :max days, within the years :first to :last.',
 ];
