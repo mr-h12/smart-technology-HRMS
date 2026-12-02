@@ -25,7 +25,7 @@ import { advancesTab } from '@/lib/advances'
 import { cn, FOCUS } from '@/lib/utils'
 import { BulkDialog, owes, PayoutCells, PayoutFilter, type PayoutFilterValue, PayoutHead, type PayoutWrite, PayoutTotalCells, PayoutTotalsCard, type Payout, type PayoutTotals, filterLines } from './payroll-payout'
 import { PayslipActions, PayslipRowAction, payslipsOn, usePayslips } from './payroll-payslips'
-import { PayrollActions, PayrollBanner, type PayrollStatus, ReviewTotals, staleToast } from './payroll-close'
+import { PayrollActions, PayrollBanner, type PayrollStatus, ReviewTotals, staleToast, type Unsigned, UnsignedWarning } from './payroll-close'
 
 const GROUPS = ['office', 'engineer', 'permanent_worker', 'day_laborer']
 /** HR's entry fields per type besides `note`, as the payroll API takes them (PayrollRules::ENTRY_FIELDS); it refuses any other. */
@@ -50,7 +50,7 @@ type Entry = Record<string, string | number | null>
 type Line = { employee: Row; components: Record<string, Amount>; entry: Entry; flags: string[]; payout?: Payout; not_in_sheet?: undefined }
 /** A payment kept for someone the sheet no longer lists: no components, no entry, never expandable. */
 type Synthetic = { employee: Row; not_in_sheet: true; payout: Payout }
-type Sheet = { lines: (Line | Synthetic)[]; totals: Record<string, string>; locked: boolean; payroll: PayrollStatus; payout?: PayoutTotals }
+type Sheet = { lines: (Line | Synthetic)[]; totals: Record<string, string>; locked: boolean; payroll: PayrollStatus; payout?: PayoutTotals; unsigned?: Unsigned[] }
 type Day = { date: string; state: string; leave_code: string | null; site_id: string | null; parts: Record<string, string>; day_cost: string; flags: string[] }
 /** A column: a component (HR's input when the type's entry carries it, else computed), or an entry field with no component. */
 type Col = ['component' | 'field', string]
@@ -145,6 +145,7 @@ export function PayrollPage() {
         {(err ?? periodErr) !== undefined && <div className="border-b p-4"><ErrorBanner err={err ?? periodErr} shown={[]} /></div>}
         {sheet && <PayrollBanner payroll={sheet.payroll} />}
         {sheet && path && <PayrollActions payroll={sheet.payroll} locked={sheet.locked} path={path} />}
+        {sheet && sheet.payroll.state === 'open' && <UnsignedWarning unsigned={sheet.unsigned ?? []} />}
         {sheet && path && start && <PayslipActions key={path} group={group} start={start} path={path} payroll={sheet.payroll} />}
         {sheet?.payout && state === 'approved' && <PayoutTotalsCard payout={sheet.payout} />}
         {sheet && !can('payroll.manage') && <ReviewTotals totals={sheet.totals} lines={sheet.lines.filter((l): l is Line => !l.not_in_sheet)} />}

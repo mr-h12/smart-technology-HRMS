@@ -53,7 +53,7 @@ class PayrollSnapshotServeTest extends TestCase
     /** @return array<string, mixed> without the payroll block, and the attendance lock, which differ by design */
     private function plain(array $r): array
     {
-        unset($r['payroll'], $r['locked']);
+        unset($r['payroll'], $r['locked'], $r['unsigned']);   // state, not pay: the sign-off warning shows only while open
 
         return $r;
     }

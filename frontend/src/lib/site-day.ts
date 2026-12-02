@@ -11,7 +11,7 @@ export type SiteDayRow = {
   day: { state: 'stored' | 'derived' | 'missing' | 'future'; version: number | null; site_id: string | null; leave_code: string | null; in_time: string | null; out_time: string | null; note: string | null }
   requests?: { overtime: RequestSummary | null; advance: RequestSummary | null }
   can_edit: boolean
-  why_not: 'locked' | 'window' | 'hr_day' | 'open_day' | null
+  why_not: 'locked' | 'signed' | 'window' | 'hr_day' | 'open_day' | null
   /** past the yesterday window: an open day of theirs here, where only the departure can still be entered (HR is told at once) */
   departure_only: boolean
   /** with why_not open_day: the earlier field day that has an arrival and no departure */

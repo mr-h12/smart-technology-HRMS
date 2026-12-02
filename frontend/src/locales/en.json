@@ -45,6 +45,7 @@
     "settings": "Settings",
     "attendance": "Attendance",
     "siteDay": "Site attendance",
+    "siteSignoff": "Attendance sign-off",
     "leave": "Leave",
     "wageProposals": "Proposed wages",
     "myWageProposals": "Wage proposals",
@@ -1183,7 +1184,8 @@
       "unknown": "An employee’s document expires soon"
     },
     "reminderDate": "On {{date}}",
-    "reminderDocument": "{{kind}}, on {{date}}"
+    "reminderDocument": "{{kind}}, on {{date}}",
+    "signed": "{{name}} signed the period's attendance ({{count}})"
   },
   "time": {
     "am": "AM",
@@ -1239,7 +1241,8 @@
       "window": "The time to edit this day has passed",
       "hr_day": "HR recorded it; only HR changes it",
       "open_day": "The departure on {{date}} is missing; enter it first",
-      "open_day_hr": "The departure on {{date}} is missing; HR completes it"
+      "open_day_hr": "The departure on {{date}} is missing; HR completes it",
+      "signed": "This period is signed; only HR edits it"
     },
     "arrival": "Check-in",
     "departure": "Check-out",
@@ -1965,5 +1968,33 @@
     "payroll_wrong_state": "This period changed state; the sheet is reloaded.",
     "payment_exceeds_remaining": "The amount is more than this employee's remaining.",
     "payment_cancelled": "This payment is already cancelled."
+  },
+  "signoff": {
+    "page": "Attendance sign-off",
+    "description": "Sign your engineers' and workers' attendance for the whole period, from its last day on. After signing, only HR edits the period.",
+    "group": "Group",
+    "tooEarly": "Signing opens on the period's last day ({{end}}).",
+    "signChosen": "Sign selected ({{count}})",
+    "signAll": "Sign all ({{count}})",
+    "after": "Only people whose days are complete can be signed.",
+    "table": "Period attendance sign-off",
+    "name": "Name",
+    "days": "Period days",
+    "status": "Sign-off",
+    "empty": "Nobody of this group is on your sites on the period's last day.",
+    "choose": "Select {{name}}",
+    "complete": "Complete",
+    "missing": "Days not recorded: {{count}}",
+    "open": "Arrival without departure: {{count}}",
+    "signedAt": "Signed {{time}}",
+    "notSigned": "Not signed",
+    "done": "Signed: {{count}}",
+    "signed": "Signed",
+    "by": "Signed by {{name}}",
+    "warning": {
+      "title": "Not signed by their site manager ({{count}})",
+      "body": "You can still close payroll; this is a warning only. Each name shows the site manager who signs for them.",
+      "noManager": "No site manager"
+    }
   }
 }
