@@ -3,6 +3,7 @@
 use App\Modules\Attendance\Presentation\AttendanceController;
 use App\Modules\Attendance\Presentation\AttendanceLockController;
 use App\Modules\Attendance\Presentation\AttendanceRequestController;
+use App\Modules\Attendance\Presentation\FingerprintDeviceController;
 use App\Modules\Attendance\Presentation\HolidayController;
 use App\Modules\Attendance\Presentation\SiteDayController;
 use App\Modules\Attendance\Presentation\SiteDayCrewController;
@@ -187,6 +188,14 @@ Route::middleware('auth')->group(function (): void {
         Route::post('laborers', 'store')->middleware(['permission:attendance.record', 'permission:employee.propose_laborer']);
     });
 
+    Route::prefix('attendance/fingerprint-device')->controller(FingerprintDeviceController::class)->group(function (): void {
+        Route::get('/', 'status')->middleware(['permission:attendance.view', 'permission:attendance.edit']);
+        Route::post('pull', 'pull')->middleware(['permission:attendance.view', 'permission:attendance.edit', 'throttle:6,1']);
+        Route::get('waiting', 'waiting')->middleware(['permission:attendance.view', 'permission:attendance.edit']);
+        Route::post('waiting', 'decide')->middleware(['permission:attendance.view', 'permission:attendance.edit']);
+        Route::get('settings', 'settings')->middleware('permission:fingerprint_device.manage');
+        Route::put('settings', 'updateSettings')->middleware('permission:fingerprint_device.manage');
+    });
     Route::prefix('attendance/locks')->controller(AttendanceLockController::class)->group(function (): void {
         Route::post('/', 'store')->middleware('permission:attendance.lock');
         Route::post('reopen', 'reopen')->middleware('permission:attendance.lock');

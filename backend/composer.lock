@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ef9682fed98c1aa0386449a9e4c02a3b",
+    "content-hash": "e4f93703987c2787c274ae92f0f3cd1d",
     "packages": [
         {
             "name": "brick/math",
@@ -2141,6 +2141,67 @@
                 }
             ],
             "time": "2026-09-29T19:21:12+00:00"
+        },
+        {
+            "name": "msaied/zkteco",
+            "version": "v0.2.2",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/msaied/zkteco-php.git",
+                "reference": "ac611e8f17dbc37e2f19ab73fc30f64d94765a3d"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/msaied/zkteco-php/zipball/ac611e8f17dbc37e2f19ab73fc30f64d94765a3d",
+                "reference": "ac611e8f17dbc37e2f19ab73fc30f64d94765a3d",
+                "shasum": ""
+            },
+            "require": {
+                "ext-iconv": "*",
+                "php": "^8.3"
+            },
+            "require-dev": {
+                "laravel/pint": "^1.27",
+                "mockery/mockery": "^1.6",
+                "orchestra/testbench": "^11.0",
+                "pestphp/pest": "^4.7"
+            },
+            "suggest": {
+                "illuminate/support": "Enables the Laravel bridge: auto-discovered service provider, facade, config, and the zkteco:listen command (^11.0 || ^12.0 || ^13.0)."
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "ZkTeco\\Laravel\\ZkTecoServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "ZkTeco\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "A PHP client for ZKTeco biometric attendance devices — a port of pyzk, with an optional Laravel bridge.",
+            "keywords": [
+                "Fingerprint",
+                "attendance",
+                "biometric",
+                "laravel",
+                "pyzk",
+                "time-clock",
+                "zkteco"
+            ],
+            "support": {
+                "issues": "https://github.com/msaied/zkteco-php/issues",
+                "source": "https://github.com/msaied/zkteco-php/tree/v0.2.2"
+            },
+            "time": "2026-06-28T04:32:46+00:00",
+            "published-time": "2026-06-28T04:33:20+00:00"
         },
         {
             "name": "nesbot/carbon",
@@ -8697,5 +8758,5 @@
         "php": "^8.4"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
