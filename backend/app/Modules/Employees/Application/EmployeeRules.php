@@ -35,11 +35,24 @@ final class EmployeeRules
      * A fingerprint name as the database compares it: the six ASCII whitespace characters removed, then lower-cased (FP-2).
      * The source of truth for uniqueness; the expression index of normalise_fingerprint_name_unique holds the same text.
      */
-    public const FINGERPRINT_KEY_SQL = <<<'SQL'
-        lower(regexp_replace(fingerprint_name, '[ \t\n\r\f\v]+', '', 'g'))
+    public const FINGERPRINT_KEY_SQL = self::KEY_OPEN.'fingerprint_name'.self::KEY_CLOSE;
+
+    /** FINGERPRINT_KEY_SQL of a bound `?` and of a `value` column, so the database alone normalises both sides of a match (#88). */
+    public const FINGERPRINT_KEY_OF_BINDING_SQL = self::KEY_OPEN.'?::text'.self::KEY_CLOSE;
+
+    public const FINGERPRINT_KEY_OF_VALUE_SQL = self::KEY_OPEN.'value'.self::KEY_CLOSE;
+
+    private const KEY_OPEN = 'lower(regexp_replace(';
+
+    private const KEY_CLOSE = <<<'SQL'
+        , '[ \t\n\r\f\v]+', '', 'g'))
         SQL;
 
-    /** FINGERPRINT_KEY_SQL in PHP. PCRE's \v would also match the byte 0x85 inside UTF-8 letters, so the vertical tab is \x0B. */
+    /**
+     * FINGERPRINT_KEY_SQL in PHP, for a check inside one file only. PHP and PostgreSQL lower-case a few letters differently (final
+     * sigma, dotted capital I, #88), so anything compared with stored names goes through the SQL keys instead. PCRE's \v
+     * would also match the byte 0x85 inside UTF-8 letters, so the vertical tab is \x0B.
+     */
     public static function fingerprintKey(string $name): string
     {
         return mb_strtolower((string) preg_replace('/[ \t\n\r\f\x0B]+/', '', $name));
@@ -97,12 +110,12 @@ final class EmployeeRules
         ];
     }
 
-    /** No other employee not soft-deleted (archived ones included) holds the same fingerprintKey(). */
+    /** No other employee not soft-deleted (archived ones included) holds the same key, as the database computes it (#88). */
     private static function uniqueFingerprintName(?string $id): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($id): void {
             $taken = is_string($value) && Employee::query()
-                ->whereRaw(self::FINGERPRINT_KEY_SQL.' = ?', [self::fingerprintKey($value)])
+                ->whereRaw(self::FINGERPRINT_KEY_SQL.' = '.self::FINGERPRINT_KEY_OF_BINDING_SQL, [$value])
                 ->when($id !== null, fn ($q) => $q->whereKeyNot($id))
                 ->exists();
             if ($taken) {
