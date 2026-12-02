@@ -20,9 +20,10 @@ const GROUPS: [string, string[]][] = [
   ['schedule', ['office_shift_start', 'office_shift_end', 'worker_shift_start', 'worker_shift_end', 'manager_yesterday_until', 'weekly_off_office', 'weekly_off_field']],
   ['leave', ['leave_days_under_one_year', 'leave_days_one_year_plus', 'leave_casual_days', 'sick_leave_pay_percent']],
   ['company', ['company_insurance_number']],
+  ['reminders', ['reminder_days_contract_end', 'reminder_days_probation_end', 'reminder_days_document_expiry', 'probation_days']],
 ]
 const KEYS = GROUPS.flatMap(([, keys]) => keys)
-const INTEGER = ['month_days', 'office_grace_minutes', 'leave_days_under_one_year', 'leave_days_one_year_plus', 'leave_casual_days', 'sick_leave_pay_percent', 'company_insurance_number']
+const INTEGER = ['month_days', 'office_grace_minutes', 'leave_days_under_one_year', 'leave_days_one_year_plus', 'leave_casual_days', 'sick_leave_pay_percent', 'company_insurance_number', 'reminder_days_contract_end', 'reminder_days_probation_end', 'reminder_days_document_expiry', 'probation_days']
 const DAYS = ['saturday', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday']
 
 /** The business-rule settings: loads them fresh (never from the cache), then shows the form, which stays open if a later refetch fails. */

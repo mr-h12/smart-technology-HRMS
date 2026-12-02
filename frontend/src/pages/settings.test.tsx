@@ -299,6 +299,7 @@ const rules = {
   office_grace_minutes: '15', office_shift_start: '09:00', office_shift_end: '17:00', worker_shift_start: '08:00', worker_shift_end: '16:00', manager_yesterday_until: '12:00',
   weekly_off_office: 'friday,saturday', weekly_off_field: 'friday',
   leave_days_under_one_year: '10', leave_days_one_year_plus: '21', leave_casual_days: '6', sick_leave_pay_percent: '100',
+  reminder_days_contract_end: '30', reminder_days_probation_end: '14', reminder_days_document_expiry: '30', probation_days: '90',
 }
 const RULES = ['site.view.all', 'setting.view.all', 'setting.manage.all']
 
@@ -631,4 +632,20 @@ test('the company insurance number is a numeric field in the company group and s
   await user.type(field, '123456')
   await user.click(screen.getByRole('button', { name: 'حفظ التغييرات' }))
   expect(body(put).company_insurance_number).toBe('123456')
+})
+
+test('the reminder lead days and the probation length are whole-number fields in their own group', async () => {
+  const put = vi.fn(() => json(200, { data: { ...rules, reminder_days_document_expiry: '45' } }))
+  mockFetch({ 'GET /api/v1/settings': () => json(200, { data: rules }), 'PUT /api/v1/settings': put })
+  renderWithAuth(<SettingsPage />, RULES, { path: '/settings?tab=rules' })
+  const group = within(await screen.findByRole('group', { name: 'التذكيرات' }))
+  expect(group.getByLabelText('التنبيه قبل نهاية العقد (أيام)')).toHaveValue('30')
+  expect(group.getByLabelText('التنبيه قبل نهاية فترة الاختبار (أيام)')).toHaveValue('14')
+  expect(group.getByLabelText('مدة فترة الاختبار (أيام)')).toHaveValue('90')
+  const doc = group.getByLabelText('التنبيه قبل انتهاء المستند (أيام)')
+  expect(doc).toHaveAttribute('inputmode', 'numeric')
+  await user.clear(doc)
+  await user.type(doc, '٤٥')
+  await user.click(screen.getByRole('button', { name: 'حفظ التغييرات' }))
+  expect(body(put)).toEqual({ ...rules, reminder_days_document_expiry: '45' })
 })

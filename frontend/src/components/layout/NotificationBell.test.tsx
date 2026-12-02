@@ -363,6 +363,47 @@ test('transport notifications carry no amount: HR\'s opens the request to decide
   expect(screen.getByRole('status')).toHaveTextContent('/fare-requests?request=r1')
 })
 
+const reminder = (type: string, data: object, employee: { id: string; code: number; name_ar: string; name_en: string | null } | null = ahmed) => ({
+  id: `r-${type}`, type, date: '2026-06-20', ref: 'e1', read_at: null, data: { employee_id: 'e1', event_date: '2026-06-20', ...data }, employee,
+})
+
+test('date reminders are listed with the name, code and date, and a document names its kind', async () => {
+  mockFetch({ 'GET /api/v1/notifications': inbox([
+    reminder('reminder_contract_end', {}),
+    reminder('reminder_probation_end', {}),
+    reminder('reminder_document_expiry', { document_id: 'd1', kind: 'national_id_copy' }),
+  ]) })
+  renderWithAuth(<NotificationBell />, [])
+  await user.click(await screen.findByRole('button', { name: 'فتح الإشعارات (3 غير مقروء)' }))
+  expect(await screen.findByRole('menuitem', { name: /يقترب انتهاء عقد أحمد علي \(1042\)،\s*في 2026-06-20$/ })).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: /تقترب نهاية فترة اختبار أحمد علي \(1042\)،\s*في 2026-06-20$/ })).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: /يقترب انتهاء مستند أحمد علي \(1042\)،\s*صورة بطاقة الرقم القومي، في 2026-06-20$/ })).toBeInTheDocument()
+})
+
+test('choosing a document reminder opens the employee on the Documents tab, a contract reminder the employee', async () => {
+  const patch = vi.fn(() => json(200, { data: {} }))
+  mockFetch({
+    'GET /api/v1/notifications': inbox([reminder('reminder_document_expiry', { document_id: 'd1', kind: 'other' }), reminder('reminder_contract_end', {})]),
+    'PATCH /api/v1/notifications/r-reminder_document_expiry/read': patch,
+    'PATCH /api/v1/notifications/r-reminder_contract_end/read': patch,
+  })
+  renderWithAuth(<><NotificationBell /><Where /></>, [])
+  await user.click(await screen.findByRole('button', { name: 'فتح الإشعارات (2 غير مقروء)' }))
+  await user.click(await screen.findByRole('menuitem', { name: /يقترب انتهاء مستند/ }))
+  expect(screen.getByRole('status')).toHaveTextContent('/employees/e1?tab=documents')
+  await user.click(screen.getByRole('button', { name: /فتح الإشعارات/ }))
+  await user.click(await screen.findByRole('menuitem', { name: /يقترب انتهاء عقد/ }))
+  expect(screen.getByRole('status')).toHaveTextContent(/^\/employees\/e1$/)
+  await waitFor(() => expect(patch).toHaveBeenCalledTimes(2))
+})
+
+test('a reminder about an employee the reader cannot name reads as a generic line', async () => {
+  mockFetch({ 'GET /api/v1/notifications': inbox([reminder('reminder_probation_end', {}, null)]) })
+  renderWithAuth(<NotificationBell />, [])
+  await user.click(await screen.findByRole('button', { name: 'فتح الإشعارات (1 غير مقروء)' }))
+  expect(await screen.findByRole('menuitem', { name: /تقترب نهاية فترة اختبار أحد الموظفين/ })).toBeInTheDocument()
+})
+
 const payroll = (id: string, type: string, extra: object = {}, read_at: string | null = null) => ({
   id, type, date: '2026-11-26', ref: 's1', read_at, data: { group: 'engineer', period_start: '2026-10-26', number: 2, ...extra },
 })

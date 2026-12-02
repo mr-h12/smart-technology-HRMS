@@ -44,6 +44,10 @@ final class SettingController
         'leave_casual_days' => self::INTEGER,
         'sick_leave_pay_percent' => self::PERCENT,
         'company_insurance_number' => self::DIGITS,
+        'reminder_days_contract_end' => self::INTEGER,
+        'reminder_days_probation_end' => self::INTEGER,
+        'reminder_days_document_expiry' => self::INTEGER,
+        'probation_days' => self::INTEGER,
     ];
 
     public function __construct(private readonly BusinessRules $rules) {}

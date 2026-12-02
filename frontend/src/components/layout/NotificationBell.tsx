@@ -9,6 +9,7 @@ import { formatTime, localName, ltrDates } from '@/components/form'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/misc'
 import { queryKey, useList, useSave } from '@/lib/query'
+import { reminderPath } from '@/lib/reminders'
 import { cn, FOCUS } from '@/lib/utils'
 
 type Named = { id: string; code: number; name_ar: string; name_en: string | null } | null
@@ -30,9 +31,15 @@ type FareDecided = Base & { type: 'fare_approved' | 'fare_refused'; data: { empl
 type PastEdit = Base & { type: 'attendance_past_edit'; data: { employee_id: string; date: string; out_time: string; site_name_ar: string; site_name_en: string | null; group: string; period_start: string }; employee: Named }
 type AttendanceRequestCreated = Base & { type: 'attendance_request_created'; data: { request_id: string; kind: string; status: string; site_id: string } }
 type AttendanceRequestDecided = Base & { type: 'attendance_request_decided'; data: AttendanceRequestCreated['data'] }
+// date reminders (spec 2026-11-26): the ref is the employee, or the document for a document expiry
+type ReminderData = { employee_id: string; event_date: string }
+type ReminderContractEnd = Base & { type: 'reminder_contract_end'; data: ReminderData; employee: Named }
+type ReminderProbationEnd = Base & { type: 'reminder_probation_end'; data: ReminderData; employee: Named }
+type ReminderDocumentExpiry = Base & { type: 'reminder_document_expiry'; data: ReminderData & { document_id: string; kind: string }; employee: Named }
 // the payroll period's close and CEO decision (HR and CEO); a period only, never an amount. reason: the refusal's, cut at 500
 type PayrollNotice = Base & { type: 'payroll_closed' | 'payroll_approved' | 'payroll_refused'; data: { group: string; period_start: string; number: number; reason?: string } }
 type Notification = PayrollNotice | AttendanceRequestCreated | AttendanceRequestDecided | MissingDays | LeaveAnniversary | LeaveRequested | LeaveEscalated | LeaveDecided | LeaveCancelled | WageProposed | WageDecided | FareRequested | FareDecided | PastEdit
+  | ReminderContractEnd | ReminderProbationEnd | ReminderDocumentExpiry
 
 /** One clickable line: what it says, the muted line under it, and where it opens (null: it only marks the notification read). */
 type Line = { key: string; text: ReactNode; detail: string; to: string | null }
@@ -67,6 +74,18 @@ const requestLine = (key: string, n: LeaveRequested | LeaveEscalated | LeaveDeci
     text: named(key, n.employee, ctx),
     detail: ctx.t('notifications.leaveRequested.detail', { kind: ctx.t(`attendance.leaveName.${n.data.kind}`), from: n.data.from_date, to: n.data.to_date }),
     to: `/leave?request=${n.data.request_id}`,
+  }],
+})
+
+/** A date reminder: who, the date (and the document's kind), and it opens where HR acts on it (reminderPath). */
+const reminderLine = (key: string, n: ReminderContractEnd | ReminderProbationEnd | ReminderDocumentExpiry, ctx: Ctx): View => ({
+  lines: [{
+    key: n.id,
+    text: named(key, n.employee, ctx),
+    detail: n.type === 'reminder_document_expiry'
+      ? ctx.t('notifications.reminderDocument', { kind: ctx.t(`enum.document.${n.data.kind}`), date: n.data.event_date })
+      : ctx.t('notifications.reminderDate', { date: n.data.event_date }),
+    to: reminderPath({ type: n.type.replace('reminder_', ''), employee_id: n.data.employee_id }),
   }],
 })
 
@@ -154,6 +173,9 @@ const VIEWS: { [K in Notification['type']]: (n: Extract<Notification, { type: K 
       to: `/attendance?${new URLSearchParams({ group: n.data.group, period: n.data.period_start, tab: 'grid' })}`,
     }],
   }),
+  reminder_contract_end: (n, ctx) => reminderLine('notifications.reminderContractEnd', n, ctx),
+  reminder_probation_end: (n, ctx) => reminderLine('notifications.reminderProbationEnd', n, ctx),
+  reminder_document_expiry: (n, ctx) => reminderLine('notifications.reminderDocumentExpiry', n, ctx),
 }
 const view = (n: Notification, ctx: Ctx): View => {
   const v = (VIEWS[n.type] as (n: Notification, ctx: Ctx) => View)(n, ctx)

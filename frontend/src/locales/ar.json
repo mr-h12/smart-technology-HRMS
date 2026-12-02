@@ -53,7 +53,8 @@
     "payroll": "المرتبات",
     "attendanceRequests": "طلبات الحضور",
     "fareRequests": "طلبات المواصلات",
-    "advances": "أرصدة السلف"
+    "advances": "أرصدة السلف",
+    "reminders": "تواريخ قادمة"
   },
   "toggle": {
     "language": "اللغة",
@@ -395,7 +396,8 @@
       "payroll": "المرتبات",
       "attendance_request": "طلبات الحضور",
       "hr_forms": "نماذج الموارد البشرية",
-      "hr_signatures": "توقيعات نماذج الموارد البشرية"
+      "hr_signatures": "توقيعات نماذج الموارد البشرية",
+      "reminder": "التذكيرات"
     },
     "action": {
       "view": "عرض",
@@ -442,6 +444,9 @@
     "payroll": {
       "view": "المرتبات: عرض",
       "manage": "المرتبات: إدارة"
+    },
+    "reminder": {
+      "view": "التذكيرات: عرض"
     }
   },
   "audit": {
@@ -550,7 +555,8 @@
       "lateness": "التأخير",
       "schedule": "الوردية والراحة الأسبوعية",
       "leave": "الإجازات",
-      "company": "الشركة"
+      "company": "الشركة",
+      "reminders": "التذكيرات"
     },
     "month_days": "عدد أيام الشهر",
     "day_hours": "عدد ساعات اليوم",
@@ -571,7 +577,11 @@
     "worker_shift_end": "انتهاء وردية العاملين بالمواقع",
     "sick_leave_pay_percent": "نسبة أجر الإجازة المرضية (%)",
     "manager_yesterday_until": "آخر موعد لتعديل مدير الموقع ليوم أمس",
-    "company_insurance_number": "رقم تأمينات الشركة"
+    "company_insurance_number": "رقم تأمينات الشركة",
+    "reminder_days_contract_end": "التنبيه قبل نهاية العقد (أيام)",
+    "reminder_days_probation_end": "التنبيه قبل نهاية فترة الاختبار (أيام)",
+    "reminder_days_document_expiry": "التنبيه قبل انتهاء المستند (أيام)",
+    "probation_days": "مدة فترة الاختبار (أيام)"
   },
   "weekday": {
     "saturday": "السبت",
@@ -1182,7 +1192,21 @@
       "line": "رُفض طلب مواصلات <name/> (<code/>)",
       "unknown": "رُفض طلب مواصلات"
     },
-    "fareDecidedDetail": "افتح الطلب لمعرفة المبلغ المعتمد أو سبب الرفض"
+    "fareDecidedDetail": "افتح الطلب لمعرفة المبلغ المعتمد أو سبب الرفض",
+    "reminderContractEnd": {
+      "line": "يقترب انتهاء عقد <name/> (<code/>)",
+      "unknown": "يقترب انتهاء عقد أحد الموظفين"
+    },
+    "reminderProbationEnd": {
+      "line": "تقترب نهاية فترة اختبار <name/> (<code/>)",
+      "unknown": "تقترب نهاية فترة اختبار أحد الموظفين"
+    },
+    "reminderDocumentExpiry": {
+      "line": "يقترب انتهاء مستند <name/> (<code/>)",
+      "unknown": "يقترب انتهاء مستند أحد الموظفين"
+    },
+    "reminderDate": "في {{date}}",
+    "reminderDocument": "{{kind}}، في {{date}}"
   },
   "time": {
     "am": "ص",
@@ -1955,6 +1979,37 @@
       "amount_required": "اكتب المبلغ."
     },
     "payrollLink": "سلف {{name}}"
+  },
+  "reminder": {
+    "page": "تواريخ قادمة",
+    "description": "نهاية العقود وفترات الاختبار وانتهاء المستندات خلال مدة التنبيه، والمتأخر منها.",
+    "type": "النوع",
+    "allTypes": "كل الأنواع",
+    "date": "التاريخ",
+    "left": "المتبقي",
+    "due": "قادمة",
+    "overdue": "متأخرة",
+    "noDue": "لا توجد تواريخ قادمة",
+    "noOverdue": "لا توجد تواريخ متأخرة",
+    "today": "اليوم",
+    "daysLeft_zero": "اليوم",
+    "daysLeft_one": "بعد يوم واحد",
+    "daysLeft_two": "بعد يومين",
+    "daysLeft_few": "بعد {{count}} أيام",
+    "daysLeft_many": "بعد {{count}} يومًا",
+    "daysLeft_other": "بعد {{count}} يوم",
+    "daysAgo_zero": "اليوم",
+    "daysAgo_one": "منذ يوم واحد",
+    "daysAgo_two": "منذ يومين",
+    "daysAgo_few": "منذ {{count}} أيام",
+    "daysAgo_many": "منذ {{count}} يومًا",
+    "daysAgo_other": "منذ {{count}} يوم",
+    "document": "انتهاء مستند: {{kind}}",
+    "kind": {
+      "contract_end": "نهاية العقد",
+      "probation_end": "نهاية فترة الاختبار",
+      "document_expiry": "انتهاء مستند"
+    }
   },
   "errors": {
     "payroll_period_closed": "أُغلقت هذه الفترة؛ أُعيد تحميل الكشف.",

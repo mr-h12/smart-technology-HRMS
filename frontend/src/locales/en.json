@@ -53,7 +53,8 @@
     "payroll": "Payroll",
     "attendanceRequests": "Attendance requests",
     "fareRequests": "Transport requests",
-    "advances": "Open advances"
+    "advances": "Open advances",
+    "reminders": "Upcoming dates"
   },
   "toggle": {
     "language": "Language",
@@ -391,7 +392,8 @@
       "payroll": "Payroll",
       "attendance_request": "Attendance requests",
       "hr_forms": "HR forms",
-      "hr_signatures": "HR form signatures"
+      "hr_signatures": "HR form signatures",
+      "reminder": "Reminders"
     },
     "action": {
       "view": "View",
@@ -438,6 +440,9 @@
     "payroll": {
       "view": "Payroll: view",
       "manage": "Payroll: manage"
+    },
+    "reminder": {
+      "view": "Reminders: view"
     }
   },
   "audit": {
@@ -546,7 +551,8 @@
       "lateness": "Lateness",
       "schedule": "Shift and weekly rest",
       "leave": "Leave",
-      "company": "Company"
+      "company": "Company",
+      "reminders": "Reminders"
     },
     "month_days": "Days per month",
     "day_hours": "Hours per day",
@@ -567,7 +573,11 @@
     "worker_shift_end": "Field shift end",
     "sick_leave_pay_percent": "Sick leave pay (%)",
     "manager_yesterday_until": "Site manager can edit yesterday until",
-    "company_insurance_number": "Company insurance number"
+    "company_insurance_number": "Company insurance number",
+    "reminder_days_contract_end": "Notice before a contract end (days)",
+    "reminder_days_probation_end": "Notice before a probation end (days)",
+    "reminder_days_document_expiry": "Notice before a document expiry (days)",
+    "probation_days": "Probation length (days)"
   },
   "weekday": {
     "saturday": "Saturday",
@@ -1159,7 +1169,21 @@
       "line": "Transport request for <name/> (<code/>) rejected",
       "unknown": "A transport request was rejected"
     },
-    "fareDecidedDetail": "Open the request for the approved amount or the reason"
+    "fareDecidedDetail": "Open the request for the approved amount or the reason",
+    "reminderContractEnd": {
+      "line": "The contract of <name/> (<code/>) ends soon",
+      "unknown": "An employee’s contract ends soon"
+    },
+    "reminderProbationEnd": {
+      "line": "The probation of <name/> (<code/>) ends soon",
+      "unknown": "An employee’s probation ends soon"
+    },
+    "reminderDocumentExpiry": {
+      "line": "A document of <name/> (<code/>) expires soon",
+      "unknown": "An employee’s document expires soon"
+    },
+    "reminderDate": "On {{date}}",
+    "reminderDocument": "{{kind}}, on {{date}}"
   },
   "time": {
     "am": "AM",
@@ -1912,6 +1936,29 @@
       "amount_required": "Enter the amount."
     },
     "payrollLink": "Advances of {{name}}"
+  },
+  "reminder": {
+    "page": "Upcoming dates",
+    "description": "Contract ends, probation ends and document expiries within their notice period, and those already past.",
+    "type": "Type",
+    "allTypes": "All types",
+    "date": "Date",
+    "left": "Remaining",
+    "due": "Upcoming",
+    "overdue": "Overdue",
+    "noDue": "No upcoming dates",
+    "noOverdue": "No overdue dates",
+    "today": "Today",
+    "daysLeft_one": "In {{count}} day",
+    "daysLeft_other": "In {{count}} days",
+    "daysAgo_one": "{{count}} day ago",
+    "daysAgo_other": "{{count}} days ago",
+    "document": "Document expiry: {{kind}}",
+    "kind": {
+      "contract_end": "Contract end",
+      "probation_end": "Probation end",
+      "document_expiry": "Document expiry"
+    }
   },
   "errors": {
     "payroll_period_closed": "This period was closed; the sheet is reloaded.",
