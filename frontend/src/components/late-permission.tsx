@@ -1,10 +1,12 @@
-import { Clock } from 'lucide-react'
+import { Clock, FileText } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ErrorBanner, isHhmm, TimeInput } from '@/components/form'
+import { canUsePdf, PdfPanel } from '@/components/PdfPanel'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input, Textarea } from '@/components/ui/input'
+import { useAuth } from '@/lib/auth'
 import { useSave } from '@/lib/query'
 
 /** A late permission as the API returns it (`in_time`/`out_time` are the permitted window). */
@@ -100,4 +102,25 @@ export function LatePermissionDialog({ open, onOpenChange, employeeId, name, dat
 export function useWithdrawLatePermission() {
   const save = useSave()
   return (p: LatePermission) => save(`/attendance/late-permissions/${p.id}`, { method: 'DELETE', body: { version: p.version } }, ['/attendance', '/payroll'])
+}
+
+/** «نموذج إذن التأخير»: the company's letter for a permission not refused, in a dialog with its PDF panel (owner, 2026-12-04, 3أ). */
+export function LatePermissionPdfButton({ p, name }: { p: LatePermission; name: string }) {
+  const { t } = useTranslation()
+  const { can } = useAuth()
+  if (p.status === 'refused' || !canUsePdf(can, 'view', 'late_permission')) return null
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" className="min-h-tap"><FileText aria-hidden />{t('hrForms.latePermission')}</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('hrForms.latePermission')}</DialogTitle>
+          <DialogDescription><bdi>{name}</bdi></DialogDescription>
+        </DialogHeader>
+        <DialogBody><PdfPanel type="late_permission" subject={p.id} /></DialogBody>
+      </DialogContent>
+    </Dialog>
+  )
 }

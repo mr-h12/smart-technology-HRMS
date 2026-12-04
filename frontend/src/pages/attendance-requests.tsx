@@ -153,7 +153,7 @@ function RequestDialog({ row, value, close }: { row: RequestRow; value: string |
             </dl>
           )}
           {row.type === 'late' && <p className="text-sm text-muted-foreground">{t('latePermission.effect')}</p>}
-          {row.employee && row.type !== 'late' && <PdfPanel type={`${row.type}_request`} subject={row.id} />}
+          {row.employee && <PdfPanel type={row.type === 'late' ? 'late_permission' : `${row.type}_request`} subject={row.id} />}
           {refusing && (
             <label className="grid gap-1">
               {t('attendanceRequests.refusalReason')}

@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/common/StatusBadge'
-import { type LatePermission, LatePermissionDialog, LatePermissionLabel, useWithdrawLatePermission } from '@/components/late-permission'
+import { type LatePermission, LatePermissionDialog, LatePermissionLabel, LatePermissionPdfButton, useWithdrawLatePermission } from '@/components/late-permission'
 import { cairoToday, ErrorBanner, intlLocale, localName, ltrDates, type Row, weekdayOf } from '@/components/form'
 import { TableSkeleton } from '@/components/layout/PageSkeleton'
 import { Button } from '@/components/ui/button'
@@ -175,6 +175,7 @@ function LatePermissions({ emp }: { emp: Row }) {
             <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm">
               <bdi>{p.date}</bdi>
               <LatePermissionLabel p={p} />
+              <LatePermissionPdfButton p={p} name={localName(emp, i18n.language)} />
               {p.status !== 'refused' && (
                 <Button type="button" variant="ghost" className="min-h-tap" onClick={() => void takeBack(p)}>{t('latePermission.withdraw')}</Button>
               )}
