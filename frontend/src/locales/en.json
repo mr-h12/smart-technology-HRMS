@@ -1611,6 +1611,7 @@
     "no": "No",
     "financeRemarks": "Finance remarks",
     "overtimeRequest": "Overtime request PDF",
+    "latePermission": "Late permission PDF",
     "overtimeReason": "Reason for overtime",
     "view": "View",
     "noFile": "No PDF yet",

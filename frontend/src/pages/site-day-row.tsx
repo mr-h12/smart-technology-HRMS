@@ -2,7 +2,7 @@ import { FileText, MoreHorizontal, StickyNote, UserMinus } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { asciiDigits, ErrorBanner, isHhmm, localName, type Row, TimeInput, useMoney } from '@/components/form'
-import { type LatePermission, LatePermissionDialog, LatePermissionLabel, useWithdrawLatePermission } from '@/components/late-permission'
+import { type LatePermission, LatePermissionDialog, LatePermissionLabel, LatePermissionPdfButton, useWithdrawLatePermission } from '@/components/late-permission'
 import { canUsePdf, PdfPanel } from '@/components/PdfPanel'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -181,6 +181,7 @@ export function PersonRow({ r, draft, siteId, date, leave, sites, set, removable
       )}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {permit && <LatePermissionLabel p={permit} />}
+        {permit && <LatePermissionPdfButton p={permit} name={name} />}
         {permit?.status === 'pending' && !locked && <Button type="button" variant="ghost" className="min-h-tap" onClick={() => void takeBack()}>{t('latePermission.withdraw')}</Button>}
         {canAskLate && (
           <Button type="button" variant="outline" className="min-h-tap" aria-label={t('latePermission.askFor', { name })} onClick={() => setLateOpen(true)}>{t('latePermission.ask')}</Button>

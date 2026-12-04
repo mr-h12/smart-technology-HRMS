@@ -1650,6 +1650,7 @@
     "no": "لا",
     "financeRemarks": "ملاحظات المالية",
     "overtimeRequest": "نموذج طلب عمل إضافي",
+    "latePermission": "نموذج إذن التأخير",
     "overtimeReason": "سبب العمل الإضافي",
     "view": "عرض",
     "noFile": "لم يُنشأ ملف بعد",

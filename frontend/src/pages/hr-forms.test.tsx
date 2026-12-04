@@ -260,7 +260,7 @@ test('the issue button shows with hr_forms.generate.all and is hidden for the CE
 test.each([
   [HR, ['experience_certificate']],
   [[...HR, 'leave.view.all'], ['experience_certificate', 'leave_request']],
-  [[...HR, 'attendance_request.decide.all'], ['experience_certificate', 'advance_request', 'overtime_request']],
+  [[...HR, 'attendance_request.decide.all'], ['experience_certificate', 'advance_request', 'overtime_request', 'late_permission']],
 ])('the form choices follow the pickers the caller may read (%j), never the payslip', async (permissions, kinds) => {
   const user = userEvent.setup()
   issueRoutes()
