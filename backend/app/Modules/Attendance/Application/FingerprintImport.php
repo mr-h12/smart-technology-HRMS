@@ -68,13 +68,26 @@ final class FingerprintImport
      */
     public function confirm(string $path, array $replace): array
     {
+        return $this->apply($this->plan($path)['days'], $replace);
+    }
+
+    /**
+     * Writes the planned days: new and refresh always, a conflict or leave day only when ticked at the version HR saw. Confirm and
+     * the device link both write through here; the device link passes no ticks, so it writes only new and refresh days.
+     *
+     * @param  list<Planned>  $days
+     * @param  list<array{employee_id: string, date: string, version: int}>  $replace
+     * @return array{written: int, refreshed: int, replaced: int, unchanged: int, skipped: int, errors: list<array{employee_id: string, date: string, code: string, message: string}>}
+     */
+    public function apply(array $days, array $replace): array
+    {
         $ticks = [];
         foreach ($replace as $r) {
             $ticks[$r['employee_id'].'|'.$r['date']] = (int) $r['version'];
         }
         $result = ['written' => 0, 'refreshed' => 0, 'replaced' => 0, 'unchanged' => 0, 'skipped' => 0, 'errors' => []];
         $writes = [];
-        foreach ($this->plan($path)['days'] as $p) {
+        foreach ($days as $p) {
             $d = $p['day'];
             $key = $d['employee']['id'].'|'.$d['date'];
             $status = Status::from($d['status']);
@@ -115,17 +128,28 @@ final class FingerprintImport
     }
 
     /**
-     * Reads the file, matches its names and gives each matched person-day its status, from the database as it is now.
+     * Reads the file, then plans its punches.
      *
      * @return array{from: ?string, to: ?string, punches: int, unmatched: list<array{device_name: string, device_user_ids: list<int>, days: int}>, days: list<Planned>, errors: list<array{sheet: string, row: int, code: string, message: string}>}
      */
     private function plan(string $path): array
     {
         $file = $this->reader->read($path, $this->maxRows, EffectiveDays::today());
-        $punches = $file['punches'];
         $errors = array_map(fn (array $e) => [
             'sheet' => $e['sheet'], 'row' => $e['row'], 'code' => $e['code']->value, 'message' => (string) __('attendance.fingerprint.'.$e['code']->value),
         ], $file['errors']);
+
+        return [...$this->planFrom($file['punches']), 'errors' => $errors];
+    }
+
+    /**
+     * Matches punches (from the file or the device) to employees and gives each matched person-day its status, from the database now.
+     *
+     * @param  list<Punch>  $punches
+     * @return array{from: ?string, to: ?string, punches: int, unmatched: list<array{device_name: string, device_user_ids: list<int>, days: int}>, days: list<Planned>}
+     */
+    public function planFrom(array $punches): array
+    {
         $dates = array_map(fn (Punch $p) => $p->date, $punches);
 
         $byName = $this->roster->byFingerprintNames(array_values(array_unique(array_map(fn (Punch $p) => $p->deviceName, $punches))));
@@ -177,7 +201,6 @@ final class FingerprintImport
             'punches' => count($punches),
             'unmatched' => $lines,
             'days' => $days,
-            'errors' => $errors,
         ];
     }
 
