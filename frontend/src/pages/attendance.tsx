@@ -27,6 +27,8 @@ import { DayEditor } from './attendance-day'
 import { ImportTab } from './attendance-import'
 import { DaySheet } from './attendance-sheet'
 import { SiteWorkbookTab } from './attendance-site-workbook'
+import { DeviceLink } from './fingerprint-device'
+import { FingerprintImportTab } from './fingerprint-import'
 import { NotFoundPage } from './pages'
 
 const GROUPS = ['office', 'engineer', 'permanent_worker', 'day_laborer']
@@ -61,8 +63,8 @@ function pickDate(s: string | null) {
 
 /**
  * HR's attendance page, URL state `?group=&period=&date=&tab=&site=&q=&with_archived=&by=` (site: all-scope attendance only, the sheet also takes `none`;
- * q: the grid's name or code search; with_archived=1: the grid's switch, attendance.edit.all only; by=site: the import tab's site
- * workbook, attendance.view.all and attendance.edit.all only, else per type); the group defaults to engineers,
+ * q: the grid's name or code search; with_archived=1: the grid's switch, attendance.edit.all only; by=site|fingerprint: the import tab's site
+ * workbook or the office fingerprint file, attendance.view.all and attendance.edit.all only, else per type); the group defaults to engineers,
  * the grid's period to the current one, the sheet's date to today.
  */
 export function AttendancePage() {
@@ -94,7 +96,8 @@ export function AttendancePage() {
   const withArchived = archivedSwitch && params.get('with_archived') === '1'
   // the site workbook is HR's: the server refuses it to anyone holding attendance at own scope
   const siteSwitch = can('attendance.view.all') && can('attendance.edit.all')
-  const bySite = tab === 'import' && siteSwitch && params.get('by') === 'site'
+  const by = tab === 'import' && siteSwitch ? (['site', 'fingerprint'] as const).find((x) => x === params.get('by')) : undefined
+  const bySite = by !== undefined // the site workbook and the fingerprint file have no group or period of their own
   // the sheet's period is the one holding its date; the grid's is the chosen one
   // the sheet keeps the last period while the next date's loads, so the header does not blink inside one period; a kept period
   // of another group, or one not holding the date, is not current: the header shows loading and offers no arrows or lock until the real one arrives;
@@ -198,13 +201,15 @@ export function AttendancePage() {
         {can('attendance.edit') && (
           <TabsContent value="import" className="space-y-4">
             {siteSwitch ? (
-              <Tabs value={bySite ? 'site' : 'type'} onValueChange={(v) => set({ by: v === 'site' ? v : null })}>
+              <Tabs value={by ?? 'type'} onValueChange={(v) => set({ by: v === 'type' ? null : v })}>
                 <TabsList>
                   <TabsTrigger value="type">{t('attendance.import.byType')}</TabsTrigger>
                   <TabsTrigger value="site">{t('attendance.import.bySite')}</TabsTrigger>
+                  <TabsTrigger value="fingerprint">{t('attendance.import.byFingerprint')}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="type" className="space-y-4">{perType}</TabsContent>
                 <TabsContent value="site"><SiteWorkbookTab /></TabsContent>
+                <TabsContent value="fingerprint" className="space-y-4"><DeviceLink /><FingerprintImportTab /></TabsContent>
               </Tabs>
             ) : perType}
           </TabsContent>

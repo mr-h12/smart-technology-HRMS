@@ -44,7 +44,7 @@ The client's export for October 2026 (`سحب بصمه شهر 10.xlsx`, kept out
 5. **A replaced leave day leaves its request as it was.** The leave request keeps its original `days` count and its status, its leave-request PDF keeps printing that count, and its unpaid split stays as it was; only the balance changes (it follows attendance). No operation to release one day of an approved request is built in the Leave module. Attendance is the ledger; the request records what was approved.
 
 ## Planner's calls (2026-11-17)
-- **A new source `fingerprint`** on `attendance_days`, so the import recognises its own earlier writes (decision 2). The check constraint gains the value in FP-4's migration, as `2026_11_04_200000_add_manager_attendance_rules.php` added `manager`.
+- **A new source `fingerprint`** on `attendance_days`, so the import recognises its own earlier writes (decision 2). The column was `varchar(10)` and `fingerprint` has 11 characters, so FP-4's migration also widens it to `varchar(20)` (found while building, 2026-11-29). The check constraint gains the value in FP-4's migration, as `2026_11_04_200000_add_manager_attendance_rules.php` added `manager`.
 - **Flags are derived, never stored.** `missing_punch` is exactly one of `in_time` and `out_time` present. `early_leave` is an `out_time` before the shift end. They exist in the preview only. Late minutes come from `DayRules::officeLateMinutes()`.
 - **Unmatched names do not block.** Each unmatched name is listed once, with its device user IDs and day count, and its punches are skipped.
 - **Not office on that date.** A matched employee who is not employed as office staff on the date (another type, before hire, after termination) is skipped with status `not_office`.

@@ -710,7 +710,8 @@
       "imported": "Imported",
       "derived": "Automatic",
       "leave": "Leave request",
-      "manager": "Site manager"
+      "manager": "Site manager",
+      "fingerprint": "Fingerprint device"
     },
     "sheet": {
       "kpi": {
@@ -912,7 +913,90 @@
         "unknown_residence": "Unknown residence; choose one from the list.",
         "choice_required": "A day is already recorded at another site; choose keep or replace.",
         "preview_stale": "The stored attendance changed after the preview. Preview the file again.",
-        "permission_denied": "You do not have permission to perform this action."
+        "permission_denied": "You do not have permission to perform this action.",
+        "not_fingerprint_file": "The file is not the fingerprint device's export: no sheet starts with its header row."
+      },
+      "byFingerprint": "Fingerprint file"
+    },
+    "fingerprint": {
+      "desc": "Upload the fingerprint device's file as the device exports it. Each name is matched to an office employee's fingerprint name, and every day is shown before anything is saved.",
+      "file": "Fingerprint device file",
+      "badFile": "Choose an .xlsx file of 5 MB or less.",
+      "range": "From {{from}} to {{to}}",
+      "summary": "{{punches}} punches, {{days}} office days, {{unmatched}} names with no employee, {{errors}} file errors.",
+      "statusCounts": "Days by status",
+      "status": {
+        "new": "New",
+        "refresh": "Refresh",
+        "unchanged": "Unchanged",
+        "conflict": "Conflict",
+        "leave": "Leave",
+        "locked": "Locked period",
+        "not_office": "Not office staff"
+      },
+      "statusHeader": "Status",
+      "nothing": "The file holds no office day to import.",
+      "tickHint": "Conflict and leave days are kept unless you tick Replace.",
+      "done": "Saved: {{written}} new, {{refreshed}} refreshed, {{replaced}} replaced. {{unchanged}} unchanged, {{skipped}} not saved.",
+      "days": "Days in the file",
+      "in": "In",
+      "out": "Out",
+      "punches": "Punches",
+      "late": "Late minutes",
+      "flags": "Warnings",
+      "flag": {
+        "missing_punch": "Missing punch",
+        "early_leave": "Early leave"
+      },
+      "stored": "Stored now",
+      "replace": "Replace",
+      "replaceFor": "Replace {{name}}'s day on {{date}}",
+      "unmatched": "Names with no employee",
+      "unmatchedHint": "These names' days were not imported. Enter the name as the employee's fingerprint name, then upload the file again.",
+      "deviceName": "Name on the device",
+      "deviceIds": "Device user ID",
+      "dayCount": "Days",
+      "where": "Where",
+      "sheetRow": "Sheet {{sheet}}, row {{row}}",
+      "rowError": {
+        "bad_date": "The date in this row is not valid.",
+        "bad_device_user_id": "The device user ID in this row is not valid.",
+        "missing_name": "This row has no name.",
+        "bad_time": "A time in this row is not valid.",
+        "future_date": "This row is dated in the future."
+      },
+      "notSaved": "Days not saved",
+      "fileTitle": "Upload the fingerprint device file",
+      "choose": "Choose",
+      "chooseFor": "Choose {{name}}'s day on {{date}}",
+      "device": {
+        "title": "Live fingerprint device link",
+        "state": {
+          "on": "Connected",
+          "off": "Off",
+          "unset": "Not set up",
+          "down": "Cannot reach the device"
+        },
+        "lastSuccess": "Last successful pull",
+        "punches": "Punches pulled",
+        "deviceTime": "Device time",
+        "serverTime": "System time",
+        "down_one": "The device could not be reached on the last try.",
+        "down_other": "The device could not be reached on the last {{count}} tries.",
+        "desc": "The system pulls punches from the device every 15 minutes. New days are saved on their own; days HR typed and leave days wait for your decision here.",
+        "pull": "Pull now",
+        "waiting": "Fingerprint days waiting for review",
+        "waitingHint": "Choose days, then replace what is stored with the device's punches or keep what is stored.",
+        "replaceChosen": "Replace chosen",
+        "keepChosen": "Keep chosen",
+        "decided": "Done: {{replaced}} replaced, {{kept}} kept.",
+        "settings": "Fingerprint device settings",
+        "enabled": "Link on",
+        "host": "Device address on the network",
+        "port": "Port",
+        "commKey": "Communication key",
+        "commKeySet": "Saved; type a new one to change it",
+        "saved": "Settings saved."
       }
     }
   },

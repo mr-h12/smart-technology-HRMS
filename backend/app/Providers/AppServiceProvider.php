@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Modules\Attendance\Domain\Contracts\PunchFileReaderInterface;
+use App\Modules\Attendance\Domain\Contracts\PunchSourceInterface;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
+use App\Modules\Attendance\Infrastructure\XlsxPunchFileReader;
+use App\Modules\Attendance\Infrastructure\ZkTecoPunchSource;
 use App\Modules\Employees\Application\EmployeeOpenItems;
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Identity\Infrastructure\BearerSessionResolver;
@@ -31,6 +35,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(PdfRendererInterface::class, BrowsershotPdfRenderer::class);
+        $this->app->bind(PunchFileReaderInterface::class, XlsxPunchFileReader::class);
+        $this->app->bind(PunchSourceInterface::class, ZkTecoPunchSource::class);
     }
 
     /**
