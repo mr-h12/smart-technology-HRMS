@@ -546,7 +546,8 @@
       "lateness": "Lateness",
       "schedule": "Shift and weekly rest",
       "leave": "Leave",
-      "company": "Company"
+      "company": "Company",
+      "overtimeApproval": "Overtime the site manager records: needs HR approval"
     },
     "month_days": "Days per month",
     "day_hours": "Hours per day",
@@ -567,7 +568,10 @@
     "worker_shift_end": "Field shift end",
     "sick_leave_pay_percent": "Sick leave pay (%)",
     "manager_yesterday_until": "Site manager can edit yesterday until",
-    "company_insurance_number": "Company insurance number"
+    "company_insurance_number": "Company insurance number",
+    "overtime_needs_approval_engineer": "Engineers",
+    "overtime_needs_approval_permanent_worker": "Permanent workers",
+    "overtime_needs_approval_day_laborer": "Day laborers"
   },
   "weekday": {
     "saturday": "Saturday",

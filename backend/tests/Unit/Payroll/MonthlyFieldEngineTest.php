@@ -26,6 +26,14 @@ class MonthlyFieldEngineTest extends TestCase
         $this->assertSame('365.625000', $line->days[0]->dayCost);   // day rate 300 + day extra
     }
 
+    public function test_a_permanent_workers_overtime_waiting_for_approval(): void
+    {
+        // Out 17:00 after a 16:00 end: 60 minutes from the times; a request recorded under approval pays only what HR approved.
+        $this->assertSame('56.250000', $this->component($this->worker([$this->day(out: '17:00')]), Component::Overtime));
+        $this->assertSame('0.000000', $this->component($this->worker([$this->day(out: '17:00', approvedOt: 0)]), Component::Overtime));
+        $this->assertSame('28.125000', $this->component($this->worker([$this->day(out: '17:00', approvedOt: 30)]), Component::Overtime));
+    }
+
     public function test_engineer_transport_from_override_only(): void
     {
         $days = fn (string $fare) => [
@@ -313,6 +321,7 @@ class MonthlyFieldEngineTest extends TestCase
         ?string $wage = '9000',
         string $fare = '0',
         ?string $advance = null,
+        ?int $approvedOt = null,
     ): DayInput {
         $leave = $leaveCode !== null;
 
@@ -321,7 +330,7 @@ class MonthlyFieldEngineTest extends TestCase
             in: $leave ? null : $in, out: $leave ? null : $out,
             scheduledIn: $leave ? null : $scheduledIn, scheduledOut: $leave ? null : $scheduledOut,
             lateMinutes: $lateMinutes, otMinutes: $otMinutes, outsideMinutes: $outsideMinutes, outsideAmount: $outsideAmount,
-            transport: $transport, advance: $advance, wage: $wage, allowance: '0', fare: $fare,
+            transport: $transport, advance: $advance, wage: $wage, allowance: '0', fare: $fare, approvedOt: $approvedOt,
         );
     }
 }

@@ -550,7 +550,8 @@
       "lateness": "التأخير",
       "schedule": "الوردية والراحة الأسبوعية",
       "leave": "الإجازات",
-      "company": "الشركة"
+      "company": "الشركة",
+      "overtimeApproval": "الإضافي اللي بيسجّله مدير الموقع: محتاج موافقة الموارد البشرية"
     },
     "month_days": "عدد أيام الشهر",
     "day_hours": "عدد ساعات اليوم",
@@ -571,7 +572,10 @@
     "worker_shift_end": "انتهاء وردية العاملين بالمواقع",
     "sick_leave_pay_percent": "نسبة أجر الإجازة المرضية (%)",
     "manager_yesterday_until": "آخر موعد لتعديل مدير الموقع ليوم أمس",
-    "company_insurance_number": "رقم تأمينات الشركة"
+    "company_insurance_number": "رقم تأمينات الشركة",
+    "overtime_needs_approval_engineer": "المهندسون",
+    "overtime_needs_approval_permanent_worker": "العمال المثبتون",
+    "overtime_needs_approval_day_laborer": "عمال اليومية"
   },
   "weekday": {
     "saturday": "السبت",

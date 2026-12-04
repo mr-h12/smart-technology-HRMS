@@ -63,6 +63,28 @@ final class AttendanceRequests
         return $this->row(AttendanceRequest::with(['employee:id,code,name_ar,name_en', 'site:id,name_ar,name_en'])->findOrFail($id));
     }
 
+    /**
+     * The overtime requests of these employees' days, any status, for payroll: a permanent worker's day with one was recorded while
+     * their overtime needed HR's approval, so it pays the approved minutes only (owner, 2026-12-04).
+     *
+     * @param  list<string>  $employeeIds
+     * @return array<string, array<string, array{status: string, minutes: int, in: string, out: string}>> employee id → date → request
+     */
+    public function overtimeOn(array $employeeIds, string $from, string $to): array
+    {
+        $result = [];
+        $rows = AttendanceRequest::where('type', 'overtime')->whereIn('employee_id', $employeeIds)->whereBetween('date', [$from, $to])
+            ->get(['employee_id', 'date', 'status', 'minutes', 'in_time', 'out_time']);
+        foreach ($rows as $r) {
+            $result[(string) $r->employee_id][(string) $r->date] = [
+                'status' => (string) $r->status, 'minutes' => (int) $r->minutes,
+                'in' => substr((string) $r->in_time, 0, 5), 'out' => substr((string) $r->out_time, 0, 5),
+            ];
+        }
+
+        return $result;
+    }
+
     /** Called after the manager's attendance write in the same employee-locked transaction. */
     public function overtime(string $employee, string $date, string $site, string $manager, ?string $in, ?string $out, int $minutes): void
     {
