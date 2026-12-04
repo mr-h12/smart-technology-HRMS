@@ -571,7 +571,9 @@
     "worker_shift_end": "انتهاء وردية العاملين بالمواقع",
     "sick_leave_pay_percent": "نسبة أجر الإجازة المرضية (%)",
     "manager_yesterday_until": "آخر موعد لتعديل مدير الموقع ليوم أمس",
-    "company_insurance_number": "رقم تأمينات الشركة"
+    "company_insurance_number": "رقم تأمينات الشركة",
+    "late_permission_max_minutes": "أقصى مدة لإذن التأخير بالدقائق (فارغ = بدون حد)",
+    "late_permission_max_per_month": "أقصى عدد أذونات تأخير في الشهر (فارغ = بدون حد)"
   },
   "weekday": {
     "saturday": "السبت",
@@ -1736,6 +1738,7 @@
     "no": "لا",
     "financeRemarks": "ملاحظات المالية",
     "overtimeRequest": "نموذج طلب عمل إضافي",
+    "latePermission": "نموذج إذن التأخير",
     "overtimeReason": "سبب العمل الإضافي",
     "view": "عرض",
     "noFile": "لم يُنشأ ملف بعد",
@@ -1779,7 +1782,8 @@
     },
     "type": {
       "overtime": "وقت إضافي",
-      "advance": "سلفة"
+      "advance": "سلفة",
+      "late": "إذن تأخير"
     },
     "minutes": "{{count}} دقيقة",
     "date": "التاريخ",
@@ -1800,6 +1804,22 @@
     "invalidAmount": "أدخل مبلغ سلفة أكبر من صفر، بحد أقصى ست خانات عشرية.",
     "newNotification": "طلب حضور جديد",
     "advancePdf": "نموذج السلفة"
+  },
+  "latePermission": {
+    "title": "إذن تأخير",
+    "ask": "إذن تأخير",
+    "askFor": "إذن تأخير لـ {{name}}",
+    "record": "تسجيل إذن تأخير",
+    "from": "من الساعة",
+    "to": "إلى الساعة",
+    "toAfterFrom": "وقت النهاية لازم يكون بعد وقت البداية.",
+    "reason": "السبب",
+    "effect": "التأخير في اليوم ده بيتحسب بعد نهاية الإذن بس، وبعدها السماح العادي. الوقت بعد نهاية الوردية مش بيتغيّر.",
+    "submit": "إرسال",
+    "approve": "اعتماد الإذن",
+    "withdraw": "سحب الإذن",
+    "listTitle": "أذونات التأخير",
+    "none": "لا توجد أذونات تأخير"
   },
   "fareRequest": {
     "siteTitle": "مواصلات الموقع",

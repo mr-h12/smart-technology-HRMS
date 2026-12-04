@@ -23,6 +23,12 @@ final class SettingController
 
     private const DIGITS = 'regex:/^\d{1,20}$/D';
 
+    /** Blank (no limit) or a whole number. */
+    private const OPTIONAL_INTEGER = 'regex:/^\d{1,3}$/D';
+
+    /** The settings that may be blank; a blank value is stored as ''. */
+    public const OPTIONAL = ['late_permission_max_minutes', 'late_permission_max_per_month'];
+
     public const RULES = [
         'month_days' => self::INTEGER,
         'day_hours' => self::DECIMAL,
@@ -44,6 +50,8 @@ final class SettingController
         'leave_casual_days' => self::INTEGER,
         'sick_leave_pay_percent' => self::PERCENT,
         'company_insurance_number' => self::DIGITS,
+        'late_permission_max_minutes' => self::OPTIONAL_INTEGER,
+        'late_permission_max_per_month' => self::OPTIONAL_INTEGER,
     ];
 
     public function __construct(private readonly BusinessRules $rules) {}
@@ -55,9 +63,12 @@ final class SettingController
 
     public function update(Request $request): JsonResponse
     {
-        /** @var array<string, string> $values */
-        $values = $request->validate(array_map(fn (string $rule) => ['sometimes', 'string', $rule], self::RULES));
+        /** @var array<string, string|null> $values */
+        $values = $request->validate(array_merge(
+            array_map(fn (string $rule) => ['sometimes', 'string', $rule], self::RULES),
+            array_fill_keys(self::OPTIONAL, ['sometimes', 'nullable', 'string', self::OPTIONAL_INTEGER]),
+        ));
 
-        return ApiEnvelope::single($request, $this->rules->update($values));
+        return ApiEnvelope::single($request, $this->rules->update(array_map(fn (?string $v) => $v ?? '', $values)));
     }
 }

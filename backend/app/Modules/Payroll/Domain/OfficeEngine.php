@@ -75,7 +75,7 @@ final class OfficeEngine
     {
         $wage = $d->wage ?? '0';
         $late = $d->state === 'work' && $d->in !== null && $d->scheduledIn !== null
-            ? DayRules::officeLateMinutes($d->in, $d->scheduledIn, $r->grace)
+            ? max(0, DayRules::afterPermission(DayRules::lateMinutes($d->scheduledIn, $d->in), $d->scheduledIn, $d->permittedUntil) - $r->grace)
             : 0;
         $lateness = Money::div(Money::mul(Money::mul((string) $late, $wage), $r->multiplier), $minuteDivisor);
         $pay = $d->state === 'not_employed'

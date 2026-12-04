@@ -38,16 +38,21 @@ enum AttendanceRefusal: string
     case AdvanceHasRepayments = 'advance_has_repayments';
     // the fingerprint import: no sheet's row 1 is the device's header
     case NotFingerprintFile = 'not_fingerprint_file';
+    // the late permission (owner 2026-12-04): one a day, and the two limits of the settings
+    case LatePermissionExists = 'late_permission_exists';
+    case LatePermissionTooLong = 'late_permission_too_long';
+    case LatePermissionMonthLimit = 'late_permission_month_limit';
 
     public function status(): int
     {
         return match ($this) {
-            self::PeriodAlreadyLocked, self::LeaveDaysBlocked, self::PreviewStale, self::AdvanceHasRepayments => 409,
+            self::PeriodAlreadyLocked, self::LeaveDaysBlocked, self::PreviewStale, self::AdvanceHasRepayments, self::LatePermissionExists => 409,
             self::PeriodLocked => 423,
             self::FutureDate, self::EmployeeNotActive, self::MissingDaysUnconfirmed, self::PeriodNotLocked, self::LeaveTypeMissing,
             self::TemplateMismatch, self::UnreadableFile, self::TooManyRows, self::SiteNotInReach, self::LeaveNeedsRequest,
             self::OutsideManagerWindow, self::HrDay, self::OpenEarlierDay, self::OpenDays, self::ClearNotAllowed, self::SiteNotForManager,
-            self::ArrivalRequired, self::DepartureOnly, self::CrewOnOtherSite, self::CrewHasDay, self::CrewMovedHasDay, self::NotFingerprintFile => 422,
+            self::ArrivalRequired, self::DepartureOnly, self::CrewOnOtherSite, self::CrewHasDay, self::CrewMovedHasDay, self::NotFingerprintFile,
+            self::LatePermissionTooLong, self::LatePermissionMonthLimit => 422,
         };
     }
 }

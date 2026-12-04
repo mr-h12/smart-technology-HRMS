@@ -123,6 +123,20 @@ final class DayRules
 
     /** "HH:MM" (or "HH:MM:SS") → minutes after midnight. */
     /** Raw late minutes: the arrival after the scheduled start, no grace (calculations §0a subtracts it once at payroll). */
+    /**
+     * The raw late minutes an approved late permission leaves (calculations §0a; owner 2026-12-04): the day starts at the permission's
+     * end, so only the minutes after it count, and the grace still applies after. A permission ending at or before the shift start
+     * covers nothing.
+     */
+    public static function afterPermission(int $lateMinutes, ?string $scheduledIn, ?string $permittedUntil): int
+    {
+        if ($permittedUntil === null || $scheduledIn === null) {
+            return $lateMinutes;
+        }
+
+        return max(0, $lateMinutes - max(0, self::minutes($permittedUntil) - self::minutes($scheduledIn)));
+    }
+
     public static function lateMinutes(string $scheduledIn, string $in): int
     {
         return max(0, self::minutes($in) - self::minutes($scheduledIn));
