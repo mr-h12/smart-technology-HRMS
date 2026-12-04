@@ -134,7 +134,7 @@ final class SiteDay
                     'departure_only' => $whyNot === null && $departureOnly,
                     'open_date' => $open[$e['id']]['date'] ?? null,
                     'open_site_id' => $open[$e['id']]['site_id'] ?? null,
-                    'requests' => ['overtime' => null, 'advance' => null, ...($requests[$e['id']] ?? [])],
+                    'requests' => ['overtime' => null, 'advance' => null, 'late' => null, ...($requests[$e['id']] ?? [])],
                 ];
             }, $listed),
         ];

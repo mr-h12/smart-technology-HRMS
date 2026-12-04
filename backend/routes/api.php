@@ -4,6 +4,7 @@ use App\Modules\Attendance\Presentation\AttendanceController;
 use App\Modules\Attendance\Presentation\AttendanceLockController;
 use App\Modules\Attendance\Presentation\AttendanceRequestController;
 use App\Modules\Attendance\Presentation\HolidayController;
+use App\Modules\Attendance\Presentation\LatePermissionController;
 use App\Modules\Attendance\Presentation\SiteDayController;
 use App\Modules\Attendance\Presentation\SiteDayCrewController;
 use App\Modules\Audit\Presentation\AuditLogController;
@@ -179,6 +180,9 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('attendance/site-day', [SiteDayController::class, 'show'])->middleware('permission:attendance.record');
     Route::post('attendance/site-day', [SiteDayController::class, 'store'])->middleware('permission:attendance.record');
+    // the site manager (record.own) or HR (edit.all) — RequestScope tells them apart
+    Route::post('attendance/late-permissions', [LatePermissionController::class, 'store'])->middleware('permission:attendance.record,attendance.edit');
+    Route::delete('attendance/late-permissions/{id}', [LatePermissionController::class, 'destroy'])->whereUuid('id')->middleware('permission:attendance.record,attendance.edit');
     Route::prefix('attendance/site-day')->controller(SiteDayCrewController::class)->group(function (): void {
         Route::get('laborers', 'search')->middleware(['permission:attendance.record', 'permission:employee.crew']);
         Route::post('crew', 'update')->middleware(['permission:attendance.record', 'permission:employee.crew']);

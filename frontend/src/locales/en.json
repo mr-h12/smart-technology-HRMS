@@ -567,7 +567,9 @@
     "worker_shift_end": "Field shift end",
     "sick_leave_pay_percent": "Sick leave pay (%)",
     "manager_yesterday_until": "Site manager can edit yesterday until",
-    "company_insurance_number": "Company insurance number"
+    "company_insurance_number": "Company insurance number",
+    "late_permission_max_minutes": "Late permission maximum, in minutes (blank = no limit)",
+    "late_permission_max_per_month": "Late permissions a month, at most (blank = no limit)"
   },
   "weekday": {
     "saturday": "Saturday",
@@ -1652,7 +1654,8 @@
     },
     "type": {
       "overtime": "Overtime",
-      "advance": "Advance"
+      "advance": "Advance",
+      "late": "Late permission"
     },
     "minutes": "{{count}} min",
     "date": "Date",
@@ -1673,6 +1676,22 @@
     "invalidAmount": "Enter a positive advance amount with up to six decimal places.",
     "newNotification": "New attendance request",
     "advancePdf": "Advance form"
+  },
+  "latePermission": {
+    "title": "Late permission",
+    "ask": "Late permission",
+    "askFor": "Late permission for {{name}}",
+    "record": "Record a late permission",
+    "from": "From",
+    "to": "To",
+    "toAfterFrom": "The end must come after the start.",
+    "reason": "Reason",
+    "effect": "Lateness on this day counts only after the permission ends, then the usual grace. Time after the shift end is unchanged.",
+    "submit": "Send",
+    "approve": "Approve the permission",
+    "withdraw": "Withdraw",
+    "listTitle": "Late permissions",
+    "none": "No late permissions"
   },
   "fareRequest": {
     "siteTitle": "Site transport",

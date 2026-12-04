@@ -57,7 +57,7 @@ lateness deduction      = chargeable late minutes × wage ÷ divisor × multipli
 **Lateness, from the fingerprint file**
 - Shift **09:00–17:00** by default, with a per-employee override. Weekly off **Friday + Saturday**.
 - Daily late minutes = max(0, check-in − shift start − **15 grace**)
-- If an approved late permission covers that day, its late minutes = 0
+- An approved late permission moves the day's start to the permission's end (owner, 2026-12-04, answer س1 أ): daily late minutes = max(0, check-in − max(shift start, permission end) − **15 grace**). Inside the permission: 0. See §12.
 - Net late minutes = Σ daily late − exemption (entered by HR), never below 0
 - Lateness deduction = net late minutes × minute rate × **1** (the office multiplier, §0a). Each late minute costs its own day's salary, so the exemption waives the same share of every late minute: deduction = Σ daily lateness money × net late minutes ÷ Σ daily late minutes.
 - The import flags missing punches and early leave (check-out before shift end); HR confirms or edits each flag.
@@ -276,7 +276,14 @@ Day cost comes from the engineer (section 2), permanent worker (section 3) or da
 - Probation end = hire date + **90** days
 
 ## 12. Permissions (requests)
-- Late permission: max duration and max count per month are **settings** (blank = no limit). ⚠️ values from the client.
+- **Late permission (إذن تأخير)** (owner, 2026-12-04, answers 1أ, س1–س4 أ), every employee type:
+  - A request of type `late` in `attendance_requests`: the date, the window (from → to) and its minutes. One a day per employee; a refused one may be asked again.
+  - The site manager asks for one for a field employee they reach on the date, from the site day; HR approves or refuses it with the other attendance requests. HR records one for anyone, office staff included, approved at once.
+  - None is asked, approved or withdrawn (once approved) in a locked attendance period; HR may still refuse.
+  - Effect, every engine (§0a): the raw late minutes become max(0, raw late − max(0, permission end − scheduled start)), then the 15-minute grace. A permission ending at or before the shift start covers nothing. The stored day never changes; payroll reads the approved permission.
+  - Example: shift 09:00, permission 09:00–11:00, in 11:20 → 20 − 15 = **5** chargeable minutes. Office, salary 9,000: 5 × 9,000 ÷ 14,400 × 1 = 3.125.
+  - Overtime is untouched (س4 أ): each type keeps its own rule (engineers and day laborers by an approved request, permanent workers from the times, office typed by HR).
+  - Limits: `late_permission_max_minutes` (the window's minutes) and `late_permission_max_per_month` (pending and approved, calendar month of the date) are **settings**, blank = no limit, refusing the request when exceeded. ⚠️ values from the client.
 - Early leave: a one-day permission, or a permanent shift change that updates the employee's shift on approval.
 
 ## 13. Attendance day sheet

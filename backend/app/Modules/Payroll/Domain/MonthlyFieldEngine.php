@@ -107,7 +107,7 @@ final class MonthlyFieldEngine
             'overtime' => self::atMinuteRate($d->state === 'open' ? 0 : $ot, $wage, $r->overtime, $minuteDivisor),
             // Engineers: outside-Alexandria minutes at the minute rate with no multiplier (§2). Permanent workers: the money stored.
             'outside' => $engineer ? self::atMinuteRate($d->outsideMinutes, $wage, '1', $minuteDivisor) : ($d->outsideAmount ?? '0'),
-            'lateness' => self::atMinuteRate(max(0, $late - $r->grace), $wage, $r->multiplier, $minuteDivisor),
+            'lateness' => self::atMinuteRate(max(0, DayRules::afterPermission($late, $d->scheduledIn, $d->permittedUntil) - $r->grace), $wage, $r->multiplier, $minuteDivisor),
         ];
         $cost = Money::sum($dayRate, $parts['overtime'], $parts['outside']);
 

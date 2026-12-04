@@ -6,6 +6,7 @@ namespace App\Modules\Payroll\Application;
 
 use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Application\EffectiveDays;
+use App\Modules\Attendance\Application\LatePermissions;
 use App\Modules\Attendance\Domain\Employment;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EffectiveDated;
@@ -31,6 +32,7 @@ final class PayrollInputs
         private readonly FareLookup $fares,
         private readonly AllowanceRules $allowances,
         private readonly BusinessRules $rules,
+        private readonly LatePermissions $latePermissions,
     ) {}
 
     /**
@@ -78,6 +80,7 @@ final class PayrollInputs
         }
         $fares = $this->fares->inForce(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end);
         $holidays = AttendanceLocks::holidayDates($p);
+        $permitted = $this->latePermissions->approvedUntil(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end);
 
         $inputs = [];
         foreach ($employees as $e) {
@@ -121,6 +124,7 @@ final class PayrollInputs
                     wage: $wage,
                     allowance: $p->group === EmployeeType::DayLaborer ? self::allowance($rules, $state, $day, $wage) : '0',
                     fare: $fare,
+                    permittedUntil: $permitted[$id][(string) $date] ?? null,
                 );
             }
             $inputs[$id] = $input;

@@ -64,7 +64,7 @@ final class DayLaborerEngine
 
         $wage = $d->wage ?? '0';
         $ot = $d->state === 'open' ? 0 : $d->otMinutes;
-        $chargeableLate = max(0, $d->lateMinutes - $r->grace);
+        $chargeableLate = max(0, DayRules::afterPermission($d->lateMinutes, $d->scheduledIn, $d->permittedUntil) - $r->grace);
 
         return [[
             ...self::parts($d->advance),
