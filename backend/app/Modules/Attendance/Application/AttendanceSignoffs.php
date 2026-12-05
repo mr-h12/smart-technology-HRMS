@@ -92,10 +92,11 @@ final class AttendanceSignoffs
             foreach ($employeeIds as $id) {
                 $people[] = $reached[$id] ?? throw new ModelNotFoundException;
             }
+            $already = $this->signed($p, $employeeIds);
             $counts = $this->counts($p, $people);
             $incomplete = [];
             foreach ($people as $i => $e) {
-                if ($counts[$e['id']]['missing'] > 0 || $counts[$e['id']]['open'] > 0) {
+                if (! isset($already[$e['id']]) && ($counts[$e['id']]['missing'] > 0 || $counts[$e['id']]['open'] > 0)) {
                     $incomplete[] = ['field' => "employee_ids.{$i}", 'code' => AttendanceRefusal::SignoffIncomplete->value, 'message' => __('attendance.refusal.signoff_incomplete')];
                 }
             }
@@ -103,7 +104,6 @@ final class AttendanceSignoffs
                 throw AttendanceRefused::because(AttendanceRefusal::SignoffIncomplete, [], $incomplete);
             }
 
-            $already = $this->signed($p, $employeeIds);
             $done = [];
             foreach ($people as $e) {
                 if (isset($already[$e['id']])) {

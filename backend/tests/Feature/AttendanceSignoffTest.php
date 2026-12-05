@@ -89,6 +89,24 @@ class AttendanceSignoffTest extends TestCase
         $this->assertSame(0, DB::table('attendance_signoffs')->count());
     }
 
+    public function test_sign_all_skips_someone_already_signed_who_is_incomplete_again(): void
+    {
+        foreach ([$this->l1, $this->l2] as $id) {
+            $this->fill($id, '2026-10-30');
+        }
+        $this->actingAs($this->m1, 'api');
+        $this->siteDay([['employee_id' => $this->l1, 'site_id' => $this->s1, 'in_time' => '09:00', 'out_time' => '16:00']])->assertOk();
+        $this->sign([$this->l1])->assertOk()->assertJsonPath('data.signed', 1);
+
+        $this->actingAs($this->hr, 'api');   // HR reopens the signed person's last day
+        $v = (int) DB::table('attendance_days')->where(['employee_id' => $this->l1, 'date' => '2026-10-31'])->value('version');
+        $this->putDay($this->l1, '2026-10-31', ['version' => $v, 'site_id' => $this->s1, 'in_time' => '09:00', 'out_time' => null])->assertOk();
+        $this->actingAs($this->m1, 'api');
+        $this->siteDay([['employee_id' => $this->l2, 'site_id' => $this->s1, 'in_time' => '09:00', 'out_time' => '16:00']])->assertOk();
+
+        $this->sign([$this->l1, $this->l2])->assertOk()->assertJsonPath('data.signed', 1);
+    }
+
     public function test_after_signing_only_hr_edits_the_period(): void
     {
         $this->fill($this->l1, '2026-10-30');
