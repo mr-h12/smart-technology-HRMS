@@ -121,8 +121,17 @@ final class DayRules
         return false;
     }
 
-    /** "HH:MM" (or "HH:MM:SS") → minutes after midnight. */
-    /** Raw late minutes: the arrival after the scheduled start, no grace (calculations §0a subtracts it once at payroll). */
+    /**
+     * Whether the overtime a site manager records for this type waits for HR's approval (owner, 2026-12-04): a setting per field type,
+     * '1' or '0'. Office staff have none (HR types their monthly total, decision 1ج). HR's own entries never wait.
+     *
+     * @param  array<string, string>  $settings
+     */
+    public static function overtimeNeedsApproval(string $type, array $settings): bool
+    {
+        return ($settings['overtime_needs_approval_'.$type] ?? '0') === '1';
+    }
+
     /**
      * The raw late minutes an approved late permission leaves (calculations §0a; owner 2026-12-04): the day starts at the permission's
      * end, so only the minutes after it count, and the grace still applies after. A permission ending at or before the shift start
@@ -137,11 +146,13 @@ final class DayRules
         return max(0, $lateMinutes - max(0, self::minutes($permittedUntil) - self::minutes($scheduledIn)));
     }
 
+    /** Raw late minutes: the arrival after the scheduled start, no grace (calculations §0a subtracts it once at payroll). */
     public static function lateMinutes(string $scheduledIn, string $in): int
     {
         return max(0, self::minutes($in) - self::minutes($scheduledIn));
     }
 
+    /** "HH:MM" (or "HH:MM:SS") → minutes after midnight. */
     public static function minutes(string $time): int
     {
         [$h, $m] = explode(':', $time);

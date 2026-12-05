@@ -211,9 +211,11 @@ final class SiteDay
                 $in = $values['in_time'] ?? null;
                 $departure = $values['out_time'] ?? null;
                 $timesChanged = $stored['site_id'] !== $target || $stored['in_time'] !== $in || $stored['out_time'] !== $departure;
-                if ($timesChanged && in_array($type, [EmployeeType::Engineer, EmployeeType::DayLaborer], true)) {
+                // Overtime waits for HR as a request only where the type's setting says so (owner, 2026-12-04); otherwise any request
+                // left from an earlier entry is withdrawn (minutes 0) and the day keeps the minutes AttendanceDays computes.
+                if ($timesChanged && $type !== EmployeeType::Office) {
                     $minutes = 0;
-                    if ($in !== null && $departure !== null) {
+                    if ($in !== null && $departure !== null && DayRules::overtimeNeedsApproval($type->value, $settings)) {
                         $shift = EffectiveDays::fieldShift($e, $date, $settings);
                         $minutes = DayRules::workerMinutes($shift['start'], $shift['end'], $in, $departure)['ot'];
                     }

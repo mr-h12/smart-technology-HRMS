@@ -23,6 +23,9 @@ final class SettingController
 
     private const DIGITS = 'regex:/^\d{1,20}$/D';
 
+    /** A switch: '1' on, '0' off. */
+    private const SWITCH = 'in:0,1';
+
     /** Blank (no limit) or a whole number. */
     private const OPTIONAL_INTEGER = 'regex:/^\d{1,3}$/D';
 
@@ -50,6 +53,9 @@ final class SettingController
         'leave_casual_days' => self::INTEGER,
         'sick_leave_pay_percent' => self::PERCENT,
         'company_insurance_number' => self::DIGITS,
+        'overtime_needs_approval_engineer' => self::SWITCH,
+        'overtime_needs_approval_permanent_worker' => self::SWITCH,
+        'overtime_needs_approval_day_laborer' => self::SWITCH,
         'late_permission_max_minutes' => self::OPTIONAL_INTEGER,
         'late_permission_max_per_month' => self::OPTIONAL_INTEGER,
     ];

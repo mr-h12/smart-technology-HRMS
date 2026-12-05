@@ -129,7 +129,7 @@ final class MonthlyFieldEngine
         }
         $minutes = DayRules::workerMinutes($d->scheduledIn, $d->scheduledOut, $d->in, $d->out);
 
-        return [$minutes['late'], $minutes['ot']];
+        return [$minutes['late'], $d->approvedOt ?? $minutes['ot']];
     }
 
     /**

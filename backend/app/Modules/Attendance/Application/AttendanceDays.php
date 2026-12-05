@@ -113,11 +113,14 @@ final class AttendanceDays
             throw new ConcurrencyConflict;
         }
         if ($request->type === 'overtime') {
-            if (! in_array($type, [EmployeeType::Engineer, EmployeeType::DayLaborer], true) || $day->source !== 'manager'
+            if ($type === EmployeeType::Office || $day->source !== 'manager'
                 || $day->in_time !== $request->in_time || $day->out_time !== $request->out_time) {
                 throw new ConcurrencyConflict;
             }
-            $day->ot_minutes = $request->minutes;
+            // A permanent worker's day stores no overtime minutes: payroll reads the approved request (owner, 2026-12-04).
+            if ($type !== EmployeeType::PermanentWorker) {
+                $day->ot_minutes = $request->minutes;
+            }
             $day->source = 'entered';
         } else {
             if ($day->getAttribute('advance_amount') !== null) {
@@ -389,8 +392,10 @@ final class AttendanceDays
             }
             if ($fill('ot_minutes', $out !== $oldOut || ($in === null) !== ($oldIn === null))) {
                 // A departure before the arrival is refused as out_before_in; it gives no overtime to refuse as well.
+                // The site manager's waits as 0 for HR only where the type's setting says so (owner, 2026-12-04).
+                $waits = $source === 'manager' && DayRules::overtimeNeedsApproval($type->value, $settings ?? $this->rules->all());
                 $values['ot_minutes'] = $in === null || $out === null || $out < $in ? null
-                    : ($source === 'manager' ? 0 : DayRules::workerMinutes($shift['start'], $shift['end'], $in, $out)['ot']);
+                    : ($waits ? 0 : DayRules::workerMinutes($shift['start'], $shift['end'], $in, $out)['ot']);
             }
         }
 
