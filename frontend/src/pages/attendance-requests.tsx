@@ -14,11 +14,13 @@ import { useApi, useList, useSave } from '@/lib/query'
 
 type RequestRow = {
   id: string
-  type: 'overtime' | 'advance'
+  type: 'overtime' | 'advance' | 'late'
   status: 'pending' | 'approved' | 'refused'
   date: string
   minutes: number | null
   amount: string | null
+  in_time?: string | null
+  out_time?: string | null
   version: number
   employee: { id: string; code: number; name_ar: string; name_en: string | null } | null
   site: { id: string; name_ar: string; name_en: string | null } | null
@@ -29,7 +31,7 @@ type RequestRow = {
 
 const PAGE_SIZE = 20
 const STATUSES = ['pending', 'approved', 'refused', 'all']
-const TYPES = ['overtime', 'advance']
+const TYPES = ['overtime', 'advance', 'late']
 
 export function AttendanceRequestsPage() {
   const { t, i18n } = useTranslation()
@@ -52,9 +54,12 @@ export function AttendanceRequestsPage() {
     if (key === 'status' || key === 'type') next.delete('page')
     return next
   })
-  const amount = (row: RequestRow) => row.type === 'overtime'
-    ? t('attendanceRequests.minutes', { count: row.minutes ?? 0 })
-    : row.amount && money(row.amount)
+  const amount = (row: RequestRow) => row.type === 'late'
+    // the window isolated left to right (U+2066 … U+2069), so an Arabic line shows 09:00–10:30, not 10:30–09:00
+    ? `\u2066${(row.in_time ?? '').slice(0, 5)}–${(row.out_time ?? '').slice(0, 5)}\u2069 · ${t('attendanceRequests.minutes', { count: row.minutes ?? 0 })}`
+    : row.type === 'overtime'
+      ? t('attendanceRequests.minutes', { count: row.minutes ?? 0 })
+      : row.amount && money(row.amount)
 
   return (
     <div className="space-y-5">
@@ -147,7 +152,8 @@ function RequestDialog({ row, value, close }: { row: RequestRow; value: string |
               <div><dt>{t('attendanceRequests.paperDate')}</dt><dd><bdi>{row.paper_decision_date ?? '—'}</bdi></dd></div>
             </dl>
           )}
-          {row.employee && <PdfPanel type={`${row.type}_request`} subject={row.id} />}
+          {row.type === 'late' && <p className="text-sm text-muted-foreground">{t('latePermission.effect')}</p>}
+          {row.employee && <PdfPanel type={row.type === 'late' ? 'late_permission' : `${row.type}_request`} subject={row.id} />}
           {refusing && (
             <label className="grid gap-1">
               {t('attendanceRequests.refusalReason')}
@@ -165,7 +171,7 @@ function RequestDialog({ row, value, close }: { row: RequestRow; value: string |
             ) : (
               <>
                 <Button type="button" variant="outline" disabled={busy} onClick={() => setRefusing(true)}>{t('attendanceRequests.refuse')}</Button>
-                <Button type="button" disabled={busy} onClick={() => void decide('approve')}>{t(row.type === 'advance' ? 'attendanceRequests.recordPaper' : 'attendanceRequests.approve')}</Button>
+                <Button type="button" disabled={busy} onClick={() => void decide('approve')}>{t(row.type === 'advance' ? 'attendanceRequests.recordPaper' : row.type === 'late' ? 'latePermission.approve' : 'attendanceRequests.approve')}</Button>
               </>
             )}
           </DialogFooter>

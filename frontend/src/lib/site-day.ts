@@ -1,6 +1,6 @@
 import { isHhmm } from '@/components/form'
 
-type RequestSummary = { id: string; status: 'pending' | 'approved' | 'refused'; minutes: number | null; amount: string | null; version: number }
+type RequestSummary = { id: string; status: 'pending' | 'approved' | 'refused'; minutes: number | null; amount: string | null; in_time?: string | null; out_time?: string | null; version: number }
 
 /** One `rows[]` item of `GET /attendance/site-day`: workers first, then the site manager's engineers. No pay figures. */
 export type SiteDayRow = {
@@ -9,7 +9,7 @@ export type SiteDayRow = {
   /** the person's scheduled shift on the date: their own override, else the field shift setting */
   shift: { start: string; end: string }
   day: { state: 'stored' | 'derived' | 'missing' | 'future'; version: number | null; site_id: string | null; leave_code: string | null; in_time: string | null; out_time: string | null; note: string | null }
-  requests?: { overtime: RequestSummary | null; advance: RequestSummary | null }
+  requests?: { overtime: RequestSummary | null; advance: RequestSummary | null; late?: RequestSummary | null }
   can_edit: boolean
   why_not: 'locked' | 'signed' | 'window' | 'hr_day' | 'open_day' | null
   /** past the yesterday window: an open day of theirs here, where only the departure can still be entered (HR is told at once) */

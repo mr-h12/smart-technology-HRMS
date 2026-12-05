@@ -27,6 +27,9 @@ return [
         'crew_on_other_site' => 'This day laborer is on another site manager\'s site; ask HR to move them.',
         'crew_has_day' => 'They have a day recorded today; clear it first, then remove them from today\'s crew.',
         'crew_moved_has_day' => 'They have a day recorded today at their other site; clear it there first, then move them.',
+        'late_permission_exists' => 'This employee already has a late permission on this day.',
+        'late_permission_too_long' => 'The late permission is longer than allowed (:max minutes).',
+        'late_permission_month_limit' => 'The employee has reached this month\'s late permission limit (:max).',
         'preview_stale' => 'The stored attendance changed after the preview. Preview the file again.',
         'advance_has_repayments' => "This day's advance cannot be removed or lowered below what was repaid; delete the repayments first.",
         'signed_period' => 'You signed this period; after signing only HR edits it.',
@@ -79,6 +82,13 @@ return [
         'new_laborer_not_allowed' => 'You may not add a new employee.',
         'bad_mobile' => 'Not a valid mobile number; write 11 digits starting 010, 011, 012 or 015.',
         'unknown_residence' => 'Unknown residence; choose one from the list.',
+    ],
+    'fingerprint' => [
+        'bad_date' => 'The date in this row is not valid.',
+        'bad_device_user_id' => 'The device user ID in this row is not valid.',
+        'missing_name' => 'This row has no name.',
+        'bad_time' => 'A time in this row is not valid.',
+        'future_date' => 'This row is dated in the future.',
     ],
     'workbook_range' => 'The range is at most :max days, within the years :first to :last.',
 ];

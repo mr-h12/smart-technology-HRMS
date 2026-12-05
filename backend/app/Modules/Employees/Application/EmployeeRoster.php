@@ -14,7 +14,6 @@ use App\Modules\Employees\Infrastructure\Eloquent\EmployeeTypeChange;
 use App\Support\Http\Paginates;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Read model of live employees with their dated types and shifts, so other modules never query Employees' tables.
@@ -204,7 +203,7 @@ final class EmployeeRoster
     }
 
     /**
-     * The employees whose fingerprint name matches each of $names by EmployeeRules::fingerprintKey(), archived ones included (FP-2).
+     * The employees whose fingerprint name matches each of $names by EmployeeRules::FINGERPRINT_KEY_SQL, archived ones included (FP-2, #88).
      * One query for the employees plus one per eager-loaded relation, whatever the number of names.
      *
      * @param  list<string>  $names
@@ -215,15 +214,22 @@ final class EmployeeRoster
         if ($names === []) {
             return [];
         }
-        $keys = array_map(EmployeeRules::fingerprintKey(...), $names);
-        $byKey = [];
-        foreach (Employee::with(self::RELATIONS)->whereIn(DB::raw(EmployeeRules::FINGERPRINT_KEY_SQL), array_values(array_unique($keys)))->get() as $e) {
-            $byKey[EmployeeRules::fingerprintKey((string) $e->fingerprint_name)] = $this->row($e);
+        // the database normalises both sides, so PHP's lower-casing never decides a match (#88); each employee carries the given names it matched
+        $given = json_encode(array_values(array_unique($names)), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        $matching = '(select json_agg(value) from json_array_elements_text(?::json) where '.EmployeeRules::FINGERPRINT_KEY_OF_VALUE_SQL.' = '.EmployeeRules::FINGERPRINT_KEY_SQL.')';
+        $byName = [];
+        $employees = Employee::with(self::RELATIONS)->select('employees.*')->selectRaw($matching.' as fp_names', [$given])
+            ->whereRaw($matching.' is not null', [$given])->get();
+        foreach ($employees as $e) {
+            $row = $this->row($e);
+            foreach ((array) json_decode((string) $e->getAttribute('fp_names'), true, 512, JSON_THROW_ON_ERROR) as $name) {
+                $byName[(string) $name] = $row;
+            }
         }
         $rows = [];
-        foreach ($names as $i => $name) {
-            if (isset($byKey[$keys[$i]])) {
-                $rows[$name] = $byKey[$keys[$i]];
+        foreach ($names as $name) {
+            if (isset($byName[$name])) {
+                $rows[$name] = $byName[$name];
             }
         }
 

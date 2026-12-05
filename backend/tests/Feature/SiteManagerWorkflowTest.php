@@ -9,6 +9,7 @@ use App\Modules\Settings\Presentation\SettingController;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -224,7 +225,9 @@ class SiteManagerWorkflowTest extends TestCase
         foreach (['proposed_wage', 'approved_wage', 'refusal_reason'] as $key) {
             $list->assertJsonMissingPath("data.0.{$key}");
         }
-        $this->assertStringNotContainsString('350', $list->getContent());
+        // compare values, not the raw body: a random UUID or request id may hold the digits "350"
+        $figures = array_filter(Arr::dot((array) $list->json()), fn ($v) => is_numeric($v) && (float) $v === 350.0);
+        $this->assertSame([], $figures);
         $this->getJson("/api/v1/employees/wage-proposals/mine/{$mine['proposal_id']}")->assertOk()->assertJsonPath('data.proposed_wage', '350.000000');
         $this->getJson("/api/v1/employees/wage-proposals/mine/{$theirs['proposal_id']}")->assertNotFound();
         $this->getJson('/api/v1/employees/wage-proposals')->assertForbidden();   // HR's queue stays HR's
