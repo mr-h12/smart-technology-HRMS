@@ -19,6 +19,7 @@ spec (2026-11-28), which defers "reopen after paid" to this item. No code in thi
    «صرف» action; plus a bulk «صرف المحدد» and a filter (all, unpaid, partial, difference).
 5. **Methods are only `cash` (نقدي) and `bank_transfer` (تحويل بنكي).** No wallet, no "other". The note is optional for every payment, never required.
 6. The **printed payout sheet with signatures** (the Excel's per-group sheet, «توقيع مدير الشركة») belongs to item 7 (PDF), not to this item.
+   - **Correction (2026-12-05):** the Excel shows a sheet per person, not per group, and the owner deferred the sheet until the client answers question 30 in `docs/client-questions.md`.
 
 Controller's calls (the owner is not asked; they stand unless the owner objects):
 
