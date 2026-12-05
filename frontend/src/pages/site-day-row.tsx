@@ -2,6 +2,7 @@ import { FileText, MoreHorizontal, StickyNote, UserMinus } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { asciiDigits, ErrorBanner, isHhmm, localName, type Row, TimeInput, useMoney } from '@/components/form'
+import { type LatePermission, LatePermissionDialog, LatePermissionLabel, LatePermissionPdfButton, useWithdrawLatePermission } from '@/components/late-permission'
 import { canUsePdf, PdfPanel } from '@/components/PdfPanel'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -22,9 +23,9 @@ const PRESSED: Record<Mark, string> = {
 const leaveOf = (d: Draft | null, leave: LeaveDayTypes) => (d ? (Object.entries(leave).find(([, id]) => id === d.site_id)?.[0] ?? null) : null)
 
 /** One person: status buttons, then (when present) the arrival and the departure with its difference from the shift end. */
-export function PersonRow({ r, draft, siteId, leave, sites, set, removable, onRemoved, locked, onOpenDay }: {
-  r: SiteDayRow; draft: Draft | null; siteId: string; leave: LeaveDayTypes; sites: Row[]; set: (d: Draft | null) => void; removable: boolean; onRemoved: () => void; locked: boolean
-  onOpenDay: (date: string, site: string) => void
+export function PersonRow({ r, draft, siteId, date, leave, sites, set, removable, onRemoved, onChanged, locked, onOpenDay }: {
+  r: SiteDayRow; draft: Draft | null; siteId: string; date: string; leave: LeaveDayTypes; sites: Row[]; set: (d: Draft | null) => void; removable: boolean; onRemoved: () => void; locked: boolean
+  onChanged: () => void; onOpenDay: (date: string, site: string) => void
 }) {
   const { t, i18n } = useTranslation()
   const { can } = useAuth()
@@ -70,6 +71,22 @@ export function PersonRow({ r, draft, siteId, leave, sites, set, removable, onRe
   const advance = r.requests?.advance
   const overtime = r.requests?.overtime
   const editableAdvance = !!draft && present && !fixed && (!advance || advance.status === 'pending')
+  // a late permission (owner, 2026-12-04): asked for any day of an open period, one a day; a refused one may be asked again
+  const permit = r.requests?.late as LatePermission | null | undefined
+  const [lateOpen, setLateOpen] = useState(false)
+  const [lateErr, setLateErr] = useState<unknown>()
+  const withdraw = useWithdrawLatePermission()
+  const canAskLate = !locked && r.why_not !== 'locked' && (!permit || permit.status === 'refused')
+  const takeBack = async () => {
+    if (!permit) return
+    setLateErr(undefined)
+    try {
+      await withdraw(permit)
+      onChanged()
+    } catch (e) {
+      setLateErr(e)
+    }
+  }
   const [noteOpen, setNoteOpen] = useState(false)
   const storedNote = r.day.state === 'stored' ? r.day.note : null
   const noteText = draft?.note !== undefined ? (draft.note ?? '') : (storedNote ?? '')
@@ -162,6 +179,18 @@ export function PersonRow({ r, draft, siteId, leave, sites, set, removable, onRe
           )}
         </div>
       )}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {permit && <LatePermissionLabel p={permit} />}
+        {permit && <LatePermissionPdfButton p={permit} name={name} />}
+        {permit?.status === 'pending' && !locked && <Button type="button" variant="ghost" className="min-h-tap" onClick={() => void takeBack()}>{t('latePermission.withdraw')}</Button>}
+        {canAskLate && (
+          <Button type="button" variant="outline" className="min-h-tap" aria-label={t('latePermission.askFor', { name })} onClick={() => setLateOpen(true)}>{t('latePermission.ask')}</Button>
+        )}
+      </div>
+      {lateOpen && (
+        <LatePermissionDialog open onOpenChange={setLateOpen} employeeId={r.employee.id} name={name} date={date} siteId={siteId} defaultFrom={r.shift.start} onDone={onChanged} />
+      )}
+      {lateErr !== undefined && <div className="mt-2"><ErrorBanner err={lateErr} shown={[]} /></div>}
       {(overtime || advance || editableAdvance) && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {overtime && <span className="rounded-md bg-muted px-2 py-1 text-xs">{t('attendanceRequests.type.overtime')} · {t('attendanceRequests.minutes', { count: overtime.minutes ?? 0 })} · {t(`attendanceRequests.status.${overtime.status}`)}</span>}

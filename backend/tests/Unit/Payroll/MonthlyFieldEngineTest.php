@@ -34,6 +34,22 @@ class MonthlyFieldEngineTest extends TestCase
         $this->assertSame('28.125000', $this->component($this->worker([$this->day(out: '17:00', approvedOt: 30)]), Component::Overtime));
     }
 
+    public function test_a_late_permission_on_engineers_and_permanent_workers(): void
+    {
+        // Engineer: 100 raw late minutes, permission until 10:00 (60 covered) → 40 − 15 = 25 × 0.625 × 1.5.
+        $engineer = $this->engineer([$this->day(lateMinutes: 100, permittedUntil: '10:00')]);
+        $this->assertSame('23.437500', $this->component($engineer, Component::Lateness));
+
+        // Permanent worker, late from the times: in 10:40, permission until 10:30 → 10 minutes, inside the grace: 0. Overtime keeps
+        // its own rule (س4 أ): out 17:00 after a 16:00 end is 60 minutes at × 1.5.
+        $worker = $this->worker([$this->day(in: '10:40', out: '17:00', permittedUntil: '10:30')]);
+        $this->assertSame('0.000000', $this->component($worker, Component::Lateness));
+        $this->assertSame('56.250000', $this->component($worker, Component::Overtime));
+
+        $without = $this->worker([$this->day(in: '10:40', out: '17:00')]);   // 100 − 15 = 85 × 0.625 × 2
+        $this->assertSame('106.250000', $this->component($without, Component::Lateness));
+    }
+
     public function test_engineer_transport_from_override_only(): void
     {
         $days = fn (string $fare) => [
@@ -321,6 +337,7 @@ class MonthlyFieldEngineTest extends TestCase
         ?string $wage = '9000',
         string $fare = '0',
         ?string $advance = null,
+        ?string $permittedUntil = null,
         ?int $approvedOt = null,
     ): DayInput {
         $leave = $leaveCode !== null;
@@ -330,7 +347,7 @@ class MonthlyFieldEngineTest extends TestCase
             in: $leave ? null : $in, out: $leave ? null : $out,
             scheduledIn: $leave ? null : $scheduledIn, scheduledOut: $leave ? null : $scheduledOut,
             lateMinutes: $lateMinutes, otMinutes: $otMinutes, outsideMinutes: $outsideMinutes, outsideAmount: $outsideAmount,
-            transport: $transport, advance: $advance, wage: $wage, allowance: '0', fare: $fare, approvedOt: $approvedOt,
+            transport: $transport, advance: $advance, wage: $wage, allowance: '0', fare: $fare, permittedUntil: $permittedUntil, approvedOt: $approvedOt,
         );
     }
 }

@@ -13,6 +13,7 @@ use App\Modules\Identity\Domain\Rbac\Scope;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
 use App\Modules\Pdf\Application\Types\ExperienceCertificatePdf;
+use App\Modules\Pdf\Application\Types\LatePermissionPdf;
 use App\Modules\Pdf\Application\Types\LeaveRequestPdf;
 use App\Modules\Pdf\Application\Types\OvertimeRequestPdf;
 use App\Modules\Pdf\Application\Types\PayslipPdf;
@@ -43,6 +44,7 @@ final class PdfExports
             PdfType::AdvanceRequest => AdvanceRequestPdf::class,
             PdfType::OvertimeRequest => OvertimeRequestPdf::class,
             PdfType::Payslip => PayslipPdf::class,
+            PdfType::LatePermission => LatePermissionPdf::class,
         });
     }
 

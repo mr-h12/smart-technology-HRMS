@@ -7,6 +7,7 @@ namespace App\Modules\Payroll\Application;
 use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Application\AttendanceRequests;
 use App\Modules\Attendance\Application\EffectiveDays;
+use App\Modules\Attendance\Application\LatePermissions;
 use App\Modules\Attendance\Domain\Employment;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EffectiveDated;
@@ -33,6 +34,7 @@ final class PayrollInputs
         private readonly AllowanceRules $allowances,
         private readonly BusinessRules $rules,
         private readonly AttendanceRequests $requests,
+        private readonly LatePermissions $latePermissions,
     ) {}
 
     /**
@@ -83,6 +85,7 @@ final class PayrollInputs
         $overtime = $p->group === EmployeeType::PermanentWorker
             ? $this->requests->overtimeOn(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end)
             : [];
+        $permitted = $this->latePermissions->approvedUntil(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end);
 
         $inputs = [];
         foreach ($employees as $e) {
@@ -127,6 +130,7 @@ final class PayrollInputs
                     allowance: $p->group === EmployeeType::DayLaborer ? self::allowance($rules, $state, $day, $wage) : '0',
                     fare: $fare,
                     approvedOt: self::approvedOt($overtime[$id][(string) $date] ?? null, $day),
+                    permittedUntil: $permitted[$id][(string) $date] ?? null,
                 );
             }
             $inputs[$id] = $input;

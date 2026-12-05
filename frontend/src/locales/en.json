@@ -45,6 +45,7 @@
     "settings": "Settings",
     "attendance": "Attendance",
     "siteDay": "Site attendance",
+    "siteSignoff": "Attendance sign-off",
     "leave": "Leave",
     "wageProposals": "Proposed wages",
     "myWageProposals": "Wage proposals",
@@ -571,7 +572,9 @@
     "company_insurance_number": "Company insurance number",
     "overtime_needs_approval_engineer": "Engineers",
     "overtime_needs_approval_permanent_worker": "Permanent workers",
-    "overtime_needs_approval_day_laborer": "Day laborers"
+    "overtime_needs_approval_day_laborer": "Day laborers",
+    "late_permission_max_minutes": "Late permission maximum, in minutes (blank = no limit)",
+    "late_permission_max_per_month": "Late permissions a month, at most (blank = no limit)"
   },
   "weekday": {
     "saturday": "Saturday",
@@ -714,7 +717,8 @@
       "imported": "Imported",
       "derived": "Automatic",
       "leave": "Leave request",
-      "manager": "Site manager"
+      "manager": "Site manager",
+      "fingerprint": "Fingerprint device"
     },
     "sheet": {
       "kpi": {
@@ -916,7 +920,90 @@
         "unknown_residence": "Unknown residence; choose one from the list.",
         "choice_required": "A day is already recorded at another site; choose keep or replace.",
         "preview_stale": "The stored attendance changed after the preview. Preview the file again.",
-        "permission_denied": "You do not have permission to perform this action."
+        "permission_denied": "You do not have permission to perform this action.",
+        "not_fingerprint_file": "The file is not the fingerprint device's export: no sheet starts with its header row."
+      },
+      "byFingerprint": "Fingerprint file"
+    },
+    "fingerprint": {
+      "desc": "Upload the fingerprint device's file as the device exports it. Each name is matched to an office employee's fingerprint name, and every day is shown before anything is saved.",
+      "file": "Fingerprint device file",
+      "badFile": "Choose an .xlsx file of 5 MB or less.",
+      "range": "From {{from}} to {{to}}",
+      "summary": "{{punches}} punches, {{days}} office days, {{unmatched}} names with no employee, {{errors}} file errors.",
+      "statusCounts": "Days by status",
+      "status": {
+        "new": "New",
+        "refresh": "Refresh",
+        "unchanged": "Unchanged",
+        "conflict": "Conflict",
+        "leave": "Leave",
+        "locked": "Locked period",
+        "not_office": "Not office staff"
+      },
+      "statusHeader": "Status",
+      "nothing": "The file holds no office day to import.",
+      "tickHint": "Conflict and leave days are kept unless you tick Replace.",
+      "done": "Saved: {{written}} new, {{refreshed}} refreshed, {{replaced}} replaced. {{unchanged}} unchanged, {{skipped}} not saved.",
+      "days": "Days in the file",
+      "in": "In",
+      "out": "Out",
+      "punches": "Punches",
+      "late": "Late minutes",
+      "flags": "Warnings",
+      "flag": {
+        "missing_punch": "Missing punch",
+        "early_leave": "Early leave"
+      },
+      "stored": "Stored now",
+      "replace": "Replace",
+      "replaceFor": "Replace {{name}}'s day on {{date}}",
+      "unmatched": "Names with no employee",
+      "unmatchedHint": "These names' days were not imported. Enter the name as the employee's fingerprint name, then upload the file again.",
+      "deviceName": "Name on the device",
+      "deviceIds": "Device user ID",
+      "dayCount": "Days",
+      "where": "Where",
+      "sheetRow": "Sheet {{sheet}}, row {{row}}",
+      "rowError": {
+        "bad_date": "The date in this row is not valid.",
+        "bad_device_user_id": "The device user ID in this row is not valid.",
+        "missing_name": "This row has no name.",
+        "bad_time": "A time in this row is not valid.",
+        "future_date": "This row is dated in the future."
+      },
+      "notSaved": "Days not saved",
+      "fileTitle": "Upload the fingerprint device file",
+      "choose": "Choose",
+      "chooseFor": "Choose {{name}}'s day on {{date}}",
+      "device": {
+        "title": "Live fingerprint device link",
+        "state": {
+          "on": "Connected",
+          "off": "Off",
+          "unset": "Not set up",
+          "down": "Cannot reach the device"
+        },
+        "lastSuccess": "Last successful pull",
+        "punches": "Punches pulled",
+        "deviceTime": "Device time",
+        "serverTime": "System time",
+        "down_one": "The device could not be reached on the last try.",
+        "down_other": "The device could not be reached on the last {{count}} tries.",
+        "desc": "The system pulls punches from the device every 15 minutes. New days are saved on their own; days HR typed and leave days wait for your decision here.",
+        "pull": "Pull now",
+        "waiting": "Fingerprint days waiting for review",
+        "waitingHint": "Choose days, then replace what is stored with the device's punches or keep what is stored.",
+        "replaceChosen": "Replace chosen",
+        "keepChosen": "Keep chosen",
+        "decided": "Done: {{replaced}} replaced, {{kept}} kept.",
+        "settings": "Fingerprint device settings",
+        "enabled": "Link on",
+        "host": "Device address on the network",
+        "port": "Port",
+        "commKey": "Communication key",
+        "commKeySet": "Saved; type a new one to change it",
+        "saved": "Settings saved."
       }
     }
   },
@@ -1079,7 +1166,8 @@
       "line": "Transport request for <name/> (<code/>) rejected",
       "unknown": "A transport request was rejected"
     },
-    "fareDecidedDetail": "Open the request for the approved amount or the reason"
+    "fareDecidedDetail": "Open the request for the approved amount or the reason",
+    "signed": "{{name}} signed the period's attendance ({{count}})"
   },
   "time": {
     "am": "AM",
@@ -1135,7 +1223,8 @@
       "window": "The time to edit this day has passed",
       "hr_day": "HR recorded it; only HR changes it",
       "open_day": "The departure on {{date}} is missing; enter it first",
-      "open_day_hr": "The departure on {{date}} is missing; HR completes it"
+      "open_day_hr": "The departure on {{date}} is missing; HR completes it",
+      "signed": "This period is signed; only HR edits it"
     },
     "arrival": "Check-in",
     "departure": "Check-out",
@@ -1613,6 +1702,7 @@
     "no": "No",
     "financeRemarks": "Finance remarks",
     "overtimeRequest": "Overtime request PDF",
+    "latePermission": "Late permission PDF",
     "overtimeReason": "Reason for overtime",
     "view": "View",
     "noFile": "No PDF yet",
@@ -1656,7 +1746,8 @@
     },
     "type": {
       "overtime": "Overtime",
-      "advance": "Advance"
+      "advance": "Advance",
+      "late": "Late permission"
     },
     "minutes": "{{count}} min",
     "date": "Date",
@@ -1677,6 +1768,22 @@
     "invalidAmount": "Enter a positive advance amount with up to six decimal places.",
     "newNotification": "New attendance request",
     "advancePdf": "Advance form"
+  },
+  "latePermission": {
+    "title": "Late permission",
+    "ask": "Late permission",
+    "askFor": "Late permission for {{name}}",
+    "record": "Record a late permission",
+    "from": "From",
+    "to": "To",
+    "toAfterFrom": "The end must come after the start.",
+    "reason": "Reason",
+    "effect": "Lateness on this day counts only after the permission ends, then the usual grace. Time after the shift end is unchanged.",
+    "submit": "Send",
+    "approve": "Approve the permission",
+    "withdraw": "Withdraw",
+    "listTitle": "Late permissions",
+    "none": "No late permissions"
   },
   "fareRequest": {
     "siteTitle": "Site transport",
@@ -1838,5 +1945,33 @@
     "payroll_wrong_state": "This period changed state; the sheet is reloaded.",
     "payment_exceeds_remaining": "The amount is more than this employee's remaining.",
     "payment_cancelled": "This payment is already cancelled."
+  },
+  "signoff": {
+    "page": "Attendance sign-off",
+    "description": "Sign your engineers' and workers' attendance for the whole period, from its last day on. After signing, only HR edits the period.",
+    "group": "Group",
+    "tooEarly": "Signing opens on the period's last day ({{end}}).",
+    "signChosen": "Sign selected ({{count}})",
+    "signAll": "Sign all ({{count}})",
+    "after": "Only people whose days are complete can be signed.",
+    "table": "Period attendance sign-off",
+    "name": "Name",
+    "days": "Period days",
+    "status": "Sign-off",
+    "empty": "Nobody of this group is on your sites on the period's last day.",
+    "choose": "Select {{name}}",
+    "complete": "Complete",
+    "missing": "Days not recorded: {{count}}",
+    "open": "Arrival without departure: {{count}}",
+    "signedAt": "Signed {{time}}",
+    "notSigned": "Not signed",
+    "done": "Signed: {{count}}",
+    "signed": "Signed",
+    "by": "Signed by {{name}}",
+    "warning": {
+      "title": "Not signed by their site manager ({{count}})",
+      "body": "You can still close payroll; this is a warning only. Each name shows the site manager who signs for them.",
+      "noManager": "No site manager"
+    }
   }
 }

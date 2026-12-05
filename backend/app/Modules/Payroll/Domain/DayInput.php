@@ -18,6 +18,7 @@ final readonly class DayInput
      * @param  numeric-string|null  $wage  monthly salary + raise, or the daily wage, in force that day; null when no pay row is
      * @param  numeric-string  $allowance  the site allowance for the day, from the site's rule
      * @param  numeric-string  $fare  the fare for the day's site, before the transport portion
+     * @param  string|null  $permittedUntil  the end (HH:MM) of the day's approved late permission, or null
      * @param  int|null  $approvedOt  a permanent worker's day recorded while their overtime needed HR's approval: the approved minutes
      *                                (0 while pending or refused); null to read the overtime from the times
      */
@@ -39,6 +40,7 @@ final readonly class DayInput
         public ?string $wage,
         public string $allowance,
         public string $fare,
+        public ?string $permittedUntil = null,
         public ?int $approvedOt = null,
     ) {}
 }

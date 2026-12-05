@@ -3,7 +3,10 @@
 use App\Modules\Attendance\Presentation\AttendanceController;
 use App\Modules\Attendance\Presentation\AttendanceLockController;
 use App\Modules\Attendance\Presentation\AttendanceRequestController;
+use App\Modules\Attendance\Presentation\AttendanceSignoffController;
+use App\Modules\Attendance\Presentation\FingerprintDeviceController;
 use App\Modules\Attendance\Presentation\HolidayController;
+use App\Modules\Attendance\Presentation\LatePermissionController;
 use App\Modules\Attendance\Presentation\SiteDayController;
 use App\Modules\Attendance\Presentation\SiteDayCrewController;
 use App\Modules\Audit\Presentation\AuditLogController;
@@ -165,6 +168,8 @@ Route::middleware('auth')->group(function (): void {
         Route::get('site-workbook', 'siteWorkbook')->middleware(['permission:attendance.view', 'permission:attendance.edit']);
         Route::post('site-workbook/preview', 'siteWorkbookPreview')->middleware(['permission:attendance.view', 'permission:attendance.edit']);
         Route::post('site-workbook/confirm', 'siteWorkbookConfirm')->middleware(['permission:attendance.view', 'permission:attendance.edit']);
+        Route::post('fingerprint-import/preview', 'fingerprintPreview')->middleware(['permission:attendance.view', 'permission:attendance.edit']);
+        Route::post('fingerprint-import/confirm', 'fingerprintConfirm')->middleware(['permission:attendance.view', 'permission:attendance.edit']);
         Route::post('days/bulk', 'bulk')->middleware('permission:attendance.edit');
         // A registrar where() would replace whereUuid(), so the date shape goes on each route.
         Route::middleware([])->whereUuid('employee')->group(function (): void {
@@ -179,12 +184,29 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('attendance/site-day', [SiteDayController::class, 'show'])->middleware('permission:attendance.record');
     Route::post('attendance/site-day', [SiteDayController::class, 'store'])->middleware('permission:attendance.record');
+    // the site manager (record.own) or HR (edit.all) — RequestScope tells them apart
+    Route::post('attendance/late-permissions', [LatePermissionController::class, 'store'])->middleware('permission:attendance.record,attendance.edit');
+    Route::delete('attendance/late-permissions/{id}', [LatePermissionController::class, 'destroy'])->whereUuid('id')->middleware('permission:attendance.record,attendance.edit');
     Route::prefix('attendance/site-day')->controller(SiteDayCrewController::class)->group(function (): void {
         Route::get('laborers', 'search')->middleware(['permission:attendance.record', 'permission:employee.crew']);
         Route::post('crew', 'update')->middleware(['permission:attendance.record', 'permission:employee.crew']);
         Route::post('laborers', 'store')->middleware(['permission:attendance.record', 'permission:employee.propose_laborer']);
     });
 
+    // the site manager's «تم التوقيع» of their people's period (owner, 2026-12-02)
+    Route::prefix('attendance/sign-off')->controller(AttendanceSignoffController::class)->group(function (): void {
+        Route::get('/', 'show')->middleware('permission:attendance.record');
+        Route::post('/', 'store')->middleware('permission:attendance.record');
+    });
+
+    Route::prefix('attendance/fingerprint-device')->controller(FingerprintDeviceController::class)->group(function (): void {
+        Route::get('/', 'status')->middleware(['permission:attendance.view', 'permission:attendance.edit']);
+        Route::post('pull', 'pull')->middleware(['permission:attendance.view', 'permission:attendance.edit', 'throttle:6,1']);
+        Route::get('waiting', 'waiting')->middleware(['permission:attendance.view', 'permission:attendance.edit']);
+        Route::post('waiting', 'decide')->middleware(['permission:attendance.view', 'permission:attendance.edit']);
+        Route::get('settings', 'settings')->middleware('permission:fingerprint_device.manage');
+        Route::put('settings', 'updateSettings')->middleware('permission:fingerprint_device.manage');
+    });
     Route::prefix('attendance/locks')->controller(AttendanceLockController::class)->group(function (): void {
         Route::post('/', 'store')->middleware('permission:attendance.lock');
         Route::post('reopen', 'reopen')->middleware('permission:attendance.lock');

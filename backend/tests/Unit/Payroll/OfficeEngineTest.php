@@ -32,6 +32,21 @@ class OfficeEngineTest extends TestCase
         $this->assertSame('0.000000', $line->days[4]->dayCost);
     }
 
+    public function test_a_late_permission_moves_the_start_to_its_end(): void
+    {
+        // Owner 2026-12-04 (س1 أ): lateness counts from the permission's end, then the grace. 09:00–11:00, in 11:20 → 20 − 15 = 5.
+        $line = $this->office([
+            $this->day(1, in: '11:20', permittedUntil: '11:00'),
+            $this->day(2, in: '10:30', permittedUntil: '11:00'),   // inside the permission: 0
+            $this->day(3, in: '09:45'),                           // the plan's 4/11 without a permission: 30
+            $this->day(4, in: '09:45', permittedUntil: '08:30'),  // ends before the shift: covers nothing, 30
+        ]);
+
+        $this->assertSame('40.625000', $this->component($line, Component::Lateness));   // (5 + 0 + 30 + 30) × 0.625
+        $this->assertSame('3.125000', $line->days[0]->parts[Component::Lateness->value]);
+        $this->assertSame('0.000000', $line->days[1]->parts[Component::Lateness->value]);
+    }
+
     public function test_raise_is_paid(): void
     {
         // Excel error #2: the sheet's net took the basic, not basic + raise. The assembler passes basic 9000 + raise 500 as the wage.
@@ -189,7 +204,7 @@ class OfficeEngineTest extends TestCase
      *
      * @param  numeric-string|null  $wage
      */
-    private function day(int $n, string $state = 'work', ?string $leaveCode = null, ?string $in = '09:00', string $scheduledIn = '09:00', ?string $wage = '9000'): DayInput
+    private function day(int $n, string $state = 'work', ?string $leaveCode = null, ?string $in = '09:00', string $scheduledIn = '09:00', ?string $wage = '9000', ?string $permittedUntil = null): DayInput
     {
         $present = $state === 'work';
 
@@ -197,7 +212,7 @@ class OfficeEngineTest extends TestCase
             date: sprintf('2026-10-%02d', $n), state: $state, leaveCode: $leaveCode, siteId: $leaveCode === null ? null : 'leave-'.$leaveCode,
             in: $present ? $in : null, out: $present && $in !== null ? '17:00' : null, scheduledIn: $scheduledIn, scheduledOut: '17:00',
             lateMinutes: 0, otMinutes: 0, outsideMinutes: 0, outsideAmount: null, transport: 'none', advance: null, wage: $wage,
-            allowance: '0', fare: '0',
+            allowance: '0', fare: '0', permittedUntil: $permittedUntil,
         );
     }
 }

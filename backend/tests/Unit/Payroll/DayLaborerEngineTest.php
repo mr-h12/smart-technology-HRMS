@@ -142,6 +142,13 @@ class DayLaborerEngineTest extends TestCase
         return DayLaborerEngine::compute($days, new Rates(monthDays: '30', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '2', sickPercent: '100'), $entry);
     }
 
+    public function test_a_late_permission_counts_lateness_after_its_end(): void
+    {
+        // 50 raw late minutes, permission until 09:30 (30 covered): 20 − 15 = 5 × 330 ÷ 480 × 2.
+        $line = $this->compute([$this->day(lateMinutes: 50, permittedUntil: '09:30')]);
+        $this->assertSame('6.875000', $this->component($line, Component::Lateness));
+    }
+
     private function component(Line $line, Component $c): string
     {
         return $line->components[$c->value];
@@ -175,12 +182,13 @@ class DayLaborerEngineTest extends TestCase
         string $allowance = '0',
         string $fare = '0',
         ?string $advance = null,
+        ?string $permittedUntil = null,
     ): DayInput {
         return new DayInput(
             date: $date, state: $state, leaveCode: $leaveCode, siteId: $leaveCode === null ? 'site-1' : 'leave-'.$leaveCode,
             in: '09:00', out: $out, scheduledIn: '09:00', scheduledOut: '16:00',
             lateMinutes: $lateMinutes, otMinutes: $otMinutes, outsideMinutes: 0, outsideAmount: null, transport: 'full',
-            advance: $advance, wage: $wage, allowance: $allowance, fare: $fare,
+            advance: $advance, wage: $wage, allowance: $allowance, fare: $fare, permittedUntil: $permittedUntil,
         );
     }
 }

@@ -17,13 +17,13 @@ import { FaresTab, LeaveTypesTab, ResidencesTab, SitesTab } from './sites'
 const GROUPS: [string, string[]][] = [
   ['time', ['month_days', 'day_hours', 'overtime_multiplier']],
   ['overtimeApproval', ['overtime_needs_approval_engineer', 'overtime_needs_approval_permanent_worker', 'overtime_needs_approval_day_laborer']],
-  ['lateness', ['lateness_multiplier_office', 'lateness_multiplier_engineer', 'lateness_multiplier_permanent_worker', 'lateness_multiplier_day_laborer', 'office_grace_minutes']],
+  ['lateness', ['lateness_multiplier_office', 'lateness_multiplier_engineer', 'lateness_multiplier_permanent_worker', 'lateness_multiplier_day_laborer', 'office_grace_minutes', 'late_permission_max_minutes', 'late_permission_max_per_month']],
   ['schedule', ['office_shift_start', 'office_shift_end', 'worker_shift_start', 'worker_shift_end', 'manager_yesterday_until', 'weekly_off_office', 'weekly_off_field']],
   ['leave', ['leave_days_under_one_year', 'leave_days_one_year_plus', 'leave_casual_days', 'sick_leave_pay_percent']],
   ['company', ['company_insurance_number']],
 ]
 const KEYS = GROUPS.flatMap(([, keys]) => keys)
-const INTEGER = ['month_days', 'office_grace_minutes', 'leave_days_under_one_year', 'leave_days_one_year_plus', 'leave_casual_days', 'sick_leave_pay_percent', 'company_insurance_number']
+const INTEGER = ['month_days', 'office_grace_minutes', 'leave_days_under_one_year', 'leave_days_one_year_plus', 'leave_casual_days', 'sick_leave_pay_percent', 'company_insurance_number', 'late_permission_max_minutes', 'late_permission_max_per_month']
 const DAYS = ['saturday', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday']
 
 /** The business-rule settings: loads them fresh (never from the cache), then shows the form, which stays open if a later refetch fails. */

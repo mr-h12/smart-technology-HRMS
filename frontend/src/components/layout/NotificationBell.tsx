@@ -28,11 +28,13 @@ type WageDecided = Base & { type: 'wage_approved' | 'wage_refused'; data: { empl
 type FareRequested = Base & { type: 'fare_requested'; data: { employee_id: string; request_id: string; site_name_ar: string; site_name_en: string | null }; employee: Named }
 type FareDecided = Base & { type: 'fare_approved' | 'fare_refused'; data: { employee_id: string; request_id: string }; employee: Named }
 type PastEdit = Base & { type: 'attendance_past_edit'; data: { employee_id: string; date: string; out_time: string; site_name_ar: string; site_name_en: string | null; group: string; period_start: string }; employee: Named }
+// a site manager signed people's period (owner, 2026-12-02): HR hears once per signing
+type AttendanceSigned = Base & { type: 'attendance_signed'; data: { group: string; period_start: string; count: number; manager_name: string } }
 type AttendanceRequestCreated = Base & { type: 'attendance_request_created'; data: { request_id: string; kind: string; status: string; site_id: string } }
 type AttendanceRequestDecided = Base & { type: 'attendance_request_decided'; data: AttendanceRequestCreated['data'] }
 // the payroll period's close and CEO decision (HR and CEO); a period only, never an amount. reason: the refusal's, cut at 500
 type PayrollNotice = Base & { type: 'payroll_closed' | 'payroll_approved' | 'payroll_refused'; data: { group: string; period_start: string; number: number; reason?: string } }
-type Notification = PayrollNotice | AttendanceRequestCreated | AttendanceRequestDecided | MissingDays | LeaveAnniversary | LeaveRequested | LeaveEscalated | LeaveDecided | LeaveCancelled | WageProposed | WageDecided | FareRequested | FareDecided | PastEdit
+type Notification = AttendanceSigned | PayrollNotice | AttendanceRequestCreated | AttendanceRequestDecided | MissingDays | LeaveAnniversary | LeaveRequested | LeaveEscalated | LeaveDecided | LeaveCancelled | WageProposed | WageDecided | FareRequested | FareDecided | PastEdit
 
 /** One clickable line: what it says, the muted line under it, and where it opens (null: it only marks the notification read). */
 type Line = { key: string; text: ReactNode; detail: string; to: string | null }
@@ -141,6 +143,14 @@ const VIEWS: { [K in Notification['type']]: (n: Extract<Notification, { type: K 
       text: t(`attendanceRequests.type.${n.data.kind}`),
       detail: t(n.data.kind === 'advance' && n.data.status === 'approved' ? 'attendanceRequests.paid' : `attendanceRequests.status.${n.data.status}`),
       to: `/site-day?${new URLSearchParams({ site: n.data.site_id, date: n.date })}`,
+    }],
+  }),
+  attendance_signed: (n, { t }) => ({
+    lines: [{
+      key: n.id,
+      text: t('notifications.signed', { name: n.data.manager_name, count: n.data.count }),
+      detail: [t(`attendance.group.${n.data.group}`), n.data.period_start].join(' · '),
+      to: `/attendance?${new URLSearchParams({ group: n.data.group, period: n.data.period_start, tab: 'grid' })}`,
     }],
   }),
   // a departure the site manager entered after the yesterday window: an edit to a past day, which HR can correct (owner, 2026-11-05)
