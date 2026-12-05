@@ -29,7 +29,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 | HR notes | On employee profile, visible to HR + CEO, optional reminder date |
 | Signing | Manager marks "signed" for the employee (electronic) or uploads a scanned paper copy. HR/CEO saved signature images are stamped on approval |
 | Communication | HR picks the recipient (manager or employee). Channels: in-app to manager, email, and a wa.me WhatsApp button. Every message is logged on the employee file. WhatsApp API → phase 2 |
-| Migration | Everything extractable from the Excel files; history imported as-is, with a **warning flag beside each known error** (the 16 in the analysis doc) |
+| Migration | Master data only (employees, sites, rates, fares) from the Excel files. No Excel history is imported (owner, 2026-12-05, R29): the old Excel files stay the reference for periods before go-live. HR enters opening advances as a manual advance and records leave days already taken manually |
 | Period lock | Locked after HR close + CEO approval (CEO approval is mandatory); only HR can reopen, with a reason (audit-logged) |
 | Extra demo modules | Recruitment, performance, training and assets are IN scope as lite versions (no applicant portal, no self-review) |
 | Attendance entry (1c) | For now HR alone records attendance, for every employee type including office staff. The manager screen is a later item (Release 1, item 5). HR gets a day sheet per group and date with bulk marking (cohort sweeps, ID lists, ranges, paste) and a session undo; the period grid stays |
@@ -77,7 +77,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
      - **Paste site attendance messages**: HR pastes a site's attendance message in a fixed format, and the system parses it per person.
 6. **Leave**: balances and rules above, recorded by the manager, HR approves or escalates. Built in 6 slices per `docs/superpowers/plans/2026-11-03-leave.md`.
 7. **Notifications**: in-app, instant + daily digest.
-8. **Migration step 1**: step 1 (master data: employees, sites, rates, fares) is done by `hrms:import-master`; opening leave and advance balances follow their modules.
+8. **Migration step 1**: step 1 (master data: employees, sites, rates, fares) is done by `hrms:import-master`; opening advance balances and leave already taken are entered manually by HR (R29, 2026-12-05).
 
 ### Release 2 — end of Month 2: Payroll
 1. **Fingerprint import** (office) → late minutes with grace, exemptions.
@@ -153,7 +153,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 - **Tight scope for 2 devs.** The talent modules ship as lite versions in Month 4. If anything slips, they move first, never payroll.
 - **We need from the client:** remote access (VPN/SSH) to the on-prem server, plus an SMTP mailbox on the company domain. Without remote access, each release needs a site visit.
 - **Rates:** the site-dependent hourly rate is unconfirmed. The rate table supports both a fixed and a per-site rate.
-- **Historical data** carries the Excel errors. They are flagged, not corrected.
+- **Excel history** is not imported (owner, 2026-12-05, R29); the October 2026 fixtures carry the known Excel errors, flagged in the difference report, not corrected.
 
 ## Verification (per release)
 - **Release 2 parity:** the October 2026 regression test compares with the Excel totals (no historical migration, so no re-run from migrated data, owner 2026-12-05): engineers net 315,451, day laborers net 391,948. Every difference must trace to a documented Excel error.
