@@ -21,6 +21,17 @@ final class SettingController
 
     private const DAYS = 'regex:/^(saturday|sunday|monday|tuesday|wednesday|thursday|friday)(,(saturday|sunday|monday|tuesday|wednesday|thursday|friday))*$/D';
 
+    private const DIGITS = 'regex:/^\d{1,20}$/D';
+
+    /** A switch: '1' on, '0' off. */
+    private const SWITCH = 'in:0,1';
+
+    /** Blank (no limit) or a whole number. */
+    private const OPTIONAL_INTEGER = 'regex:/^\d{1,3}$/D';
+
+    /** The settings that may be blank; a blank value is stored as ''. */
+    public const OPTIONAL = ['late_permission_max_minutes', 'late_permission_max_per_month'];
+
     public const RULES = [
         'month_days' => self::INTEGER,
         'day_hours' => self::DECIMAL,
@@ -45,6 +56,12 @@ final class SettingController
         'reminder_days_probation_end' => self::INTEGER,
         'reminder_days_document_expiry' => self::INTEGER,
         'probation_days' => self::INTEGER,
+        'company_insurance_number' => self::DIGITS,
+        'overtime_needs_approval_engineer' => self::SWITCH,
+        'overtime_needs_approval_permanent_worker' => self::SWITCH,
+        'overtime_needs_approval_day_laborer' => self::SWITCH,
+        'late_permission_max_minutes' => self::OPTIONAL_INTEGER,
+        'late_permission_max_per_month' => self::OPTIONAL_INTEGER,
     ];
 
     public function __construct(private readonly BusinessRules $rules) {}
@@ -56,9 +73,12 @@ final class SettingController
 
     public function update(Request $request): JsonResponse
     {
-        /** @var array<string, string> $values */
-        $values = $request->validate(array_map(fn (string $rule) => ['sometimes', 'string', $rule], self::RULES));
+        /** @var array<string, string|null> $values */
+        $values = $request->validate(array_merge(
+            array_map(fn (string $rule) => ['sometimes', 'string', $rule], self::RULES),
+            array_fill_keys(self::OPTIONAL, ['sometimes', 'nullable', 'string', self::OPTIONAL_INTEGER]),
+        ));
 
-        return ApiEnvelope::single($request, $this->rules->update($values));
+        return ApiEnvelope::single($request, $this->rules->update(array_map(fn (?string $v) => $v ?? '', $values)));
     }
 }

@@ -68,6 +68,23 @@ class FingerprintNameTest extends TestCase
         $this->assertSame($id, $this->lookup(['محمدسامي'])['محمدسامي']['id']);
     }
 
+    public function test_a_name_php_lower_cases_differently_is_found_by_its_own_name(): void
+    {
+        $id = $this->make('ΟΔΟΣ');   // final sigma: PHP gives οδος, PostgreSQL οδοσ (#88)
+
+        $this->assertSame($id, $this->lookup(['ΟΔΟΣ'])['ΟΔΟΣ']['id']);
+        $this->assertSame($id, $this->lookup(['οδοσ'])['οδοσ']['id']);
+    }
+
+    public function test_a_dotted_capital_i_is_refused_as_taken_not_a_500(): void
+    {
+        $this->make('Ibrahim');
+        $errors = DB::table('error_log')->count();
+
+        $this->assertTaken('İbrahim');   // PHP lower-cases İ to i + U+0307, PostgreSQL to i (#88)
+        $this->assertSame($errors, DB::table('error_log')->count());
+    }
+
     public function test_an_archived_employee_matches(): void
     {
         $id = $this->make('NadimFares');

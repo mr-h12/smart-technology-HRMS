@@ -22,7 +22,7 @@ const dates = (from: string, to: string) => {
   fireEvent.change(screen.getByLabelText('إلى'), { target: { value: to } })
 }
 const previewQuery = () => new URL(String(vi.mocked(fetch).mock.calls.map(([u]) => String(u)).filter((u) => u.includes('/preview')).at(-1)), 'http://x').searchParams
-const open = (onOpenChange = vi.fn()) => renderWithAuth(<RequestDialog open onOpenChange={onOpenChange} employee={sami} />, ['leave.request.all'])
+const open = (onOpenChange = vi.fn(), onCreated?: (id: string) => void) => renderWithAuth(<RequestDialog open onOpenChange={onOpenChange} employee={sami} onCreated={onCreated} />, ['leave.request.all'])
 
 test('the preview shows the counted days, the balance after, and the unpaid days as a dual', async () => {
   mockFetch({ [PREVIEW]: preview() })
@@ -97,7 +97,8 @@ test('sending posts the request, says so, and closes', async () => {
   const post = vi.fn(() => json(201, { data: { id: 'r1', status: 'pending' } }))
   const onOpenChange = vi.fn()
   mockFetch({ [PREVIEW]: preview(), 'POST /api/v1/leave/requests': post })
-  open(onOpenChange)
+  const onCreated = vi.fn()
+  open(onOpenChange, onCreated)
   dates('2026-11-10', '2026-11-15')
   await user.type(screen.getByLabelText('ملاحظة'), 'سفر')
   await screen.findByText(/4 أيام محسوبة/)
@@ -105,6 +106,7 @@ test('sending posts the request, says so, and closes', async () => {
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   expect(JSON.parse(String((post.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ employee_id: 'e1', kind: 'annual', from_date: '2026-11-10', to_date: '2026-11-15', note: 'سفر' })
   expect(toast.success).toHaveBeenCalledWith('أُرسل طلب الإجازة.')
+  expect(onCreated).toHaveBeenCalledWith('r1')
 })
 
 test('a refused submit keeps the dialog open with the reason', async () => {

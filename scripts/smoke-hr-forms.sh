@@ -24,6 +24,12 @@ case "$form" in
     # prefix of «راتب الموظفة», so a male hr run also forbids the female label, and a female manager run also forbids the male stem
     # (the hr run of the same request holds it inside the female label, which proves the guard can be found).
     salary_female=('راتب الموظفة') salary_male=('راتب الموظف') other_male=('راتب الموظفة') stem_female=('راتب الموظف');;
+  # The payslip is never signed. Phrases are labels as Poppler extracts the first render: «مالحظات» is a correct «ملاحظات», «األسايس» a correct
+  # «الأساسي», «اجماىل» a correct «اجمالى» (wording only; PHPUnit checks the notes and the figures).
+  payslip) fonts='MarkaziText-Bold'
+    phrases=('راتب شهر' 'اسم الشركة' 'سمارت تكنولوجى' 'المتكاملة' 'الرقم القومى' 'البنود' 'مالحظات' 'الراتب األسايس' 'اجماىل الراتب' 'تأخير' 'توقيع');;
+  # The combined payslip PDF: no phrases here, the bundle block below checks the page count and each page's own serial.
+  payslip-bundle) fonts='MarkaziText-Bold'; phrases=();;
   # Written as Poppler extracts a correct page: it reverses some of Markazi's two-letter ligatures.
   leave-request) fonts='MarkaziText-Bold|Carlito-Bold'; phrases=('نموذج طلب إجازة' 'برجاء من سيادتكم' 'توقيع مدير الشركة' 'توقيع الموارد البشرية' 'Smart Technology');;
   # «أدىن»: Poppler extracts Markazi's «نى» ligature of a correct «أدنى» in this order.
@@ -60,6 +66,19 @@ fi
 flat() { "$python" -c 'import re, sys, unicodedata; print(re.sub("[\\s\u200b-\u200f\u202a-\u202e\u2066-\u2069]", "", unicodedata.normalize("NFKC", sys.stdin.read())))'; }
 fail() { printf '%s\n' "$1" >&2; exit 1; }
 
+# The combined payslip PDF: one page per row, each with its own serial in order, through the real renderer; reports the render seconds.
+if [[ "$form" == payslip-bundle ]]; then
+  n=$(docker exec "$app" php tests/Smoke/render-hr-form.php rows)
+  dir="$output/$form/$case"; mkdir -p "$dir"
+  docker exec "$app" php tests/Smoke/render-hr-form.php bundle > "$dir/bundle.pdf" 2> "$dir/render.txt" || fail "Bundle render failed: $(cat "$dir/render.txt")"
+  [[ "$(pdfinfo "$dir/bundle.pdf" | sed -n 's/^Pages: *//p')" == "$n" ]] || fail "Not $n pages: $(pdfinfo "$dir/bundle.pdf" | grep Pages)"
+  for ((i = 1; i <= n; i++)); do
+    page=$(pdftotext -f "$i" -l "$i" -enc UTF-8 "$dir/bundle.pdf" - | flat)
+    [[ "$page" =~ (الرقمالمسلسل${i}([^0-9]|$))|((^|[^0-9])${i}الرقمالمسلسل) ]] || fail "Page $i does not carry its own serial"
+  done
+  echo "$form/$case: $n pages, serial 1..$n in order, $(cat "$dir/render.txt")"
+  exit 0
+fi
 # Checks one PDF: one A4 page, the form's fonts embedded, the title, the phrases, then the golden twin or the layout rules.
 # The fourth argument, the run, adds the salary array: required on hr, forbidden on manager.
 verify() {
@@ -117,7 +136,7 @@ for run in $(docker exec "$app" php tests/Smoke/render-hr-form.php runs); do
   docker exec "$app" php tests/Smoke/render-hr-form.php export "$unsigned" > "$dir/unsigned.pdf"
   serial=$(docker exec "$db" psql -U hrms -d hrms_test -tAc "select serial_number from hr_form_exports where id = '$unsigned'")
   stages=(unsigned)
-  if [[ "$form" != advance-request && "$form" != overtime-request ]]; then
+  if [[ "$form" != advance-request && "$form" != overtime-request && "$form" != payslip ]]; then
     signed=$(docker exec -e HRMS_SMOKE_RUN="$run" "$app" php tests/Smoke/render-hr-form.php approve "$unsigned")
     docker exec "$app" php artisan queue:work redis --queue=pdf --once --tries=3 -v
     docker exec "$app" php tests/Smoke/render-hr-form.php export "$signed" > "$dir/signed.pdf"

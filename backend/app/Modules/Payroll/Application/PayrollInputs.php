@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Payroll\Application;
 
 use App\Modules\Attendance\Application\AttendanceLocks;
+use App\Modules\Attendance\Application\AttendanceRequests;
 use App\Modules\Attendance\Application\EffectiveDays;
+use App\Modules\Attendance\Application\LatePermissions;
 use App\Modules\Attendance\Domain\Employment;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EffectiveDated;
@@ -31,6 +33,8 @@ final class PayrollInputs
         private readonly FareLookup $fares,
         private readonly AllowanceRules $allowances,
         private readonly BusinessRules $rules,
+        private readonly AttendanceRequests $requests,
+        private readonly LatePermissions $latePermissions,
     ) {}
 
     /**
@@ -78,6 +82,10 @@ final class PayrollInputs
         }
         $fares = $this->fares->inForce(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end);
         $holidays = AttendanceLocks::holidayDates($p);
+        $overtime = $p->group === EmployeeType::PermanentWorker
+            ? $this->requests->overtimeOn(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end)
+            : [];
+        $permitted = $this->latePermissions->approvedUntil(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end);
 
         $inputs = [];
         foreach ($employees as $e) {
@@ -121,6 +129,8 @@ final class PayrollInputs
                     wage: $wage,
                     allowance: $p->group === EmployeeType::DayLaborer ? self::allowance($rules, $state, $day, $wage) : '0',
                     fare: $fare,
+                    approvedOt: self::approvedOt($overtime[$id][(string) $date] ?? null, $day),
+                    permittedUntil: $permitted[$id][(string) $date] ?? null,
                 );
             }
             $inputs[$id] = $input;
@@ -235,6 +245,23 @@ final class PayrollInputs
         return $group === EmployeeType::PermanentWorker
             ? [$day['scheduled_in'] ?? $shift['start'], $day['scheduled_out'] ?? $shift['end']]   // as the attendance hints read them
             : [$shift['start'], $shift['end']];
+    }
+
+    /**
+     * A permanent worker's overtime request still matching the day's times: its minutes once approved, 0 before; null (overtime from the
+     * times) without one, or once HR changed the times since, as HR's own entries need no approval (owner, 2026-12-04).
+     *
+     * @param  array{status: string, minutes: int, in: string, out: string}|null  $request
+     * @param  array<string, mixed>  $day
+     */
+    private static function approvedOt(?array $request, array $day): ?int
+    {
+        $hm = fn (mixed $t) => $t === null ? null : substr((string) $t, 0, 5);
+        if ($request === null || $request['in'] !== $hm($day['in_time']) || $request['out'] !== $hm($day['out_time'])) {
+            return null;
+        }
+
+        return $request['status'] === 'approved' ? $request['minutes'] : 0;
     }
 
     /** @return numeric-string|null */

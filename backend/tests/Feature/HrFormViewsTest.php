@@ -35,7 +35,9 @@ final class HrFormViewsTest extends TestCase
     #[DataProvider('formViews')]
     public function test_every_snapshot_value_prints_inside_a_bdi_or_a_component_attribute(string $view): void
     {
-        $source = (string) file_get_contents($view);
+        // The payslip's values print in its sheet component, which the view only places.
+        $source = (string) file_get_contents($view).(str_ends_with($view, '/payslip.blade.php')
+            ? (string) file_get_contents(dirname(__DIR__, 2).'/resources/views/components/pdf/payslip-sheet.blade.php') : '');
         // A variable the view assigns from the snapshot (`@php($reason = $snapshot['reason'])`) is a snapshot value too.
         preg_match_all('/\$(\w+)\s*=[^;)]*\$snapshot\[/', $source, $aliases);
         $value = implode('|', ['snapshot\[', ...array_map(fn (string $alias): string => $alias.'\b', $aliases[1])]);

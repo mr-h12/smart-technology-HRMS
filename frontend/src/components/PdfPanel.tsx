@@ -13,7 +13,7 @@ import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
 import { cn, FOCUS } from '@/lib/utils'
 
-export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request'
+export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request' | 'late_permission' | 'payslip'
 
 /** One generated PDF as the API answers it ("The row" of the Step 1 spec); `actions` is computed for the caller. */
 export type PdfExport = {
@@ -70,6 +70,10 @@ export const PDF_TYPES: Record<PdfType, { title: string; ownScope: boolean; hint
     ownScope: false,
     fields: [{ ...jobTitle, max: 160 }, { name: 'reason', label: 'hrForms.overtimeReason', kind: 'textarea', required: true, max: 300 }],
   },
+  // the company's «إذن تأخير» letter: every value comes from the permission but the job title (LatePermissionPdf::LIMITS)
+  late_permission: { title: 'hrForms.latePermission', ownScope: true, fields: [{ ...jobTitle, max: 120 }] },
+  // issued only from the payroll page (PayslipActions); PdfPanel is never mounted for it, the entry feeds the forms list's label and filter
+  payslip: { title: 'hrForms.payslip', ownScope: false, fields: [] },
 }
 
 /** `can('x.y')` matches any scope, so a type closed to own-scope callers names `.all`. */
@@ -81,14 +85,17 @@ const EXPORTS = '/hr-form-exports'
 export const STATUS: Record<PdfExport['status'], BadgeVariant> = { pending: 'info', ready: 'success', failed: 'danger' }
 const summaryCls = cn('flex min-h-tap w-fit cursor-pointer list-none items-center gap-2 rounded-lg text-sm font-medium text-primary [&::-webkit-details-marker]:hidden', FOCUS)
 
-async function download(id: string, fileName: string) {
-  const url = URL.createObjectURL(await apiBlob(`${EXPORTS}/${id}/download`))
+/** Fetches the file at `path` and hands it to the browser as `fileName`. */
+export async function downloadFile(path: string, fileName: string) {
+  const url = URL.createObjectURL(await apiBlob(path))
   const link = document.createElement('a')
   link.href = url
   link.download = fileName
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+export const download = (id: string, fileName: string) => downloadFile(`${EXPORTS}/${id}/download`, fileName)
 
 /** `subject` is the employee, leave request or attendance request id, per `type`. Renders nothing without view permission. */
 export function PdfPanel({ type, subject }: { type: PdfType; subject: string }) {

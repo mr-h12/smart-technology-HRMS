@@ -1,0 +1,77 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, test, vi } from 'vitest'
+import type { Draft, SiteDayRow } from '@/lib/site-day'
+import { PersonRow } from '@/pages/site-day-row'
+import { json, mockFetch, renderWithAuth } from '@/test-utils'
+
+afterEach(() => vi.unstubAllGlobals())
+
+const row = (late: NonNullable<SiteDayRow['requests']>['late']): SiteDayRow => ({
+  employee: { id: 'w1', code: 1043, name_ar: 'عامل موقع', name_en: 'Site worker', type: 'permanent_worker' },
+  section: 'workers',
+  shift: { start: '09:00', end: '16:00' },
+  day: { state: 'stored', version: 1, site_id: 's1', leave_code: null, in_time: '10:40', out_time: '16:00', note: null },
+  requests: { overtime: null, advance: null, late },
+  can_edit: true,
+  why_not: null,
+  departure_only: false,
+  open_date: null,
+  open_site_id: null,
+})
+const stored: Draft = { site_id: 's1', in_time: '10:40', out_time: '16:00' }
+
+function render(r: SiteDayRow, onChanged = () => {}) {
+  renderWithAuth(
+    <ul>
+      <PersonRow r={r} draft={stored} siteId="s1" date="2026-11-10" leave={{}} sites={[]} set={() => {}} removable={false} onRemoved={() => {}} onChanged={onChanged} locked={false} onOpenDay={() => {}} />
+    </ul>,
+    ['attendance.record.own'],
+  )
+}
+
+test('the site manager asks for a late permission: the window from the shift start, a reason, the site and the day', async () => {
+  const user = userEvent.setup()
+  const post = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { id: 'l1', status: 'pending' } }))
+  mockFetch({ 'POST /api/v1/attendance/late-permissions': post })
+  const changed = vi.fn()
+  render(row(null), changed)
+
+  await user.click(screen.getByRole('button', { name: 'إذن تأخير لـ عامل موقع' }))
+  const dialog = await screen.findByRole('dialog', { name: 'إذن تأخير' })
+  const send = within(dialog).getByRole('button', { name: 'إرسال' })
+  expect(send).toBeDisabled()   // no end yet
+  await user.type(within(dialog).getByRole('textbox', { name: 'إلى الساعة' }), '10:30')
+  expect(send).toBeDisabled()   // 10:30 waits for AM/PM
+  await user.click(within(within(dialog).getByRole('group', { name: 'صباحًا أو مساءً: إلى الساعة' })).getByRole('button', { name: 'صباحًا' }))
+  await user.type(within(dialog).getByRole('textbox', { name: 'السبب' }), 'زحمة')
+  await user.click(send)
+
+  await vi.waitFor(() => expect(post).toHaveBeenCalled())
+  expect(JSON.parse(String(post.mock.calls[0]?.[1]?.body))).toEqual({ employee_id: 'w1', date: '2026-11-10', from: '09:00', to: '10:30', reason: 'زحمة', site_id: 's1' })
+  await vi.waitFor(() => expect(changed).toHaveBeenCalled())
+})
+
+test('a pending permission shows its window and can be withdrawn; no second one is offered', async () => {
+  const user = userEvent.setup()
+  const del = vi.fn((_url: string, _init?: RequestInit) => json(200, { data: { id: 'l1' } }))
+  mockFetch({ 'DELETE /api/v1/attendance/late-permissions/l1': del })
+  render(row({ id: 'l1', status: 'pending', minutes: 90, amount: null, in_time: '09:00:00', out_time: '10:30:00', version: 1 }))
+
+  expect(screen.getByText(/إذن تأخير ·/)).toHaveTextContent('إذن تأخير · 09:00–10:30 · قيد المراجعة')
+  expect(screen.queryByRole('button', { name: 'إذن تأخير لـ عامل موقع' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'سحب الإذن' }))
+  await vi.waitFor(() => expect(del).toHaveBeenCalled())
+  expect(JSON.parse(String(del.mock.calls[0]?.[1]?.body))).toEqual({ version: 1 })
+})
+
+test('a refused permission may be asked again; an approved one cannot be withdrawn by the site manager', () => {
+  render(row({ id: 'l1', status: 'refused', minutes: 90, amount: null, in_time: '09:00:00', out_time: '10:30:00', version: 2 }))
+  expect(screen.getByRole('button', { name: 'إذن تأخير لـ عامل موقع' })).toBeInTheDocument()
+})
+
+test('an approved permission: no withdraw, no new ask', () => {
+  render(row({ id: 'l1', status: 'approved', minutes: 90, amount: null, in_time: '09:00:00', out_time: '10:30:00', version: 2 }))
+  expect(screen.queryByRole('button', { name: 'سحب الإذن' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'إذن تأخير لـ عامل موقع' })).toBeNull()
+})

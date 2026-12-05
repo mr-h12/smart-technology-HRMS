@@ -25,14 +25,15 @@ const answer = (rows: PdfExport[]) => (_url: string) => json(200, { data: rows, 
 const sent = (fn: ReturnType<typeof vi.fn>, call = 0) => JSON.parse(String((fn.mock.calls[call] as [string, RequestInit])[1].body))
 
 // The spec's registry table (design §2): name, required, max length (0 = none).
-const SPEC: Record<PdfType, [string, boolean, number][]> = {
+const SPEC: Record<Exclude<PdfType, 'payslip'>, [string, boolean, number][]> = {
   experience_certificate: [['job_title', true, 160]],
   leave_request: [['job_title', true, 60], ['notification_method', false, 60], ['manager_opinion', false, 130], ['substitute', false, 60]],
   advance_request: [['job_title', true, 71], ['reason', true, 258], ['repayment_method', true, 0], ['previous_advance', false, 0], ['finance_remarks', false, 175]],
   overtime_request: [['job_title', true, 160], ['reason', true, 300]],
+  late_permission: [['job_title', true, 120]],
 }
 
-test.each(Object.keys(SPEC) as PdfType[])('%s with no PDF yet shows the empty line and the form with its fields', async (type) => {
+test.each(Object.keys(SPEC) as (keyof typeof SPEC)[])('%s with no PDF yet shows the empty line and the form with its fields', async (type) => {
   const list = vi.fn(answer([]))
   mockFetch({ [LIST]: list })
   const { container } = renderWithAuth(<PdfPanel type={type} subject="s1" />, HR)
@@ -268,10 +269,10 @@ test('a pending no-pay copy does not block Generate for a caller who sees pay', 
   expect(screen.getByRole('button', { name: 'إنشاء' })).toBeEnabled()
 })
 
-test('canUsePdf opens only the advance to own-scope callers; the panel hides without view and drops the form without generate', async () => {
+test('canUsePdf opens only the advance and the late permission to own-scope callers; the panel hides without view and drops the form without generate', async () => {
   const can = (a: string) => canDo(MANAGER, a)
   for (const action of ['view', 'generate'] as const) {
-    expect((Object.keys(PDF_TYPES) as PdfType[]).filter((type) => canUsePdf(can, action, type))).toEqual(['advance_request'])
+    expect((Object.keys(PDF_TYPES) as PdfType[]).filter((type) => canUsePdf(can, action, type))).toEqual(['advance_request', 'late_permission'])
   }
   mockFetch({ [LIST]: answer([]) })
   const hidden = renderWithAuth(<PdfPanel type="leave_request" subject="leave-1" />, MANAGER)

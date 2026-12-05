@@ -28,7 +28,7 @@ type Preview = { days: number; unpaid?: number; remaining_after?: number | null 
 const FIELDS = ['employee_id', 'kind', 'from_date', 'to_date', 'note']
 
 /** Filing a leave request. `employee` fixes and hides the employee (the employee page); without it one field searches the employees in reach. */
-export function RequestDialog({ open, onOpenChange, employee }: Required<Controlled> & { employee?: Row }) {
+export function RequestDialog({ open, onOpenChange, employee, onCreated }: Required<Controlled> & { employee?: Row; onCreated?: (id: string) => void }) {
   const { t } = useTranslation()
   const send = useSave()
   const submit = (f: Row) => {
@@ -42,7 +42,7 @@ export function RequestDialog({ open, onOpenChange, employee }: Required<Control
       onOpenChange={onOpenChange}
       init={{ employee_id: employee?.id ?? '', kind: 'annual', from_date: '', to_date: '', note: '' }}
       submit={submit}
-      onDone={() => toast.success(t('leave.request.sent'))}
+      onDone={(r) => { toast.success(t('leave.request.sent')); onCreated?.(r.id) }}
       shown={FIELDS}
       footer="leave.request.submit"
       clearErrOnEdit
@@ -92,7 +92,7 @@ function PreviewLine({ values: v }: { values: Row }) {
  * it opens the list inline under it, typing searches, and a pick sets `name` to the employee's id. A combobox per the WAI-ARIA
  * pattern: the arrow keys move the highlight, Enter picks, and Escape closes the list before the dialog.
  */
-function EmployeeCombobox({ name, label, values, set, errs }: FormApi & { name: string; label: string }) {
+export function EmployeeCombobox({ name, label, values, set, errs, archived = false }: FormApi & { name: string; label: string; archived?: boolean }) {
   const { t, i18n } = useTranslation()
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
@@ -102,7 +102,7 @@ function EmployeeCombobox({ name, label, values, set, errs }: FormApi & { name: 
   const search = useDebounced(text, 250)
   // while a pick is shown the text is its label, not a search
   const [picked, setPicked] = useState<Row>()
-  const { rows, loading, err } = useList(`/employees?${new URLSearchParams({ per_page: '20', ...(search && !picked && { search }) })}`)
+  const { rows, loading, err } = useList(`/employees?${new URLSearchParams({ per_page: '20', ...(archived && { archived: 'true' }), ...(search && !picked && { search }) })}`)
   const labelOf = (r: Row) => `${localName(r, i18n.language)} (${r.code})`
   // Radix closes the dialog on an Escape it hears on the document (capture phase); the window hears it first
   useEffect(() => {

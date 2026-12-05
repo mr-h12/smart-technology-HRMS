@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payroll\Application;
 
 use App\Modules\Attendance\Application\AttendanceLocks;
+use App\Modules\Attendance\Application\AttendanceSignoffs;
 use App\Modules\Attendance\Domain\Employment;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Application\EmployeeRoster;
@@ -44,7 +45,7 @@ final class PayrollSheet
 
     public const FIELDS = [...self::AMOUNTS, ...self::COUNTS, 'deduction_reason', 'note'];
 
-    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs, private readonly AdvanceLedger $advances, private readonly BusinessRules $rules, private readonly PayrollPayouts $payouts) {}
+    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs, private readonly AdvanceLedger $advances, private readonly BusinessRules $rules, private readonly PayrollPayouts $payouts, private readonly AttendanceSignoffs $signoffs) {}
 
     /**
      * A line per employee employed as the group's type on some day of the period (leavers archived since included), by code, the
@@ -65,6 +66,8 @@ final class PayrollSheet
             'locked' => AttendanceLocks::isLocked($p),
             'payroll' => $payroll,
             'payout' => $served['payout'],
+            // close's warning, never a block (owner, 2026-12-02): who no site manager signed, while the period is open
+            'unsigned' => $payroll['state'] === 'open' ? $this->signoffs->unsigned($p, array_map(fn (array $l) => $l['employee'], $sheet['lines'])) : [],
         ];
     }
 
@@ -168,7 +171,7 @@ final class PayrollSheet
      * @param  array<string, mixed>  $data  a snapshot's data
      * @return array{lines: list<array<string, mixed>>, totals: array<string, string>}
      */
-    private static function rekeyed(array $data): array
+    public static function rekeyed(array $data): array
     {
         $order = array_flip($data['component_order']);
         $sort = fn (array $m) => array_intersect_key(array_replace($order, $m), $m);

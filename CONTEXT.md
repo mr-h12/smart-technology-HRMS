@@ -196,6 +196,10 @@ _Avoid_: manual edit, adjustment
 One group's payroll for one period: a line per employee who holds the group's type on some day of the period (leavers included), with each component's computed value, payroll override and final value, the net, the flags and a totals row; each line opens to its days. It is computed on read from attendance and the payroll entries while the period is open (editable, also after the attendance lock), and served from the payroll snapshot while the period is closed or approved (read-only).
 _Avoid_: payroll run, payslip (that is one employee's PDF)
 
+**Payslip** (مفردات مرتب):
+The PDF of one employee's pay for one approved payroll period, with its own serial. Frozen at generation from the approved snapshot: it prints no live data and never recomputes.
+_Avoid_: payroll sheet (that is a whole group's period)
+
 **Payroll close** (إغلاق المرتبات):
 HR's freeze of one group's payroll period, after the attendance lock. The CEO then approves it (mandatory for every period) or refuses it with a reason, which reopens it to HR; HR can withdraw a closed period, and reopen an approved one with a reason. A frozen period (closed or approved) refuses entries, overrides and advance changes that alter its deduction.
 _Avoid_: lock (that is the attendance lock)
