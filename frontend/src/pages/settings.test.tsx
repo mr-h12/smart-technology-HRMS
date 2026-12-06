@@ -350,6 +350,19 @@ test('the sick-leave pay percent is a whole-number field in the leave group', as
   expect(body(put)).toEqual({ ...rules, sick_leave_pay_percent: '75' })
 })
 
+test('renders the tower divisor in the time group and saves through the PUT', async () => {
+  const put = vi.fn(() => json(200, { data: { ...rules, tower_transport_divisor: '5' } }))
+  mockFetch({ 'GET /api/v1/settings': () => json(200, { data: { ...rules, tower_transport_divisor: '4' } }), 'PUT /api/v1/settings': put })
+  renderWithAuth(<SettingsPage />, RULES, { path: '/settings?tab=rules' })
+  const divisor = within(await screen.findByRole('group', { name: 'الأجر وساعات العمل' })).getByLabelText('قاسم بدل انتقالات البرج')
+  expect(divisor).toHaveValue('4')
+  expect(divisor).toHaveAttribute('inputmode', 'decimal')
+  await user.clear(divisor)
+  await user.type(divisor, '5')
+  await user.click(screen.getByRole('button', { name: 'حفظ التغييرات' }))
+  expect(body(put)).toEqual({ ...rules, tower_transport_divisor: '5' })
+})
+
 test('a rejected rule value shows under its field', async () => {
   mockFetch({
     'GET /api/v1/settings': () => json(200, { data: rules }),
