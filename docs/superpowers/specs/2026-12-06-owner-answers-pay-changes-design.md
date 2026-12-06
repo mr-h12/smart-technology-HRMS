@@ -29,12 +29,12 @@ Facts that hold for all four (read in code, 2026-12-06, `origin/main` 65c6a2c):
 - Formula `docs/calculations.md:69`: tower = tower days × day rate ÷ 4, "the 4 is a constant in code, not a setting".
 - Code: `OfficeEngine.php:39`: `Money::div(Money::mul(tower_days, $salary), Money::mul($r->monthDays, '4'))`. The `'4'` is the only literal. Office only: `MonthlyFieldEngine` and
   `DayLaborerEngine` have no tower; `tower_days` is in `PayrollRules::ENTRY_FIELDS['office']` only (`PayrollRules.php:22`) and in `PayrollSheet::COUNTS` (`:44`).
-- The only caller of `OfficeEngine::compute` is `PayrollSheet::lines` (`PayrollSheet.php:320`) and the October test (`PayrollOctoberTest.php:77`).
+- The only caller of `OfficeEngine::compute` is `PayrollSheet::lines` (`PayrollSheet.php:320`) and the October test (`PayrollOctoberTest.php:87`).
 - `Rates` (`Rates.php:18-25`) carries the settings an engine needs; built in `PayrollInputs::rates` and in four tests
   (`OfficeEngineTest.php:179`, `MonthlyFieldEngineTest.php:148,303`, `DayLaborerEngineTest.php:142`).
 - The payslip prints the tower as «بدل انتقالات» (`PayslipRows.php:17`), from the snapshot's amount: no formula there.
 - Settings API: `SettingController::RULES` (`:35-65`, in `Settings/Presentation/`) validates each key, `setting.manage.all` writes, `setting.view.all` reads (`routes/api.php:271-272`).
-  UI: `settings.tsx` `GROUPS` (`:14-22`).
+  UI: `settings.tsx` `GROUPS` (`:17-25`).
 
 ### 1.3 Change
 - **Data:** one migration seeding `tower_transport_divisor` = `'4'` (pattern: `2026_12_04_200000_add_overtime_approval_settings.php`; `down` deletes the row). No schema change. The migration must also call `BusinessRules::forgetCache()` in `up` and `down`
@@ -116,11 +116,11 @@ Plan line 103: "Q24 a bonus field (مكافأة) for engineers and permanent wor
 
 ### 2.5 Fixtures (the Excel-difference report moves)
 October 2026, Engineer-2 (salary 20,000): the typo 666.67 sits in `outside_minutes` of an undated row (`field.json`, `undated_days[0]`); the system cannot pay it as minutes (no date), so today's difference is `extra` -925.930555 (`excel_6_bonus_in_minutes`).
-- Fixture change: Engineer-2's `entry` gains `"bonus": "666.67"` (the bonus the row meant, A). `seedFixture` already writes any non-zero entry key (`PayrollOctoberTest.php:218-221`).
+- Fixture change: Engineer-2's `entry` gains `"bonus": "666.67"` (the bonus the row meant, A). `seedFixture` already writes any non-zero entry key (`PayrollOctoberTest.php:278-281`).
 - `expected-differences.json` keeps the `extra` line (-925.930555: the Excel still paid minutes) and gains `{ "label": "Engineer-2", "component": "bonus", "amount": "666.670000", "reason": "excel_6_bonus_in_minutes", "note": ... }`. Engineer-2's net difference becomes -925.930555 + 666.67 = **-259.260555** (the system pays the 666.67 intended; the Excel paid 925.93).
-- `assertWorkbook` (`PayrollOctoberTest.php:149-197`) maps the `bonus` component through `asExcel` (sign +1) unchanged; the Excel has no `bonus` column in the field workbook, so the diff is the full 666.67.
-- Totals: the **Excel reference total 315,451 stays** (it is the workbook's I27, asserted at `PayrollOctoberTest.php:48`); the **system's field total moves by +666.67** (system = Excel + Σ differences, `:196`). The day laborers (391,948) and office are unchanged.
-- `ExcelDifferencesCommand` needs the `bonus` component label («المكافأة») next to its other labels (`:34`) and the reason text of `excel_6_bonus_in_minutes` (`:40`) reworded ("... the system pays it as a bonus"). `docs/reports/2026-10-excel-differences.md` is regenerated (`test_the_committed_report_is_what_the_command_prints`, `:117`).
+- `assertWorkbook` (`PayrollOctoberTest.php:151-206`) maps the `bonus` component through `asExcel` (sign +1) unchanged; the Excel has no `bonus` column in the field workbook, so the diff is the full 666.67.
+- Totals: the **Excel reference total 315,451 stays** (it is the workbook's I27, asserted at `PayrollOctoberTest.php:55`); the **system's field total moves by +666.67** (system = Excel + Σ differences, `:196`). The day laborers (391,948) and office are unchanged.
+- `ExcelDifferencesCommand` needs the `bonus` component label («المكافأة») next to its other labels (`:34`) and the reason text of `excel_6_bonus_in_minutes` (`:40`) reworded ("... the system pays it as a bonus"). `docs/reports/2026-10-excel-differences.md` is regenerated (`test_the_committed_report_is_what_the_command_prints`, `:99`).
 - (Q) The amount to type: **666.67** (the intended holiday bonus) or **925.93** (what the Excel paid). Default 666.67, so the report still shows the Excel error.
 
 ### 2.6 Tests
