@@ -47,6 +47,15 @@ class TowerDivisorSettingTest extends TestCase
         $this->assertSame('4', DB::table('settings')->where('key', 'tower_transport_divisor')->value('value'));
     }
 
+    public function test_zero_is_refused_with_a_named_arabic_message(): void
+    {
+        $this->signIn('hr');
+
+        $this->withHeader('Accept-Language', 'ar')->putJson('/api/v1/settings', ['tower_transport_divisor' => '0'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.0.message', 'يجب أن يكون قاسم بدل انتقالات البرج رقماً أكبر من صفر (حتى 6 أرقام عشرية).');
+    }
+
     public function test_only_hr_and_the_developer_write_and_the_ceo_reads(): void
     {
         $this->signIn('manager');
