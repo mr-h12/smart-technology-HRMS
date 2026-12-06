@@ -74,7 +74,7 @@ None that change the build. (Default: positive decimal, up to 3 integer and 6 de
 
 ### 1.8 Slices
 - **Backend slice** (one PR with the UI line, it is tiny): migration, `Rates`, `PayrollInputs::rates`, `OfficeEngine`, `SettingController::RULES`, tests, `calculations.md`.
-- **UI slice** (same PR): `frontend/src/pages/settings.tsx` `GROUPS`, plus the label in the **locale files (shared: owner's side adds the two keys)**.
+- **UI slice** (same PR): `frontend/src/pages/settings.tsx` `GROUPS`, plus the label in the **locale files (shared file: our executor adds the two keys and lists them in the PR)**.
 - Shared files touched: the two locale files only.
 
 ---
@@ -179,7 +179,7 @@ night shift  = S − slack < 0 or S + L > 1440   (the window leaves [0, 1440))
 ```
 `in` is tried first and is also the fallback. A non-night shift has its whole window inside `[0, 1440)`, so `in − 1440 < 0` and `in + 1440 ≥ 1440` can never be in it: `A = in` always and the formulas are today's, **bit-identical by construction** (the brute-force table below confirms it). Only a night shift can pick another day's instance. `W` caps the slack so an early day shift (07:00–15:00, window starts 03:00) is not a night shift and keeps the `out_before_in` refusal.
 
-**Setting (HR, Settings → time group):** `night_shift_window_minutes`, seeded **240**, integer 0..720 (validated in `SettingController::RULES` with the integer rule used by the other minute settings; `0` switches night logic off for shifts that start after midnight, leaving only shifts that end after it). The migration seeds it and calls `BusinessRules::forgetCache()` in `up` and `down`, as Q27. `PayrollInputs`/`DayRules` callers read it from the same single settings read; the engines receive it through `Rates` (`nightWindow`). UI: the key in the `time` group of `settings.tsx` `GROUPS` with the integer input; locale key `rule.night_shift_window_minutes` (shared, owner's side).
+**Setting (HR, Settings → time group):** `night_shift_window_minutes`, seeded **240**, integer 0..720 (validated in `SettingController::RULES` with the integer rule used by the other minute settings; `0` switches night logic off for shifts that start after midnight, leaving only shifts that end after it). The migration seeds it and calls `BusinessRules::forgetCache()` in `up` and `down`, as Q27. `PayrollInputs`/`DayRules` callers read it from the same single settings read; the engines receive it through `Rates` (`nightWindow`). UI: the key in the `time` group of `settings.tsx` `GROUPS` with the integer input; locale key `rule.night_shift_window_minutes` (shared file, edited in the same PR and listed in it).
 
 The owner's four cases (`client-questions.md` q28), computed:
 | Scheduled | In / out | Late | OT | Early flag | Today |
@@ -325,8 +325,8 @@ vitest: the employee profile test (HR: switch for day laborers only, PUT, any si
 4. HR sets the switch on the employee's profile (all day laborers); the site manager on their transport screen.
 
 ### 4.8 Slices
-- **Backend slice:** migration (table + the two permissions with grants), model, `FareLookup`, `FareService`, controller, `PayrollInputs::fare` handling of `not_taken`, notification kind, tests, `calculations.md`. **Shared file: `backend/routes/api.php` (owner's side adds the route line).**
-- **UI slice:** the employee profile (HR switch), `team-fares.tsx` / `site-fares.tsx`, `NotificationBell.tsx` text for `transport_changed`, tests. **Shared files: the two locale files, and `NotificationBell` if it counts as shared (owner's side).**
+- **Backend slice:** migration (table + the two permissions with grants), model, `FareLookup`, `FareService`, controller, `PayrollInputs::fare` handling of `not_taken`, notification kind, tests, `calculations.md`. **Shared file: `backend/routes/api.php` (our executor adds the route line and lists it in the PR).**
+- **UI slice:** the employee profile (HR switch), `team-fares.tsx` / `site-fares.tsx`, `NotificationBell.tsx` text for `transport_changed`, tests. **Shared files: the two locale files, and `NotificationBell` if it counts as shared (edited in the same PR and listed in it).**
 - The contract (route, payload, permission names) goes in the backend PR first.
 
 ---

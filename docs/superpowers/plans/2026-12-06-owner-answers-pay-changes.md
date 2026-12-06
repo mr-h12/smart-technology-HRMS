@@ -15,7 +15,7 @@
 - Money: bcmath decimal strings, `NUMERIC(18,6)`, scale 6 on every call, no floats, no intermediate rounding. Business numbers are settings, never literals.
 - Order and branches (each from `origin/main`, merge in order): Q27 `feature/tower-divisor-setting` → Q24 `feature/field-bonus` → Q28 `feature/night-shifts` → Q3 `feature/day-laborer-transport-switch`. One PR per branch, the other developer reviews; `code-review` before merge, plus `security-review` for Q3 (permissions).
 - Every setting migration seeds the row and calls `BusinessRules::forgetCache()` in `up` and `down` (forever cache, keys read without defaults).
-- Every UI string through ar/en keys; locale files, `routes/api.php`, `App.tsx`, `AppLayout.tsx`, `lib/api.ts`, `lib/query.ts`, `components/ui/*` are edited by the owner's side only: the plan names the exact lines, the executor hands them over (a patch in the PR description) and does not edit them.
+- Every UI string through ar/en keys; locale files, `routes/api.php`, `App.tsx`, `AppLayout.tsx`, `lib/api.ts`, `lib/query.ts`, `components/ui/*` are shared files: the plan names the exact lines, our executor edits them directly in the same PR and lists them under "Shared files touched" in the PR description, so the other developer (Mohanad) knows.
 - Backend commands only through `bash .claude/gate-pay/wt-run.sh <cmd>` (Task 0); `php vendor/bin/phpunit`, never `php artisan test`; one run at a time.
 - A closed or approved period is served from its snapshot; a change never moves a closed period (spec "Facts").
 - Never commit `CLAUDE_HANDOFF.md`. Commit messages end with the attribution line the session gives.
@@ -69,10 +69,10 @@ Plus: `docs/calculations.md` updated in the same PR; `PayrollOctoberTest` green 
 ### Task 1.2: UI slice and docs
 
 **Files:** Modify `frontend/src/pages/settings.tsx` (`GROUPS`, `:17-25`: add `'tower_transport_divisor'` to the `time` group), `frontend/src/pages/settings.test.tsx`; `docs/calculations.md` §1 line 69 (spec §1.4 text verbatim, plus the 9,000 / 4 days example: 300 at divisor 4, 240 at 5), `docs/hrms-module-plan.md` line 103 and `docs/client-questions.md` q27 (status lines).
-- **Shared-file patch (owner's side):** `frontend/src/locales/en.json` and `ar.json`, next to the existing `rule.*` keys (`en.json:559-560`): `rule.tower_transport_divisor` = "Tower transport divisor" / «قاسم بدل انتقالات البرج».
+- **Shared-file edit (ours, listed in the PR):** `frontend/src/locales/en.json` and `ar.json`, next to the existing `rule.*` keys (`en.json:559-560`): `rule.tower_transport_divisor` = "Tower transport divisor" / «قاسم بدل انتقالات البرج».
 
 - [ ] **Step 1:** `settings.test.tsx`: `renders the tower divisor in the time group and saves through the PUT` (mocked API; field label from the key, decimal input, PUT body `{ tower_transport_divisor: "5" }`). Run `npm run test -- settings`; FAIL.
-- [ ] **Step 2:** Add the key to `GROUPS`; owner's side adds the two locale keys (the locale parity test fails until both exist). Test passes.
+- [ ] **Step 2:** Add the key to `GROUPS`; add the two locale keys (the locale parity test fails until both exist). Test passes.
 - [ ] **Step 3: `verify-hrms` screenshots** (Settings page, time group, HR login): 375, 1024, 1440; ar and en; light and dark = 12 images (a 1440 en light is enough for the other screens; the full matrix here because it is a new field on an existing screen). Show the saved value and one validation error (0).
 - [ ] **Step 4:** Run the gate list; open the PR with the gate output and screenshots.
 
@@ -111,7 +111,7 @@ Plus: `docs/calculations.md` updated in the same PR; `PayrollOctoberTest` green 
 ### Task 3.1: Setting `night_shift_window_minutes`
 
 **Files:** Create migration `2026_12_07_200000_add_night_shift_window_setting.php` (seed `'240'`, `forgetCache()` both ways). Modify `SettingController::RULES` (rule: integer 0..720; the file's `INTEGER` is `^\d{1,3}$` (0..999), so use a new `NIGHT_WINDOW = 'regex:/^(?:[0-6]?\d{1,2}|720)$/D'` or `integer|between:0,720`, whichever the file's style allows), `Rates` (`nightWindow: int`, built in `PayrollInputs::rates` and the four test constructors), `settings.tsx` `GROUPS` (time group), `settings.test.tsx`.
-- **Shared-file patch:** locale `rule.night_shift_window_minutes` = "Night shift window (minutes)" / «نافذة الوردية الليلية (دقائق)".
+- **Shared-file edit (ours, listed in the PR):** locale `rule.night_shift_window_minutes` = "Night shift window (minutes)" / «نافذة الوردية الليلية (دقائق)".
 - Test: `backend/tests/Feature/NightShiftSettingTest.php`: `test_migration_seeds_240`, `test_put_accepts_0_240_720`, `test_put_refuses_minus_1_721_1_point_5_abc_blank`, `test_site_manager_403_hr_200`.
 
 - [ ] **Step 1:** Write the test; FAIL. **Step 2:** migration, rule, `Rates`; PASS. **Step 3:** commit.
@@ -143,7 +143,7 @@ Plus: `docs/calculations.md` updated in the same PR; `PayrollOctoberTest` green 
 ### Task 3.4: Docs and UI port
 
 **Files:** `docs/calculations.md` (new §2c per spec §3.4 with the `W`-based rule and the four-case table, §0 settings list gains `night_shift_window_minutes` 240, §2b rows `:142-143`, §2 `:96-99`, §3 `:157-164` replaced, §13 two bullets, §14 W11 `:363`), `docs/client-questions.md` q14 note; `frontend/src/lib/site-day.ts` (`:113` late count, `:139` `arrivalDiff`, `:142` `departureDiff` use a TS port of `shiftMinutes`/`isNightShift` taking the window from the payload; type `night_shift_window` at `:10`), `site-day-row.tsx:66,68`, `frontend/src/lib/site-day.test.ts`.
-- Shared-file patch: the locale keys from Task 3.1 (if not already merged).
+- Shared-file edit: the locale keys from Task 3.1 (if not already merged).
 
 - [ ] **Step 1:** `site-day.test.ts`: `shift minutes vectors match DayRulesTest` (the same table as Task 3.2 as data), `night shift shows no hours late or early on the site day screen`. FAIL. **Step 2:** port; PASS.
 - [ ] **Step 3: `verify-hrms` screenshots:** site manager day screen with a night-shift worker (case 2: late 4 h 30, no early flag), a day-shift worker unchanged; 375 and 1024 and 1440 (mobile-first screen); ar and en; light and dark. Settings page: new field (1440, ar and en, light and dark).
@@ -158,7 +158,7 @@ Plus: `docs/calculations.md` updated in the same PR; `PayrollOctoberTest` green 
 **Files:**
 - Create: migration `2026_12_08_100000_create_employee_transport_changes.php` (table per spec §4.3: `standardColumns()`, `employee_id` FK, `effective_from` date, `takes` boolean, `unique(employee_id, effective_from)`; plus permissions `transport.set.all` (HR, developer) and `transport.set.own` (site manager) with grants, pattern `2026_11_19_000002_create_fare_change_requests.php`); `backend/app/Modules/Sites/Infrastructure/Eloquent/EmployeeTransportChange.php` (`Audited`, `HasStandardColumns`); `backend/app/Modules/Sites/Presentation/TransportController.php`; `backend/app/Modules/Sites/Application/TransportSwitch.php` (use case).
 - Modify: `FareLookup.php` (`inForce` `:47-59` loads the changes, `forDay` `:67-75`, `describe` `:27-38`: a day laborer whose latest row on the date has `takes = false` → `source 'not_taken'`, amount `'0'`, before override and default), `PayrollInputs.php:191-205` and `:102-104` (`not_taken` is found with 0, no `no_fare` flag), `FareService::team/siteTeam` (`takes_transport` for day laborers, `null` otherwise; no wage field), `Notifier` use for kind `transport_changed` (ids and site name only, `notifyOnce`, to every `transport.set.all` holder, only on a manager's change).
-- **Shared-file patch (owner's side):** `backend/routes/api.php`, in the Sites group near the fare routes (`:150-158`): `Route::put('employees/{employee}/transport', [TransportController::class, 'set'])` behind `transport.set.all|own` and `employee.scope`.
+- **Shared-file edit (ours, listed in the PR):** `backend/routes/api.php`, in the Sites group near the fare routes (`:150-158`): `Route::put('employees/{employee}/transport', [TransportController::class, 'set'])` behind `transport.set.all|own` and `employee.scope`.
 - Tests (all new): `backend/tests/Unit/FareLookupTest.php`, `backend/tests/Feature/DayLaborerPayrollTest.php` (or into `PayrollComputeServeTest`), `TransportApiTest.php`, `SiteFaresPayloadTest.php`.
 
 **Interfaces:**
@@ -173,7 +173,7 @@ Plus: `docs/calculations.md` updated in the same PR; `PayrollOctoberTest` green 
 ### Task 4.2: UI slice
 
 **Files:** `frontend/src/pages/employees.tsx` (the day laborer's profile: a transport switch and «من تاريخ», HR only, `transport.set.all`), `frontend/src/pages/team-fares.tsx` and `site-fares.tsx` (a switch per day-laborer row, own people only, «من تاريخ» defaulting to today; a «لا يأخذ مواصلات» row shows no amount), `frontend/src/components/NotificationBell.tsx` (typed union `:29-34`, map entry beside `fare_requested` at `:138-145`, kind `transport_changed`); tests: the employee profile test (HR: switch only for day laborers, sends the PUT, any site), `site-fares.test.tsx` and `team-fares.test.tsx` (switch for day laborers only, PUT, no amount when off, no wage text), `NotificationBell` test (kind renders).
-- **Shared-file patch (owner's side):** locale keys in `en.json`/`ar.json`: `transport.takes` («يأخذ مواصلات»), `transport.takes_from` («من تاريخ»), `transport.not_taken` («لا يأخذ مواصلات»), `transport.error.transport_not_for_type`, `transport.error.period_locked`; the notification text for `transport_changed` in the notification locale; `frontend/src/lib/api.ts` only if the PUT needs a helper (default: call the existing client, no edit).
+- **Shared-file edit (ours, listed in the PR):** locale keys in `en.json`/`ar.json`: `transport.takes` («يأخذ مواصلات»), `transport.takes_from` («من تاريخ»), `transport.not_taken` («لا يأخذ مواصلات»), `transport.error.transport_not_for_type`, `transport.error.period_locked`; the notification text for `transport_changed` in the notification locale; `frontend/src/lib/api.ts` only if the PUT needs a helper (default: call the existing client, no edit).
 
 - [ ] **Step 1:** Write the vitest cases above; FAIL. **Step 2:** implement; PASS.
 - [ ] **Step 3: `verify-hrms` screenshots:** (a) HR employee profile of a day laborer, switch on and off with the date; (b) site manager `team-fares` and `site-fares`, a day laborer row with the switch on, one off (no amount), a refusal state (locked period); (c) the notification in the bell for HR. Each at 375, 1024, 1440; ar and en; light and dark (the manager screens are mobile-first: 375 mandatory). Confirm no wage figure appears on the manager screens.
