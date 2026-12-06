@@ -1,19 +1,19 @@
 # Pay changes from the owner's answers of 2026-12-05 (Q27, Q24, Q28, Q3)
 
-Date: 2026-12-06. Status: draft for the owner. Docs only: no code, and `docs/calculations.md` is not edited here; each section
+Date: 2026-12-06. Status: the owner accepted every default on 2026-12-06 (decision lines below); ready to build. Docs only: no code, and `docs/calculations.md` is not edited here; each section
 below names the text the build PR changes. Each change is its own PR (the owner's answers say so), in this order: **Q27**
 (one setting), **Q24** (one field, fixtures move), **Q28** (shared minute rules), **Q3** (new data, API, UI).
 Builds on: `docs/superpowers/specs/2026-11-09-payroll-engines-design.md` (engines, entry, override),
 `docs/superpowers/specs/2026-11-28-payroll-period-close-design.md` (snapshots, freeze).
 Read for this spec: `docs/coding-standards.md` §6, §7, §9, §13; `docs/calculations.md` §0–§4, §13; `docs/excel-system-analysis.md` §6.
-Marks: **(A)** an assumption of this spec; **(Q)** an open question for the owner, with its default.
+Mark: **(A)** an assumption of this spec. Every former open question is now a decision line "owner 2026-12-06".
 
 Facts that hold for all four (read in code, 2026-12-06, `origin/main` 65c6a2c):
 - A closed or approved period is served from its snapshot (`PayrollSheet::status`, `PayrollSheet.php:141-165`, `sheet()` at `:56-72`), whose
   `settings` and `rates` were stored at close (`PayrollSheet::compute`, `:81-99`). A new setting, field or rule therefore never moves a
   closed period. An open period recomputes on read with the current values.
 - Settings carry no effective date (`BusinessRules`, key → string, audited by `Setting`'s `Audited` trait). A change applies to every open period at once; HR
-  changes one after closing the period that should keep the old value. (A) Same as every existing setting.
+  changes one after closing the period that should keep the old value. Accepted limit (owner 2026-12-06): an ended but unclosed period recomputes with a changed setting, as with every existing setting; HR changes settings after closing.
 - The engines are pure: `OfficeEngine`, `MonthlyFieldEngine`, `DayLaborerEngine` take `DayInput[]`, `Rates`, HR's entry. `PayrollInputs` assembles them
   (`PayrollInputs.php:45-57` rates, `:68-140` days).
 
@@ -102,7 +102,7 @@ Plan line 103: "Q24 a bonus field (مكافأة) for engineers and permanent wor
 - **UI (HR, payroll sheet):** `payroll.tsx` `FIELDS.engineer` and `.permanent_worker` gain `'bonus'`; the column is the existing bonus input the office and day-laborer sheets render. No new i18n key: confirmed, `payroll.component.bonus` exists in both locales (`en.json:1515` "Bonus", `ar.json:1550` «المكافأة»), and the column header reads it.
 - **Who sees it:** the payroll sheet is `payroll.view` / `payroll.manage`, HR and CEO only; a site manager gets 403 (`routes/api.php:225`). No manager-facing screen.
 - **Audit:** the entry write is audited by `PayrollEntry` as today (before/after on `bonus`). **Period lock:** `PayrollGuard::assertOpen` in `saveEntry` already refuses a write to a closed period (423).
-- **Reason (A):** the bonus has no reason field, like the office's and day laborers'; the entry's `note` holds a free explanation. (Q) Whether a non-zero bonus must carry a reason like `deduction_reason`: default no.
+- **Reason:** owner 2026-12-06: no reason is required for a bonus. It has no reason field, like the office's and day laborers'; the entry's `note` holds a free explanation.
 - **Existing net overrides used as a bonus:** stay valid and are not migrated. HR reverts one and types the field to move to the new way (a revert and a new entry, both audited).
 - **PDF / payslip / site costing:** the payslip shows the bonus as an «add» row and still sums to the net (so `netOverridden` stays false). Site costing is a day cost (day rate + day extras), and a bonus is not a day cost: unchanged. (A)
 
@@ -121,7 +121,7 @@ October 2026, Engineer-2 (salary 20,000): the typo 666.67 sits in `outside_minut
 - `assertWorkbook` (`PayrollOctoberTest.php:151-206`) maps the `bonus` component through `asExcel` (sign +1) unchanged; the Excel has no `bonus` column in the field workbook, so the diff is the full 666.67.
 - Totals: the **Excel reference total 315,451 stays** (it is the workbook's I27, asserted at `PayrollOctoberTest.php:55`); the **system's field total moves by +666.67** (system = Excel + Σ differences, `:196`). The day laborers (391,948) and office are unchanged.
 - `ExcelDifferencesCommand` needs the `bonus` component label («المكافأة») next to its other labels (`:34`) and the reason text of `excel_6_bonus_in_minutes` (`:40`) reworded ("... the system pays it as a bonus"). `docs/reports/2026-10-excel-differences.md` is regenerated (`test_the_committed_report_is_what_the_command_prints`, `:99`).
-- (Q) The amount to type: **666.67** (the intended holiday bonus) or **925.93** (what the Excel paid). Default 666.67, so the report still shows the Excel error.
+- Owner 2026-12-06: the fixture amount is **666.67** (the intended holiday bonus), so the report still shows the Excel error. The system total in `docs/reports/2026-10-excel-differences.md` moves 309,637.21 → 310,303.88, and the reworded reason of `excel_6_bonus_in_minutes` (counted twice now) goes into the report the client signs in Release 2: the owner is told in the PR.
 
 ### 2.6 Tests
 PHPUnit:
@@ -132,9 +132,9 @@ PHPUnit:
 - `PayrollOctoberTest::test_field_october`, `test_the_every_expected_line...`, `test_the_committed_report...` pass with the changed fixtures; `docs/reports/2026-10-excel-differences.md` regenerated.
 vitest: `payroll.test.tsx`: engineer and permanent-worker rows show the bonus input and send `bonus` in the entry body.
 
-### 2.7 Open questions
-1. (Q) Fixture amount, 666.67 or 925.93 (above). Default 666.67.
-2. (Q) A reason for a non-zero bonus. Default no (matches office and day laborers).
+### 2.7 Decisions (owner 2026-12-06)
+1. Fixture amount 666.67.
+2. No reason required for a non-zero bonus.
 
 ### 2.8 Slices
 - **Backend slice:** `MonthlyFieldEngine`, `PayrollRules`, the fixtures (`field.json`, `expected-differences.json`), `ExcelDifferencesCommand`, the regenerated report, tests, docs.
@@ -163,21 +163,23 @@ Minute rules (all `DayRules`, callers traced by grep):
 Permanent workers are not refused for out < in (the guard excludes them, `DayRules.php:55-60`).
 
 ### 3.3 Change
-Design: one pure function in `DayRules` places the arrival and the departure on a timeline anchored at the day's scheduled start, and everything above reads it.
+Design: one pure function in `DayRules` (taking `W`) places the arrival and the departure on a timeline anchored at the day's scheduled start, and everything above reads it.
 
-**Which date a night shift belongs to (A):** the date of its scheduled start, the date the row is filed under (what the Excel does and what `calculations.md:161` says). A shift 20:00 Thursday → 04:00 Friday is Thursday's row. A shift scheduled 00:00 → 08:00 Friday is Friday's row, and an arrival at 23:50 Thursday is read as 10 minutes early on that Friday row. A shift on the 25th belongs to the 25th's period even when it ends on the 26th; one starting on the 26th belongs to the 26th's. Weekly off and holidays are by the row's date. Nothing moves a row between dates.
+**Which date a night shift belongs to (owner 2026-12-06):** the date of its scheduled start, the date the row is filed under (what the Excel does and what `calculations.md:161` says). A shift 20:00 Thursday → 04:00 Friday is Thursday's row. A shift scheduled 00:00 → 08:00 Friday is Friday's row, and an arrival at 23:50 Thursday is read as 10 minutes early on that Friday row. A shift on the 25th belongs to the 25th's period even when it ends on the 26th; one starting on the 26th belongs to the 26th's. Weekly off and holidays are by the row's date. Nothing moves a row between dates.
 
-**Detection (no setting, no new column):** from the day's schedule `S` (scheduled in) and `E` (scheduled out), in minutes after the row date's midnight:
+**Detection (one new setting `night_shift_window_minutes`, no new column):** from the day's schedule `S` (scheduled in) and `E` (scheduled out), in minutes after the row date's midnight, and `W` = the setting:
 ```
 L      = (E − S) mod 1440                 (L = 0: no night logic, behave as today)
-slack  = (1440 − L) div 2                 half the gap between this shift's end and its next start
-window = [S − slack, S + L]               where the arrival can belong to this shift
+slack  = min((1440 − L) div 2, W)          how far before S an arrival can still belong to this shift
+window = [S − slack, S + L)                half-open: an arrival at S + L is the next shift's, as typed
 A      = the first of in, in − 1440, in + 1440 that lies in the window; else in    (arrival, on the timeline)
 O      = the smallest out + 1440·k that is ≥ A                                       (departure)
 late = max(0, A − S)     OT = max(0, O − (S + L))     early = max(0, (S + L) − O)
-night shift  = the window leaves [0, 1440), i.e. S − slack < 0 or S + L > 1440
+night shift  = S − slack < 0 or S + L > 1440   (the window leaves [0, 1440))
 ```
-`in` is tried first and is also the fallback, so a day shift whose window sits inside the day is **identical to today**: on 08:00–17:00 the window is 00:30–17:00, an arrival at 17:30, 21:00 or 03:00 falls outside it and is taken as typed, giving the same late and OT as now. Only a shift whose window crosses midnight can pick another day's instance. The slack is derived from the shift itself (a shift of length L can only take an arrival in the gap before it), so there is no new number to set.
+`in` is tried first and is also the fallback. A non-night shift has its whole window inside `[0, 1440)`, so `in − 1440 < 0` and `in + 1440 ≥ 1440` can never be in it: `A = in` always and the formulas are today's, **bit-identical by construction** (the brute-force table below confirms it). Only a night shift can pick another day's instance. `W` caps the slack so an early day shift (07:00–15:00, window starts 03:00) is not a night shift and keeps the `out_before_in` refusal.
+
+**Setting (HR, Settings → time group):** `night_shift_window_minutes`, seeded **240**, integer 0..720 (validated in `SettingController::RULES` with the integer rule used by the other minute settings; `0` switches night logic off for shifts that start after midnight, leaving only shifts that end after it). The migration seeds it and calls `BusinessRules::forgetCache()` in `up` and `down`, as Q27. `PayrollInputs`/`DayRules` callers read it from the same single settings read; the engines receive it through `Rates` (`nightWindow`). UI: the key in the `time` group of `settings.tsx` `GROUPS` with the integer input; locale key `rule.night_shift_window_minutes` (shared, owner's side).
 
 The owner's four cases (`client-questions.md` q28), computed:
 | Scheduled | In / out | Late | OT | Early flag | Today |
@@ -186,22 +188,39 @@ The owner's four cases (`client-questions.md` q28), computed:
 | 20:00–04:00 | 00:30 / 05:00 | 270 (A = next day 00:30) | 60 | 0 | 0 / 0, flag 1,380 |
 | 23:50–08:00 | 00:10 / 08:00 | 20 | 0 | 0 | late 0, flag 1,440 |
 | 23:50–08:00 | 23:50 / 08:00 | 0 | 0 | 0 | as now |
-(Case 2 reads 00:30 as the next day's arrival, 4 h 30 late: the only reading inside the window. HR can still override.)
+Owner 2026-12-06: case 2 (20:00–04:00, in 00:30, out 05:00) = late 270, OT 60, confirmed. HR can still override.
+
+Re-run of the rule with `W = 240` (`.claude/gate-pay/q28b.js`, node; real output, `spec` vs `today`):
+```
+00:00-08:00 in 23:50 out 08:00 | spec late 0 ot 0 early 0 | today late 1430 ot 1440 early 0
+20:00-04:00 in 00:30 out 05:00 | spec late 270 ot 60 early 0 | today late 0 ot 0 early 1380
+23:50-08:00 in 00:10 out 08:00 | spec late 20 ot 0 early 0 | today late 0 ot 0 early 1440
+23:50-08:00 in 23:50 out 08:00 | spec late 0 ot 0 early 0 | today late 0 ot 0 early 0
+07:00-15:00 in 07:00 out 15:00 | spec 0/0/0 night=false | today 0/0/0
+07:00-15:00 in 23:30 out 15:00 | spec 990/1440/0 night=false | today 990/1440/0
+06:00-14:00 in 06:20 out 14:00 | spec 20/0/0 night=false | today 20/0/0
+16:00-00:00 in 00:00 out 00:00 | spec 0/0/1440 night=false | today 0/0/1440
+16:00-00:00 in 16:00 out 00:30 | spec 0/30/0 night=false | today 0/30/0
+06:00-03:00 in 06:00 out 03:00 | spec 0/0/0 night=true | today 0/0/0   (Worker-7/17, 2026-09-27)
+night flag: 00:00-08:00 20:00-04:00 03:00-11:00 23:50-08:00 06:00-03:00 true; 08:00-16:00 07:00-15:00 06:00-14:00 07:00-16:00 06:00-16:00 04:00-12:00 16:00-00:00 false
+brute force, every 15-minute shift/in/out: 3,471 non-night shifts, 31,988,736 combinations, 0 differences from today's late/OT/early
+```
+(late/OT/early shown as `late/ot/early` where abbreviated.)
 
 **Code (backend):**
-- `DayRules`: `arrival(sIn, sOut, in): int` and `departure(...)`, one `shiftMinutes(sIn, sOut, in, out): array{late, ot, early}`, and `isNightShift(sIn, sOut): bool`. `workerMinutes` becomes a thin call (keeps its signature, adds `early`); `lateMinutes(sIn, in)` stays for office.
+- `DayRules`: `arrival(sIn, sOut, in, window): int` and `departure(...)`, one `shiftMinutes(sIn, sOut, in, out): array{late, ot, early}`, and `isNightShift(sIn, sOut, window): bool`. `workerMinutes` becomes a thin call (keeps its signature, adds `early`); `lateMinutes(sIn, in)` stays for office.
 - Callers that switch from `lateMinutes` to the arrival with the day's shift end: `AttendanceDays.php:391` (the stored raw late for engineers and day laborers), `MonthlyFieldEngine.php:128`, `EffectiveDays.php:180`. The OT callers keep calling `workerMinutes`. The two early flags (`MonthlyFieldEngine.php:88-93`, `DayLaborerEngine.php:60-63`) read `early` from `shiftMinutes`.
 - The `out_before_in` rule for engineers and day laborers (`DayRules::violations`, called from `AttendanceDays.php:536`) becomes: refused unless the day's shift is a night shift. `violations` gets the schedule as a parameter. The bulk default (`AttendanceDays.php:374-378`) fills the shift's own times when the shift is a night shift. Two more `out < in` guards change with it, or the night day still stores no overtime: `AttendanceDays.php:397` (`$out < $in ? null`) and `SiteWorkbookImport.php:230` (`$times[1] >= $times[0]`). `assertRules` (`AttendanceDays.php:525`, one call at `:402`) has the type and the site rule only: the write path must pass it the day's shift (`EffectiveDays::fieldShift`, already computed at `:367` and `:389`). Permanent workers are unchanged (never refused).
-- `late_permission` (`afterPermission`, `:140-147`) stays on one clock: a permission is within one day. (A) Not extended to night shifts.
+- `late_permission` (`afterPermission`, `:140-147`) stays on one clock: a permission is within one day. Owner 2026-12-06: late permissions crossing midnight are out of scope.
 - Office: not changed (`OfficeEngine`, `OfficePunches`); office shifts are day shifts. (A)
 - No data migration. Days already stored keep their stored late minutes (engineers and day laborers) until the arrival is edited, exactly as `calculations.md` §13 says for days stored before 2026-11-12. Permanent workers' days recompute on read. (A) No backfill command: the owner said HR "overrides these days", so there are only a handful.
 
-**Who sees what (UI):** display only. `site-day.ts` `counts().late`, `arrivalDiff`, `departureDiff` use the same function ported to TypeScript, so the site manager's screen no longer shows a night shift as hours late or early. They need the day's shift end: it is already there (`SiteDay.php:134` returns `fieldShift`'s `{start, end}`; `lib/site-day.ts:10` types it; `site-day-row.tsx:66,68` calls `departureDiff`/`arrivalDiff` and changes with the port). No backend change for the payload. Note it is the employee's pay-row shift, not a permanent worker's per-day `scheduled_in/out` (`PayrollInputs::schedule`). Because drafts are typed in the browser, the server cannot compute them; both implementations are checked against the same case table (the four cases + a day shift) in PHPUnit and vitest. The TypeScript is never a source of truth for pay.
+**Who sees what (UI):** display only. `site-day.ts` `counts().late`, `arrivalDiff`, `departureDiff` use the same function ported to TypeScript, so the site manager's screen no longer shows a night shift as hours late or early. They need the day's shift end: it is already there (`SiteDay.php:134` returns `fieldShift`'s `{start, end}`; `lib/site-day.ts:10` types it; `site-day-row.tsx:66,68` calls `departureDiff`/`arrivalDiff` and changes with the port). No backend change for the payload. Note it is the employee's pay-row shift, not a permanent worker's per-day `scheduled_in/out` (`PayrollInputs::schedule`). `W` reaches the screen in the same `SiteDay` payload (next to `fieldShift`). Because drafts are typed in the browser, the server cannot compute them; both implementations are checked against the same case table (the four cases + a day shift) in PHPUnit and vitest. The TypeScript is never a source of truth for pay.
 
 **Permissions / audit / lock:** unchanged. No new route. Writes keep `AttendanceDays` versioning, audit and the period lock; payroll keeps the freeze.
 
 ### 3.4 `docs/calculations.md` (changed in the build PR)
-- New §2c "Shifts that cross midnight (2026-12-06, client question 28)": the window rule above, the date rule, and the four-case table.
+- New §2c "Shifts that cross midnight (2026-12-06, client question 28)": the window rule above (slack = min((1440 − L) div 2, **night shift window**), half-open window, `night_shift_window_minutes` seeded **240**, HR, Settings → time), the date rule, and the four-case table. §0 (settings list) gains the new setting.
 - §2b table rows "Late minutes" (line 142) and "Early departure" (:143): "computed on the shift's timeline (§2c)".
 - §2 line 99 (early flag) and line 96-98: same pointer.
 - §14 W11 (line 363, the site workbook import): the overtime it sends follows the same night-shift rule (the `out >= in` guard at `SiteWorkbookImport.php:230`).
@@ -215,24 +234,30 @@ No figure moves. Checked against the committed days: of the 4,140 fixture days (
 ### 3.6 Tests
 PHPUnit:
 - Existing tests that pin today's code and change with it (`tests/Unit/DayRulesTest.php`): `:93` asserts the old `late 1430, ot 1440` for 00:00-08:00 / 23:50 (becomes 0/0); `:76-81`, `:90-93` are exact `assertSame(['late' => .., 'ot' => ..])` so adding an `early` key to `workerMinutes` breaks them all (give `shiftMinutes` the new key and leave `workerMinutes` as is, or update them); `:56-57` call `violations(...)` with no schedule and expect `out_before_in` for 20:00-04:00 (give the new parameter a default that refuses, or change the case). `SiteWorkbookImportTest:320,646,1000` and `AttendanceDaysTest:127` refuse 17:00 → 08:00 on the day shift and stay as they are.
-- `DayRulesTest`: a table of the four owner cases and: day shift 08:00–17:00 with in 08:20 / 17:30 / 21:00 / 03:00 identical to the old formulas (the "identical" proof); L = 0; shift 23:30–07:30 with in 23:20 and 23:50; the window edges; `isNightShift` for 00:00–08:00, 20:00–04:00, 08:00–16:00, 07:00–15:00; out before in outside a night shift is still refused (engineer).
+- `DayRulesTest`: a table of the four owner cases and: day shift 08:00–17:00 with in 08:20 / 17:30 / 21:00 / 03:00 identical to the old formulas (the "identical" proof); 07:00–15:00 and 06:00–14:00 are not night shifts (an engineer's out before in is still refused); 16:00–00:00 with in 00:00 is late 0 (half-open window); Worker-7/17 06:00–03:00; L = 0; shift 23:30–07:30 with in 23:20 and 23:50; `W = 0` and `W = 720`; `isNightShift` for 00:00–08:00, 20:00–04:00, 08:00–16:00, 07:00–15:00; out before in outside a night shift is still refused (engineer).
 - `MonthlyFieldEngineTest`: a permanent worker's night-shift day: lateness and OT money per the table; no `early_departure` flag in cases 2 and 3; engineer with stored late 270 and HR-approved OT 60.
 - `DayLaborerEngineTest`: early flag is not raised on a night shift where `out` clock < `scheduledOut` clock.
 - `AttendanceDaysTest` / `AttendanceBulkTest`: an engineer's night day saves (was `out_before_in`), stores late 270 and OT 60 when HR writes the departure, 0 when the site manager does and the approval setting is 1; the bulk "present" default fills 20:00 and 04:00; a day shift typo (out before in) is still refused; stale version 409 and the period-lock refusal still hold.
 - `SiteDayTest`: the payload carries the shift end; a site manager's save of a night day follows the same rules.
+- `NightShiftSettingTest` (pattern: `TowerDivisorSettingTest`, Q27): migration seeds `'240'`; PUT accepts `0`, `240`, `720`, refuses `-1`, `721`, `1.5`, `abc`, `''` (422); site manager 403 on write, HR 200.
 - `PayrollOctoberTest` unchanged and green.
 vitest: `site-day.test.ts`: `counts().late` and `arrivalDiff` / `departureDiff` for the table (the same vectors as `DayRulesTest`).
 
-### 3.7 Open questions
-1. (Q) Day laborers and engineers share the rule with permanent workers (the owner's text names permanent workers and engineers). Default: all field types, because the functions are shared and a day shift is bit-identical.
-2. (Q) The date of a night shift is its start date. Default yes (A above); the alternative (the end date) would move every night shift into the next period at a boundary and break the Excel's convention.
-3. (Q) A shift of 24 hours or more (`L = 0` or sched in = sched out) gets no night logic. Default: yes.
-4. (Q) Late permissions that cross midnight are out of scope. Default yes.
+### 3.7 Decisions and accepted limits
+Owner 2026-12-06:
+1. The rule applies to all field types (engineer, permanent_worker, day_laborer).
+2. A night shift belongs to its start date.
+3. `L = 0` (a shift of 24 hours or more) gets no night logic.
+4. Late permissions crossing midnight are out of scope.
+
+Accepted limits (no code):
+- A day-shift worker who stays past midnight (08:00–17:00, out 02:00) is still refused `out_before_in` (engineers, day laborers); permanent workers are never refused.
+- A shift over 16 hours can exceed the 960-minute `late_minutes`/`ot_minutes` cap (DB CHECK, `DayRules::outOfBounds`) and is refused `out_of_bounds`: out of scope.
 
 ### 3.8 Slices
-- **Backend slice:** `DayRules`, `AttendanceDays`, `EffectiveDays`, `SiteDay` (shift end in the payload), `MonthlyFieldEngine`, `DayLaborerEngine`, tests, `calculations.md`.
+- **Backend slice:** the setting (migration, `SettingController::RULES`, `Rates`), `DayRules`, `AttendanceDays`, `EffectiveDays`, `SiteDay` (shift end and `W` in the payload), `MonthlyFieldEngine`, `DayLaborerEngine`, tests, `calculations.md`.
 - **UI slice:** `frontend/src/lib/site-day.ts` (+ `site-day-row.tsx` if it shows the diffs), tests. Can follow in a second small PR.
-- Shared files: none (no route, no locale key: no new message).
+- Shared files: the two locale files (`rule.night_shift_window_minutes`, ar and en). No route.
 
 ---
 
@@ -251,7 +276,7 @@ Plan line 103: "Q3 whether a day laborer takes transport is decided per worker b
 - October: the fixtures run with no day-laborer fares (the Excel pays 0), `calculations.md:182`.
 
 ### 4.3 Change
-**Mechanism proposed (A):** a dated per-worker yes/no, `takes_transport`, set directly by HR **and** by the site manager for their own day laborers, audited, with HR told at once when a manager sets it. No amount is involved, so nothing about wages is exposed or settable: the manager decides *whether*, HR still owns *how much* (the fare table and overrides, and the manager's existing fare requests).
+**Mechanism (owner 2026-12-06: direct toggle):** a dated per-worker yes/no, `takes_transport`, set directly by HR **and** by the site manager for their own day laborers, audited, with HR told at once when a manager sets it. No amount is involved, so nothing about wages is exposed or settable: the manager decides *whether*, HR still owns *how much* (the fare table and overrides, and the manager's existing fare requests).
 
 Alternatives (the owner picks, **Q** below):
 - **B. Propose and approve:** the manager proposes, HR approves (the fare-request and wage-proposal pattern). Safer for money; slower; one more screen for HR.
@@ -269,7 +294,7 @@ Alternatives (the owner picks, **Q** below):
 - Notification to every `transport.set.all` holder when a manager sets it, via `Notifier::notifyOnce` with ids and the site name only (no amount), as `FareRequests::tellHr`; a new kind `transport_changed` needs its text in the notification locale (shared file) and an entry in `NotificationBell.tsx` (confirmed: a typed notification union at `:29-34` and a per-kind map, `fare_requested` at `:138-145`).
 - Idempotent by nature (PUT of the same state writes nothing, no audit entry).
 
-**UI:** the transport screens that already list the team's day laborers (`team-fares.tsx` / `site-fares.tsx`, the manager's and HR's «المواصلات» page): each day-laborer row gets a switch «يأخذ مواصلات» (the manager's own people only; HR sees all) and a «من تاريخ» defaulting to today. A «لا يأخذ مواصلات» row shows no amount. Nothing about wages appears (the screens already carry fares, which are not wages). i18n ar/en for every string. No new page or route in the router.
+**UI:** two places, one endpoint. **HR** sets the switch on the day laborer's employee profile (every day laborer, any site, with or without a site manager). The **site manager** sets it on their transport screen (`team-fares.tsx` / `site-fares.tsx`) for their own day laborers only. Each has the switch «يأخذ مواصلات» and a «من تاريخ» defaulting to today. A «لا يأخذ مواصلات» row shows no amount. Nothing about wages appears (the screens already carry fares, which are not wages). i18n ar/en for every string. No new page or route in the router.
 
 **Audit / lock / override:** the model is audited with before/after; payroll periods already closed stay as they are; HR can still override the `transport` component of a line with a reason.
 
@@ -291,24 +316,24 @@ PHPUnit:
 - `TransportApiTest`: HR 200 for any day laborer; a site manager 200 for their own and **404/403 for another site's, an engineer's, office, or their own record**; refused `transport_not_for_type` for a non-day-laborer; refused in a locked or closed period (423, nothing written); a manager cannot back-date; validation; an unchanged PUT writes no audit row; an audit row with before/after on a change; HR notification on a manager's change, none on HR's own, carrying no amount; unauthenticated 401; a user with neither permission 403.
 - `SiteFaresPayloadTest`: a manager's rows carry `takes_transport` and **no wage field** anywhere in the payload (assert the absence of `daily_wage`, `salary`, `wage`).
 - `PayrollOctoberTest::test_day_laborers_october` unchanged and green.
-vitest: `site-fares.test.tsx` / `team-fares.test.tsx`: the switch renders for day laborers only, sends the PUT, shows no amount when off; no wage text in the manager's view.
+vitest: the employee profile test (HR: switch for day laborers only, PUT, any site), `site-fares.test.tsx` / `team-fares.test.tsx`: the switch renders for day laborers only, sends the PUT, shows no amount when off; no wage text in the manager's view.
 
-### 4.7 Open questions
-1. (Q) **Mechanism:** the proposed direct toggle by both (A) vs B (manager proposes, HR approves). Default: the direct toggle, HR notified. It changes whether a second screen and a request table are built.
-2. (Q) **Default for existing and new day laborers:** takes (no row). Alternative: does not take until someone sets it. Default: takes (nothing moves at deploy).
-3. (Q) Whether the manager may back-date. Default: no (today or later); HR may, in an open period.
-4. (Q) Whether HR also needs the switch on the employee's profile. Default: no, the transport screen only.
+### 4.7 Decisions (owner 2026-12-06)
+1. Direct toggle by HR and the site manager; HR is notified of a manager's change (alternative B, propose and approve, is not built).
+2. No row = takes.
+3. A manager cannot back-date; HR can, within an open period.
+4. HR sets the switch on the employee's profile (all day laborers); the site manager on their transport screen.
 
 ### 4.8 Slices
 - **Backend slice:** migration (table + the two permissions with grants), model, `FareLookup`, `FareService`, controller, `PayrollInputs::fare` handling of `not_taken`, notification kind, tests, `calculations.md`. **Shared file: `backend/routes/api.php` (owner's side adds the route line).**
-- **UI slice:** `team-fares.tsx` / `site-fares.tsx`, `NotificationBell.tsx` text for `transport_changed`, tests. **Shared files: the two locale files, and `NotificationBell` if it counts as shared (owner's side).**
+- **UI slice:** the employee profile (HR switch), `team-fares.tsx` / `site-fares.tsx`, `NotificationBell.tsx` text for `transport_changed`, tests. **Shared files: the two locale files, and `NotificationBell` if it counts as shared (owner's side).**
 - The contract (route, payload, permission names) goes in the backend PR first.
 
 ---
 
 ## 5. Order and independence
-Q27 → Q24 → Q28 → Q3. Q27 and Q24 both edit `calculations.md` §1-§3 and `Rates`/the engines: merge Q27 first so Q24's `MonthlyFieldEngine` change does not touch `Rates`. Q28 touches `DayRules` and the two engines Q24 edits (different lines). Q3 touches `FareLookup`, `PayrollInputs::fare` and `routes/api.php`. No change depends on another's data; each PR updates `docs/calculations.md` for its own section, and only Q24 moves the October system total (+666.67).
+Q27 → Q24 → Q28 → Q3. Q27 and Q24 both edit `calculations.md` §1-§3 and `Rates`/the engines: merge Q27 first so Q24's `MonthlyFieldEngine` change does not touch `Rates`. Q28 touches `DayRules` and the two engines Q24 edits (different lines). Q3 touches `FareLookup`, `PayrollInputs::fare` and `routes/api.php`. No change depends on another's data; each PR updates `docs/calculations.md` for its own section, and only Q24 moves the October system total (+666.67); Q28 adds the setting `night_shift_window_minutes` (240) with Q27's cache rule.
 
 ## 6. Not verified here
 - No code or test was run (docs only). The builder check of 2026-12-06 (task 2) resolved the former "to confirm at build" items by reading code: `employee_fare_overrides` has a plain unique (not partial); `PeriodGuard::lockedFrom` covers the payroll freeze through the attendance lock; `SiteDay` already returns the shift end; day laborers have no payslip; `NotificationBell.tsx` needs a per-kind entry; `payroll.component.bonus` exists in both locales. The Q28 rule was then executed (not only checked by hand) against the owner's cases and the fixture days; see the builder check report for the findings it raised.
-- The Q28 window rule was checked by hand on the four cases and the October days listed above, not executed.
+- The Q28 rule (with `W`) was executed in node (table in §3.3), not in PHP. The PHP and TypeScript ports are checked by the shared vector table in the build PR.
