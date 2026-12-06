@@ -584,7 +584,10 @@
     "overtime_needs_approval_permanent_worker": "Permanent workers",
     "overtime_needs_approval_day_laborer": "Day laborers",
     "late_permission_max_minutes": "Late permission maximum, in minutes (blank = no limit)",
-    "late_permission_max_per_month": "Late permissions a month, at most (blank = no limit)"
+    "late_permission_max_per_month": "Late permissions a month, at most (blank = no limit)",
+    "early_leave_permission_max_minutes": "Early-leave permission maximum, in minutes (blank = no limit)",
+    "early_leave_permission_max_per_month": "Early-leave permissions a month, at most (blank = no limit)",
+    "early_leave_hr_signs_office": "HR signs office staff's early-leave permissions for them (off: the signature line stays blank for a pen after printing)"
   },
   "weekday": {
     "saturday": "Saturday",
@@ -1727,6 +1730,7 @@
     "financeRemarks": "Finance remarks",
     "overtimeRequest": "Overtime request PDF",
     "latePermission": "Late permission PDF",
+    "earlyLeavePermission": "Early-leave permission PDF",
     "overtimeReason": "Reason for overtime",
     "view": "View",
     "noFile": "No PDF yet",
@@ -1771,7 +1775,8 @@
     "type": {
       "overtime": "Overtime",
       "advance": "Advance",
-      "late": "Late permission"
+      "late": "Late permission",
+      "early": "Early-leave permission"
     },
     "minutes": "{{count}} min",
     "date": "Date",
@@ -1808,6 +1813,21 @@
     "withdraw": "Withdraw",
     "listTitle": "Late permissions",
     "none": "No late permissions"
+  },
+  "earlyLeavePermission": {
+    "title": "Early-leave permission",
+    "ask": "Early-leave permission",
+    "askFor": "Early-leave permission for {{name}}",
+    "record": "Record an early-leave permission",
+    "effect": "The early-departure minutes the permission covers (from its start to the shift end) are not deducted, and leave the early-departure flag in payroll.",
+    "listTitle": "Early-leave permissions",
+    "none": "No early-leave permissions",
+    "signature": "Employee's signature (optional)",
+    "signed": "signed",
+    "addSignature": "Add signature",
+    "saveSignature": "Save signature",
+    "newCopy": "If a copy was printed before signing, use «Generate a new copy» so the signature shows on it.",
+    "employeeSignature": "Employee's signature"
   },
   "fareRequest": {
     "siteTitle": "Site transport",
@@ -2020,5 +2040,8 @@
       "body": "You can still close payroll; this is a warning only. Each name shows the site manager who signs for them.",
       "noManager": "No site manager"
     }
+  },
+  "signaturePad": {
+    "clear": "Clear"
   }
 }

@@ -2,7 +2,7 @@ import { FileText, MoreHorizontal, StickyNote, UserMinus } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { asciiDigits, ErrorBanner, isHhmm, localName, type Row, TimeInput, useMoney } from '@/components/form'
-import { type LatePermission, LatePermissionDialog, LatePermissionLabel, LatePermissionPdfButton, useWithdrawLatePermission } from '@/components/late-permission'
+import { type LatePermission, SiteDayPermission } from '@/components/late-permission'
 import { canUsePdf, PdfPanel } from '@/components/PdfPanel'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -71,22 +71,8 @@ export function PersonRow({ r, draft, siteId, date, leave, sites, set, removable
   const advance = r.requests?.advance
   const overtime = r.requests?.overtime
   const editableAdvance = !!draft && present && !fixed && (!advance || advance.status === 'pending')
-  // a late permission (owner, 2026-12-04): asked for any day of an open period, one a day; a refused one may be asked again
-  const permit = r.requests?.late as LatePermission | null | undefined
-  const [lateOpen, setLateOpen] = useState(false)
-  const [lateErr, setLateErr] = useState<unknown>()
-  const withdraw = useWithdrawLatePermission()
-  const canAskLate = !locked && r.why_not !== 'locked' && (!permit || permit.status === 'refused')
-  const takeBack = async () => {
-    if (!permit) return
-    setLateErr(undefined)
-    try {
-      await withdraw(permit)
-      onChanged()
-    } catch (e) {
-      setLateErr(e)
-    }
-  }
+  // the late and early-leave permissions (owner, 2026-12-04 and 2026-12-05): any day of an open period
+  const permitsOpen = !locked && r.why_not !== 'locked'
   const [noteOpen, setNoteOpen] = useState(false)
   const storedNote = r.day.state === 'stored' ? r.day.note : null
   const noteText = draft?.note !== undefined ? (draft.note ?? '') : (storedNote ?? '')
@@ -180,17 +166,11 @@ export function PersonRow({ r, draft, siteId, date, leave, sites, set, removable
         </div>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        {permit && <LatePermissionLabel p={permit} />}
-        {permit && <LatePermissionPdfButton p={permit} name={name} />}
-        {permit?.status === 'pending' && !locked && <Button type="button" variant="ghost" className="min-h-tap" onClick={() => void takeBack()}>{t('latePermission.withdraw')}</Button>}
-        {canAskLate && (
-          <Button type="button" variant="outline" className="min-h-tap" aria-label={t('latePermission.askFor', { name })} onClick={() => setLateOpen(true)}>{t('latePermission.ask')}</Button>
-        )}
+        <SiteDayPermission kind="late" permit={r.requests?.late as LatePermission | null | undefined} open={permitsOpen} employeeId={r.employee.id}
+          name={name} date={date} siteId={siteId} defaultFrom={r.shift.start} onChanged={onChanged} />
+        <SiteDayPermission kind="early" permit={r.requests?.early as LatePermission | null | undefined} open={permitsOpen} employeeId={r.employee.id}
+          name={name} date={date} siteId={siteId} defaultFrom={isHhmm(out) ? out : ''} defaultTo={r.shift.end} onChanged={onChanged} />
       </div>
-      {lateOpen && (
-        <LatePermissionDialog open onOpenChange={setLateOpen} employeeId={r.employee.id} name={name} date={date} siteId={siteId} defaultFrom={r.shift.start} onDone={onChanged} />
-      )}
-      {lateErr !== undefined && <div className="mt-2"><ErrorBanner err={lateErr} shown={[]} /></div>}
       {(overtime || advance || editableAdvance) && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {overtime && <span className="rounded-md bg-muted px-2 py-1 text-xs">{t('attendanceRequests.type.overtime')} · {t('attendanceRequests.minutes', { count: overtime.minutes ?? 0 })} · {t(`attendanceRequests.status.${overtime.status}`)}</span>}

@@ -146,6 +146,20 @@ final class DayRules
         return max(0, $lateMinutes - max(0, self::minutes($permittedUntil) - self::minutes($scheduledIn)));
     }
 
+    /**
+     * The early-departure minutes an approved early-leave permission leaves (R25 flag; owner 2026-12-05): the permission covers its
+     * start up to the shift end, so only a departure before its start still shows. A permission starting at or after the shift end
+     * covers nothing.
+     */
+    public static function beforePermission(int $earlyMinutes, ?string $scheduledOut, ?string $permittedFrom): int
+    {
+        if ($permittedFrom === null || $scheduledOut === null) {
+            return $earlyMinutes;
+        }
+
+        return max(0, $earlyMinutes - max(0, self::minutes($scheduledOut) - self::minutes($permittedFrom)));
+    }
+
     /** Raw late minutes: the arrival after the scheduled start, no grace (calculations §0a subtracts it once at payroll). */
     public static function lateMinutes(string $scheduledIn, string $in): int
     {

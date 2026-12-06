@@ -6,9 +6,9 @@ use App\Modules\Attendance\Presentation\AttendanceRequestController;
 use App\Modules\Attendance\Presentation\AttendanceSignoffController;
 use App\Modules\Attendance\Presentation\FingerprintDeviceController;
 use App\Modules\Attendance\Presentation\HolidayController;
-use App\Modules\Attendance\Presentation\LatePermissionController;
 use App\Modules\Attendance\Presentation\SiteDayController;
 use App\Modules\Attendance\Presentation\SiteDayCrewController;
+use App\Modules\Attendance\Presentation\TimePermissionController;
 use App\Modules\Audit\Presentation\AuditLogController;
 use App\Modules\Audit\Presentation\ErrorLogController;
 use App\Modules\Audit\Presentation\RequestLogController;
@@ -186,8 +186,11 @@ Route::middleware('auth')->group(function (): void {
     Route::get('attendance/site-day', [SiteDayController::class, 'show'])->middleware('permission:attendance.record');
     Route::post('attendance/site-day', [SiteDayController::class, 'store'])->middleware('permission:attendance.record');
     // the site manager (record.own) or HR (edit.all) — RequestScope tells them apart
-    Route::post('attendance/late-permissions', [LatePermissionController::class, 'store'])->middleware('permission:attendance.record,attendance.edit');
-    Route::delete('attendance/late-permissions/{id}', [LatePermissionController::class, 'destroy'])->whereUuid('id')->middleware('permission:attendance.record,attendance.edit');
+    foreach (['late-permissions' => 'late', 'early-leave-permissions' => 'early'] as $path => $kind) {
+        Route::post("attendance/{$path}", [TimePermissionController::class, 'store'])->defaults('kind', $kind)->middleware('permission:attendance.record,attendance.edit');
+        Route::delete("attendance/{$path}/{id}", [TimePermissionController::class, 'destroy'])->defaults('kind', $kind)->whereUuid('id')->middleware('permission:attendance.record,attendance.edit');
+    }
+    Route::put('attendance/early-leave-permissions/{id}/signature', [TimePermissionController::class, 'sign'])->whereUuid('id')->middleware('permission:attendance.record,attendance.edit');
     Route::prefix('attendance/site-day')->controller(SiteDayCrewController::class)->group(function (): void {
         Route::get('laborers', 'search')->middleware(['permission:attendance.record', 'permission:employee.crew']);
         Route::post('crew', 'update')->middleware(['permission:attendance.record', 'permission:employee.crew']);

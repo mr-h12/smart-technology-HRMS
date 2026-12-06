@@ -30,7 +30,7 @@ final class SettingController
     private const OPTIONAL_INTEGER = 'regex:/^\d{1,3}$/D';
 
     /** The settings that may be blank; a blank value is stored as ''. */
-    public const OPTIONAL = ['late_permission_max_minutes', 'late_permission_max_per_month'];
+    public const OPTIONAL = ['late_permission_max_minutes', 'late_permission_max_per_month', 'early_leave_permission_max_minutes', 'early_leave_permission_max_per_month'];
 
     public const RULES = [
         'month_days' => self::INTEGER,
@@ -62,6 +62,9 @@ final class SettingController
         'overtime_needs_approval_day_laborer' => self::SWITCH,
         'late_permission_max_minutes' => self::OPTIONAL_INTEGER,
         'late_permission_max_per_month' => self::OPTIONAL_INTEGER,
+        'early_leave_permission_max_minutes' => self::OPTIONAL_INTEGER,
+        'early_leave_permission_max_per_month' => self::OPTIONAL_INTEGER,
+        'early_leave_hr_signs_office' => self::SWITCH,
     ];
 
     public function __construct(private readonly BusinessRules $rules) {}

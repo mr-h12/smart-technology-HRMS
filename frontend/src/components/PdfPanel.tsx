@@ -13,7 +13,7 @@ import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
 import { cn, FOCUS } from '@/lib/utils'
 
-export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request' | 'late_permission' | 'payslip'
+export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request' | 'late_permission' | 'early_leave_permission' | 'payslip'
 
 /** One generated PDF as the API answers it ("The row" of the Step 1 spec); `actions` is computed for the caller. */
 export type PdfExport = {
@@ -72,6 +72,8 @@ export const PDF_TYPES: Record<PdfType, { title: string; ownScope: boolean; hint
   },
   // the company's «إذن تأخير» letter: every value comes from the permission but the job title (LatePermissionPdf::LIMITS)
   late_permission: { title: 'hrForms.latePermission', ownScope: true, fields: [{ ...jobTitle, max: 120 }] },
+  // «إذن انصراف»: the same letter with the paper's own request (EarlyLeavePermissionPdf)
+  early_leave_permission: { title: 'hrForms.earlyLeavePermission', ownScope: true, fields: [{ ...jobTitle, max: 120 }] },
   // issued only from the payroll page (PayslipActions); PdfPanel is never mounted for it, the entry feeds the forms list's label and filter
   payslip: { title: 'hrForms.payslip', ownScope: false, fields: [] },
 }

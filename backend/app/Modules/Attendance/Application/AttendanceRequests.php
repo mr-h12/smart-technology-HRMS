@@ -23,6 +23,7 @@ final class AttendanceRequests
         private readonly Notifier $notifier,
         private readonly PermissionHolders $holders,
         private readonly LatePermissions $late,
+        private readonly EarlyLeavePermissions $early,
     ) {}
 
     /** @param list<string> $ids
@@ -32,7 +33,7 @@ final class AttendanceRequests
     {
         $result = [];
         foreach (AttendanceRequest::where(['site_id' => $site, 'date' => $date, 'requested_by' => $manager])->whereIn('employee_id', $ids)->get() as $request) {
-            $result[$request->employee_id][$request->type] = $request->only(['id', 'status', 'minutes', 'amount', 'in_time', 'out_time', 'version']);
+            $result[$request->employee_id][$request->type] = $request->only(['id', 'status', 'minutes', 'amount', 'in_time', 'out_time', 'version', 'employee_signed']);
         }
 
         return $result;
@@ -152,10 +153,10 @@ final class AttendanceRequests
             if ($paperDate !== null && $paperDate < $request->date) {
                 throw ValidationException::withMessages(['paper_decision_date' => __('errors.advance_paper_date_before_request')]);
             }
-            if ($request->type === LatePermissions::TYPE) {
-                // a late permission never writes the day: payroll reads it (LatePermissions)
+            if ($request->type === LatePermissions::TYPE || $request->type === EarlyLeavePermissions::TYPE) {
+                // a time permission never writes the day: payroll reads it (TimePermissions)
                 if ($approve) {
-                    $this->late->assertApprovable($request);
+                    ($request->type === LatePermissions::TYPE ? $this->late : $this->early)->assertApprovable($request);
                 }
             } else {
                 $this->days->decideRequest($request, $approve);

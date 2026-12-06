@@ -20,7 +20,7 @@ final class AttendanceRequestController
         self::requireAll($request);
         $filters = $request->validate([
             'status' => ['sometimes', 'in:pending,approved,refused,all'],
-            'type' => ['sometimes', 'in:overtime,advance,late'],
+            'type' => ['sometimes', 'in:overtime,advance,late,early'],
             'site_id' => ['sometimes', 'uuid'],
             'employee_id' => ['sometimes', 'uuid'],
             'date' => ['sometimes', 'date_format:Y-m-d'],

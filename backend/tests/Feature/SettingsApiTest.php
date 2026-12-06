@@ -16,7 +16,8 @@ class SettingsApiTest extends TestCase
     {
         $this->signIn('hr');
         $this->getJson('/api/v1/settings')->assertOk()
-            ->assertJsonCount(29, 'data')
+            ->assertJsonCount(32, 'data')
+            ->assertJsonPath('data.early_leave_hr_signs_office', '1')
             ->assertJsonPath('data.month_days', '30')
             ->assertJsonPath('data.day_hours', '8')
             ->assertJsonPath('data.overtime_multiplier', '1.5')

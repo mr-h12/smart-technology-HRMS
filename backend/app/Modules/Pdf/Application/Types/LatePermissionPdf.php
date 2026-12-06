@@ -22,8 +22,19 @@ use stdClass;
  * manager types only the job title. Addressed to HR's manager (answer 5أ). «المدير المسئول» is the site manager who asked for it, or
  * the employee's department manager when HR recorded it (4أ).
  */
-final class LatePermissionPdf implements PdfDocument
+class LatePermissionPdf implements PdfDocument
 {
+    /** The attendance request type the letter reads. */
+    protected const REQUEST_TYPE = 'late';
+
+    /** The snapshot key holding the permission's id. */
+    protected const SUBJECT = 'late_permission_id';
+
+    protected const TITLE = 'إذن تأخير';
+
+    /** The letter's view: each paper has its own words. */
+    protected const VIEW = 'pdf.late-permission';
+
     /** Printable limits by snapshot key, measured at their limit with the longest duration: the page stays one A4 page. */
     public const LIMITS = ['job_title' => 120];
 
@@ -44,7 +55,7 @@ final class LatePermissionPdf implements PdfDocument
 
     public function snapshot(string $subjectId, array $fields, ?string $scope, bool $showsPay): array
     {
-        $request = DB::table('attendance_requests')->where(['id' => $subjectId, 'type' => 'late'])->whereNull('deleted_at')
+        $request = DB::table('attendance_requests')->where(['id' => $subjectId, 'type' => static::REQUEST_TYPE])->whereNull('deleted_at')
             ->lockForUpdate()->first() ?? throw new ModelNotFoundException;
         $employeeId = (string) $request->employee_id;
         // the site manager's reach on the permission's date, as the advance (own scope, answer 3أ)
@@ -68,27 +79,35 @@ final class LatePermissionPdf implements PdfDocument
             'minutes' => (int) $request->minutes,
             'reason' => $request->reason,
             'written_on' => Carbon::parse((string) $request->created_at)->setTimezone('Africa/Cairo')->toDateString(),
-            'late_permission_id' => $subjectId, 'request_date' => (string) $request->date,
+            static::SUBJECT => $subjectId, 'request_date' => (string) $request->date,
         ]];
     }
 
     public function subjectColumn(): string
     {
-        return 'snapshot->late_permission_id';
+        return 'snapshot->'.static::SUBJECT;
     }
 
     public function view(array $snapshot): array
     {
-        return ['pdf.late-permission', [
-            'title' => 'إذن تأخير',
+        return [static::VIEW, [
+            'title' => static::TITLE,
             'logo' => FilePdfAssets::asset('letterhead/logo.png', 'image/png'),
             'addressee' => 'السيد/ مدير الموارد البشرية',
             'duration' => self::duration($snapshot['minutes']),
             'day' => ArabicFormDate::onDay($snapshot['request_date']),
             'written' => ArabicFormDate::onDay($snapshot['written_on']),
-            'from' => $snapshot['from_time'],
-            'to' => $snapshot['to_time'],
+            'from' => self::clock($snapshot['from_time']),
+            'to' => self::clock($snapshot['to_time']),
         ]];
+    }
+
+    /** A 24-hour HH:MM on the 12-hour clock as the papers write it (owner, 2026-12-05): 15:00 → «3:00 مساءً», 00:30 → «12:30 صباحاً». */
+    public static function clock(string $hhmm): string
+    {
+        [$h, $m] = array_map('intval', explode(':', $hhmm));
+
+        return sprintf('%d:%02d %s', $h % 12 === 0 ? 12 : $h % 12, $m, $h < 12 ? 'صباحاً' : 'مساءً');
     }
 
     /**
