@@ -36,7 +36,7 @@ final class OfficeEngine
         // HR's period totals carry no date, so they are paid at the period's salary (each day's salary over the month).
         $overtime = Money::div(Money::mul(Money::mul((string) ($entry['ot_minutes'] ?? 0), $salary), $r->overtime), $minuteDivisor);
         $travel = Money::div(Money::mul((string) ($entry['travel_days'] ?? 0), $salary), $r->monthDays);                       // a day rate per travel day
-        $tower = Money::div(Money::mul((string) ($entry['tower_days'] ?? 0), $salary), Money::mul($r->monthDays, '4'));   // a quarter day rate per tower day
+        $tower = Money::div(Money::mul((string) ($entry['tower_days'] ?? 0), $salary), Money::mul($r->monthDays, $r->towerDivisor));   // a day rate over the tower divisor per tower day
         $insuredBasic = $entry['insured_basic'] ?? '0';
 
         // §1: net = salary + travel + tower + overtime + bonus − insurance − tax − advance − negligence − lateness − absence, less

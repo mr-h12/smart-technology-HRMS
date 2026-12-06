@@ -66,7 +66,7 @@ lateness deduction      = chargeable late minutes × wage ÷ divisor × multipli
 **Additions**
 - Overtime = OT minutes × minute rate × **1.5**. OT minutes are suggested from check-out − shift end; HR confirms.
 - Travel allowance = travel days × day rate
-- Tower transport = tower days × day rate ÷ 4. The 4 is a constant in code, not a setting. ⚠️ (client question 27)
+- Tower transport = tower days × day rate ÷ **tower transport divisor** (`tower_transport_divisor`, seeded **4**, owner 2026-12-05, client question 27; a positive number HR sets in Settings → Rules). The divisor is read at the time the sheet is computed; a closed period keeps the value it closed with. Example: S = 9,000, 4 tower days, divisor 4 → 4 × 300 ÷ 4 = **300**; divisor 5 → **240**.
 - OT minutes, travel days and tower days are HR's period totals, with no date: when the salary changes inside the month, their minute and day rates come from the month's salary (each day's salary over the month, §10).
 - Bonus = entered by HR
 

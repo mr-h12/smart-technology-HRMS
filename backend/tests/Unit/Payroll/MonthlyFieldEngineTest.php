@@ -145,7 +145,7 @@ class MonthlyFieldEngineTest extends TestCase
         $this->assertSame('9000.000000', $this->component($this->engineer($late), Component::NotEmployed));
 
         // The floor itself, which month_days 30 never reaches: at 28, those 30 days would deduct 9,642.86 from a 9,000 salary.
-        $floored = MonthlyBase::salary($late, new Rates(monthDays: '28', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '1.5', sickPercent: '100'));
+        $floored = MonthlyBase::salary($late, new Rates(monthDays: '28', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '1.5', sickPercent: '100', towerDivisor: '4'));
         $this->assertSame($floored['salary'], $floored['not_employed']);
     }
 
@@ -300,7 +300,7 @@ class MonthlyFieldEngineTest extends TestCase
      */
     private function rates(string $multiplier, string $sickPercent): Rates
     {
-        return new Rates(monthDays: '30', dayHours: '8', overtime: '1.5', grace: 15, multiplier: $multiplier, sickPercent: $sickPercent);
+        return new Rates(monthDays: '30', dayHours: '8', overtime: '1.5', grace: 15, multiplier: $multiplier, sickPercent: $sickPercent, towerDivisor: '4');
     }
 
     private function component(Line $line, Component $c): string

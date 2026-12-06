@@ -17,6 +17,9 @@ final class SettingController
 
     private const DECIMAL = 'regex:/^\d{1,6}(\.\d{1,6})?$/D';
 
+    /** Above zero (a divisor), up to 3 whole and 6 decimal digits. */
+    private const POSITIVE_DECIMAL = 'regex:/^(?!0+(\.0+)?$)\d{1,3}(\.\d{1,6})?$/D';
+
     private const TIME = 'date_format:H:i';
 
     private const DAYS = 'regex:/^(saturday|sunday|monday|tuesday|wednesday|thursday|friday)(,(saturday|sunday|monday|tuesday|wednesday|thursday|friday))*$/D';
@@ -41,6 +44,7 @@ final class SettingController
         'lateness_multiplier_permanent_worker' => self::DECIMAL,
         'lateness_multiplier_day_laborer' => self::DECIMAL,
         'office_grace_minutes' => self::INTEGER,
+        'tower_transport_divisor' => self::POSITIVE_DECIMAL,
         'office_shift_start' => self::TIME,
         'office_shift_end' => self::TIME,
         'worker_shift_start' => self::TIME,
