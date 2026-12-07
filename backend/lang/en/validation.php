@@ -7,6 +7,8 @@ return [
     'custom' => [
         'end_date' => ['after_or_equal' => 'The To date must be on or after the From date.'],
         'phone' => ['regex' => 'The phone must be an Egyptian mobile number: 11 digits starting with 010, 011, 012 or 015.'],
+        'month_days' => ['regex' => ':attribute must be a whole number greater than 0.'],
+        'day_hours' => ['regex' => ':attribute must be a number greater than 0 (up to 6 decimal places).'],
         'tower_transport_divisor' => ['regex' => ':attribute must be a number greater than 0 (up to 6 decimal places).'],
     ],
     'attributes' => [
