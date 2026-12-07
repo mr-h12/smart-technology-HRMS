@@ -37,11 +37,19 @@ class TowerDivisorSettingTest extends TestCase
         $this->putJson('/api/v1/settings', ['tower_transport_divisor' => '4.5'])->assertOk()->assertJsonPath('data.tower_transport_divisor', '4.5');
     }
 
+    public function test_arabic_digits_are_accepted_and_stored_as_ascii(): void
+    {
+        $this->signIn('hr');
+
+        $this->putJson('/api/v1/settings', ['tower_transport_divisor' => '٤٫٥'])->assertOk()->assertJsonPath('data.tower_transport_divisor', '4.5');
+        $this->assertSame('4.5', DB::table('settings')->where('key', 'tower_transport_divisor')->value('value'));
+    }
+
     public function test_zero_negative_text_and_blank_are_refused_and_nothing_is_written(): void
     {
         $this->signIn('hr');
 
-        foreach (['0', '0.0', '-1', 'abc', '', '1000'] as $bad) {
+        foreach (['0', '0.0', '000', '0.000000', '-1', 'abc', '', '1000'] as $bad) {
             $this->putJson('/api/v1/settings', ['tower_transport_divisor' => $bad])->assertUnprocessable();
         }
         $this->assertSame('4', DB::table('settings')->where('key', 'tower_transport_divisor')->value('value'));
