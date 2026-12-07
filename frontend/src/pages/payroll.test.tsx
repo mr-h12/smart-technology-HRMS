@@ -112,7 +112,7 @@ test('editing an input cell sends PUT …/entry with the version, and a row save
   await user.clear(deduction)
   await user.type(deduction, '150{Enter}')
   await waitFor(() => expect(put1).toHaveBeenCalledOnce())
-  expect(sent(put1)).toEqual({ version: 3, deduction: '150', deduction_reason: 'Late report', insurance_employee: null, insurance_company: null, income_tax: null, note: null })
+  expect(sent(put1)).toEqual({ version: 3, bonus: null, deduction: '150', deduction_reason: 'Late report', insurance_employee: null, insurance_company: null, income_tax: null, note: null })
   // no entry yet: version null; moving to another cell of the row does not save, leaving the row does
   await user.type(screen.getByRole('textbox', { name: 'التأمينات (حصة الموظف) - Engineer-2' }), '٢٥٠')
   await user.click(screen.getByRole('textbox', { name: 'الخصم - Engineer-2' }))
@@ -174,6 +174,25 @@ test('a control reached by keyboard is brought into view, and a press does not m
   expect(reveal).toHaveBeenCalledOnce()
   expect(reveal.mock.contexts[0]).toBe(overtime.closest('td')) // the cell: its padding holds the focus ring, and a message under an input is wider than it
   expect(reveal).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' })
+})
+
+test.each(['engineer', 'permanent_worker'])('%s rows show the bonus input and send bonus in the entry body', async (group) => {
+  const base = `/api/v1/payroll/${group}/2026-09-26`
+  const bonusLine = line(1, { salary: c('9000.000000'), bonus: c('0.000000'), net: c('9000.000000') }, { entry: { ...blank, version: 3 } })
+  const put = vi.fn((_url: string, _init?: RequestInit) => json(200, { data: { ...bonusLine, days } }))
+  mockFetch({
+    ...routes,
+    'GET /api/v1/attendance/period': () => json(200, { data: { ...period, group } }),
+    [`GET ${base}`]: () => json(200, { data: { ...sheet, lines: [bonusLine], totals: {} } }),
+    [`PUT ${base}/employees/e1/entry`]: put,
+  })
+  open(HR, `/payroll?group=${group}`)
+  await table()
+  const bonus = screen.getByRole('textbox', { name: 'المكافأة - Engineer-1' })
+  await user.type(bonus, '666.67')
+  await user.click(screen.getByRole('button', { name: 'أيام Engineer-1' }))
+  await waitFor(() => expect(put).toHaveBeenCalledOnce())
+  expect(sent(put)).toMatchObject({ version: 3, bonus: '666.67' })
 })
 
 test.each([
