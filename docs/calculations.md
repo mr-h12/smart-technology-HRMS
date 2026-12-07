@@ -104,8 +104,8 @@ Each day records: site, arrival and departure, OT minutes, late minutes, minutes
 - Early departure and half days are not deducted automatically (owner, 2026-11-09, R25), as in the Excel. Payroll shows the early-departure minutes (departure before the shift end) to HR as a flag; HR deducts by hand through the deduction field, with a reason.
 - Deduction (الخصم) = penalty entered by HR with a reason
 - Transport = the engineer's per-worker fare override in force for the day's site, in full, for every day worked at a work site; none on a leave day or without an override (owner, 2026-11-09). There is no half fare for engineers.
-- Net = salary + Σ day extra + Σ transport − absence − deduction − insurance − tax − advance installments (§6)
-- Engineers and permanent workers have no bonus input: HR pays a bonus by a net override. ⚠️ (client question 24)
+- Net = salary + Σ day extra + Σ transport + bonus − absence − deduction − insurance − tax − advance installments (§6)
+- Bonus (مكافأة) = entered by HR on the period's payroll entry, blank = 0 (owner, 2026-12-05, client question 24). It is a period amount with no date, not a day cost, so it is not in site costing (§8). It replaces the net override HR used before.
 
 Outside-Alex minutes are paid at ×1, with no multiplier, as in the Excel.
 
@@ -166,7 +166,8 @@ Each day records: scheduled in/out (default: the field shift, §2b), actual in/o
 - Transport = fare (section 4 fare rule; HR sets every fare) for full, fare ÷ 2 for half. HR picks per day for now (1c), the manager later. The attendance grid shows full by default, including on a missing or future work day, but payroll pays transport only on a recorded work day (an open one included): a missing day or a future day pays none. A leave day stores none.
 - Day cost = day rate + OT money (site costing)
 - Absence and early departure: as for engineers (§2; R21, R25, owner 2026-11-09).
-- Net = salary + Σ OT money + Σ transport − Σ lateness − absence − deduction − insurance − tax − advance installments (§6)
+- Net = salary + Σ OT money + Σ transport + bonus − Σ lateness − absence − deduction − insurance − tax − advance installments (§6)
+- Bonus: as §2.
 
 The Excel worker template **adds** lateness to the net (Excel error #4) and leaves transport out. The system subtracts lateness and pays transport.
 
