@@ -559,7 +559,7 @@
     "month_days": "Days per month",
     "day_hours": "Hours per day",
     "overtime_multiplier": "Overtime multiplier",
-    "tower_transport_divisor": "Tower transport divisor",
+    "tower_transport_divisor": "Borg El Arab transport divisor",
     "lateness_multiplier_office": "Lateness multiplier: office staff",
     "lateness_multiplier_engineer": "Lateness multiplier: engineers",
     "lateness_multiplier_permanent_worker": "Lateness multiplier: permanent workers",
@@ -1510,7 +1510,7 @@
       "allowance": "Site allowance",
       "transport": "Fare",
       "travel": "Travel allowance",
-      "tower": "Tower transport",
+      "tower": "Borg El Arab transport",
       "overtime": "Overtime",
       "outside": "Outside Alexandria",
       "bonus": "Bonus",
@@ -1532,7 +1532,7 @@
     "field": {
       "lateness_exemption_minutes": "Lateness exemption (minutes)",
       "travel_days": "Travel days",
-      "tower_days": "Tower days",
+      "tower_days": "Borg El Arab days",
       "ot_minutes": "Overtime minutes",
       "deduction_reason": "Deduction reason",
       "note": "Notes"

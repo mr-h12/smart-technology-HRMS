@@ -57,7 +57,7 @@ Raw clock-out times (12-hour, e.g. 5:00, 4:20). No formulas; nothing references 
 | E | مرتب الاساسي | Insured basic (2700 / 2800 / 3000, or 0 if not insured) |
 | J | بدلات وحوافز | `= D − E` → incentives part of salary |
 | F, G | عدد ايام السفر / بدل سفر | `G = F × S` (one day's pay per travel day) |
-| H, I | عدد ايام البرج / بدل انتقالات البرج | `I = H × S / 4` (quarter day per tower day) |
+| H, I | عدد ايام البرج / بدل انتقالات البرج | `I = H × S / 4` (quarter day per Borg El Arab day) |
 | K | التامينات الجديده | Social insurance (input, empty) |
 | L | ضريبة كسب العمل | Income tax (input, 0) |
 | M | السلف | Advances repaid (input) |
