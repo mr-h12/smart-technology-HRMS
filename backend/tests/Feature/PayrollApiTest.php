@@ -29,8 +29,8 @@ class PayrollApiTest extends TestCase
     /** The entry fields each type takes besides `note` (controller ruling: office has negligence, never a deduction). */
     private const USED = [
         'office' => ['bonus', 'negligence', 'lateness_exemption_minutes', 'travel_days', 'tower_days', 'ot_minutes', 'insurance_employee', 'insurance_company', 'income_tax'],
-        'engineer' => ['deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
-        'permanent_worker' => ['deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
+        'engineer' => ['bonus', 'deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
+        'permanent_worker' => ['bonus', 'deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
         'day_laborer' => ['bonus', 'deduction', 'deduction_reason'],
     ];
 
@@ -231,6 +231,20 @@ class PayrollApiTest extends TestCase
 
         $this->getJson($url)->assertJsonPath('data.entry.deduction', '200.000000')->assertJsonPath('data.entry.deduction_reason', 'First user')
             ->assertJsonPath('data.entry.version', 2);
+    }
+
+    public function test_a_bonus_is_typed_on_the_entry_of_the_field_types_never_overridden(): void
+    {
+        foreach (['engineer', 'permanent_worker'] as $type) {
+            $id = $this->employee($type);
+            $url = self::PERIOD[$type]."/employees/{$id}";
+            $net = $this->getJson($url)->json('data.components.net.final');
+
+            $this->putJson("{$url}/entry", ['bonus' => '200'])->assertOk()
+                ->assertJsonPath('data.components.bonus.final', '200.000000')
+                ->assertJsonPath('data.components.net.final', bcadd($net, '200', 6));
+            $this->refused($this->postJson("{$url}/overrides", ['component' => 'bonus', 'amount' => '5', 'reason' => 'x']), 'component');
+        }
     }
 
     public function test_override_needs_a_reason(): void

@@ -32,12 +32,12 @@ final class ExcelDifferencesCommand extends Command
     /** The Excel's columns as the report names them; `extra` is the field المجمع D (OT + outside money). */
     private const COMPONENTS = [
         'salary' => 'المرتب', 'extra' => 'الإضافي', 'lateness' => 'التأخير', 'absence' => 'الغياب', 'transport' => 'المواصلات',
-        'wages' => 'اليومية', 'allowance' => 'البدل', 'net' => 'الصافي',
+        'wages' => 'اليومية', 'allowance' => 'البدل', 'bonus' => 'المكافأة', 'net' => 'الصافي',
     ];
 
     /** Each reason code: its title and what moves the money (docs/excel-system-analysis.md §6, docs/calculations.md). */
     private const REASONS = [
-        'excel_6_bonus_in_minutes' => ['مكافأة في عمود الدقائق (خطأ الإكسل 6)', 'مبلغ مكافأة مكتوب في عمود دقائق خارج الإسكندرية في صف بلا تاريخ، فحسبه الإكسل دقائق بسعر الدقيقة. النظام لا يحتسبه.'],
+        'excel_6_bonus_in_minutes' => ['مكافأة في عمود الدقائق (خطأ الإكسل 6)', 'مبلغ مكافأة مكتوب في عمود دقائق خارج الإسكندرية في صف بلا تاريخ، فحسبه الإكسل دقائق بسعر الدقيقة. النظام يصرفه مكافأة تكتبها الموارد البشرية في خانتها.'],
         'excel_7_pasted_values' => ['قيم مكتوبة بدل المعادلة (خطأ الإكسل 7)', 'خلايا مال اليوم (J) قيم مكتوبة مقرّبة بدل المعادلة؛ النظام يحسب من الدقائق.'],
         'grace_field' => ['سماح 15 دقيقة للتأخير', 'النظام يخصم التأخير بعد سماح 15 دقيقة في اليوم لكل الأنواع (قرار 2026-11-03)؛ الإكسل يخصمه من أول دقيقة.'],
         'ot_shift_end' => ['الإضافي من نهاية الموعد', 'النظام يحسب الإضافي من الانصراف بعد نهاية الموعد (المالك، 2026-11-09)؛ الإكسل يحسبه ساعات العمل ناقص 8 ساعات.'],

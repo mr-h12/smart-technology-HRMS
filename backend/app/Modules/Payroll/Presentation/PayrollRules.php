@@ -20,8 +20,8 @@ final class PayrollRules
      */
     private const ENTRY_FIELDS = [
         'office' => ['bonus', 'negligence', 'lateness_exemption_minutes', 'travel_days', 'tower_days', 'ot_minutes', 'insurance_employee', 'insurance_company', 'income_tax'],
-        'engineer' => ['deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
-        'permanent_worker' => ['deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
+        'engineer' => ['bonus', 'deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
+        'permanent_worker' => ['bonus', 'deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
         'day_laborer' => ['bonus', 'deduction', 'deduction_reason'],
     ];
 
