@@ -161,6 +161,7 @@ return [
     'custom' => [
         'end_date' => ['after_or_equal' => 'يجب أن يكون «إلى تاريخ» في نفس يوم «من تاريخ» أو بعده.'],
         'phone' => ['regex' => 'يجب أن يكون رقم الهاتف رقم موبايل مصري من 11 رقمًا يبدأ بـ 010 أو 011 أو 012 أو 015.'],
+        'tower_transport_divisor' => ['regex' => 'يجب أن يكون :attribute رقماً أكبر من صفر (حتى 6 أرقام عشرية).'],
     ],
     // Field labels; equal to the frontend's ar.json wording.
     'attributes' => [
@@ -223,6 +224,7 @@ return [
         'month_days' => 'عدد أيام الشهر',
         'day_hours' => 'عدد ساعات اليوم',
         'overtime_multiplier' => 'معامل الوقت الإضافي',
+        'tower_transport_divisor' => 'قاسم بدل انتقالات البرج',
         'lateness_multiplier_office' => 'معامل التأخير: موظفو الشركة',
         'lateness_multiplier_engineer' => 'معامل التأخير: المهندسون',
         'lateness_multiplier_permanent_worker' => 'معامل التأخير: العمال المثبتون',

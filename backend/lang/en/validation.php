@@ -7,6 +7,7 @@ return [
     'custom' => [
         'end_date' => ['after_or_equal' => 'The To date must be on or after the From date.'],
         'phone' => ['regex' => 'The phone must be an Egyptian mobile number: 11 digits starting with 010, 011, 012 or 015.'],
+        'tower_transport_divisor' => ['regex' => ':attribute must be a number greater than 0 (up to 6 decimal places).'],
     ],
     'attributes' => [
         'name_ar' => 'Arabic name',
@@ -68,6 +69,7 @@ return [
         'month_days' => 'Days per month',
         'day_hours' => 'Hours per day',
         'overtime_multiplier' => 'Overtime multiplier',
+        'tower_transport_divisor' => 'Borg El Arab transport divisor',
         'lateness_multiplier_office' => 'Lateness multiplier: office staff',
         'lateness_multiplier_engineer' => 'Lateness multiplier: engineers',
         'lateness_multiplier_permanent_worker' => 'Lateness multiplier: permanent workers',
@@ -105,7 +107,7 @@ return [
         'negligence' => 'Negligence deduction',
         'lateness_exemption_minutes' => 'Lateness exemption (minutes)',
         'travel_days' => 'Travel days',
-        'tower_days' => 'Tower days',
+        'tower_days' => 'Borg El Arab days',
         'advances' => 'Advances',
         'insurance_employee' => 'Social insurance (employee share)',
         'insurance_company' => 'Social insurance (company share)',
