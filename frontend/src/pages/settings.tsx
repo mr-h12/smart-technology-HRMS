@@ -15,7 +15,7 @@ import { HolidaysTab } from './holidays'
 import { FaresTab, LeaveTypesTab, ResidencesTab, SitesTab } from './sites'
 
 const GROUPS: [string, string[]][] = [
-  ['time', ['month_days', 'day_hours', 'overtime_multiplier', 'tower_transport_divisor']],
+  ['time', ['month_days', 'day_hours', 'overtime_multiplier', 'tower_transport_divisor', 'night_shift_window_minutes']],
   ['overtimeApproval', ['overtime_needs_approval_engineer', 'overtime_needs_approval_permanent_worker', 'overtime_needs_approval_day_laborer']],
   ['lateness', ['lateness_multiplier_office', 'lateness_multiplier_engineer', 'lateness_multiplier_permanent_worker', 'lateness_multiplier_day_laborer', 'office_grace_minutes', 'late_permission_max_minutes', 'late_permission_max_per_month', 'early_leave_permission_max_minutes', 'early_leave_permission_max_per_month', 'early_leave_hr_signs_office']],
   ['schedule', ['office_shift_start', 'office_shift_end', 'worker_shift_start', 'worker_shift_end', 'manager_yesterday_until', 'weekly_off_office', 'weekly_off_field']],
@@ -24,7 +24,7 @@ const GROUPS: [string, string[]][] = [
   ['company', ['company_insurance_number']],
 ]
 const KEYS = GROUPS.flatMap(([, keys]) => keys)
-const INTEGER = ['month_days', 'office_grace_minutes', 'leave_days_under_one_year', 'leave_days_one_year_plus', 'leave_casual_days', 'sick_leave_pay_percent', 'company_insurance_number', 'late_permission_max_minutes', 'late_permission_max_per_month', 'early_leave_permission_max_minutes', 'early_leave_permission_max_per_month', 'reminder_days_contract_end', 'reminder_days_probation_end', 'reminder_days_document_expiry', 'probation_days']
+const INTEGER = ['month_days', 'night_shift_window_minutes', 'office_grace_minutes', 'leave_days_under_one_year', 'leave_days_one_year_plus', 'leave_casual_days', 'sick_leave_pay_percent', 'company_insurance_number', 'late_permission_max_minutes', 'late_permission_max_per_month', 'early_leave_permission_max_minutes', 'early_leave_permission_max_per_month', 'reminder_days_contract_end', 'reminder_days_probation_end', 'reminder_days_document_expiry', 'probation_days']
 const DAYS = ['saturday', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday']
 
 /** The business-rule settings: loads them fresh (never from the cache), then shows the form, which stays open if a later refetch fails. */

@@ -564,6 +564,7 @@
     "day_hours": "عدد ساعات اليوم",
     "overtime_multiplier": "معامل الوقت الإضافي",
     "tower_transport_divisor": "قاسم بدل انتقالات البرج",
+    "night_shift_window_minutes": "نافذة الوردية الليلية (دقائق)",
     "lateness_multiplier_office": "معامل التأخير: موظفو الشركة",
     "lateness_multiplier_engineer": "معامل التأخير: المهندسون",
     "lateness_multiplier_permanent_worker": "معامل التأخير: العمال المثبتون",

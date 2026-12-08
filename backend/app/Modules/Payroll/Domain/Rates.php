@@ -15,6 +15,7 @@ final readonly class Rates
      * @param  numeric-string  $multiplier  the lateness multiplier of the employee's type
      * @param  numeric-string  $sickPercent  the share of a day rate a sick day pays
      * @param  numeric-string  $towerDivisor  the divisor of the tower transport allowance (office)
+     * @param  int  $nightWindow  how many minutes before its start an arrival still belongs to a shift that crosses midnight (§2c)
      */
     public function __construct(
         public string $monthDays,
@@ -24,5 +25,6 @@ final readonly class Rates
         public string $multiplier,
         public string $sickPercent,
         public string $towerDivisor,
+        public int $nightWindow,
     ) {}
 }
