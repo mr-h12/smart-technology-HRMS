@@ -66,8 +66,8 @@ lateness deduction      = chargeable late minutes × wage ÷ divisor × multipli
 **Additions**
 - Overtime = OT minutes × minute rate × **1.5**. OT minutes are suggested from check-out − shift end; HR confirms.
 - Travel allowance = travel days × day rate
-- Tower transport = tower days × day rate ÷ 4. The 4 is a constant in code, not a setting. ⚠️ (client question 27)
-- OT minutes, travel days and tower days are HR's period totals, with no date: when the salary changes inside the month, their minute and day rates come from the month's salary (each day's salary over the month, §10).
+- Borg El Arab transport = Borg El Arab days × day rate ÷ **Borg El Arab transport divisor** (`tower_transport_divisor`, seeded **4**, owner 2026-12-05, client question 27; a positive number HR sets in Settings → Rules). The divisor is read at the time the sheet is computed; a closed period keeps the value it closed with. Example: S = 9,000, 4 Borg El Arab days, divisor 4 → 4 × 300 ÷ 4 = **300**; divisor 5 → **240**.
+- OT minutes, travel days and Borg El Arab days are HR's period totals, with no date: when the salary changes inside the month, their minute and day rates come from the month's salary (each day's salary over the month, §10).
 - Bonus = entered by HR
 
 **Deductions**
@@ -104,8 +104,8 @@ Each day records: site, arrival and departure, OT minutes, late minutes, minutes
 - Early departure and half days are not deducted automatically (owner, 2026-11-09, R25), as in the Excel. Payroll shows the early-departure minutes (departure before the shift end) to HR as a flag; HR deducts by hand through the deduction field, with a reason. An approved early-leave permission (إذن انصراف, §12) takes the minutes from its start to the shift end out of that flag, so they are not deducted (owner, 2026-12-05).
 - Deduction (الخصم) = penalty entered by HR with a reason
 - Transport = the engineer's per-worker fare override in force for the day's site, in full, for every day worked at a work site; none on a leave day or without an override (owner, 2026-11-09). There is no half fare for engineers.
-- Net = salary + Σ day extra + Σ transport − absence − deduction − insurance − tax − advance installments (§6)
-- Engineers and permanent workers have no bonus input: HR pays a bonus by a net override. ⚠️ (client question 24)
+- Net = salary + Σ day extra + Σ transport + bonus − absence − deduction − insurance − tax − advance installments (§6)
+- Bonus (مكافأة) = entered by HR on the period's payroll entry, blank = 0 (owner, 2026-12-05, client question 24). It is a period amount with no date, not a day cost, so it is not in site costing (§8). It replaces the net override HR used before.
 
 Outside-Alex minutes are paid at ×1, with no multiplier, as in the Excel.
 
@@ -166,7 +166,8 @@ Each day records: scheduled in/out (default: the field shift, §2b), actual in/o
 - Transport = fare (section 4 fare rule; HR sets every fare) for full, fare ÷ 2 for half. HR picks per day for now (1c), the manager later. The attendance grid shows full by default, including on a missing or future work day, but payroll pays transport only on a recorded work day (an open one included): a missing day or a future day pays none. A leave day stores none.
 - Day cost = day rate + OT money (site costing)
 - Absence and early departure: as for engineers (§2; R21, R25, owner 2026-11-09).
-- Net = salary + Σ OT money + Σ transport − Σ lateness − absence − deduction − insurance − tax − advance installments (§6)
+- Net = salary + Σ OT money + Σ transport + bonus − Σ lateness − absence − deduction − insurance − tax − advance installments (§6)
+- Bonus: as §2.
 
 The Excel worker template **adds** lateness to the net (Excel error #4) and leaves transport out. The system subtracts lateness and pays transport.
 

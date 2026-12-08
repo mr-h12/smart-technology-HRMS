@@ -57,7 +57,7 @@ Raw clock-out times (12-hour, e.g. 5:00, 4:20). No formulas; nothing references 
 | E | مرتب الاساسي | Insured basic (2700 / 2800 / 3000, or 0 if not insured) |
 | J | بدلات وحوافز | `= D − E` → incentives part of salary |
 | F, G | عدد ايام السفر / بدل سفر | `G = F × S` (one day's pay per travel day) |
-| H, I | عدد ايام البرج / بدل انتقالات البرج | `I = H × S / 4` (quarter day per tower day) |
+| H, I | عدد ايام البرج / بدل انتقالات البرج | `I = H × S / 4` (quarter day per Borg El Arab day) |
 | K | التامينات الجديده | Social insurance (input, empty) |
 | L | ضريبة كسب العمل | Income tax (input, 0) |
 | M | السلف | Advances repaid (input) |
@@ -194,7 +194,7 @@ The worker's **wage tier is chosen by which table the VLOOKUP points to** (e.g. 
 | 3 | Sept payslip `J13` | `SUM(J5:K12)` adds deductions to the net (fixed in the Oct Person-5 payslip with `D − G`) |
 | 4 | Worker template `O5` | `= M5 + K5 − N5 + L5` **adds** lateness; المجمع subtracts it separately — inconsistent nets |
 | 5 | Engineers المجمع row 20 | Person-6's advances/deductions point to Person-7's sheet |
-| 6 | Engineer-2 `F37` | 666.67 EGP holiday bonus typed in a *minutes* column → paid 925.93 |
+| 6 | Engineer-2 `F37` | 666.67 EGP holiday bonus typed in a *minutes* column → paid 925.93; since 2026-12-06 HR types it in the bonus field |
 | 7 | Engineer-1 rows 14–38; Engineer-3 and Engineer-4 column J | Formulas replaced by pasted values; day cost 370.97 = 11,500/31 (another person's salary). Engineer-3 (23 cells) and Engineer-4 (19) also hold typed day money in J, rounded to 1 decimal: Engineer-1 J20, J35, J36, J37 (133.3, 266.7, 1,433.3, 1,433.3 against 133.333333, 266.666667, 1,433.333333 twice) pay 0.066667 less than the formula; Engineer-3 J8 (816.7 against 840 min × 14,000 ÷ 14,400 = 816.666667) pays 0.033333 more. Reason code `excel_7_pasted_values` |
 | 8 | الرئيسية, السلف | `#REF!` (deleted allowance column; days 26–31 refs) |
 | 9 | Fingerprint headers, worker dates | 1–12 Oct stored as Jan–Dec 10; mixed text/date cells |

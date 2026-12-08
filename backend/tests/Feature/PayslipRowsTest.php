@@ -129,6 +129,12 @@ final class PayslipRowsTest extends TestCase
             $this->assertSame(bcsub($result['additions'], $result['deductions'], 6), $result['net'], $type);
             $this->assertSame(bcadd($components['net']['final'], '0', 6), $result['net'], $type);
             $this->assertNotContains('salary', array_column($result['rows'], 'key'));
+            $this->assertFalse(PayslipRows::netOverridden($type, $components), $type);
+            if ($type !== 'office') {   // the field types now carry the bonus HR typed (Q24): one add row
+                $bonus = array_values(array_filter($result['rows'], fn (array $r) => $r['key'] === 'bonus'));
+                $this->assertCount(1, $bonus, $type);
+                $this->assertSame(['add', '120.000000'], [$bonus[0]['kind'], $bonus[0]['amount']], $type);
+            }
         }
     }
 

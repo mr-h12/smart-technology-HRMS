@@ -147,7 +147,7 @@ class DayLaborerEngineTest extends TestCase
      */
     private function compute(array $days, array $entry = []): Line
     {
-        return DayLaborerEngine::compute($days, new Rates(monthDays: '30', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '2', sickPercent: '100'), $entry);
+        return DayLaborerEngine::compute($days, new Rates(monthDays: '30', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '2', sickPercent: '100', towerDivisor: '4'), $entry);
     }
 
     public function test_a_late_permission_counts_lateness_after_its_end(): void

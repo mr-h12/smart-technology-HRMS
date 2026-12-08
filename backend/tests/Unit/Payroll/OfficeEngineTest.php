@@ -78,6 +78,15 @@ class OfficeEngineTest extends TestCase
         $this->assertSame('9900.000000', $this->component($line, Component::Net));
     }
 
+    public function test_tower_divisor_is_a_setting(): void
+    {
+        $five = $this->office([$this->day(1)], ['tower_days' => 4], towerDivisor: '5');
+        $two = $this->office([$this->day(1)], ['tower_days' => 4], towerDivisor: '2');
+
+        $this->assertSame('240.000000', $this->component($five, Component::Tower));   // 9000 ÷ 30 × 4 ÷ 5
+        $this->assertSame('600.000000', $this->component($two, Component::Tower));
+    }
+
     public function test_hired_mid_month(): void
     {
         $line = $this->office($this->october(first: 11, last: 31));
@@ -173,10 +182,11 @@ class OfficeEngineTest extends TestCase
      * @param  list<DayInput>  $days
      * @param  array<string, int|numeric-string|null>  $entry
      * @param  numeric-string  $sickPercent
+     * @param  numeric-string  $towerDivisor
      */
-    private function office(array $days, array $entry = [], string $sickPercent = '100'): Line
+    private function office(array $days, array $entry = [], string $sickPercent = '100', string $towerDivisor = '4'): Line
     {
-        $rates = new Rates(monthDays: '30', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '1', sickPercent: $sickPercent);
+        $rates = new Rates(monthDays: '30', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '1', sickPercent: $sickPercent, towerDivisor: $towerDivisor);
 
         return OfficeEngine::compute($days, $rates, $entry);
     }

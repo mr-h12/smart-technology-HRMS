@@ -155,14 +155,15 @@ _Avoid_: bonus, extra
 **Fare** (المواصلات):
 The transport amount paid for travelling from a residence to a site, full or half.
 HR sets every fare; the site manager reads their own team's and may ask HR to change one (a **Fare change request**, 2026-11-19). The residence × site amount is the **default**; a per-worker **override** wins over it. Engineers get a fare only by override; a day laborer with no fare gets 0.
-_Avoid_: الأجرة; transport allowance (for office tower trips, see Tower transport)
+_Avoid_: الأجرة; transport allowance (for office Borg El Arab trips, see Borg El Arab transport)
 
 **Fare change request** (طلب مواصلات):
 A site manager's request that HR set one employee's daily fare at one of their sites: the amount asked and a reason. It waits for HR, one at a time per employee and site; the fare in force holds until HR approves it as asked or at a revised amount from a date HR picks, or rejects it with a reason (owner, 2026-11-19).
 _Avoid_: fare edit (the manager never sets a fare)
 
-**Tower transport** (بدل انتقالات البرج):
-An office employee's allowance of a quarter day's pay per tower day.
+**Borg El Arab transport** (بدل انتقالات البرج):
+An office employee's allowance for each day spent in Borg El Arab (برج العرب, the city) on site or sales visits to customers: a day's pay ÷ the setting `tower_transport_divisor` (seeded 4). The code keeps the `tower_` names; they mean Borg El Arab. One Borg El Arab allowance for now; a list of destinations, each with its own rate, is built only when a second destination exists, and today's Borg El Arab days become its first entry (owner, 2026-12-07).
+_Avoid_: tower
 
 **Day cost**:
 What one recorded day costs the company: day rate plus that day's extras. Summed per site for site costing.
@@ -225,7 +226,7 @@ A line whose payments no longer match its approved net after a reopen: remaining
 The sheet, settings and rates stored when HR closes a period; the frozen period is served from it. Withdraw, refusal and reopen keep it as an old version and the next close stores a new one.
 
 **Payroll entry** (مدخلات المرتبات):
-HR's inputs for one employee in one period, the values payroll cannot compute: a bonus (office, day laborers); a deduction with its reason (field types); office's negligence deduction, lateness exemption, travel and tower days and overtime minutes (advances are no entry field: they come from the Advances ledger); the insurance shares and income tax (monthly staff); a note. A type takes only its own fields; blank counts as 0. The English UI calls it Payroll inputs or HR's inputs; in code: the table `payroll_entries`.
+HR's inputs for one employee in one period, the values payroll cannot compute: a bonus (office, day laborers); a deduction with its reason (field types); office's negligence deduction, lateness exemption, travel and Borg El Arab days and overtime minutes (advances are no entry field: they come from the Advances ledger); the insurance shares and income tax (monthly staff); a note. A type takes only its own fields; blank counts as 0. The English UI calls it Payroll inputs or HR's inputs; in code: the table `payroll_entries`.
 
 **Payroll override** (قيمة بديلة):
 An override of one component of one employee's line on the payroll sheet, the net included. It keeps the computed value it replaced, so the line shows "inputs changed" when that value moves later; HR reverts it with a reason. A component has one live payroll override; a net override replaces the net, any other moves the net by its change.

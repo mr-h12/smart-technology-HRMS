@@ -17,6 +17,12 @@ final class SettingController
 
     private const DECIMAL = 'regex:/^\d{1,6}(\.\d{1,6})?$/D';
 
+    /** Above zero (a divisor), up to 3 whole and 6 decimal digits. */
+    private const POSITIVE_DECIMAL = 'regex:/^(?!0+(\.0+)?$)\d{1,3}(\.\d{1,6})?$/D';
+
+    /** Above zero (a divisor): a whole number of up to 3 digits. */
+    private const POSITIVE_INTEGER = 'regex:/^(?!0+$)\d{1,3}$/D';
+
     private const TIME = 'date_format:H:i';
 
     private const DAYS = 'regex:/^(saturday|sunday|monday|tuesday|wednesday|thursday|friday)(,(saturday|sunday|monday|tuesday|wednesday|thursday|friday))*$/D';
@@ -33,14 +39,15 @@ final class SettingController
     public const OPTIONAL = ['late_permission_max_minutes', 'late_permission_max_per_month', 'early_leave_permission_max_minutes', 'early_leave_permission_max_per_month'];
 
     public const RULES = [
-        'month_days' => self::INTEGER,
-        'day_hours' => self::DECIMAL,
+        'month_days' => self::POSITIVE_INTEGER,
+        'day_hours' => self::POSITIVE_DECIMAL,
         'overtime_multiplier' => self::DECIMAL,
         'lateness_multiplier_office' => self::DECIMAL,
         'lateness_multiplier_engineer' => self::DECIMAL,
         'lateness_multiplier_permanent_worker' => self::DECIMAL,
         'lateness_multiplier_day_laborer' => self::DECIMAL,
         'office_grace_minutes' => self::INTEGER,
+        'tower_transport_divisor' => self::POSITIVE_DECIMAL,
         'office_shift_start' => self::TIME,
         'office_shift_end' => self::TIME,
         'worker_shift_start' => self::TIME,

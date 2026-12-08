@@ -16,7 +16,7 @@ class SettingsApiTest extends TestCase
     {
         $this->signIn('hr');
         $this->getJson('/api/v1/settings')->assertOk()
-            ->assertJsonCount(32, 'data')
+            ->assertJsonCount(33, 'data')
             ->assertJsonPath('data.early_leave_hr_signs_office', '1')
             ->assertJsonPath('data.month_days', '30')
             ->assertJsonPath('data.day_hours', '8')
@@ -114,6 +114,26 @@ class SettingsApiTest extends TestCase
         $this->signIn('ceo');
         $this->getJson('/api/v1/settings')->assertOk();
         $this->putJson('/api/v1/settings', ['office_grace_minutes' => '20'])->assertStatus(403);
+    }
+
+    public function test_the_settings_the_payroll_divides_by_refuse_zero(): void
+    {
+        $this->signIn('hr');
+
+        foreach (['month_days' => '30', 'day_hours' => '8'] as $key => $current) {
+            foreach (['0', '00', '000', '0.0', '-1', ''] as $bad) {
+                if ($key === 'month_days' && str_contains($bad, '.')) {
+                    continue;
+                }
+                $this->putJson('/api/v1/settings', [$key => $bad])->assertUnprocessable();
+            }
+            $this->assertSame($current, DB::table('settings')->where('key', $key)->value('value'));
+        }
+
+        $this->putJson('/api/v1/settings', ['month_days' => '31', 'day_hours' => '7.5'])->assertOk()
+            ->assertJsonPath('data.month_days', '31')->assertJsonPath('data.day_hours', '7.5');
+        $this->withHeader('Accept-Language', 'ar')->putJson('/api/v1/settings', ['month_days' => '0'])
+            ->assertJsonPath('error.details.0.message', 'يجب أن يكون عدد أيام الشهر عدداً صحيحاً أكبر من صفر.');
     }
 
     public function test_the_field_shift_migration_moves_only_an_unedited_end_and_audits_it(): void

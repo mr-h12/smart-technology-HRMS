@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class NormalizeDigits
 {
-    private const NUMERIC_KEY = '/^(?:from|to|q|returns_on|expires_at|daily_wage|salary|raise|insured_basic|amount|advance_request|advance_amount|phone|national_id|insurance_no|company_insurance_number|code|search|value|bonus|deduction|negligence|advances|income_tax|insurance_employee|insurance_company|entitlement|opening_used|opening_casual_used|version|page|per_page|year|date|day|in_time|out_time|scheduled_in|scheduled_out|effective_from|early_leave_hr_signs_office)$|_(?:minutes|days|hours|multiplier|percent|amount|start|end|until|date)$|^(?:lateness_multiplier_|leave_days_|late_permission_max_|overtime_needs_approval_|reminder_days_|early_leave_permission_max_)/D';
+    private const NUMERIC_KEY = '/^(?:from|to|q|returns_on|expires_at|daily_wage|salary|raise|insured_basic|amount|advance_request|advance_amount|phone|national_id|insurance_no|company_insurance_number|code|search|value|bonus|deduction|negligence|advances|income_tax|insurance_employee|insurance_company|entitlement|opening_used|opening_casual_used|version|page|per_page|year|date|day|in_time|out_time|scheduled_in|scheduled_out|effective_from|early_leave_hr_signs_office)$|_(?:minutes|days|hours|multiplier|divisor|percent|amount|start|end|until|date)$|^(?:lateness_multiplier_|leave_days_|late_permission_max_|overtime_needs_approval_|reminder_days_|early_leave_permission_max_)/D';
 
     /**
      * @param  Closure(Request): Response  $next

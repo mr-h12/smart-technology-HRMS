@@ -13,7 +13,7 @@ final class MonthlyFieldEngine
 {
     /**
      * @param  list<DayInput>  $days  the period's days in date order
-     * @param  array{deduction?: numeric-string|null, advances?: numeric-string|null, insurance_employee?: numeric-string|null, insurance_company?: numeric-string|null, income_tax?: numeric-string|null, insured_basic?: numeric-string|null}  $entry  HR's inputs for the period and the pay row's insured basic; blank = 0
+     * @param  array{bonus?: numeric-string|null, deduction?: numeric-string|null, advances?: numeric-string|null, insurance_employee?: numeric-string|null, insurance_company?: numeric-string|null, income_tax?: numeric-string|null, insured_basic?: numeric-string|null}  $entry  HR's inputs for the period and the pay row's insured basic; blank = 0
      */
     public static function compute(EmployeeType $type, array $days, Rates $r, array $entry): Line
     {
@@ -36,13 +36,14 @@ final class MonthlyFieldEngine
         ['absence' => $absence, 'unpaid' => $unpaid, 'sick_cut' => $sickCut] = MonthlyBase::leave($days, $r);
         $insuredBasic = $entry['insured_basic'] ?? '0';
 
-        // §2 and §3: net = salary + Σ day extra or OT money (overtime + outside − lateness) + Σ transport − absence − deduction
+        // §2 and §3: net = salary + Σ day extra or OT money (overtime + outside − lateness) + Σ transport + bonus − absence − deduction
         // − insurance − tax − advances, less the not-employed days and leave pay (§7, §10) (Line::net).
         return Line::computed([
             Component::Salary->value => $salary,
             Component::Transport->value => $sum['transport'],
             Component::Overtime->value => $sum['overtime'],
             Component::Outside->value => $sum['outside'],
+            Component::Bonus->value => $entry['bonus'] ?? '0',
             Component::Lateness->value => $sum['lateness'],
             Component::Absence->value => $absence,
             Component::UnpaidLeave->value => $unpaid,

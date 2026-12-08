@@ -15,7 +15,7 @@ import { HolidaysTab } from './holidays'
 import { FaresTab, LeaveTypesTab, ResidencesTab, SitesTab } from './sites'
 
 const GROUPS: [string, string[]][] = [
-  ['time', ['month_days', 'day_hours', 'overtime_multiplier']],
+  ['time', ['month_days', 'day_hours', 'overtime_multiplier', 'tower_transport_divisor']],
   ['overtimeApproval', ['overtime_needs_approval_engineer', 'overtime_needs_approval_permanent_worker', 'overtime_needs_approval_day_laborer']],
   ['lateness', ['lateness_multiplier_office', 'lateness_multiplier_engineer', 'lateness_multiplier_permanent_worker', 'lateness_multiplier_day_laborer', 'office_grace_minutes', 'late_permission_max_minutes', 'late_permission_max_per_month', 'early_leave_permission_max_minutes', 'early_leave_permission_max_per_month', 'early_leave_hr_signs_office']],
   ['schedule', ['office_shift_start', 'office_shift_end', 'worker_shift_start', 'worker_shift_end', 'manager_yesterday_until', 'weekly_off_office', 'weekly_off_field']],

@@ -145,7 +145,7 @@ class MonthlyFieldEngineTest extends TestCase
         $this->assertSame('9000.000000', $this->component($this->engineer($late), Component::NotEmployed));
 
         // The floor itself, which month_days 30 never reaches: at 28, those 30 days would deduct 9,642.86 from a 9,000 salary.
-        $floored = MonthlyBase::salary($late, new Rates(monthDays: '28', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '1.5', sickPercent: '100'));
+        $floored = MonthlyBase::salary($late, new Rates(monthDays: '28', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '1.5', sickPercent: '100', towerDivisor: '4'));
         $this->assertSame($floored['salary'], $floored['not_employed']);
     }
 
@@ -231,6 +231,21 @@ class MonthlyFieldEngineTest extends TestCase
         $this->assertSame(['negative_net'], $line->flags);
     }
 
+    public function test_a_bonus_adds_to_the_net_of_both_field_types(): void
+    {
+        $days = [$this->day(date: '2026-10-01')];
+        foreach ([fn (array $e) => $this->engineer($days, $e), fn (array $e) => $this->worker($days, $e)] as $make) {
+            $base = $this->component($make([]), Component::Net);   // salary 9000, no days' extras: 9000
+            $this->assertSame('9000.000000', $base);
+            $this->assertSame('9500.000000', $this->component($make(['bonus' => '500']), Component::Net));
+            $this->assertSame($base, $this->component($make(['bonus' => null]), Component::Net));
+            $line = $make(['bonus' => '500']);
+            $keys = array_keys($line->components);
+            $this->assertSame('500.000000', $line->components['bonus']);
+            $this->assertSame('bonus', $keys[array_search('outside', $keys, true) + 1]);
+        }
+    }
+
     public function test_net(): void
     {
         // §2: salary + Σ day extra + Σ transport − absence − deduction − insurance − tax − advances.
@@ -245,6 +260,7 @@ class MonthlyFieldEngineTest extends TestCase
             'transport' => '50.000000',
             'overtime' => '56.250000',
             'outside' => '18.750000',
+            'bonus' => '0.000000',
             'lateness' => '9.375000',
             'absence' => '300.000000',
             'unpaid_leave' => '0.000000',
@@ -307,7 +323,7 @@ class MonthlyFieldEngineTest extends TestCase
      */
     private function rates(string $multiplier, string $sickPercent): Rates
     {
-        return new Rates(monthDays: '30', dayHours: '8', overtime: '1.5', grace: 15, multiplier: $multiplier, sickPercent: $sickPercent);
+        return new Rates(monthDays: '30', dayHours: '8', overtime: '1.5', grace: 15, multiplier: $multiplier, sickPercent: $sickPercent, towerDivisor: '4');
     }
 
     private function component(Line $line, Component $c): string
