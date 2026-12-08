@@ -18,10 +18,10 @@
 وذلك للأسباب التالية: @if (filled($snapshot['reason']))<bdi>{{ $snapshot['reason'] }}</bdi>@else<x-pdf.dots :count="40" />@endif</p>
 <p class="closing">وتفضلوا سيادتكم بقبول فائق الاحترام والتقدير،،،</p>
 <p class="from">{{ $feminine ? 'مقدمة لسيادتكم' : 'مقدم لسيادتكم' }}</p>
-<x-pdf.line label="الاسم/" :value="$snapshot['name_ar']" />
+<x-pdf.line label="الاسم/" :value="$snapshot['name_ar']" :dots-after-value="false" />
 <x-pdf.line label="التوقيع/" />
-<x-pdf.line label="الوظيفة/" :value="$snapshot['job_title']" />
-<x-pdf.line label="المدير المسئول/" :value="$snapshot['manager']" />
+<x-pdf.line label="الوظيفة/" :value="$snapshot['job_title']" :dots-after-value="false" />
+<x-pdf.line label="المدير المسئول/" :value="$snapshot['manager']" :dots-after-value="false" />
 <p class="written">تحريراً في <bdi>{{ $written }}</bdi></p>
 <x-pdf.sign-line label="الموارد البشرية/" />
 <x-pdf.sign-line label="مدير الشركة/" />

@@ -6,6 +6,7 @@ namespace App\Modules\Payroll\Application;
 
 use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Application\AttendanceRequests;
+use App\Modules\Attendance\Application\EarlyLeavePermissions;
 use App\Modules\Attendance\Application\EffectiveDays;
 use App\Modules\Attendance\Application\LatePermissions;
 use App\Modules\Attendance\Domain\Employment;
@@ -35,6 +36,7 @@ final class PayrollInputs
         private readonly BusinessRules $rules,
         private readonly AttendanceRequests $requests,
         private readonly LatePermissions $latePermissions,
+        private readonly EarlyLeavePermissions $earlyLeavePermissions,
     ) {}
 
     /**
@@ -87,6 +89,7 @@ final class PayrollInputs
             ? $this->requests->overtimeOn(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end)
             : [];
         $permitted = $this->latePermissions->approvedUntil(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end);
+        $leaveFrom = $this->earlyLeavePermissions->approvedFrom(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end);
 
         $inputs = [];
         foreach ($employees as $e) {
@@ -132,6 +135,7 @@ final class PayrollInputs
                     fare: $fare,
                     approvedOt: self::approvedOt($overtime[$id][(string) $date] ?? null, $day),
                     permittedUntil: $permitted[$id][(string) $date] ?? null,
+                    leavePermittedFrom: $leaveFrom[$id][(string) $date] ?? null,
                 );
             }
             $inputs[$id] = $input;

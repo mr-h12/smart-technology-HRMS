@@ -75,3 +75,61 @@ test('an approved permission: no withdraw, no new ask', () => {
   expect(screen.queryByRole('button', { name: 'سحب الإذن' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'إذن تأخير لـ عامل موقع' })).toBeNull()
 })
+
+const withEarly = (early: NonNullable<SiteDayRow['requests']>['early']): SiteDayRow => ({ ...row(null), requests: { overtime: null, advance: null, late: null, early } })
+
+test('the site manager asks for an early-leave permission: from the departure to the shift end, on its own path', async () => {
+  const user = userEvent.setup()
+  const post = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { id: 'e1', status: 'pending' } }))
+  mockFetch({ 'POST /api/v1/attendance/early-leave-permissions': post })
+  renderWithAuth(
+    <ul>
+      <PersonRow r={withEarly(null)} draft={{ ...stored, out_time: '14:30' }} siteId="s1" date="2026-11-10" leave={{}} sites={[]} set={() => {}} removable={false} onRemoved={() => {}} onChanged={() => {}} locked={false} onOpenDay={() => {}} />
+    </ul>,
+    ['attendance.record.own'],
+  )
+
+  await user.click(screen.getByRole('button', { name: 'إذن انصراف لـ عامل موقع' }))
+  const dialog = await screen.findByRole('dialog', { name: 'إذن انصراف' })
+  await user.click(within(dialog).getByRole('button', { name: 'إرسال' }))
+
+  await vi.waitFor(() => expect(post).toHaveBeenCalled())
+  expect(JSON.parse(String(post.mock.calls[0]?.[1]?.body))).toEqual({ employee_id: 'w1', date: '2026-11-10', from: '14:30', to: '16:00', reason: null, site_id: 's1' })
+})
+
+test('a pending early-leave permission shows beside the late one and is withdrawn on its own path', async () => {
+  const user = userEvent.setup()
+  const del = vi.fn((_url: string, _init?: RequestInit) => json(200, { data: { id: 'e1' } }))
+  mockFetch({ 'DELETE /api/v1/attendance/early-leave-permissions/e1': del })
+  render(withEarly({ id: 'e1', status: 'pending', minutes: 90, amount: null, in_time: '14:30:00', out_time: '16:00:00', version: 1 }))
+
+  expect(screen.getByText(/إذن انصراف ·/)).toHaveTextContent('إذن انصراف · 14:30–16:00 · قيد المراجعة')
+  expect(screen.getByRole('button', { name: 'إذن تأخير لـ عامل موقع' })).toBeInTheDocument()   // the other kind is still offered
+  expect(screen.queryByRole('button', { name: 'إذن انصراف لـ عامل موقع' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'سحب الإذن' }))
+  await vi.waitFor(() => expect(del).toHaveBeenCalled())
+})
+
+test('the early-leave dialog offers the employee signature, optional; the late one does not', async () => {
+  const user = userEvent.setup()
+  render(withEarly(null))
+
+  await user.click(screen.getByRole('button', { name: 'إذن انصراف لـ عامل موقع' }))
+  const early = await screen.findByRole('dialog', { name: 'إذن انصراف' })
+  expect(within(early).getByRole('img', { name: 'توقيع الموظف (اختياري)' })).toBeInTheDocument()
+  await user.click(within(early).getByRole('button', { name: 'رجوع' }))
+
+  await user.click(screen.getByRole('button', { name: 'إذن تأخير لـ عامل موقع' }))
+  const late = await screen.findByRole('dialog', { name: 'إذن تأخير' })
+  expect(within(late).queryByRole('img', { name: 'توقيع الموظف (اختياري)' })).toBeNull()
+})
+
+test('an unsigned early-leave permission offers «إضافة توقيع»; a signed or refused one does not', () => {
+  const early = { id: 'e1', status: 'pending' as const, minutes: 90, amount: null, in_time: '14:30:00', out_time: '16:00:00', version: 1 }
+  const { unmount } = renderWithAuth(<ul><PersonRow r={withEarly(early)} draft={stored} siteId="s1" date="2026-11-10" leave={{}} sites={[]} set={() => {}} removable={false} onRemoved={() => {}} onChanged={() => {}} locked={false} onOpenDay={() => {}} /></ul>, ['attendance.record.own'])
+  expect(screen.getByRole('button', { name: 'إضافة توقيع' })).toBeInTheDocument()
+  unmount()
+  render(withEarly({ ...early, employee_signed: true }))
+  expect(screen.queryByRole('button', { name: 'إضافة توقيع' })).toBeNull()
+  expect(screen.getByText(/إذن انصراف ·/)).toHaveTextContent('· موقّع')
+})

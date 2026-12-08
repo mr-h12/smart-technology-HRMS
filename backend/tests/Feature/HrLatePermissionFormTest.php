@@ -70,7 +70,7 @@ final class HrLatePermissionFormTest extends TestCase
             'الاسم/', 'التوقيع/', 'الوظيفة/', 'المدير المسئول/', 'تحريراً في', 'الموارد البشرية/', 'مدير الشركة/'] as $phrase) {
             $this->assertStringContainsString($phrase, $html);
         }
-        foreach (['السيد/ مدير الموارد البشرية', 'ساعة ونصف', 'يوم الأربعاء الموافق 11 / 11 / 2026م', '09:00', '10:30', 'موعد في المستشفى',
+        foreach (['السيد/ مدير الموارد البشرية', 'ساعة ونصف', 'يوم الأربعاء الموافق 11 / 11 / 2026م', '9:00 صباحاً', '10:30 صباحاً', 'موعد في المستشفى',
             'سارة مثال للاختبار', 'فني تركيبات', 'مدير موقع للاختبار', 'يوم الثلاثاء الموافق 10 / 11 / 2026م'] as $value) {
             $this->assertStringContainsString("<bdi>{$value}</bdi>", $html);
         }
@@ -122,6 +122,10 @@ final class HrLatePermissionFormTest extends TestCase
         $cases = [90 => 'ساعة ونصف', 120 => 'ساعتين', 135 => 'ساعتين وربع', 45 => '45 دقيقة', 5 => '5 دقائق', 60 => 'ساعة', 239 => '3 ساعات و59 دقيقة', 61 => 'ساعة ودقيقة واحدة'];
         foreach ($cases as $minutes => $words) {
             $this->assertSame($words, LatePermissionPdf::duration($minutes), (string) $minutes);
+        }
+        // the times on the 12-hour clock, as the papers write them (owner, 2026-12-05)
+        foreach (['15:00' => '3:00 مساءً', '09:05' => '9:05 صباحاً', '12:00' => '12:00 مساءً', '00:30' => '12:30 صباحاً', '23:59' => '11:59 مساءً'] as $time => $words) {
+            $this->assertSame($words, LatePermissionPdf::clock($time), $time);
         }
     }
 

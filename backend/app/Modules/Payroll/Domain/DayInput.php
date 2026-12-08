@@ -21,6 +21,7 @@ final readonly class DayInput
      * @param  string|null  $permittedUntil  the end (HH:MM) of the day's approved late permission, or null
      * @param  int|null  $approvedOt  a permanent worker's day recorded while their overtime needed HR's approval: the approved minutes
      *                                (0 while pending or refused); null to read the overtime from the times
+     * @param  string|null  $leavePermittedFrom  the start (HH:MM) of the day's approved early-leave permission, or null
      */
     public function __construct(
         public string $date,
@@ -42,5 +43,6 @@ final readonly class DayInput
         public string $fare,
         public ?string $permittedUntil = null,
         public ?int $approvedOt = null,
+        public ?string $leavePermittedFrom = null,
     ) {}
 }

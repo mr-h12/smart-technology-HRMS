@@ -46,18 +46,21 @@ enum AttendanceRefusal: string
     case LatePermissionExists = 'late_permission_exists';
     case LatePermissionTooLong = 'late_permission_too_long';
     case LatePermissionMonthLimit = 'late_permission_month_limit';
+    case EarlyLeavePermissionExists = 'early_leave_permission_exists';
+    case EarlyLeavePermissionTooLong = 'early_leave_permission_too_long';
+    case EarlyLeavePermissionMonthLimit = 'early_leave_permission_month_limit';
 
     public function status(): int
     {
         return match ($this) {
-            self::PeriodAlreadyLocked, self::LeaveDaysBlocked, self::PreviewStale, self::AdvanceHasRepayments, self::LatePermissionExists => 409,
+            self::PeriodAlreadyLocked, self::LeaveDaysBlocked, self::PreviewStale, self::AdvanceHasRepayments, self::LatePermissionExists, self::EarlyLeavePermissionExists => 409,
             self::PeriodLocked => 423,
             self::FutureDate, self::EmployeeNotActive, self::MissingDaysUnconfirmed, self::PeriodNotLocked, self::LeaveTypeMissing,
             self::TemplateMismatch, self::UnreadableFile, self::TooManyRows, self::SiteNotInReach, self::LeaveNeedsRequest,
             self::OutsideManagerWindow, self::HrDay, self::OpenEarlierDay, self::OpenDays, self::ClearNotAllowed, self::SiteNotForManager,
             self::ArrivalRequired, self::DepartureOnly, self::CrewOnOtherSite, self::CrewHasDay, self::CrewMovedHasDay, self::NotFingerprintFile,
             self::SignedPeriod, self::SignoffTooEarly, self::SignoffIncomplete,
-            self::LatePermissionTooLong, self::LatePermissionMonthLimit => 422,
+            self::LatePermissionTooLong, self::LatePermissionMonthLimit, self::EarlyLeavePermissionTooLong, self::EarlyLeavePermissionMonthLimit => 422,
         };
     }
 }

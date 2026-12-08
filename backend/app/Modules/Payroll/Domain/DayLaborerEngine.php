@@ -57,9 +57,13 @@ final class DayLaborerEngine
         if ($d->wage === null) {
             $flags[] = 'no_wage';
         }
-        // R25: leaving early is shown to HR, never deducted; a day laborer's day never crosses midnight (out_before_in).
+        // R25: leaving early is shown to HR, never deducted; a day laborer's day never crosses midnight (out_before_in). An approved
+        // early-leave permission takes its minutes out of the flag.
         if ($d->out !== null && $d->scheduledOut !== null && DayRules::minutes($d->out) < DayRules::minutes($d->scheduledOut)) {
-            $flags[] = 'early_departure:'.(DayRules::minutes($d->scheduledOut) - DayRules::minutes($d->out));
+            $early = DayRules::beforePermission(DayRules::minutes($d->scheduledOut) - DayRules::minutes($d->out), $d->scheduledOut, $d->leavePermittedFrom);
+            if ($early > 0) {
+                $flags[] = 'early_departure:'.$early;
+            }
         }
 
         $wage = $d->wage ?? '0';

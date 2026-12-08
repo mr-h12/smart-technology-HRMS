@@ -13,6 +13,7 @@ enum PdfType: string
     case OvertimeRequest = 'overtime_request';
     case Payslip = 'payslip';
     case LatePermission = 'late_permission';
+    case EarlyLeavePermission = 'early_leave_permission';
 
     /** Null when the type is never signed. */
     public function approvePermission(): ?string
@@ -20,7 +21,7 @@ enum PdfType: string
         return match ($this) {
             self::ExperienceCertificate => 'hr_forms.approve',
             self::LeaveRequest => 'hr_forms.approve_leave_request',
-            self::AdvanceRequest, self::OvertimeRequest, self::Payslip, self::LatePermission => null,
+            self::AdvanceRequest, self::OvertimeRequest, self::Payslip, self::LatePermission, self::EarlyLeavePermission => null,
         };
     }
 
@@ -28,7 +29,7 @@ enum PdfType: string
     public function ownScope(): bool
     {
         // the site manager prints their own late permission's copy, as the advance (owner 2026-12-04, answer 3أ)
-        return $this === self::AdvanceRequest || $this === self::LatePermission;
+        return $this === self::AdvanceRequest || $this === self::LatePermission || $this === self::EarlyLeavePermission;
     }
 
     /** The layout new rows of this type are made with. */

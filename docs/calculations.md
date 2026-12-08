@@ -101,7 +101,7 @@ Each day records: site, arrival and departure, OT minutes, late minutes, minutes
 - Day extra = OT min × minute rate × **1.5** − chargeable late min × minute rate × **1.5** (the engineer multiplier, §0a) + outside-Alex min × minute rate
 - Day cost = day rate + day extra (used for site costing, section 8)
 - Absence = days marked غ × day rate, as for office staff (owner, 2026-11-09, R21). The October Excel deducts no absence for engineers or permanent workers (the summary's غياب column is 0 for 20 of 22 people, and the other 2 link to a «خصم يوم اجازة» cell holding 0), so any October غ day is a line in the Excel-difference report.
-- Early departure and half days are not deducted automatically (owner, 2026-11-09, R25), as in the Excel. Payroll shows the early-departure minutes (departure before the shift end) to HR as a flag; HR deducts by hand through the deduction field, with a reason.
+- Early departure and half days are not deducted automatically (owner, 2026-11-09, R25), as in the Excel. Payroll shows the early-departure minutes (departure before the shift end) to HR as a flag; HR deducts by hand through the deduction field, with a reason. An approved early-leave permission (إذن انصراف, §12) takes the minutes from its start to the shift end out of that flag, so they are not deducted (owner, 2026-12-05).
 - Deduction (الخصم) = penalty entered by HR with a reason
 - Transport = the engineer's per-worker fare override in force for the day's site, in full, for every day worked at a work site; none on a leave day or without an override (owner, 2026-11-09). There is no half fare for engineers.
 - Net = salary + Σ day extra + Σ transport + bonus − absence − deduction − insurance − tax − advance installments (§6)
@@ -290,6 +290,8 @@ Day cost comes from the engineer (section 2), permanent worker (section 3) or da
   - Overtime is untouched (س4 أ): each type keeps its own rule (engineers and day laborers by an approved request, permanent workers from the times, office typed by HR).
   - Limits: `late_permission_max_minutes` (the window's minutes) and `late_permission_max_per_month` (pending and approved, calendar month of the date) are **settings**, blank = no limit, refusing the request when exceeded. ⚠️ values from the client.
 - Early leave: a one-day permission, or a permanent shift change that updates the employee's shift on approval.
+  - The one-day permission (إذن انصراف; owner 2026-12-05) works as the late permission: the site manager asks for a field employee they reach, HR approves; HR records one for anyone, approved at once. One a day per employee, beside a late permission. It never changes the stored day. Payroll's early-departure flag counts only the minutes before its start: flag = max(0, early − max(0, shift end − permission start)). Its own two limits: `early_leave_permission_max_minutes` and `early_leave_permission_max_per_month` (blank = no limit).
+  - The permanent shift change (طلب انصراف باكراً) is not built yet.
 
 ## 13. Attendance day sheet
 What the day sheet (كشف اليوم) shows for one group and date, then how it saves. The shown values are display only: none of them feeds payroll.

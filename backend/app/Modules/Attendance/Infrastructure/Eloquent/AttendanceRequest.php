@@ -21,6 +21,16 @@ final class AttendanceRequest extends Model
 
     protected $casts = ['amount' => Precision::CAST_MONEY, 'minutes' => 'integer', 'version' => 'integer'];
 
+    /** The early-leave signature's file stays private: the API says only whether there is one (`employee_signed`). */
+    protected $hidden = ['employee_signature_path', 'employee_signature_checksum'];
+
+    protected $appends = ['employee_signed'];
+
+    public function getEmployeeSignedAttribute(): bool
+    {
+        return $this->employee_signature_path !== null;
+    }
+
     /** @return BelongsTo<Employee, $this> */
     public function employee(): BelongsTo
     {

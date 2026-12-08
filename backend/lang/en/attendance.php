@@ -30,6 +30,9 @@ return [
         'late_permission_exists' => 'This employee already has a late permission on this day.',
         'late_permission_too_long' => 'The late permission is longer than allowed (:max minutes).',
         'late_permission_month_limit' => 'The employee has reached this month\'s late permission limit (:max).',
+        'early_leave_permission_exists' => 'This employee already has an early-leave permission on this day.',
+        'early_leave_permission_too_long' => 'The early-leave permission is longer than allowed (:max minutes).',
+        'early_leave_permission_month_limit' => 'The employee has reached this month\'s early-leave permission limit (:max).',
         'preview_stale' => 'The stored attendance changed after the preview. Preview the file again.',
         'advance_has_repayments' => "This day's advance cannot be removed or lowered below what was repaid; delete the repayments first.",
         'signed_period' => 'You signed this period; after signing only HR edits it.',
@@ -91,4 +94,7 @@ return [
         'future_date' => 'This row is dated in the future.',
     ],
     'workbook_range' => 'The range is at most :max days, within the years :first to :last.',
+    'signature_invalid' => 'The signature is not valid; clear it and sign again.',
+    'signature_not_allowed' => 'Signing for the employee is not available here: the site manager signs for site staff, and HR for office staff when the setting allows it.',
+    'signature_exists' => 'This permission is already signed.',
 ];

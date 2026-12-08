@@ -216,6 +216,13 @@ class MonthlyFieldEngineTest extends TestCase
         $this->assertSame('506.250000', $this->component($late, Component::Overtime));   // 540 × 0.625 × 1.5
     }
 
+    public function test_an_early_leave_permission_takes_its_minutes_out_of_the_flag(): void
+    {
+        // Owner 2026-12-05: the permitted minutes are not deducted; the rest still shows to HR.
+        $this->assertSame([], $this->engineer([$this->day(out: '15:00', leavePermittedFrom: '14:30')])->days[0]->flags);
+        $this->assertSame(['early_departure:30'], $this->worker([$this->day(out: '15:00', leavePermittedFrom: '15:30')])->days[0]->flags);
+    }
+
     public function test_negative_net_is_flagged_not_clipped(): void
     {
         $line = $this->worker([$this->day()], ['deduction' => '9500']);
@@ -355,6 +362,7 @@ class MonthlyFieldEngineTest extends TestCase
         ?string $advance = null,
         ?string $permittedUntil = null,
         ?int $approvedOt = null,
+        ?string $leavePermittedFrom = null,
     ): DayInput {
         $leave = $leaveCode !== null;
 
@@ -363,7 +371,7 @@ class MonthlyFieldEngineTest extends TestCase
             in: $leave ? null : $in, out: $leave ? null : $out,
             scheduledIn: $leave ? null : $scheduledIn, scheduledOut: $leave ? null : $scheduledOut,
             lateMinutes: $lateMinutes, otMinutes: $otMinutes, outsideMinutes: $outsideMinutes, outsideAmount: $outsideAmount,
-            transport: $transport, advance: $advance, wage: $wage, allowance: '0', fare: $fare, permittedUntil: $permittedUntil, approvedOt: $approvedOt,
+            transport: $transport, advance: $advance, wage: $wage, allowance: '0', fare: $fare, permittedUntil: $permittedUntil, approvedOt: $approvedOt, leavePermittedFrom: $leavePermittedFrom,
         );
     }
 }

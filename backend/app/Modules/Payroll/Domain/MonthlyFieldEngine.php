@@ -85,9 +85,12 @@ final class MonthlyFieldEngine
         if ($d->state === 'open') {
             $flags[] = 'open_day';
         }
-        // R25: leaving before the shift end is shown to HR, never deducted. A time earlier than its start is the next day (§3).
+        // R25: leaving before the shift end is shown to HR, never deducted. A time earlier than its start is the next day (§3). An
+        // approved early-leave permission takes its minutes out of the flag.
         if ($d->in !== null && $d->out !== null && $d->scheduledIn !== null && $d->scheduledOut !== null) {
-            $early = DayRules::endMinutes($d->scheduledIn, $d->scheduledOut) - DayRules::endMinutes($d->in, $d->out);
+            $early = DayRules::beforePermission(
+                DayRules::endMinutes($d->scheduledIn, $d->scheduledOut) - DayRules::endMinutes($d->in, $d->out), $d->scheduledOut, $d->leavePermittedFrom,
+            );
             if ($early > 0) {
                 $flags[] = 'early_departure:'.$early;
             }

@@ -95,6 +95,14 @@ class DayLaborerEngineTest extends TestCase
         $this->assertSame('330.000000', $this->component($line, Component::Net));
     }
 
+    public function test_an_early_leave_permission_takes_its_minutes_out_of_the_flag(): void
+    {
+        // Owner 2026-12-05: the permitted minutes are not deducted. Shift end 16:00 (the fixture's), left at 15:00.
+        $this->assertSame([], $this->compute([$this->day(out: '15:00', leavePermittedFrom: '15:00')])->days[0]->flags);
+        $this->assertSame(['early_departure:30'], $this->compute([$this->day(out: '15:00', leavePermittedFrom: '15:30')])->days[0]->flags);
+        $this->assertSame(['early_departure:60'], $this->compute([$this->day(out: '15:00', leavePermittedFrom: '16:00')])->days[0]->flags);
+    }
+
     public function test_no_wage_on_a_worked_day(): void
     {
         // Review Focus 2: no pay row in force that day is wage 0 and a flag, never a crash or a skipped day.
@@ -183,12 +191,13 @@ class DayLaborerEngineTest extends TestCase
         string $fare = '0',
         ?string $advance = null,
         ?string $permittedUntil = null,
+        ?string $leavePermittedFrom = null,
     ): DayInput {
         return new DayInput(
             date: $date, state: $state, leaveCode: $leaveCode, siteId: $leaveCode === null ? 'site-1' : 'leave-'.$leaveCode,
             in: '09:00', out: $out, scheduledIn: '09:00', scheduledOut: '16:00',
             lateMinutes: $lateMinutes, otMinutes: $otMinutes, outsideMinutes: 0, outsideAmount: null, transport: 'full',
-            advance: $advance, wage: $wage, allowance: $allowance, fare: $fare, permittedUntil: $permittedUntil,
+            advance: $advance, wage: $wage, allowance: $allowance, fare: $fare, permittedUntil: $permittedUntil, leavePermittedFrom: $leavePermittedFrom,
         );
     }
 }
