@@ -374,9 +374,9 @@ final class AttendanceDays
                     $filled[$t] = $default;
                 }
             }
-            // Only a permanent worker's or a night shift's day may end before it starts; elsewhere a default must not fail out_before_in on a time nobody sent.
+            // Only a permanent worker's, a night shift's or a shift ending at midnight's day may end before it starts; elsewhere a default must not fail out_before_in on a time nobody sent.
             $ordered = $filled['in_time'] === null || $filled['out_time'] === null || $filled['out_time'] >= $filled['in_time']
-                || DayRules::isNightShift($shift['start'], $shift['end'], $window);
+                || DayRules::endsAfterMidnight($shift['start'], $shift['end'], $window);
             if ($type === EmployeeType::PermanentWorker || $ordered) {
                 $values = $filled;
             }
@@ -397,7 +397,7 @@ final class AttendanceDays
                 // A departure before the arrival, off a night shift, is refused as out_before_in; it gives no overtime to refuse as well.
                 // The site manager's waits as 0 for HR only where the type's setting says so (owner, 2026-12-04).
                 $waits = $source === 'manager' && DayRules::overtimeNeedsApproval($type->value, $rules);
-                $values['ot_minutes'] = $in === null || $out === null || ($out < $in && ! DayRules::isNightShift($shift['start'], $shift['end'], $window)) ? null
+                $values['ot_minutes'] = $in === null || $out === null || ($out < $in && ! DayRules::endsAfterMidnight($shift['start'], $shift['end'], $window)) ? null
                     : ($waits ? 0 : DayRules::shiftMinutes($shift['start'], $shift['end'], $in, $out, $window)['ot']);
             }
         }

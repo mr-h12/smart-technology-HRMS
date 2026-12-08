@@ -107,6 +107,19 @@ class AttendanceDaysTest extends TestCase
             ->assertStatus(422)->assertJsonPath('error.details.0.field', 'out_time');
     }
 
+    public function test_a_shift_ending_at_midnight_saves_out_at_or_after_midnight_and_a_day_shift_is_still_refused(): void
+    {
+        foreach (['engineer', 'day_laborer'] as $type) {
+            $e = $this->employee($type, '2026-01-01', ['shift_start' => '16:00', 'shift_end' => '00:00']);
+            $this->putDay($e, '2026-10-01', ['site_id' => $this->site, 'in_time' => '16:00', 'out_time' => '00:00'])->assertOk()->assertJsonPath('data.ot_minutes', 0);
+            $this->putDay($e, '2026-10-02', ['site_id' => $this->site, 'in_time' => '16:00', 'out_time' => '00:30'])->assertOk()->assertJsonPath('data.ot_minutes', 30);
+        }
+        $day = $this->employee('engineer');
+        foreach (['07:00', '02:00'] as $out) {
+            $this->putDay($day, '2026-10-01', ['site_id' => $this->site, 'in_time' => '08:00', 'out_time' => $out])->assertStatus(422)->assertJsonPath('error.details.0.field', 'out_time');
+        }
+    }
+
     public function test_a_night_day_keeps_the_version_check_and_the_period_lock(): void
     {
         $eng = $this->nightEngineer();

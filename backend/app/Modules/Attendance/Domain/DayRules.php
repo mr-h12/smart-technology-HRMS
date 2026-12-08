@@ -60,7 +60,7 @@ final class DayRules
                 $violations[] = ['field' => 'in_time', 'code' => 'times_need_both'];
             }
         } elseif ($in !== null && $out !== null && self::minutes((string) $out) < self::minutes((string) $in)
-            && ! ($shift !== null && self::isNightShift($shift['start'], $shift['end'], $window))) {
+            && ! ($shift !== null && self::endsAfterMidnight($shift['start'], $shift['end'], $window))) {
             $violations[] = ['field' => 'out_time', 'code' => 'out_before_in'];
         }
 
@@ -128,6 +128,14 @@ final class DayRules
         [$start, $length, $slack] = self::shape($scheduledIn, $scheduledOut, $window);
 
         return $length > 0 && ($start - $slack < 0 || $start + $length > 1440);
+    }
+
+    /** Whether an engineer's or day laborer's out time may be before their in time: a night shift, or one that ends at or after midnight (16:00-00:00). */
+    public static function endsAfterMidnight(string $scheduledIn, string $scheduledOut, int $window): bool
+    {
+        [$start, $length] = self::shape($scheduledIn, $scheduledOut, $window);
+
+        return self::isNightShift($scheduledIn, $scheduledOut, $window) || ($length > 0 && $start + $length >= 1440);
     }
 
     /** @return array{int, int, int} the start, the length (0: a shift of 24 hours or more) and how far before the start an arrival can still belong to it */

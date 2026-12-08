@@ -252,6 +252,13 @@ class AttendanceBulkTest extends TestCase
         }
     }
 
+    public function test_bulk_present_on_a_shift_ending_at_midnight_fills_1600_and_0000(): void
+    {
+        $e = $this->employee('engineer', '2026-01-01', ['shift_start' => '16:00', 'shift_end' => '00:00']);
+        $this->bulk([['employee_id' => $e, 'site_id' => $this->site]])->assertOk();
+        $this->day($e)->assertJsonPath('data.in_time', '16:00')->assertJsonPath('data.out_time', '00:00')->assertJsonPath('data.ot_minutes', 0);
+    }
+
     public function test_a_field_row_with_a_time_and_no_site_is_refused_and_nothing_is_written(): void
     {
         [$a, $b] = [$this->employee('engineer'), $this->employee('engineer')];

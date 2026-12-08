@@ -231,7 +231,7 @@ final class SiteWorkbookImport
                     // A new laborer has no pay row, so no shift of their own: the settings' field shift.
                     $shift = EffectiveDays::fieldShift($employee ?? ['shifts' => []], $r['date'], $settings);
                     $window = (int) $settings['night_shift_window_minutes'];
-                    if ($times[1] >= $times[0] || DayRules::isNightShift($shift['start'], $shift['end'], $window)) {
+                    if ($times[1] >= $times[0] || DayRules::endsAfterMidnight($shift['start'], $shift['end'], $window)) {
                         $input['ot_minutes'] = DayRules::shiftMinutes($shift['start'], $shift['end'], $times[0], $times[1], $window)['ot'];
                     }
                 }

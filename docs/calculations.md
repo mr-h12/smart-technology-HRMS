@@ -178,7 +178,7 @@ A shift whose whole window lies inside the day (07:00–15:00, 06:00–14:00, 16
 | 23:50–08:00 | 23:50 / 08:00 | 0 | 0 | 0 | as now |
 
 - **Who reads it:** the late minutes an engineer's or day laborer's write stores, and the overtime when HR writes the departure; the permanent worker's lateness and OT at payroll; the early-departure flag of every field type (an approved early-leave permission is read on the same timeline, so a permission from 23:00 covers the minutes to a 04:00 end); the hints on the day sheet; the site workbook import's overtime (W11); and the site manager's screen, which shows no hours late or early for a night shift. The browser's copy is display only; payroll never reads it.
-- **Out before in:** refused as `out_before_in` for engineers and day laborers unless the day's shift is a night shift; the bulk Present default fills a night shift's own times (20:00 and 04:00). Permanent workers are never refused.
+- **Out before in:** refused as `out_before_in` for engineers and day laborers unless the shift is a night shift or ends at or after midnight (16:00–00:00, which is not a night shift for the arrival window); the bulk Present default fills a night shift's own times (20:00 and 04:00). Permanent workers are never refused.
 - **Not changed:** the late permission (`afterPermission`) stays on one clock, so a late permission across midnight is out of scope (owner, 2026-12-06). Office lateness is unchanged.
 - **Stored days:** no data migration. Days stored before keep their stored late minutes (engineers, day laborers) until the arrival is edited, as §13 says for days stored before 2026-11-12; permanent workers' days recompute on read. A closed period is served from its snapshot, so nothing moves.
 - **Accepted limits:** a day-shift worker who stays past midnight (08:00–17:00, out 02:00) is still refused `out_before_in` (engineers, day laborers). A shift over 16 hours can exceed the 960-minute cap on stored late or overtime minutes and is refused `out_of_bounds`.
@@ -339,10 +339,10 @@ What the day sheet (كشف اليوم) shows for one group and date, then how it
 - Present on a field row at a work site, through the bulk write (the sheet, the attendance import, the manager's day), stores
   arrival = field shift start and departure = field shift end when the day is new or changes kind to a work day, for each time
   the row does not send (a sent empty time stays empty). Re-marking a present day, or moving it to another work site, fills
-  nothing. A default that would end before it starts is not filled for engineers and day laborers on a day shift; on a night shift (§2c)
-  the shift's own times are filled (20:00 and 04:00), and a permanent worker's day may cross midnight. Office rows and leave days get none. Single-day entry stores what it sends.
+  nothing. A default that would end before it starts is not filled for engineers and day laborers on a day shift; on a night shift or one ending at midnight (§2c)
+  the shift's own times are filled (20:00 and 04:00; 16:00 and 00:00), and a permanent worker's day may cross midnight. Office rows and leave days get none. Single-day entry stores what it sends.
 - Late and overtime minutes (engineers and day laborers at a work site; owner, 2026-11-12): late = max(0, arrival − shift
-  start) on the shift's timeline (§2c), with no grace, empty without an arrival; overtime = max(0, departure − shift end), empty without both times (a departure before the arrival on a day shift is refused as `out_before_in`), and 0
+  start) on the shift's timeline (§2c), with no grace, empty without an arrival; overtime = max(0, departure − shift end), empty without both times (a departure before the arrival on a day shift is refused as `out_before_in` unless the shift is a night shift or ends at or after midnight), and 0
   when the site manager writes it (HR approves it, §2b). The shift is the employee's own, else the field shift, as for the hints.
   - Single-day entry stores the number it is sent; an empty value is always filled from the times, changed or not (the editor's
     empty box says «تُحسب من الوقت عند الحفظ»), so saving an old day with an empty box fills it.
