@@ -56,6 +56,7 @@ final class PayrollInputs
             Decimal::of($s['lateness_multiplier_'.$type->value], 'lateness_multiplier'),
             Decimal::of($s['sick_leave_pay_percent'], 'sick_leave_pay_percent'),
             Decimal::of($s['tower_transport_divisor'], 'tower_transport_divisor'),
+            (int) $s['night_shift_window_minutes'],
         );
     }
 

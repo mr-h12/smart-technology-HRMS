@@ -23,9 +23,10 @@ final class DayRules
     /**
      * @param  array{kind: string, outside_alexandria: bool, active: bool}|null  $site
      * @param  array<string, int|string>  $fields  only the non-null values
+     * @param  array{start: string, end: string}|null  $shift  the day's shift; an engineer's or day laborer's out before in is allowed on a night shift only
      * @return list<array{field: string, code: string}>
      */
-    public static function violations(EmployeeType $type, ?array $site, array $fields): array
+    public static function violations(EmployeeType $type, ?array $site, array $fields, ?array $shift = null, int $window = 0): array
     {
         $violations = [];
         if ($site === null) {
@@ -58,7 +59,8 @@ final class DayRules
             if ($in === null && $out !== null) {
                 $violations[] = ['field' => 'in_time', 'code' => 'times_need_both'];
             }
-        } elseif ($in !== null && $out !== null && self::minutes((string) $out) < self::minutes((string) $in)) {
+        } elseif ($in !== null && $out !== null && self::minutes((string) $out) < self::minutes((string) $in)
+            && ! ($shift !== null && self::endsAfterMidnight($shift['start'], $shift['end'], $window))) {
             $violations[] = ['field' => 'out_time', 'code' => 'out_before_in'];
         }
 
@@ -82,6 +84,67 @@ final class DayRules
             'late' => self::lateMinutes($scheduledIn, $in),
             'ot' => max(0, self::endMinutes($in, $out) - self::endMinutes($scheduledIn, $scheduledOut)),
         ];
+    }
+
+    /**
+     * Late, overtime and early minutes of a day on its shift's timeline (calculations §2c): the arrival and the departure are placed
+     * relative to the scheduled start, so a shift that crosses midnight, or an arrival just before the start's midnight, counts right.
+     * Late is raw, before the grace.
+     *
+     * @return array{late: int, ot: int, early: int}
+     */
+    public static function shiftMinutes(string $scheduledIn, string $scheduledOut, string $in, string $out, int $window): array
+    {
+        [$start, $length] = self::shape($scheduledIn, $scheduledOut, $window);
+        $arrival = self::arrival($scheduledIn, $scheduledOut, $in, $window);
+        $departure = self::minutes($out);
+        while ($departure < $arrival) {
+            $departure += 1440;
+        }
+        $end = $start + $length;
+
+        return ['late' => max(0, $arrival - $start), 'ot' => max(0, $departure - $end), 'early' => max(0, $end - $departure)];
+    }
+
+    /** The arrival in minutes on the shift's timeline (after the start's midnight; negative before it, 1440 or more the next day). */
+    public static function arrival(string $scheduledIn, string $scheduledOut, string $in, int $window): int
+    {
+        [$start, $length, $slack] = self::shape($scheduledIn, $scheduledOut, $window);
+        $at = self::minutes($in);
+        if ($length > 0) {
+            foreach ([$at, $at - 1440, $at + 1440] as $candidate) {
+                if ($candidate >= $start - $slack && $candidate < $start + $length) {
+                    return $candidate;
+                }
+            }
+        }
+
+        return $at;
+    }
+
+    /** Whether the shift's arrival window or its end leaves the day [00:00, 24:00): such a shift may hold an out time before its in time. */
+    public static function isNightShift(string $scheduledIn, string $scheduledOut, int $window): bool
+    {
+        [$start, $length, $slack] = self::shape($scheduledIn, $scheduledOut, $window);
+
+        return $length > 0 && ($start - $slack < 0 || $start + $length > 1440);
+    }
+
+    /** Whether an engineer's or day laborer's out time may be before their in time: a night shift, or one that ends at or after midnight (16:00-00:00). */
+    public static function endsAfterMidnight(string $scheduledIn, string $scheduledOut, int $window): bool
+    {
+        [$start, $length] = self::shape($scheduledIn, $scheduledOut, $window);
+
+        return self::isNightShift($scheduledIn, $scheduledOut, $window) || ($length > 0 && $start + $length >= 1440);
+    }
+
+    /** @return array{int, int, int} the start, the length (0: a shift of 24 hours or more) and how far before the start an arrival can still belong to it */
+    private static function shape(string $scheduledIn, string $scheduledOut, int $window): array
+    {
+        $start = self::minutes($scheduledIn);
+        $length = (self::minutes($scheduledOut) - $start + 1440) % 1440;
+
+        return [$start, $length, min(intdiv(1440 - $length, 2), $window)];
     }
 
     /** The end in minutes after the start's midnight: an end before the start is the next day (+24 h). */
@@ -149,15 +212,23 @@ final class DayRules
     /**
      * The early-departure minutes an approved early-leave permission leaves (R25 flag; owner 2026-12-05): the permission covers its
      * start up to the shift end, so only a departure before its start still shows. A permission starting at or after the shift end
-     * covers nothing.
+     * covers nothing. With the shift start, the shift end and the permission sit on the shift's timeline (§2c): a shift ending at or
+     * after midnight ends at 24:00 or later, and a permission starting before the shift start is after midnight.
      */
-    public static function beforePermission(int $earlyMinutes, ?string $scheduledOut, ?string $permittedFrom): int
+    public static function beforePermission(int $earlyMinutes, ?string $scheduledOut, ?string $permittedFrom, ?string $scheduledIn = null): int
     {
         if ($permittedFrom === null || $scheduledOut === null) {
             return $earlyMinutes;
         }
+        $end = self::minutes($scheduledOut);
+        $from = self::minutes($permittedFrom);
+        if ($scheduledIn !== null) {
+            $start = self::minutes($scheduledIn);
+            $end = $start + (($end - $start + 1440) % 1440);
+            $from += $end > 1440 && $from < $start ? 1440 : 0;
+        }
 
-        return max(0, $earlyMinutes - max(0, self::minutes($scheduledOut) - self::minutes($permittedFrom)));
+        return max(0, $earlyMinutes - max(0, $end - $from));
     }
 
     /** Raw late minutes: the arrival after the scheduled start, no grace (calculations §0a subtracts it once at payroll). */

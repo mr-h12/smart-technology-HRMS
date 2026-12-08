@@ -232,15 +232,31 @@ class AttendanceBulkTest extends TestCase
         $this->day($e)->assertJsonPath('data.in_time', null)->assertJsonPath('data.out_time', null);   // a move between work sites is not a change of kind
     }
 
-    public function test_a_default_that_would_end_before_it_starts_is_not_filled(): void
+    public function test_a_default_that_would_end_before_it_starts_is_not_filled_on_a_day_shift_and_is_on_a_night_shift(): void
     {
         $night = $this->employee('engineer', '2026-01-01', ['shift_start' => '20:00', 'shift_end' => '04:00']);
         $late = $this->employee('day_laborer');
         $worker = $this->employee('permanent_worker', '2026-01-01', ['shift_start' => '20:00', 'shift_end' => '04:00']);
         $this->bulk([['employee_id' => $night, 'site_id' => $this->site], ['employee_id' => $late, 'site_id' => $this->site, 'in_time' => '18:00'], ['employee_id' => $worker, 'site_id' => $this->site]])->assertOk();
-        $this->day($night)->assertJsonPath('data.in_time', null)->assertJsonPath('data.out_time', null);
+        $this->day($night)->assertJsonPath('data.in_time', '20:00')->assertJsonPath('data.out_time', '04:00');   // a night shift ends after it starts on the clock of the next day (question 28)
         $this->day($late)->assertJsonPath('data.in_time', '18:00')->assertJsonPath('data.out_time', null);
         $this->day($worker)->assertJsonPath('data.in_time', '20:00')->assertJsonPath('data.out_time', '04:00');   // a permanent worker's shift may cross midnight
+    }
+
+    public function test_bulk_present_fills_2000_and_0400(): void
+    {
+        foreach (['engineer', 'day_laborer'] as $type) {
+            $e = $this->employee($type, '2026-01-01', ['shift_start' => '20:00', 'shift_end' => '04:00']);
+            $this->bulk([['employee_id' => $e, 'site_id' => $this->site]])->assertOk();
+            $this->day($e)->assertJsonPath('data.in_time', '20:00')->assertJsonPath('data.out_time', '04:00')->assertJsonPath('data.late_minutes', 0)->assertJsonPath('data.ot_minutes', 0);
+        }
+    }
+
+    public function test_bulk_present_on_a_shift_ending_at_midnight_fills_1600_and_0000(): void
+    {
+        $e = $this->employee('engineer', '2026-01-01', ['shift_start' => '16:00', 'shift_end' => '00:00']);
+        $this->bulk([['employee_id' => $e, 'site_id' => $this->site]])->assertOk();
+        $this->day($e)->assertJsonPath('data.in_time', '16:00')->assertJsonPath('data.out_time', '00:00')->assertJsonPath('data.ot_minutes', 0);
     }
 
     public function test_a_field_row_with_a_time_and_no_site_is_refused_and_nothing_is_written(): void

@@ -363,6 +363,19 @@ test('renders the tower divisor in the time group and saves through the PUT', as
   expect(body(put)).toEqual({ ...rules, tower_transport_divisor: '5' })
 })
 
+test('renders the night shift window in the time group as a whole-number field and saves it', async () => {
+  const put = vi.fn(() => json(200, { data: { ...rules, night_shift_window_minutes: '300' } }))
+  mockFetch({ 'GET /api/v1/settings': () => json(200, { data: { ...rules, night_shift_window_minutes: '240' } }), 'PUT /api/v1/settings': put })
+  renderWithAuth(<SettingsPage />, RULES, { path: '/settings?tab=rules' })
+  const window = within(await screen.findByRole('group', { name: 'الأجر وساعات العمل' })).getByLabelText('نافذة الوردية الليلية (دقائق)')
+  expect(window).toHaveValue('240')
+  expect(window).toHaveAttribute('inputmode', 'numeric')
+  await user.clear(window)
+  await user.type(window, '300')
+  await user.click(screen.getByRole('button', { name: 'حفظ التغييرات' }))
+  expect(body(put)).toEqual({ ...rules, night_shift_window_minutes: '300' })
+})
+
 test('a rejected rule value shows under its field', async () => {
   mockFetch({
     'GET /api/v1/settings': () => json(200, { data: rules }),

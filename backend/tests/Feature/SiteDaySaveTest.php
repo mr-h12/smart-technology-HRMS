@@ -87,6 +87,27 @@ class SiteDaySaveTest extends TestCase
         $this->assertSame(0, $this->stored($this->l1)->ot_minutes);               // held until HR approves overtime
     }
 
+    public function test_engineer_night_day_ot_0_when_site_manager_writes_and_approval_setting_is_1(): void
+    {
+        app(BusinessRules::class)->update(['overtime_needs_approval_engineer' => '1']);
+        $night = $this->employee('engineer', '2026-01-01', ['shift_start' => '20:00', 'shift_end' => '04:00']);
+        app(EmployeeService::class)->assignManager($night, ['manager_id' => $this->m->id, 'effective_from' => '2026-10-01']);
+        $this->actingAs($this->m, 'api');
+        $this->save($this->s1, [$this->work($night, '00:30', '05:00')])->assertOk();
+
+        $this->assertSame([270, 0, 'manager'], [$this->stored($night)->late_minutes, $this->stored($night)->ot_minutes, $this->stored($night)->source]);   // late 270 now, overtime waits for HR
+    }
+
+    public function test_the_payload_carries_the_night_shift_window_and_the_shift_end(): void
+    {
+        $night = $this->employee('engineer', '2026-01-01', ['shift_start' => '20:00', 'shift_end' => '04:00']);
+        app(EmployeeService::class)->assignManager($night, ['manager_id' => $this->m->id, 'effective_from' => '2026-10-01']);
+        $this->actingAs($this->m, 'api');
+        $r = $this->getJson("/api/v1/attendance/site-day?site_id={$this->s1}")->assertOk()->assertJsonPath('data.night_shift_window', 240);
+        $row = collect($r->json('data.rows'))->firstWhere('employee.id', $night);
+        $this->assertSame(['start' => '20:00', 'end' => '04:00'], $row['shift']);
+    }
+
     public function test_absent_sick_rest_and_other_are_allowed_and_request_leave_is_not(): void
     {
         $this->actingAs($this->m, 'api');

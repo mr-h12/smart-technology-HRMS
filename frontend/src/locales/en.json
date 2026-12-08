@@ -560,6 +560,7 @@
     "day_hours": "Hours per day",
     "overtime_multiplier": "Overtime multiplier",
     "tower_transport_divisor": "Borg El Arab transport divisor",
+    "night_shift_window_minutes": "Night shift window (minutes)",
     "lateness_multiplier_office": "Lateness multiplier: office staff",
     "lateness_multiplier_engineer": "Lateness multiplier: engineers",
     "lateness_multiplier_permanent_worker": "Lateness multiplier: permanent workers",

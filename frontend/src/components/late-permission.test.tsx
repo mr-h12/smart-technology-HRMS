@@ -24,7 +24,7 @@ const stored: Draft = { site_id: 's1', in_time: '10:40', out_time: '16:00' }
 function render(r: SiteDayRow, onChanged = () => {}) {
   renderWithAuth(
     <ul>
-      <PersonRow r={r} draft={stored} siteId="s1" date="2026-11-10" leave={{}} sites={[]} set={() => {}} removable={false} onRemoved={() => {}} onChanged={onChanged} locked={false} onOpenDay={() => {}} />
+      <PersonRow r={r} draft={stored} siteId="s1" date="2026-11-10" leave={{}} sites={[]} set={() => {}} removable={false} onRemoved={() => {}} onChanged={onChanged} locked={false} onOpenDay={() => {}} nightWindow={240} />
     </ul>,
     ['attendance.record.own'],
   )
@@ -84,7 +84,7 @@ test('the site manager asks for an early-leave permission: from the departure to
   mockFetch({ 'POST /api/v1/attendance/early-leave-permissions': post })
   renderWithAuth(
     <ul>
-      <PersonRow r={withEarly(null)} draft={{ ...stored, out_time: '14:30' }} siteId="s1" date="2026-11-10" leave={{}} sites={[]} set={() => {}} removable={false} onRemoved={() => {}} onChanged={() => {}} locked={false} onOpenDay={() => {}} />
+      <PersonRow r={withEarly(null)} draft={{ ...stored, out_time: '14:30' }} siteId="s1" date="2026-11-10" leave={{}} sites={[]} set={() => {}} removable={false} onRemoved={() => {}} onChanged={() => {}} locked={false} onOpenDay={() => {}} nightWindow={240} />
     </ul>,
     ['attendance.record.own'],
   )
@@ -126,7 +126,7 @@ test('the early-leave dialog offers the employee signature, optional; the late o
 
 test('an unsigned early-leave permission offers «إضافة توقيع»; a signed or refused one does not', () => {
   const early = { id: 'e1', status: 'pending' as const, minutes: 90, amount: null, in_time: '14:30:00', out_time: '16:00:00', version: 1 }
-  const { unmount } = renderWithAuth(<ul><PersonRow r={withEarly(early)} draft={stored} siteId="s1" date="2026-11-10" leave={{}} sites={[]} set={() => {}} removable={false} onRemoved={() => {}} onChanged={() => {}} locked={false} onOpenDay={() => {}} /></ul>, ['attendance.record.own'])
+  const { unmount } = renderWithAuth(<ul><PersonRow r={withEarly(early)} draft={stored} siteId="s1" date="2026-11-10" leave={{}} sites={[]} set={() => {}} removable={false} onRemoved={() => {}} onChanged={() => {}} locked={false} onOpenDay={() => {}} nightWindow={240} /></ul>, ['attendance.record.own'])
   expect(screen.getByRole('button', { name: 'إضافة توقيع' })).toBeInTheDocument()
   unmount()
   render(withEarly({ ...early, employee_signed: true }))

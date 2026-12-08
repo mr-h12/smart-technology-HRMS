@@ -186,7 +186,7 @@ class OfficeEngineTest extends TestCase
      */
     private function office(array $days, array $entry = [], string $sickPercent = '100', string $towerDivisor = '4'): Line
     {
-        $rates = new Rates(monthDays: '30', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '1', sickPercent: $sickPercent, towerDivisor: $towerDivisor);
+        $rates = new Rates(monthDays: '30', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '1', sickPercent: $sickPercent, towerDivisor: $towerDivisor, nightWindow: 240);
 
         return OfficeEngine::compute($days, $rates, $entry);
     }

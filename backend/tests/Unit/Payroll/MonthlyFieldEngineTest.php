@@ -145,7 +145,7 @@ class MonthlyFieldEngineTest extends TestCase
         $this->assertSame('9000.000000', $this->component($this->engineer($late), Component::NotEmployed));
 
         // The floor itself, which month_days 30 never reaches: at 28, those 30 days would deduct 9,642.86 from a 9,000 salary.
-        $floored = MonthlyBase::salary($late, new Rates(monthDays: '28', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '1.5', sickPercent: '100', towerDivisor: '4'));
+        $floored = MonthlyBase::salary($late, new Rates(monthDays: '28', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '1.5', sickPercent: '100', towerDivisor: '4', nightWindow: 240));
         $this->assertSame($floored['salary'], $floored['not_employed']);
     }
 
@@ -214,6 +214,35 @@ class MonthlyFieldEngineTest extends TestCase
         $late = $this->worker([$this->day(out: '01:00')]);
         $this->assertSame([], $late->days[0]->flags);
         $this->assertSame('506.250000', $this->component($late, Component::Overtime));   // 540 × 0.625 × 1.5
+    }
+
+    /** Question 28 (spec §3.3), cases 2 and 3: lateness is the arrival on the shift's timeline, and no early flag on a night shift's own end. */
+    public function test_permanent_worker_night_shift_day(): void
+    {
+        $two = $this->worker([$this->day(in: '00:30', out: '05:00', scheduledIn: '20:00', scheduledOut: '04:00')]);
+        $this->assertSame([], $two->days[0]->flags);
+        $this->assertSame('318.750000', $this->component($two, Component::Lateness));    // (270 − 15) × 0.625 × 2
+        $this->assertSame('56.250000', $this->component($two, Component::Overtime));     // 60 × 0.625 × 1.5
+
+        $three = $this->worker([$this->day(in: '00:10', out: '08:00', scheduledIn: '23:50', scheduledOut: '08:00')]);
+        $this->assertSame([], $three->days[0]->flags);
+        $this->assertSame('6.250000', $this->component($three, Component::Lateness));    // (20 − 15) × 0.625 × 2
+        $this->assertSame('0.000000', $this->component($three, Component::Overtime));
+
+        $one = $this->worker([$this->day(in: '23:50', out: '08:00', scheduledIn: '00:00', scheduledOut: '08:00')]);
+        $this->assertSame([[], '0.000000'], [$one->days[0]->flags, $this->component($one, Component::Lateness)]);   // ten minutes early, not 1,430 late
+
+        // An early-leave permission on a night shift: from 02:00, out 02:00 on 20:00–04:00 leaves no flag.
+        $this->assertSame([], $this->worker([$this->day(in: '20:00', out: '02:00', scheduledIn: '20:00', scheduledOut: '04:00', leavePermittedFrom: '02:00')])->days[0]->flags);
+        $this->assertSame(['early_departure:120'], $this->worker([$this->day(in: '20:00', out: '02:00', scheduledIn: '20:00', scheduledOut: '04:00')])->days[0]->flags);
+    }
+
+    public function test_an_engineer_night_shift_day_keeps_the_stored_minutes_and_flags_nothing(): void
+    {
+        $line = $this->engineer([$this->day(in: '00:30', out: '05:00', scheduledIn: '20:00', scheduledOut: '04:00', lateMinutes: 270, otMinutes: 60)]);
+        $this->assertSame([], $line->days[0]->flags);
+        $this->assertSame('239.062500', $this->component($line, Component::Lateness));   // (270 − 15) × 0.625 × 1.5
+        $this->assertSame('56.250000', $this->component($line, Component::Overtime));
     }
 
     public function test_an_early_leave_permission_takes_its_minutes_out_of_the_flag(): void
@@ -323,7 +352,7 @@ class MonthlyFieldEngineTest extends TestCase
      */
     private function rates(string $multiplier, string $sickPercent): Rates
     {
-        return new Rates(monthDays: '30', dayHours: '8', overtime: '1.5', grace: 15, multiplier: $multiplier, sickPercent: $sickPercent, towerDivisor: '4');
+        return new Rates(monthDays: '30', dayHours: '8', overtime: '1.5', grace: 15, multiplier: $multiplier, sickPercent: $sickPercent, towerDivisor: '4', nightWindow: 240);
     }
 
     private function component(Line $line, Component $c): string
