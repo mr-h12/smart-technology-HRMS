@@ -26,7 +26,9 @@ export const dayPath = (siteId: string, date: string | null) => `/attendance/sit
 /** The leave day-types a site manager may store (P11): code → the leave day-type's id. */
 export type LeaveDayTypes = Partial<Record<'absent' | 'sick' | 'rest' | 'other', string>>
 
-export type SiteDay = { site: { id: string; name_ar: string; name_en: string | null }; date: string; today: string; leave_day_types: LeaveDayTypes; rows: SiteDayRow[] }
+export type SiteDay = { site: { id: string; name_ar: string; name_en: string | null }; date: string; today: string; leave_day_types: LeaveDayTypes; rows: SiteDayRow[]
+  /** minutes before a shift's start an arrival still belongs to it (the night shift window setting) */
+  night_shift_window: number }
 
 export const MARKS = ['present', 'absent', 'sick'] as const
 export type Mark = (typeof MARKS)[number]
@@ -96,7 +98,7 @@ export function changed(r: SiteDayRow, d: Draft | undefined): boolean {
 }
 
 /** What is still open on the screen: people with nothing recorded, and present people with no departure. Leave days count as recorded. */
-export function counts(rows: SiteDayRow[], drafts: Drafts, siteId: string) {
+export function counts(rows: SiteDayRow[], drafts: Drafts, siteId: string, nightWindow: number) {
   let present = 0
   let away = 0
   let unrecorded = 0
@@ -110,7 +112,7 @@ export function counts(rows: SiteDayRow[], drafts: Drafts, siteId: string) {
     } else if (isPresent(d, siteId)) {
       present++
       if (d.in_time && !d.out_time) noCheckout++
-      if (isHhmm(d.in_time) && minutes(d.in_time) > minutes(r.shift.start)) late++
+      if (isHhmm(d.in_time) && (arrivalDiff(d.in_time, r.shift, nightWindow) ?? 0) > 0) late++
     } else away++
   }
   return { present, away, unrecorded, noCheckout, late }
@@ -135,8 +137,48 @@ export function saveBody(siteId: string, date: string, rows: SiteDayRow[], draft
 
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
 
-/** The arrival against the shift start: positive = late (raw minutes; payroll takes the daily grace off once, calculations §0a). */
-export const arrivalDiff = (arrival: string | null, shiftStart: string): number | null => (arrival ? minutes(arrival) - minutes(shiftStart) : null)
+type Shift = SiteDayRow['shift']
 
-/** The departure against the shift end: negative = left early, positive = stayed later (a time difference only; overtime needs HR's approval). */
-export const departureDiff = (out: string | null, shiftEnd: string): number | null => (out ? minutes(out) - minutes(shiftEnd) : null)
+/** The shift on its own timeline (calculations §2c; the same rule as `DayRules`, display only): start, length (0: 24 h or more) and the arrival slack. */
+const shape = (shift: Shift, nightWindow: number) => {
+  const start = minutes(shift.start)
+  const length = (minutes(shift.end) - start + 1440) % 1440
+  return { start, length, slack: Math.min(Math.floor((1440 - length) / 2), nightWindow) }
+}
+
+/** A shift whose arrival window or end leaves the day [00:00, 24:00). */
+export const isNightShift = (shift: Shift, nightWindow: number) => {
+  const { start, length, slack } = shape(shift, nightWindow)
+  return length > 0 && (start - slack < 0 || start + length > 1440)
+}
+
+/** The arrival in minutes on the shift's timeline: negative before the start's midnight, 1440 or more the next day. */
+const arrivalAt = (arrival: string, shift: Shift, nightWindow: number) => {
+  const { start, length, slack } = shape(shift, nightWindow)
+  const at = minutes(arrival)
+  return length > 0 ? ([at, at - 1440, at + 1440].find((a) => a >= start - slack && a < start + length) ?? at) : at
+}
+
+const departureAt = (out: string, arrival: number) => {
+  let at = minutes(out)
+  while (at < arrival) at += 1440
+  return at
+}
+
+/** Late, overtime and early minutes of a day, as `DayRules::shiftMinutes` (shown only; payroll never reads this). */
+export const shiftMinutes = (shift: Shift, arrival: string, out: string, nightWindow: number) => {
+  const { start, length } = shape(shift, nightWindow)
+  const a = arrivalAt(arrival, shift, nightWindow)
+  const o = departureAt(out, a)
+  return { late: Math.max(0, a - start), ot: Math.max(0, o - (start + length)), early: Math.max(0, start + length - o) }
+}
+
+/** The arrival against the shift start: positive = late (raw minutes; payroll takes the daily grace off once, calculations §0a). */
+export const arrivalDiff = (arrival: string | null, shift: Shift, nightWindow: number): number | null => (arrival ? arrivalAt(arrival, shift, nightWindow) - minutes(shift.start) : null)
+
+/** The departure against the shift end: negative = left early, positive = stayed later (a time difference only; overtime needs HR's approval). A day with no arrival reads the departure as it. */
+export const departureDiff = (out: string | null, arrival: string | null, shift: Shift, nightWindow: number): number | null => {
+  if (!out) return null
+  const { start, length } = shape(shift, nightWindow)
+  return departureAt(out, arrivalAt(arrival ?? out, shift, nightWindow)) - (start + length)
+}

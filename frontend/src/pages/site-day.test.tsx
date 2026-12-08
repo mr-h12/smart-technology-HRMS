@@ -21,7 +21,7 @@ const day = (extra = {}) => ({ state: 'missing', version: null, site_id: null, l
 const row = (id: string, name: string, type: string, section: string, d = {}, extra = {}) => ({
   employee: { id, code: 1, name_ar: name, name_en: name, type }, section, shift: { start: '08:00', end: '16:00' }, day: day(d), can_edit: true, why_not: null, departure_only: false, open_date: null, open_site_id: null, ...extra,
 })
-const answer = (s: { id: string; name_ar: string }, rows: unknown[]) => ({ site: { ...s, name_en: s.name_ar }, date: '2026-10-22', today: '2026-10-22', leave_day_types: LEAVE, rows })
+const answer = (s: { id: string; name_ar: string }, rows: unknown[]) => ({ site: { ...s, name_en: s.name_ar }, date: '2026-10-22', today: '2026-10-22', leave_day_types: LEAVE, night_shift_window: 240, rows })
 
 const S1 = site('s1', 'Site-1')
 const S2 = site('s2', 'Site-2')

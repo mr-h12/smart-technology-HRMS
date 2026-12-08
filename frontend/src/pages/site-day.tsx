@@ -199,7 +199,7 @@ export function SiteDayPage() {
   }
   const rows = day?.rows ?? []
   const pending = rows.filter((r) => changed(r, drafts[r.employee.id])).length
-  const c = counts(rows, drafts, siteId)
+  const c = counts(rows, drafts, siteId, day?.night_shift_window ?? 0)
   const isToday = !!day && day.date === day.today
 
   const onSave = async () => {
@@ -267,7 +267,7 @@ export function SiteDayPage() {
   const siteName = site ? localName(day?.site ?? site, lang) : ''
   const crewTools = isToday && (can('employee.crew') || can('employee.propose_laborer'))
   const person = (r: SiteDayRow, removable: boolean) => (
-    <PersonRow key={r.employee.id} r={r} draft={current(r, drafts)} siteId={siteId} date={day?.date ?? ''} leave={day?.leave_day_types ?? {}} sites={mine} locked={locked} onOpenDay={openDate}
+    <PersonRow key={r.employee.id} r={r} draft={current(r, drafts)} siteId={siteId} date={day?.date ?? ''} leave={day?.leave_day_types ?? {}} sites={mine} locked={locked} onOpenDay={openDate} nightWindow={day?.night_shift_window ?? 0}
       removable={removable && !locked} onRemoved={reload} onChanged={reload} set={(d) => setDrafts(d === null ? omit(drafts, r.employee.id) : { ...drafts, [r.employee.id]: d })} />
   )
 

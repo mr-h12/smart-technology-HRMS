@@ -23,8 +23,8 @@ const PRESSED: Record<Mark, string> = {
 const leaveOf = (d: Draft | null, leave: LeaveDayTypes) => (d ? (Object.entries(leave).find(([, id]) => id === d.site_id)?.[0] ?? null) : null)
 
 /** One person: status buttons, then (when present) the arrival and the departure with its difference from the shift end. */
-export function PersonRow({ r, draft, siteId, date, leave, sites, set, removable, onRemoved, onChanged, locked, onOpenDay }: {
-  r: SiteDayRow; draft: Draft | null; siteId: string; date: string; leave: LeaveDayTypes; sites: Row[]; set: (d: Draft | null) => void; removable: boolean; onRemoved: () => void; locked: boolean
+export function PersonRow({ r, draft, siteId, date, leave, sites, set, removable, onRemoved, onChanged, locked, onOpenDay, nightWindow }: {
+  r: SiteDayRow; nightWindow: number; draft: Draft | null; siteId: string; date: string; leave: LeaveDayTypes; sites: Row[]; set: (d: Draft | null) => void; removable: boolean; onRemoved: () => void; locked: boolean
   onChanged: () => void; onOpenDay: (date: string, site: string) => void
 }) {
   const { t, i18n } = useTranslation()
@@ -63,9 +63,9 @@ export function PersonRow({ r, draft, siteId, date, leave, sites, set, removable
   // TimeInput hands back every keystroke (a half-typed "9:" too) and expects it back as its value; the save checks the result
   const time = (field: 'in_time' | 'out_time') => (v: string) => set({ ...(draft ?? { site_id: siteId, in_time: null, out_time: null }), [field]: v === '' ? null : v })
   const out = draft?.out_time ?? null
-  const diff = present && isHhmm(out) ? departureDiff(out, r.shift.end) : null
   const arrival = draft?.in_time ?? null
-  const late = present && isHhmm(arrival) ? arrivalDiff(arrival, r.shift.start) : null
+  const diff = present && isHhmm(out) ? departureDiff(out, isHhmm(arrival) ? arrival : null, r.shift, nightWindow) : null
+  const late = present && isHhmm(arrival) ? arrivalDiff(arrival, r.shift, nightWindow) : null
   const missingOut = present && isHhmm(draft?.in_time ?? null) && !out
   const [advanceOpen, setAdvanceOpen] = useState(false)
   const advance = r.requests?.advance

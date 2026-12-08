@@ -27,7 +27,7 @@ function render(permissions: string[], draft: Draft = stored) {
   mockFetch({ 'GET /api/v1/hr-form-exports': list })
   renderWithAuth(
     <ul>
-      <PersonRow r={row} draft={draft} siteId="s1" date="2026-11-10" leave={{}} sites={[]} set={() => {}} removable={false} onRemoved={() => {}} onChanged={() => {}} locked={false} onOpenDay={() => {}} />
+      <PersonRow r={row} draft={draft} siteId="s1" date="2026-11-10" leave={{}} sites={[]} set={() => {}} removable={false} onRemoved={() => {}} onChanged={() => {}} locked={false} onOpenDay={() => {}} nightWindow={240} />
     </ul>,
     permissions,
   )
