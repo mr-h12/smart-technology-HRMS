@@ -112,6 +112,8 @@ final class SiteDay
             'site' => ['id' => (string) $site->getKey(), 'name_ar' => (string) $site->name_ar, 'name_en' => $site->name_en],
             'date' => $date,
             'today' => EffectiveDays::today(),
+            // The minutes before a shift's start an arrival still belongs to it (calculations §2c); the screen reads a night shift with it.
+            'night_shift_window' => (int) $settings['night_shift_window_minutes'],
             'leave_day_types' => $this->managerLeaveDayTypes(),
             'rows' => array_map(function (array $l) use ($days, $date, $siteId, $settings, $window, $open, $requests, $signed, &$locked): array {
                 [$e, $section] = $l;
@@ -217,7 +219,7 @@ final class SiteDay
                     $minutes = 0;
                     if ($in !== null && $departure !== null && DayRules::overtimeNeedsApproval($type->value, $settings)) {
                         $shift = EffectiveDays::fieldShift($e, $date, $settings);
-                        $minutes = DayRules::workerMinutes($shift['start'], $shift['end'], $in, $departure)['ot'];
+                        $minutes = DayRules::shiftMinutes($shift['start'], $shift['end'], $in, $departure, (int) $settings['night_shift_window_minutes'])['ot'];
                     }
                     $overtime[$e['id']] = [$in, $departure, $minutes];
                 }

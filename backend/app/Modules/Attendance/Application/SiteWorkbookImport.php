@@ -227,10 +227,13 @@ final class SiteWorkbookImport
                 $input['in_time'] = $times[0];
                 $input['out_time'] = $times[1];
                 // W11: HR's confirm approves the overtime the times give, even over a site manager's day stored with 0.
-                if (in_array($type, [EmployeeType::Engineer, EmployeeType::DayLaborer], true) && $input['site_id'] === $site['id'] && $times[1] >= $times[0]) {
+                if (in_array($type, [EmployeeType::Engineer, EmployeeType::DayLaborer], true) && $input['site_id'] === $site['id']) {
                     // A new laborer has no pay row, so no shift of their own: the settings' field shift.
                     $shift = EffectiveDays::fieldShift($employee ?? ['shifts' => []], $r['date'], $settings);
-                    $input['ot_minutes'] = DayRules::workerMinutes($shift['start'], $shift['end'], $times[0], $times[1])['ot'];
+                    $window = (int) $settings['night_shift_window_minutes'];
+                    if ($times[1] >= $times[0] || DayRules::isNightShift($shift['start'], $shift['end'], $window)) {
+                        $input['ot_minutes'] = DayRules::shiftMinutes($shift['start'], $shift['end'], $times[0], $times[1], $window)['ot'];
+                    }
                 }
             }
             if ($advance !== null) {

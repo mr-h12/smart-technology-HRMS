@@ -85,11 +85,11 @@ final class MonthlyFieldEngine
         if ($d->state === 'open') {
             $flags[] = 'open_day';
         }
-        // R25: leaving before the shift end is shown to HR, never deducted. A time earlier than its start is the next day (§3). An
-        // approved early-leave permission takes its minutes out of the flag.
+        // R25: leaving before the shift end is shown to HR, never deducted. Read on the shift's timeline (§2c). An approved early-leave
+        // permission takes its minutes out of the flag.
         if ($d->in !== null && $d->out !== null && $d->scheduledIn !== null && $d->scheduledOut !== null) {
             $early = DayRules::beforePermission(
-                DayRules::endMinutes($d->scheduledIn, $d->scheduledOut) - DayRules::endMinutes($d->in, $d->out), $d->scheduledOut, $d->leavePermittedFrom,
+                DayRules::shiftMinutes($d->scheduledIn, $d->scheduledOut, $d->in, $d->out, $r->nightWindow)['early'], $d->scheduledOut, $d->leavePermittedFrom, $d->scheduledIn,
             );
             if ($early > 0) {
                 $flags[] = 'early_departure:'.$early;
@@ -98,7 +98,7 @@ final class MonthlyFieldEngine
 
         $wage = $d->wage ?? '0';
         // Engineers: the stored minutes (late raw, OT as HR approved). Permanent workers: from the times (§3, question 20).
-        [$late, $ot] = $engineer ? [$d->lateMinutes, $d->otMinutes] : self::workerMinutes($d);
+        [$late, $ot] = $engineer ? [$d->lateMinutes, $d->otMinutes] : self::workerMinutes($d, $r->nightWindow);
         $parts = [
             ...self::parts($d->advance),
             // Engineers: the fare (only the per-worker override, R2) in full on every day worked (§2). Permanent workers: the
@@ -123,15 +123,18 @@ final class MonthlyFieldEngine
      *
      * @return array{int, int}
      */
-    private static function workerMinutes(DayInput $d): array
+    private static function workerMinutes(DayInput $d, int $window): array
     {
         if ($d->scheduledIn === null || $d->in === null) {
             return [0, 0];
         }
-        if ($d->scheduledOut === null || $d->out === null) {
+        if ($d->scheduledOut === null) {
             return [DayRules::lateMinutes($d->scheduledIn, $d->in), 0];
         }
-        $minutes = DayRules::workerMinutes($d->scheduledIn, $d->scheduledOut, $d->in, $d->out);
+        if ($d->out === null) {
+            return [max(0, DayRules::arrival($d->scheduledIn, $d->scheduledOut, $d->in, $window) - DayRules::minutes($d->scheduledIn)), 0];
+        }
+        $minutes = DayRules::shiftMinutes($d->scheduledIn, $d->scheduledOut, $d->in, $d->out, $window);
 
         return [$minutes['late'], $d->approvedOt ?? $minutes['ot']];
     }

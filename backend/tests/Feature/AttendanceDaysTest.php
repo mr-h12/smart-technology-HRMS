@@ -84,6 +84,41 @@ class AttendanceDaysTest extends TestCase
             ->assertStatus(422)->assertJsonPath('error.details.0.field', 'out_time');
     }
 
+    private function nightEngineer(): string
+    {
+        return $this->employee('engineer', '2026-01-01', ['shift_start' => '20:00', 'shift_end' => '04:00']);
+    }
+
+    public function test_engineer_night_day_saves_late_270_ot_60_when_hr_writes_departure(): void
+    {
+        $eng = $this->nightEngineer();
+        $this->putDay($eng, '2026-10-01', ['site_id' => $this->site, 'in_time' => '00:30', 'out_time' => '05:00'])->assertOk()
+            ->assertJsonPath('data.late_minutes', 270)->assertJsonPath('data.ot_minutes', 60)
+            ->assertJsonPath('data.hints.late_minutes', 270)->assertJsonPath('data.hints.ot_minutes', 60);
+        $this->putDay($this->nightEngineer(), '2026-10-01', ['site_id' => $this->site, 'in_time' => '20:00', 'out_time' => '04:00'])->assertOk()
+            ->assertJsonPath('data.late_minutes', 0)->assertJsonPath('data.ot_minutes', 0);
+    }
+
+    public function test_day_shift_typo_out_before_in_still_refused(): void
+    {
+        $this->putDay($this->employee('engineer'), '2026-10-01', ['site_id' => $this->site, 'in_time' => '17:00', 'out_time' => '08:00'])
+            ->assertStatus(422)->assertJsonPath('error.details.0.field', 'out_time')->assertJsonPath('error.details.0.message', __('attendance.rule.out_before_in'));
+        $this->putDay($this->employee('day_laborer', '2026-01-01', ['shift_start' => '07:00', 'shift_end' => '15:00']), '2026-10-01', ['site_id' => $this->site, 'in_time' => '07:00', 'out_time' => '03:00'])
+            ->assertStatus(422)->assertJsonPath('error.details.0.field', 'out_time');
+    }
+
+    public function test_a_night_day_keeps_the_version_check_and_the_period_lock(): void
+    {
+        $eng = $this->nightEngineer();
+        $day = ['site_id' => $this->site, 'in_time' => '00:30', 'out_time' => '05:00'];
+        $this->putDay($eng, '2026-10-01', ['version' => null, ...$day])->assertOk()->assertJsonPath('data.version', 1);
+        $this->putDay($eng, '2026-10-01', ['version' => 1, ...$day, 'note' => 'a'])->assertOk()->assertJsonPath('data.version', 2);
+        $this->putDay($eng, '2026-10-01', ['version' => 1, ...$day])->assertStatus(409)->assertJsonPath('error.code', 'concurrency_conflict');
+
+        $this->postJson('/api/v1/attendance/locks', ['group' => 'engineer', 'period_start' => '2026-09-26', 'confirm_missing' => true])->assertCreated();
+        $this->putDay($eng, '2026-10-02', ['version' => null, ...$day])->assertStatus(423)->assertJsonPath('error.code', 'period_locked');
+    }
+
     public function test_scheduled_times_default_from_the_pay_row_or_the_settings(): void
     {
         $this->putDay($this->employee('permanent_worker'), '2026-10-01', ['site_id' => $this->site])->assertJsonPath('data.scheduled_in', '08:00')->assertJsonPath('data.scheduled_out', '17:00')

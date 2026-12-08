@@ -95,6 +95,17 @@ class DayLaborerEngineTest extends TestCase
         $this->assertSame('330.000000', $this->component($line, Component::Net));
     }
 
+    public function test_no_early_flag_when_out_clock_before_scheduled_out_on_night_shift(): void
+    {
+        $this->assertSame([], $this->compute([$this->day(in: '23:50', out: '08:00', scheduledIn: '23:50', scheduledOut: '08:00')])->days[0]->flags);
+        $this->assertSame([], $this->compute([$this->day(in: '20:00', out: '04:00', scheduledIn: '20:00', scheduledOut: '04:00')])->days[0]->flags);
+        $this->assertSame([], $this->compute([$this->day(in: '00:30', out: '05:00', scheduledIn: '20:00', scheduledOut: '04:00')])->days[0]->flags);
+        // 16:00–00:00 is not a night shift, and leaving at 23:00 is an hour early on its timeline.
+        $this->assertSame(['early_departure:60'], $this->compute([$this->day(in: '16:00', out: '23:00', scheduledIn: '16:00', scheduledOut: '00:00')])->days[0]->flags);
+        // A permission on a night shift covers the minutes between its start and the shift end, across midnight.
+        $this->assertSame([], $this->compute([$this->day(in: '20:00', out: '02:00', scheduledIn: '20:00', scheduledOut: '04:00', leavePermittedFrom: '02:00')])->days[0]->flags);
+    }
+
     public function test_an_early_leave_permission_takes_its_minutes_out_of_the_flag(): void
     {
         // Owner 2026-12-05: the permitted minutes are not deducted. Shift end 16:00 (the fixture's), left at 15:00.
@@ -184,6 +195,9 @@ class DayLaborerEngineTest extends TestCase
         string $state = 'work',
         ?string $leaveCode = null,
         ?string $out = '16:00',
+        string $in = '09:00',
+        string $scheduledIn = '09:00',
+        string $scheduledOut = '16:00',
         int $lateMinutes = 0,
         int $otMinutes = 0,
         ?string $wage = '330',
@@ -195,7 +209,7 @@ class DayLaborerEngineTest extends TestCase
     ): DayInput {
         return new DayInput(
             date: $date, state: $state, leaveCode: $leaveCode, siteId: $leaveCode === null ? 'site-1' : 'leave-'.$leaveCode,
-            in: '09:00', out: $out, scheduledIn: '09:00', scheduledOut: '16:00',
+            in: $in, out: $out, scheduledIn: $scheduledIn, scheduledOut: $scheduledOut,
             lateMinutes: $lateMinutes, otMinutes: $otMinutes, outsideMinutes: 0, outsideAmount: null, transport: 'full',
             advance: $advance, wage: $wage, allowance: $allowance, fare: $fare, permittedUntil: $permittedUntil, leavePermittedFrom: $leavePermittedFrom,
         );
