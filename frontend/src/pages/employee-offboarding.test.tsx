@@ -11,7 +11,7 @@ const PATH = 'GET /api/v1/employees/e1/offboarding'
 const CASE = { id: 'o1', kind: 'resignation', submitted_on: '2026-10-01', last_day: '2026-10-13', reason: null, eos_amount: null, eos_note: null, cleared_on: null, version: 1 }
 const summary = (held: number) => ({
   custody_held: Array.from({ length: held }, (_, i) => (i === 1 ? { id: 'c1', description: 'عهدة مشتريات', amount: '2500.500000' } : { id: `c${i}`, description: `لابتوب ${i}`, amount: null })), open_items: [], hire_date: '2025-05-01',
-  service: { years: 1, months: 5, days: 13, extra_days: 166 }, last_wage: '11000.000000', eos_suggested: '8001.369863',
+  service: { years: 1, months: 5, days: 13, extra_days: 166 }, last_wage: '11000.000000', eos_suggested: '8001.37',
 })
 
 test('HR opens a case with the reason and the two dates', async () => {

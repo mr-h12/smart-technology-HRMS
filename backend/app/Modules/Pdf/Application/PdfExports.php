@@ -334,7 +334,8 @@ final class PdfExports
     /** True or false for an advance (the copy with or without the salary; a snapshot older than the flag has the salary), true for a payslip, null for the types that never carry pay. */
     public static function showsPay(stdClass $row): ?bool
     {
-        if ($row->form_type === PdfType::Payslip->value) {
+        // papers that print a wage: the payslip, and the end-of-service bonus (the last wage and the bonus)
+        if (in_array($row->form_type, [PdfType::Payslip->value, PdfType::EndOfService->value], true)) {
             return true;
         }
 
