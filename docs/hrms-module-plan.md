@@ -133,6 +133,8 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
    - Lead time configurable per date type: contract end 30 days, probation end 14 days, ID/licence/permit expiry 30 days, document deadline from the job offer, return from leave, insurance forms, note reminders.
    - Shown on the HR dashboard, as a notification and by email.
 5. **Custody register**: mobile line, devices, etc. Clearance is blocked until every item is returned.
+   - **Status (2026-12-07):** built on `feature/custody-register`: the employee's «العهدة» tab (HR hands, returns, corrects and removes items; the CEO reads; a return is allowed after the employee left), the `custody.view` / `custody.manage` permissions, and the «استلام خط موبايل» PDF for a mobile line. Open questions: `plans/release-3-questions.md`.
+   - **Owner answers (2026-12-09):** no leaving (termination) date while any item is held, which also covers the offboarding «تسجيل تاريخ انتهاء الخدمة» button; cash custody «عهدة مالية» carries a required amount; HR keeps the kinds list in Settings «أنواع العهد» (add, rename, stop; a kind in use is never deleted). One receipt per page, and the site manager sees no custody.
 6. **Onboarding**: job offer → documents checklist → 90-day probation review.
 7. **Offboarding**: resignation/termination → clearance → final settlement → experience certificate.
 8. **Attendance sign-off upload**: the scanned paper sign-off of an attendance period, stored with the employee's documents.
