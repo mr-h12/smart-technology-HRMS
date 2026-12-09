@@ -12,7 +12,9 @@ use App\Modules\Identity\Domain\Rbac\AuthorizationRefused;
 use App\Modules\Identity\Domain\Rbac\Scope;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
+use App\Modules\Pdf\Application\Types\ClearancePdf;
 use App\Modules\Pdf\Application\Types\EarlyLeavePermissionPdf;
+use App\Modules\Pdf\Application\Types\EndOfServicePdf;
 use App\Modules\Pdf\Application\Types\ExperienceCertificatePdf;
 use App\Modules\Pdf\Application\Types\LatePermissionPdf;
 use App\Modules\Pdf\Application\Types\LeaveRequestPdf;
@@ -20,6 +22,7 @@ use App\Modules\Pdf\Application\Types\MobileLineReceiptPdf;
 use App\Modules\Pdf\Application\Types\OvertimeRequestPdf;
 use App\Modules\Pdf\Application\Types\PayslipPdf;
 use App\Modules\Pdf\Application\Types\PdfDocument;
+use App\Modules\Pdf\Application\Types\ResignationPdf;
 use App\Modules\Pdf\Application\Types\WarningPdf;
 use App\Modules\Pdf\Domain\PdfType;
 use App\Support\Database\ConcurrencyConflict;
@@ -51,6 +54,9 @@ final class PdfExports
             PdfType::EarlyLeavePermission => EarlyLeavePermissionPdf::class,
             PdfType::MobileLineReceipt => MobileLineReceiptPdf::class,
             PdfType::Warning => WarningPdf::class,
+            PdfType::Resignation => ResignationPdf::class,
+            PdfType::Clearance => ClearancePdf::class,
+            PdfType::EndOfService => EndOfServicePdf::class,
         });
     }
 

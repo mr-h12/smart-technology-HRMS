@@ -112,7 +112,8 @@
       "attendance": "Attendance",
       "advances": "Advances",
       "custody": "Custody",
-      "warnings": "Warnings"
+      "warnings": "Warnings",
+      "offboarding": "Offboarding"
     },
     "subtitle": "Every employee and worker, of every type.",
     "stat": {
@@ -1767,7 +1768,10 @@
     "newRequest": "Record a new request",
     "recordOnSiteDay": "Record it in Attendance",
     "mobileLineReceipt": "Mobile-line receipt",
-    "warning": "Warning form"
+    "warning": "Warning form",
+    "resignation": "Resignation",
+    "clearance": "Clearance certificate",
+    "endOfServiceBonus": "End-of-service bonus"
   },
   "attendanceRequests": {
     "paperDateOptional": "Paper decision date (optional)",
@@ -2158,5 +2162,77 @@
     "inactive": "Stopped",
     "stop": "Stop",
     "start": "Restart"
+  },
+  "offboarding": {
+    "title": "Offboarding",
+    "empty": "No offboarding case for this employee",
+    "settle": "To settle",
+    "kind": {
+      "resignation": "Resignation",
+      "termination": "Ended by the company",
+      "contract_end": "Contract end"
+    },
+    "field": {
+      "kind": "Reason",
+      "submittedOn": "Submitted on",
+      "lastDay": "Last day",
+      "reason": "Notes",
+      "service": "Service",
+      "lastWage": "Last total wage",
+      "eosSuggested": "Suggested bonus",
+      "eosAmount": "End-of-service bonus",
+      "eosNote": "Bonus note",
+      "clearedOn": "Clearance date"
+    },
+    "serviceLength": "{{years}} y {{months}} m {{days}} d",
+    "custodyBack": "All custody returned",
+    "custodyHeld_one": "1 custody item held",
+    "custodyHeld_other": "{{count}} custody items held",
+    "noOpenItems": "No open requests or advance balance",
+    "openItem": {
+      "leave_request": "Open leave request",
+      "advance_balance": "Advance balance left",
+      "wage_proposal": "Pending wage proposal"
+    },
+    "clearedOn": "Cleared on",
+    "notCleared": "Not cleared yet",
+    "open": {
+      "title": "Open an offboarding case",
+      "open": "Open offboarding case"
+    },
+    "edit": {
+      "title": "Edit the offboarding case",
+      "open": "Edit"
+    },
+    "bonus": {
+      "title": "End-of-service bonus",
+      "open": "End-of-service bonus",
+      "suggested": "Suggested: half a month per full year on the last total wage = {{amount}}",
+      "noSuggestion": "No suggestion: no monthly wage or hire date."
+    },
+    "clear": {
+      "title": "Clearance",
+      "open": "Clear",
+      "description": "All custody is back. Record the clearance date."
+    },
+    "unclear": {
+      "title": "Undo clearance",
+      "open": "Undo clearance",
+      "description": "The case goes back to not cleared."
+    },
+    "terminate": {
+      "title": "Save the termination date",
+      "open": "Save termination date",
+      "description": "Saves {{date}} as the employee's termination date; they are archived after it and their account is deactivated. Refused while open requests or an advance balance remain."
+    },
+    "remove": {
+      "title": "Remove the offboarding case",
+      "open": "Remove case",
+      "description": "The case is removed; the audit log keeps it."
+    },
+    "error": {
+      "lastDay": "The last day is before the submission date.",
+      "amount": "Enter a valid amount with at most two decimals."
+    }
   }
 }

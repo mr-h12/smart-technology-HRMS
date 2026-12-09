@@ -23,6 +23,7 @@ use App\Modules\Identity\Presentation\UserController;
 use App\Modules\Leave\Presentation\LeaveBalanceController;
 use App\Modules\Leave\Presentation\LeaveRequestController;
 use App\Modules\Notifications\Presentation\NotificationController;
+use App\Modules\Offboarding\Presentation\OffboardingController;
 use App\Modules\Payroll\Presentation\AdvanceController;
 use App\Modules\Payroll\Presentation\PayrollController;
 use App\Modules\Pdf\Presentation\PayslipController;
@@ -144,6 +145,17 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/', 'index')->middleware('permission:warning.view');
         Route::post('/', 'store')->middleware('permission:warning.manage');
         Route::patch('{template}', 'update')->middleware('permission:warning.manage');
+    });
+
+    // Offboarding (إنهاء الخدمة, Release 3 item 4): one case per employee; HR settles it after the employee left too.
+    Route::prefix('employees/{employee}/offboarding')->controller(OffboardingController::class)->whereUuid(['employee', 'case'])->group(function (): void {
+        Route::get('/', 'show')->middleware(['permission:offboarding.view', 'employee.scope']);
+        Route::post('/', 'store')->middleware(['permission:offboarding.manage', 'employee.scope:archived_ok']);
+        Route::put('{case}', 'update')->middleware(['permission:offboarding.manage', 'employee.scope:archived_ok']);
+        Route::post('{case}/clearance', 'clear')->middleware(['permission:offboarding.manage', 'employee.scope:archived_ok']);
+        Route::delete('{case}/clearance', 'unclear')->middleware(['permission:offboarding.manage', 'employee.scope:archived_ok']);
+        Route::post('{case}/terminate', 'terminate')->middleware(['permission:offboarding.manage', 'employee.scope:archived_ok']);
+        Route::delete('{case}', 'destroy')->middleware(['permission:offboarding.manage', 'employee.scope:archived_ok']);
     });
 
     // Warnings (إنذار, Release 3 item 2): none is given to an employee who left.

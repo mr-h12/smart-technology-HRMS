@@ -126,8 +126,9 @@ function IssuedForms() {
   )
 }
 
-// the mobile-line receipt and the warning are issued from the employee's custody and warnings tabs, where their subject is picked
-type Kind = Exclude<PdfType, 'payslip' | 'mobile_line_receipt' | 'warning'>
+// the mobile-line receipt, the warning and the offboarding forms are issued from the employee's tabs, where their subject is picked
+const OUTSIDE: PdfType[] = ['payslip', 'mobile_line_receipt', 'warning', 'resignation_letter', 'clearance', 'end_of_service_bonus']
+type Kind = Exclude<PdfType, 'payslip' | 'mobile_line_receipt' | 'warning' | 'resignation_letter' | 'clearance' | 'end_of_service_bonus'>
 
 /** Issues one of the four HR forms: the form, the employee, and (leave, advance, overtime) one of that employee's recorded requests. */
 function IssueFormDialog({ close }: { close: () => void }) {
@@ -137,7 +138,7 @@ function IssueFormDialog({ close }: { close: () => void }) {
   const [employee, setEmployee] = useState('')
   const [archived, setArchived] = useState(false)
   const [request, setRequest] = useState('')
-  const kinds = (Object.keys(PDF_TYPES) as PdfType[]).filter((k): k is Kind => k !== 'payslip' && k !== 'mobile_line_receipt' && k !== 'warning' && (k === 'experience_certificate' || (k === 'leave_request' ? can('leave.view.all') : can('attendance_request.decide'))))
+  const kinds = (Object.keys(PDF_TYPES) as PdfType[]).filter((k): k is Kind => !OUTSIDE.includes(k) && (k === 'experience_certificate' || (k === 'leave_request' ? can('leave.view.all') : can('attendance_request.decide'))))
   const needsRequest = !!type && type !== 'experience_certificate'
   const subject = needsRequest ? request : employee
   const pick = (patch: { type?: string; employee?: string; archived?: boolean }) => {
