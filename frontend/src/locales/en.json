@@ -56,7 +56,8 @@
     "fareRequests": "Transport requests",
     "advances": "Open advances",
     "reminders": "Upcoming dates",
-    "candidates": "Candidates"
+    "candidates": "Candidates",
+    "messages": "Group messages"
   },
   "toggle": {
     "language": "Language",
@@ -115,7 +116,8 @@
       "custody": "Custody",
       "warnings": "Warnings",
       "offboarding": "Offboarding",
-      "onboarding": "Onboarding"
+      "onboarding": "Onboarding",
+      "messages": "Messages"
     },
     "subtitle": "Every employee and worker, of every type.",
     "stat": {
@@ -2321,5 +2323,57 @@
     },
     "list": "Offers",
     "listHint": "Open offers first. A hired candidate's offer stays as it was, for the record."
+  },
+  "hrMessages": {
+    "title": "Messages",
+    "empty": "No messages sent to this employee",
+    "kind": {
+      "congratulation": "Congratulation",
+      "condolence": "Condolence",
+      "alert": "Alert",
+      "warning": "Warning",
+      "general": "General"
+    },
+    "starter": {
+      "congratulation": "مبروك يا {الاسم}، خالص التهاني من إدارة سمارت تكنولوجي.",
+      "condolence": "البقاء لله يا {الاسم}، خالص التعازي من إدارة سمارت تكنولوجي.",
+      "alert": "تنبيه إلى {الاسم}: ",
+      "warning": "إنذار إلى {الاسم}: ",
+      "general": ""
+    },
+    "field": {
+      "kind": "Kind",
+      "body": "Text",
+      "sentAt": "Sent at",
+      "to": "To"
+    },
+    "nameHint": "Write {{token}} to put the employee's name.",
+    "noPhone": "This employee has no mobile number; add it to their record first.",
+    "noPhoneShort": "No number",
+    "send": {
+      "title": "WhatsApp message",
+      "open": "New message",
+      "submit": "Log and open WhatsApp"
+    },
+    "error": {
+      "body": "Write the message text."
+    },
+    "group": {
+      "title": "Group messages",
+      "hint": "Pick employees, then write the message. It is logged on each file; then open each chat and press send, or copy the numbers and the text into a WhatsApp broadcast list.",
+      "site": "Site",
+      "allSites": "All sites",
+      "pickAll": "Pick everyone with a number ({{count}})",
+      "compose_one": "Message 1 employee",
+      "compose_other": "Message {{count}} employees",
+      "submit": "Log the messages",
+      "logged_one": "1 message logged",
+      "logged_other": "{{count}} messages logged",
+      "copyNumbers": "Copy numbers",
+      "copyText": "Copy text",
+      "open": "Open WhatsApp",
+      "nameInBroadcast": "The text has {{token}}: a broadcast list sends one text to all, so open the chats one by one for each name.",
+      "skipped": "Not logged for (no number or left): {{names}}"
+    }
   }
 }

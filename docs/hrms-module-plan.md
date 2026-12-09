@@ -131,6 +131,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
    - Channels: email, wa.me button, in-app to manager.
    - Every message logged on the employee file.
    - Group send: HR filters employees (by site, manager or type) → the system shows their WhatsApp numbers and the message text, with copy buttons, for pasting into a WhatsApp broadcast list. It can also open each chat in turn (one wa.me per employee, HR presses send). No unofficial bulk-sending tools.
+   - **Status (2026-12-07):** built on `feature/hr-messages`: the employee's «الرسائل» tab (HR writes a congratulation, condolence, alert, warning or general message, «{الاسم}» becomes the name; it is logged on the file and its wa.me chat opens; the CEO reads the log) and the «الرسائل الجماعية» page (filter by type or site, pick, write once; one logged message per employee with a number, then a wa.me button per person and copy buttons for the numbers and the text). Not built yet, open questions: email (the employee record has no email field), in-app to the manager, the PDF message type and the manager filter. Permissions `message.view` / `message.send`. `plans/release-3-questions.md`.
 4. **Date-reminder engine**:
    - Lead time configurable per date type: contract end 30 days, probation end 14 days, ID/licence/permit expiry 30 days, document deadline from the job offer, return from leave, insurance forms, note reminders.
    - Shown on the HR dashboard, as a notification and by email.

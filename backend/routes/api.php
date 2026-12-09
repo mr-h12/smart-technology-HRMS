@@ -22,6 +22,7 @@ use App\Modules\Identity\Presentation\RoleController;
 use App\Modules\Identity\Presentation\UserController;
 use App\Modules\Leave\Presentation\LeaveBalanceController;
 use App\Modules\Leave\Presentation\LeaveRequestController;
+use App\Modules\Messages\Presentation\MessageController;
 use App\Modules\Notifications\Presentation\NotificationController;
 use App\Modules\Offboarding\Presentation\OffboardingController;
 use App\Modules\Onboarding\Presentation\CandidateController;
@@ -158,6 +159,14 @@ Route::middleware('auth')->group(function (): void {
         Route::post('{candidate}/hired', 'hired')->middleware(['permission:candidate.manage', 'permission:employee.create']);
         Route::delete('{candidate}', 'destroy')->middleware('permission:candidate.manage');
     });
+
+    // The HR communication center (Release 3 item 3): messages logged on the employee file, opened in WhatsApp through wa.me.
+    Route::prefix('employees/{employee}/messages')->controller(MessageController::class)->whereUuid('employee')->group(function (): void {
+        Route::get('/', 'index')->middleware(['permission:message.view', 'employee.scope']);
+        Route::post('/', 'store')->middleware(['permission:message.send', 'employee.scope']);
+    });
+    // A group send names its employees; message.send is `.all` only, so no scope check per employee.
+    Route::post('messages/group', [MessageController::class, 'group'])->middleware('permission:message.send');
 
     // The probation review (Release 3 item 6): HR's decision at the end of the 90-day probation.
     Route::prefix('employees/{employee}/probation')->controller(ProbationController::class)->whereUuid(['employee', 'review'])->group(function (): void {
