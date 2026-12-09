@@ -72,6 +72,9 @@ final class Candidates
     {
         return DB::transaction(function () use ($id, $version, $employeeId): array {
             $c = $this->locked($id, $version);
+            if ($c->status === CandidateStatus::Declined->value) {
+                throw ValidationException::withMessages(['employee_id' => __('onboarding.candidate_declined')]);   // reopen the offer first
+            }
             Employee::whereKey($employeeId)->firstOrFail();
             if (Candidate::where('employee_id', $employeeId)->exists()) {
                 throw ValidationException::withMessages(['employee_id' => __('onboarding.candidate_employee_taken')]);

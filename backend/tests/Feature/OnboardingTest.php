@@ -87,6 +87,11 @@ final class OnboardingTest extends TestCase
         $other = $this->postJson('/api/v1/candidates', $this->candidate())->assertCreated()->json('data');
         $this->postJson("/api/v1/candidates/{$other['id']}/hired", ['employee_id' => $this->emp, 'version' => 1])->assertStatus(422);   // one candidate per employee
         $this->deleteJson("/api/v1/candidates/{$other['id']}", ['version' => 1])->assertNoContent();
+
+        $declined = $this->postJson('/api/v1/candidates', $this->candidate())->assertCreated()->json('data');
+        $this->patchJson("/api/v1/candidates/{$declined['id']}", ['status' => 'declined', 'version' => 1])->assertOk();
+        $this->postJson("/api/v1/candidates/{$declined['id']}/hired", ['employee_id' => $this->emp, 'version' => 2])->assertStatus(422)
+            ->assertJsonPath('error.details.0.field', 'employee_id');   // a declined offer is reopened before hiring
     }
 
     public function test_the_job_offer_prints_from_the_candidate(): void
