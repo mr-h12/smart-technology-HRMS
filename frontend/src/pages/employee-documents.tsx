@@ -15,7 +15,7 @@ import { useAuth } from '@/lib/auth'
 import { useSave } from '@/lib/query'
 import { cn } from '@/lib/utils'
 
-const DOC_KINDS = ['national_id_copy', 'work_stub', 'criminal_record', 'qualification', 'birth_certificate', 'insurance_form_6', 'photos', 'military_status', 'other']
+const DOC_KINDS = ['national_id_copy', 'work_stub', 'criminal_record', 'qualification', 'birth_certificate', 'insurance_form_6', 'photos', 'military_status', 'other', 'attendance_signoff']
 /** The only types the app accepts, uploads and renders, with their file extension (the server's EmployeeDocument::EXT; it checks the bytes against the same list). */
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }
 const ACCEPT = Object.keys(EXT)
@@ -54,11 +54,14 @@ async function shrinkPhoto(file: File): Promise<File> {
 /** The trailing word of a list separator (ar « و», en ", and "), kept with the item after it; punctuation stays behind. */
 const GLUE = /\p{L}+\s*$/u
 const kindName = (t: TFunction, kind: string) => t(`enum.document.${kind}`)
+/** A signed attendance sheet names its period (Release 3 item 8): «كشف حضور موقّع · 2026-09-26». */
+const docName = (t: TFunction, d: { kind: string; period_start?: string | null }) => (d.period_start ? `${kindName(t, d.kind)} · ${d.period_start}` : kindName(t, d.kind))
+const SIGNOFF = 'attendance_signoff'
 const kindOptions = (t: TFunction): [string, string][] => DOC_KINDS.map((k) => [k, kindName(t, k)])
 
 type Preset = { kind?: string; replaces?: Doc } | null
 /** A document row from `GET /employees/{id}`: only id, kind and expiry without `employee_document.view`. */
-type Doc = { id: string; kind: string; expires_at: string | null } & Partial<{ original_name: string; mime: string; size_bytes: number; note: string | null; created_at: string; uploader_name: string | null }>
+type Doc = { id: string; kind: string; expires_at: string | null } & Partial<{ original_name: string; mime: string; size_bytes: number; note: string | null; period_start: string | null; created_at: string; uploader_name: string | null }>
 
 /** The employee's documents (API order: kind, then newest); editors upload, and see which kinds are still missing. `readOnly` (archived): open and download only. */
 export function Documents({ emp, readOnly = false }: { emp: Row; readOnly?: boolean }) {
@@ -79,7 +82,7 @@ export function Documents({ emp, readOnly = false }: { emp: Row; readOnly?: bool
   const today = Date.parse(cairoToday())
   // this render's dialog only: a save that answers after its dialog closed must not close one opened since
   const closeDlg = () => setDlg((d) => (d === dlg ? null : d))
-  const missing = DOC_KINDS.filter((k) => k !== 'other' && !docs.some((d) => d.kind === k))
+  const missing = DOC_KINDS.filter((k) => k !== 'other' && k !== SIGNOFF && !docs.some((d) => d.kind === k))
   const upload = (
     <Button type="button" onClick={() => setPreset({})}>
       <Upload aria-hidden /> {t('document.upload')}
@@ -113,7 +116,7 @@ export function Documents({ emp, readOnly = false }: { emp: Row; readOnly?: bool
         rowKey={(d) => d.id}
         title={{
           header: t('document.kind'),
-          cell: (d) => (hasFile(d) ? <button type="button" className="inline-flex min-h-tap items-center text-start font-medium text-primary underline underline-offset-4" onClick={() => setViewing(d)}>{kindName(t, d.kind)}</button> : kindName(t, d.kind)),
+          cell: (d) => (hasFile(d) ? <button type="button" className="inline-flex min-h-tap items-center text-start font-medium text-primary underline underline-offset-4" onClick={() => setViewing(d)}>{docName(t, d)}</button> : docName(t, d)),
         }}
         fields={[
           ...(docs.some(hasFile)
@@ -164,15 +167,16 @@ export function Documents({ emp, readOnly = false }: { emp: Row; readOnly?: bool
           description={kindName(t, dlg.doc.kind)}
           open
           onOpenChange={(o) => !o && closeDlg()}
-          init={{ kind: dlg.doc.kind, expires_at: dlg.doc.expires_at ?? '', note: dlg.doc.note ?? '' }}
+          init={{ kind: dlg.doc.kind, expires_at: dlg.doc.expires_at ?? '', note: dlg.doc.note ?? '', period_start: dlg.doc.period_start ?? '' }}
           // without employee_document.view the row has no note: leave it out rather than erase a note this user never saw
-          submit={(f) => send(`/employees/${emp.id}/documents/${dlg.doc.id}`, { method: 'PATCH', body: { kind: f.kind, expires_at: f.expires_at || null, ...('note' in dlg.doc && { note: f.note || null }) } })}
+          submit={(f) => send(`/employees/${emp.id}/documents/${dlg.doc.id}`, { method: 'PATCH', body: { kind: f.kind, expires_at: f.expires_at || null, ...('note' in dlg.doc && { note: f.note || null }), ...((f.kind === SIGNOFF || dlg.doc.period_start) && { period_start: f.kind === SIGNOFF ? f.period_start || null : null }) } })}
           onDone={closeDlg}
-          shown={['kind', 'expires_at', 'note']}
+          shown={['kind', 'expires_at', 'note', 'period_start']}
         >
           {(p) => (
             <>
               <SelectField name="kind" label={t('document.kind')} options={kindOptions(t)} {...p} />
+              {p.values.kind === SIGNOFF && 'note' in dlg.doc && <TextField name="period_start" label={t('document.periodStart')} type="date" {...p} />}
               <TextField name="expires_at" label={t('document.expires_at')} type="date" {...p} />
               {'note' in dlg.doc && <TextField name="note" label={t('document.note')} enterKeyHint="done" {...p} />}
             </>
@@ -226,7 +230,7 @@ function UploadForm({ empId, preset, onClose, busy, setBusy }: { empId: string; 
   const { t, i18n } = useTranslation()
   const send = useSave()
   const old = preset.replaces
-  const { form, set } = useForm({ kind: old?.kind ?? preset.kind ?? '', expires_at: old?.expires_at ?? '', note: old?.note ?? '' })
+  const { form, set } = useForm({ kind: old?.kind ?? preset.kind ?? '', expires_at: old?.expires_at ?? '', note: old?.note ?? '', period_start: old?.period_start ?? '' })
   const [file, setFile] = useState<File>()
   const [fileErr, setFileErr] = useState<string>()
   const [err, setErr] = useState<unknown>()
@@ -269,6 +273,7 @@ function UploadForm({ empId, preset, onClose, busy, setBusy }: { empId: string; 
     body.set('file', file)
     body.set('kind', form.kind)
     if (form.expires_at) body.set('expires_at', form.expires_at)
+    if (form.kind === SIGNOFF && form.period_start) body.set('period_start', form.period_start)
     if (form.note) body.set('note', form.note)
     if (old) body.set('replaces', old.id)
     const retry = network
@@ -295,7 +300,7 @@ function UploadForm({ empId, preset, onClose, busy, setBusy }: { empId: string; 
   return (
     <form className="contents" onSubmit={submit}>
       <DialogBody className="grid gap-4">
-        <ErrorBanner err={network ? new Error(t('document.network')) : err} shown={['file', 'kind', 'expires_at', 'note']} />
+        <ErrorBanner err={network ? new Error(t('document.network')) : err} shown={['file', 'kind', 'expires_at', 'note', 'period_start']} />
         <Field name="file" label={t('document.file')} errs={errs}>
           {(p) => (
             // the real input stays (named by the field label) but hidden: its own "Choose File" text is in the browser's language
@@ -310,6 +315,7 @@ function UploadForm({ empId, preset, onClose, busy, setBusy }: { empId: string; 
         </Field>
         {preview && <img src={preview} alt="" className="max-h-48 w-full rounded-lg border object-contain" />}
         <SelectField name="kind" label={t('document.kind')} options={kindOptions(t)} blank={t('document.pickKind')} values={form} set={set} errs={errs} />
+        {form.kind === SIGNOFF && <TextField name="period_start" label={t('document.periodStart')} type="date" values={form} set={set} errs={errs} />}
         <TextField name="expires_at" label={t('document.expires_at')} type="date" values={form} set={set} errs={errs} />
         <TextField name="note" label={t('document.note')} enterKeyHint="done" values={form} set={set} errs={errs} />
       </DialogBody>

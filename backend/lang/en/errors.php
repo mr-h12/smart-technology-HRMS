@@ -46,6 +46,7 @@ return [
     'document_too_large' => 'The file is larger than :max MB.',
     'payload_too_large' => 'The upload is too large.',
     'document_type' => 'Only PDF, JPG, PNG or WEBP files are accepted.',
+    'document_period' => 'A signed attendance sheet needs its period\'s first day, and no other kind takes one.',
     'fare_site_not_yours' => 'This site is not one of your sites.',
     'fare_period_locked' => 'This date is in a locked attendance period.',
     'dated_change_period_locked' => 'This change would alter a locked attendance period. Reopen the period first.',

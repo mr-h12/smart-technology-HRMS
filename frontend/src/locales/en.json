@@ -208,7 +208,8 @@
     "imageAlt": "{{kind}}: {{name}}",
     "open": "Open",
     "download": "Download",
-    "loadFailed": "The file could not be loaded."
+    "loadFailed": "The file could not be loaded.",
+    "periodStart": "The sheet's period start"
   },
   "enum": {
     "type": {
@@ -234,7 +235,8 @@
       "insurance_form_6": "Social insurance form No. 6",
       "photos": "Photos",
       "military_status": "Military service status",
-      "other": "Other"
+      "other": "Other",
+      "attendance_signoff": "Signed attendance sheet"
     },
     "leave_code": {
       "friday": "Friday",

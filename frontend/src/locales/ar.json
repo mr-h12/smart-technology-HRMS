@@ -212,7 +212,8 @@
     "imageAlt": "{{kind}}: {{name}}",
     "open": "فتح",
     "download": "تنزيل",
-    "loadFailed": "تعذّر تحميل الملف."
+    "loadFailed": "تعذّر تحميل الملف.",
+    "periodStart": "أول يوم في فترة الكشف"
   },
   "enum": {
     "type": {
@@ -238,7 +239,8 @@
       "insurance_form_6": "استمارة رقم 6 (التأمينات الاجتماعية)",
       "photos": "صور شخصية",
       "military_status": "الموقف من التجنيد",
-      "other": "أخرى"
+      "other": "أخرى",
+      "attendance_signoff": "كشف حضور موقّع"
     },
     "leave_code": {
       "friday": "الجمعة",
