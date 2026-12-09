@@ -120,6 +120,18 @@ final class CustodyRegisterTest extends TestCase
         $this->patchJson("/api/v1/employees/{$this->emp}", ['termination_date' => '2026-12-05'])->assertOk();
     }
 
+    public function test_an_employee_with_a_coming_termination_date_takes_no_new_custody(): void
+    {
+        $this->patchJson("/api/v1/employees/{$this->emp}", ['termination_date' => '2099-12-31'])->assertOk();
+
+        $this->postJson($this->path(), ['kind' => 'laptop', 'description' => 'لابتوب', 'handed_on' => '2026-12-01'])->assertStatus(422)
+            ->assertJsonPath('error.details.0.field', 'handed_on');
+        $this->assertSame(0, DB::table('custody_items')->where('employee_id', $this->emp)->count());
+
+        $this->patchJson("/api/v1/employees/{$this->emp}", ['termination_date' => null])->assertOk();
+        $this->postJson($this->path(), ['kind' => 'laptop', 'description' => 'لابتوب', 'handed_on' => '2026-12-01'])->assertCreated();
+    }
+
     public function test_who_reads_and_who_writes(): void
     {
         $this->signIn('ceo');
