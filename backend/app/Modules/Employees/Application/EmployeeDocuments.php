@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Employees\Application;
 
+use App\Modules\Employees\Domain\DocumentKind;
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Employees\Infrastructure\Eloquent\EmployeeDocument;
 use Illuminate\Http\UploadedFile;
@@ -37,6 +38,7 @@ final class EmployeeDocuments
             'employee_id' => $employee->id,
             'kind' => $data['kind'],
             'expires_at' => $data['expires_at'] ?? null,
+            'period_start' => $data['period_start'] ?? null,
             'note' => $data['note'] ?? null,
             'original_name' => self::cleanName($file->getClientOriginalName()),
             'mime' => $mime,
@@ -64,13 +66,17 @@ final class EmployeeDocuments
     }
 
     /**
-     * @param  array<string, mixed>  $data  a subset of kind, expires_at, note
+     * @param  array<string, mixed>  $data  a subset of kind, expires_at, note, period_start
      * @return array<string, mixed>
      */
     public function update(string $employeeId, string $documentId, array $data): array
     {
         $doc = $this->find($employeeId, $documentId);
-        $doc->update($data);
+        $doc->fill($data);
+        if (($doc->kind === DocumentKind::AttendanceSignoff->value) !== ($doc->period_start !== null)) {
+            throw ValidationException::withMessages(['period_start' => __('errors.document_period')]);
+        }
+        $doc->save();
 
         return self::row($doc->load('uploader'), $this->employees->seesFiles($employeeId));
     }
@@ -104,7 +110,7 @@ final class EmployeeDocuments
     public static function row(EmployeeDocument $d, bool $files): array
     {
         // Contract key order, whatever the attribute order (a fresh insert and a loaded row differ); dates serialized as EmployeeService::row.
-        $keys = ['id', 'kind', 'expires_at', ...($files ? ['original_name', 'mime', 'size_bytes', 'note', 'created_at'] : [])];
+        $keys = ['id', 'kind', 'expires_at', ...($files ? ['original_name', 'mime', 'size_bytes', 'note', 'period_start', 'created_at'] : [])];
         $row = array_merge(array_fill_keys($keys, null), Arr::only($d->toArray(), $keys));
 
         return $files ? [...$row, 'uploader_name' => $d->uploader?->name] : $row;

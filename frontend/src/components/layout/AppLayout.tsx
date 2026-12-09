@@ -1,28 +1,4 @@
-import {
-  Activity,
-  Banknote,
-  BellRing,
-  Bus,
-  CalendarCheck,
-  CalendarDays,
-  ChevronDown,
-  ClipboardCheck,
-  Eye,
-  HandCoins,
-  Languages,
-  LogOut,
-  Menu,
-  Moon,
-  PanelLeft,
-  PenLine,
-  ScrollText,
-  Settings,
-  ShieldCheck,
-  Sun,
-  UserCog,
-  Users,
-  type LucideIcon,
-} from 'lucide-react'
+import { Activity, Banknote, BellRing, Bus, CalendarCheck, CalendarDays, ChevronDown, ClipboardCheck, Eye, HandCoins, Languages, LogOut, type LucideIcon, Menu, MessageCircle, Moon, PanelLeft, PenLine, ScrollText, Settings, ShieldCheck, Sun, UserCog, UserPlus, Users } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -47,6 +23,7 @@ export const NAV: { group: string; items: { path: string; key: string; icon: Luc
     group: 'nav.group.hr',
     items: [
       { path: '/employees', key: 'nav.employees', icon: Users, abilities: ['employee.view'] },
+      { path: '/candidates', key: 'nav.candidates', icon: UserPlus, abilities: ['candidate.view'] },
       { path: '/attendance', key: 'nav.attendance', icon: CalendarCheck, abilities: ['attendance.view'] },
       { path: '/site-day', key: 'nav.siteDay', icon: ClipboardCheck, abilities: ['attendance.record'] },
       { path: '/site-sign-off', key: 'nav.siteSignoff', icon: PenLine, abilities: ['attendance.record.own'] },
@@ -61,6 +38,7 @@ export const NAV: { group: string; items: { path: string; key: string; icon: Luc
       { path: '/payroll', key: 'nav.payroll', icon: Banknote, abilities: ['payroll.view'] },
       { path: '/advances', key: 'nav.advances', icon: HandCoins, abilities: ['payroll.view'] },
       { path: '/reminders', key: 'nav.reminders', icon: BellRing, abilities: ['reminder.view'] },
+      { path: '/messages', key: 'nav.messages', icon: MessageCircle, abilities: ['message.send.all'] },
     ],
   },
   { group: 'nav.group.settings', items: [{ path: '/settings', key: 'nav.settings', icon: Settings, abilities: ['site.view.all', 'setting.view', 'attendance.view'] }] },

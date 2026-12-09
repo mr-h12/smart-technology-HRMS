@@ -80,7 +80,7 @@ class EmployeeDocumentsTest extends TestCase
             ->assertJsonPath('data.uploader_name', 'hr')
             ->assertJsonMissingPath('data.received_at')
             ->assertJsonMissingPath('data.path');
-        $this->assertSame(['id', 'kind', 'expires_at', 'original_name', 'mime', 'size_bytes', 'note', 'created_at', 'uploader_name'], array_keys($res->json('data')));
+        $this->assertSame(['id', 'kind', 'expires_at', 'original_name', 'mime', 'size_bytes', 'note', 'period_start', 'created_at', 'uploader_name'], array_keys($res->json('data')));
         $id = $res->json('data.id');
         Storage::disk('local')->assertExists("employee-documents/$emp/{$id}.pdf");
         $this->assertStringNotContainsString('employee-documents/', (string) $res->getContent());
@@ -90,6 +90,20 @@ class EmployeeDocumentsTest extends TestCase
         foreach (['original_name', 'mime', 'size_bytes'] as $key) {
             $this->assertArrayHasKey($key, $new);
         }
+    }
+
+    /** The signed attendance sheet (Release 3 item 8) names its period; no other kind takes one. */
+    public function test_a_sign_off_scan_carries_its_period_start(): void
+    {
+        $emp = $this->employee();
+        $this->upload($emp, ['kind' => 'attendance_signoff'])->assertStatus(422)->assertJsonPath('error.details.0.field', 'period_start');
+        $this->upload($emp, ['kind' => 'work_stub', 'period_start' => '2026-09-26'])->assertStatus(422);
+        $this->upload($emp, ['kind' => 'attendance_signoff', 'period_start' => '2026-11-26'])->assertStatus(422);   // not begun yet
+        $id = $this->upload($emp, ['kind' => 'attendance_signoff', 'period_start' => '2026-09-26'])->assertCreated()
+            ->assertJsonPath('data.period_start', '2026-09-26')->json('data.id');
+        $this->patchJson("/api/v1/employees/$emp/documents/$id", ['kind' => 'other'])->assertStatus(422);
+        $this->patchJson("/api/v1/employees/$emp/documents/$id", ['kind' => 'other', 'period_start' => null])->assertOk()->assertJsonPath('data.period_start', null);
+        $this->patchJson("/api/v1/employees/$emp/documents/$id", ['period_start' => '2026-10-26'])->assertStatus(422);
     }
 
     public function test_the_type_is_checked_against_the_bytes(): void
@@ -367,7 +381,7 @@ class EmployeeDocumentsTest extends TestCase
         $res = $this->getJson("/api/v1/employees/$emp")->assertOk()
             ->assertJsonPath('data.documents.*.kind', ['national_id_copy', 'national_id_copy', 'other'])
             ->assertJsonPath('data.documents.0.id', $newer);
-        $this->assertSame(['id', 'kind', 'expires_at', 'original_name', 'mime', 'size_bytes', 'note', 'created_at', 'uploader_name'], array_keys($res->json('data.documents.0')));
+        $this->assertSame(['id', 'kind', 'expires_at', 'original_name', 'mime', 'size_bytes', 'note', 'period_start', 'created_at', 'uploader_name'], array_keys($res->json('data.documents.0')));
         $this->assertStringNotContainsString('received_at', (string) $res->getContent());
     }
 }

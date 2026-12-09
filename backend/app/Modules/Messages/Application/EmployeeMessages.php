@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Messages\Application;
+
+use App\Modules\Employees\Infrastructure\Eloquent\Employee;
+use App\Modules\Messages\Domain\WhatsAppLink;
+use App\Modules\Messages\Infrastructure\Eloquent\EmployeeMessage;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * The HR communication center (Release 3 item 3): HR writes a message, the system logs it on the employee's file and answers the
+ * wa.me link that opens the chat with the text filled in. A group send logs one message per employee with a mobile number and
+ * answers each link, for HR to open in turn or to paste into a WhatsApp broadcast list. «{الاسم}» in the text becomes each name.
+ */
+final class EmployeeMessages
+{
+    public const NAME = '{الاسم}';
+
+    public const MAX_BODY = 2000;
+
+    public const MAX_GROUP = 300;
+
+    /** @return list<array<string, mixed>> newest first */
+    public function forEmployee(string $employeeId): array
+    {
+        return array_values(EmployeeMessage::where('employee_id', $employeeId)->with('creator:id,name')->orderByDesc('created_at')->orderByDesc('id')->get()
+            ->map(fn (EmployeeMessage $m) => self::row($m))->all());
+    }
+
+    /** @return array<string, mixed> the logged message with its wa.me link */
+    public function send(string $employeeId, string $kind, string $body): array
+    {
+        $employee = Employee::findOrFail($employeeId, ['id', 'name_ar', 'phone']);
+        if (! filled($employee->phone)) {
+            throw ValidationException::withMessages(['employee_id' => __('messages.no_phone')]);
+        }
+
+        return self::sent($this->log($employee, $kind, $body, null));
+    }
+
+    /**
+     * @param  list<string>  $employeeIds
+     * @return array{batch_id: string, sent: list<array<string, mixed>>, skipped: list<array{id: string, name_ar: string}>}
+     */
+    public function sendGroup(array $employeeIds, string $kind, string $body): array
+    {
+        return DB::transaction(function () use ($employeeIds, $kind, $body): array {
+            $batch = (string) Str::uuid7();
+            $employees = Employee::whereIn('id', $employeeIds)->orderBy('code')->get(['id', 'name_ar', 'phone', 'termination_date']);
+            if ($employees->count() !== count(array_unique($employeeIds))) {
+                throw ValidationException::withMessages(['employee_ids' => __('messages.unknown_employee')]);
+            }
+            $sent = $skipped = [];
+            foreach ($employees as $e) {
+                if (! filled($e->phone) || Employee::isArchived($e->termination_date)) {
+                    $skipped[] = ['id' => (string) $e->id, 'name_ar' => (string) $e->name_ar];
+
+                    continue;
+                }
+                $sent[] = self::sent($this->log($e, $kind, $body, $batch));
+            }
+
+            return ['batch_id' => $batch, 'sent' => $sent, 'skipped' => $skipped];
+        });
+    }
+
+    private function log(Employee $e, string $kind, string $body, ?string $batch): EmployeeMessage
+    {
+        return EmployeeMessage::create([
+            'employee_id' => $e->id, 'kind' => $kind, 'channel' => 'whatsapp', 'phone' => (string) $e->phone,
+            'body' => str_replace(self::NAME, (string) $e->name_ar, $body), 'batch_id' => $batch,
+        ])->setRelation('employee', $e)->load('creator:id,name');
+    }
+
+    /** @return array<string, mixed> */
+    private static function sent(EmployeeMessage $m): array
+    {
+        return [...self::row($m), 'name_ar' => $m->employee?->name_ar, 'wa_url' => WhatsAppLink::to((string) $m->phone, (string) $m->body)];
+    }
+
+    /** @return array<string, mixed> */
+    private static function row(EmployeeMessage $m): array
+    {
+        return [
+            'id' => $m->id, 'employee_id' => $m->employee_id, 'kind' => $m->kind, 'channel' => $m->channel, 'phone' => $m->phone, 'body' => $m->body,
+            'batch_id' => $m->batch_id, 'sent_at' => Carbon::parse((string) $m->getAttribute('created_at'))->toIso8601String(), 'sent_by' => $m->creator?->name,
+        ];
+    }
+}

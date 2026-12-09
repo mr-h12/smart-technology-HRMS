@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Messages\Presentation;
+
+use App\Modules\Messages\Application\EmployeeMessages;
+use App\Modules\Messages\Domain\MessageKind;
+use App\Support\Http\ApiEnvelope;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/** HR's messages to employees: logged on the file and opened in WhatsApp through wa.me; the CEO reads the log. */
+final class MessageController
+{
+    public function __construct(private readonly EmployeeMessages $messages) {}
+
+    public function index(Request $request, string $employee): JsonResponse
+    {
+        return ApiEnvelope::single($request, ['items' => $this->messages->forEmployee($employee)]);
+    }
+
+    public function store(Request $request, string $employee): JsonResponse
+    {
+        $data = $request->validate(self::rules());
+
+        return ApiEnvelope::single($request, $this->messages->send($employee, (string) $data['kind'], (string) $data['body']), 201);
+    }
+
+    public function group(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            ...self::rules(),
+            'employee_ids' => ['required', 'array', 'min:1', 'max:'.EmployeeMessages::MAX_GROUP],
+            'employee_ids.*' => ['required', 'uuid', 'distinct'],
+        ]);
+        /** @var list<string> $ids */
+        $ids = array_values($data['employee_ids']);
+
+        return ApiEnvelope::single($request, $this->messages->sendGroup($ids, (string) $data['kind'], (string) $data['body']), 201);
+    }
+
+    /** @return array<string, list<mixed>> */
+    private static function rules(): array
+    {
+        return ['kind' => ['required', Rule::enum(MessageKind::class)], 'body' => ['required', 'string', 'min:2', 'max:'.EmployeeMessages::MAX_BODY]];
+    }
+}

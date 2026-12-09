@@ -13,7 +13,7 @@ import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
 import { cn, FOCUS } from '@/lib/utils'
 
-export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request' | 'late_permission' | 'early_leave_permission' | 'payslip'
+export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request' | 'late_permission' | 'early_leave_permission' | 'mobile_line_receipt' | 'warning' | 'resignation_letter' | 'clearance' | 'end_of_service_bonus' | 'job_offer_letter' | 'payslip'
 
 /** One generated PDF as the API answers it ("The row" of the Step 1 spec); `actions` is computed for the caller. */
 export type PdfExport = {
@@ -31,7 +31,7 @@ export type PdfExport = {
   impersonator_id?: string | null
 }
 
-type Field = { name: string; label: string; kind: 'text' | 'textarea' | 'choice' | 'yesno'; required?: boolean; max?: number; options?: string[]; finance?: boolean }
+type Field = { name: string; label: string; kind: 'text' | 'date' | 'textarea' | 'choice' | 'yesno'; required?: boolean; max?: number; options?: string[]; finance?: boolean }
 
 const jobTitle: Field = { name: 'job_title', label: 'hrForms.jobTitle', kind: 'text', required: true, max: 160 }
 
@@ -74,6 +74,16 @@ export const PDF_TYPES: Record<PdfType, { title: string; ownScope: boolean; hint
   late_permission: { title: 'hrForms.latePermission', ownScope: true, fields: [{ ...jobTitle, max: 120 }] },
   // «إذن انصراف»: the same letter with the paper's own request (EarlyLeavePermissionPdf)
   early_leave_permission: { title: 'hrForms.earlyLeavePermission', ownScope: true, fields: [{ ...jobTitle, max: 120 }] },
+  // «استلام خط موبايل»: the line number and the day come from the custody item; nothing is typed
+  mobile_line_receipt: { title: 'hrForms.mobileLineReceipt', ownScope: false, fields: [] },
+  // «نموذج انذار»: the day and the text come from the warning (WarningPdf::LIMITS)
+  warning: { title: 'hrForms.warning', ownScope: false, fields: [{ ...jobTitle, max: 80 }] },
+  // the offboarding forms, issued from the employee's offboarding tab: the resignation types nothing; the clearance and the bonus the job title
+  resignation_letter: { title: 'hrForms.resignation', ownScope: false, fields: [] },
+  clearance: { title: 'hrForms.clearance', ownScope: false, fields: [{ ...jobTitle, max: 80 }] },
+  end_of_service_bonus: { title: 'hrForms.endOfServiceBonus', ownScope: false, fields: [{ ...jobTitle, max: 80 }] },
+  // «خطاب قبول توظيف», issued from the candidates page: everything comes from the candidate HR typed (JobOfferPdf); nothing is typed here
+  job_offer_letter: { title: 'hrForms.jobOffer', ownScope: false, fields: [] },
   // issued only from the payroll page (PayslipActions); PdfPanel is never mounted for it, the entry feeds the forms list's label and filter
   payslip: { title: 'hrForms.payslip', ownScope: false, fields: [] },
 }
@@ -290,8 +300,8 @@ function GenerateForm({ type, subject, rows, blocked, describedBy }: { type: Pdf
         {fields.map((f) => (
           <label key={f.name} className={cn('grid content-start gap-1.5 text-[13px] font-medium', f.kind === 'textarea' && 'sm:col-span-2')}>
             {t(f.label)}
-            {f.kind === 'text' ? (
-              <Input name={f.name} required={f.required} maxLength={f.max} disabled={busy} />
+            {f.kind === 'text' || f.kind === 'date' ? (
+              <Input name={f.name} type={f.kind} required={f.required} maxLength={f.max} disabled={busy} />
             ) : f.kind === 'textarea' ? (
               <Textarea name={f.name} required={f.required} maxLength={f.max} disabled={busy} />
             ) : (
