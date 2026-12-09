@@ -1,6 +1,7 @@
-import { Archive, Banknote, Briefcase, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, FileText, HardHat, History as HistoryIcon, IdCard, KeyRound, type LucideIcon, MapPin, PencilLine, RotateCcw, UserCog, UserPlus, Users, Wrench } from 'lucide-react'
+import { Archive, Banknote, Briefcase, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, DoorOpen, FileText, HardHat, History as HistoryIcon, IdCard, KeyRound, type LucideIcon, MapPin, Package, PencilLine, RotateCcw, TriangleAlert, UserCheck, UserCog, UserPlus, Users, Wrench } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { MiniStat, type Tone } from '@/components/cards/StatCard'
 import { Alert } from '@/components/common/Alert'
@@ -30,6 +31,11 @@ import { RESIDENCES, USERS, useApi, useList, useSave, WORK_SITES } from '@/lib/q
 import { noGenerator } from './console'
 import { EmployeeAttendance } from './employee-attendance'
 import { Advances } from './employee-advances'
+import { Custody } from './employee-custody'
+import { Warnings } from './employee-warnings'
+import { Offboarding } from './employee-offboarding'
+import { Onboarding } from './employee-onboarding'
+import { CANDIDATES_PATH, type HireFrom } from './candidates'
 import { Documents } from './employee-documents'
 import { Leave } from './employee-leave'
 
@@ -245,6 +251,10 @@ const TABS: [string, LucideIcon][] = [
   ['documents', FileText],
   ['leave', CalendarDays],
   ['advances', Banknote],
+  ['custody', Package],
+  ['warnings', TriangleAlert],
+  ['onboarding', UserCheck],
+  ['offboarding', DoorOpen],
   ['attendance', CalendarCheck],
 ]
 
@@ -340,7 +350,13 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { state } = useLocation() // a tab change keeps the list context the Pager reads
-  const { form, set } = useForm({ gender: 'male', pay_method: 'cash', type: 'office', ...(emp && Object.fromEntries(IDENTITY.map((k) => [k, emp[k] ?? '']))) })
+  // «تعيين» from the candidates page hands the candidate in the router state; the form starts from it and links the employee on save
+  const from: HireFrom['candidate'] | undefined = !emp ? (state as Partial<HireFrom> | null)?.candidate : undefined
+  const { form, set } = useForm({
+    gender: 'male', pay_method: 'cash', type: 'office',
+    ...(from && { name_ar: from.name_ar, gender: from.gender, phone: from.phone ?? '', address: from.address ?? '', hire_date: from.start_date, effective_from: from.start_date, salary: String(Number(from.salary)) }),
+    ...(emp && Object.fromEntries(IDENTITY.map((k) => [k, emp[k] ?? '']))),
+  })
   const { data: residences = [], err: residencesErr } = useApi<Row[]>(RESIDENCES)
   const send = useSave() // refreshes every employees list and summary, and the detail
   const [err, setErr] = useState<unknown>()
@@ -364,6 +380,11 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
         await send(`/employees/${id}`, { method: 'PATCH', body })
       } else {
         const e = await send<Row>('/employees', { body: clean(form, [...IDENTITY, ...payFields(form.type), 'type', 'effective_from']) })
+        if (from) {
+          // the employee exists now; a failed link only leaves the candidate open, which HR sees on the candidates page
+          await send(`${CANDIDATES_PATH}/${from.id}/hired`, { body: { employee_id: e.id, version: from.version } }, [CANDIDATES_PATH])
+            .catch(() => toast.error(t('candidates.linkFailed')))
+        }
         navigate(`/employees/${e.id}`)
       }
     } catch (e) {
@@ -447,7 +468,7 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
   const tabs = scoped
     // no type, history or manager reaches a site manager: the profile, and documents only with the Developer's grant (D2)
     ? TABS.filter(([v]) => v === 'profile' || (v === 'documents' && can('employee_document.view')))
-    : TABS.filter(([v]) => (v !== 'manager' || !worker) && (v !== 'site' || sited) && (v !== 'leave' || (can('leave.view.all') && emp.current_type !== 'day_laborer')) && (v !== 'documents' || can('employee_document.view') || canUsePdf(can, 'view', 'experience_certificate')) && (v !== 'attendance' || can('attendance.view')) && (v !== 'advances' || can('payroll.view')))
+    : TABS.filter(([v]) => (v !== 'manager' || !worker) && (v !== 'site' || sited) && (v !== 'leave' || (can('leave.view.all') && emp.current_type !== 'day_laborer')) && (v !== 'documents' || can('employee_document.view') || canUsePdf(can, 'view', 'experience_certificate')) && (v !== 'attendance' || can('attendance.view')) && (v !== 'advances' || can('payroll.view')) && (v !== 'custody' || can('custody.view')) && (v !== 'warnings' || can('warning.view')) && (v !== 'offboarding' || can('offboarding.view')) && (v !== 'onboarding' || can('probation.view')))
   const tab = tabs.some(([v]) => v === params.get('tab')) ? params.get('tab')! : 'profile'
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -537,6 +558,10 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
             ),
             leave: <Leave emp={emp} initialYear={params.get('year')} readOnly={archived} />,
             advances: <Advances emp={emp} readOnly={archived} />,
+            custody: <Custody emp={emp} archived={archived} />,
+            warnings: <Warnings emp={emp} archived={archived} />,
+            onboarding: <Onboarding emp={emp} archived={archived} />,
+            offboarding: <Offboarding emp={emp} />,
             attendance: <EmployeeAttendance emp={emp} readOnly={archived} />,
           }[tab]}
         </TabsContent>

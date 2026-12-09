@@ -1,4 +1,4 @@
-import { Bus, CalendarDays, CalendarOff, House, MapPin, SlidersHorizontal } from 'lucide-react'
+import { Bus, CalendarDays, CalendarOff, House, MapPin, Package, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -11,8 +11,10 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
+import { CustodyKindsTab } from './custody-kinds'
 import { HolidaysTab } from './holidays'
 import { FaresTab, LeaveTypesTab, ResidencesTab, SitesTab } from './sites'
+import { WarningTemplatesTab } from './warning-templates'
 
 const GROUPS: [string, string[]][] = [
   ['time', ['month_days', 'day_hours', 'overtime_multiplier', 'tower_transport_divisor', 'night_shift_window_minutes']],
@@ -133,6 +135,8 @@ const TABS = [
   { value: 'leave-types', key: 'settings.tab.leaveTypes', icon: CalendarOff, ability: 'site.view.all', Body: LeaveTypesTab },
   { value: 'fares', key: 'settings.tab.fares', icon: Bus, ability: 'site.view.all', Body: FaresTab },
   { value: 'holidays', key: 'settings.tab.holidays', icon: CalendarDays, ability: 'attendance.view', Body: HolidaysTab },
+  { value: 'custody-kinds', key: 'settings.tab.custodyKinds', icon: Package, ability: 'custody.view.all', Body: CustodyKindsTab },
+  { value: 'warning-templates', key: 'settings.tab.warningTemplates', icon: TriangleAlert, ability: 'warning.view.all', Body: WarningTemplatesTab },
   { value: 'rules', key: 'settings.tab.rules', icon: SlidersHorizontal, ability: 'setting.view', Body: RulesTab },
 ]
 /** One page of tabs synced to `?tab=`; a missing, unknown or hidden tab shows the first visible one. */

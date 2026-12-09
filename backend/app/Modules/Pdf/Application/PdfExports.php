@@ -12,13 +12,19 @@ use App\Modules\Identity\Domain\Rbac\AuthorizationRefused;
 use App\Modules\Identity\Domain\Rbac\Scope;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
+use App\Modules\Pdf\Application\Types\ClearancePdf;
 use App\Modules\Pdf\Application\Types\EarlyLeavePermissionPdf;
+use App\Modules\Pdf\Application\Types\EndOfServicePdf;
 use App\Modules\Pdf\Application\Types\ExperienceCertificatePdf;
+use App\Modules\Pdf\Application\Types\JobOfferPdf;
 use App\Modules\Pdf\Application\Types\LatePermissionPdf;
 use App\Modules\Pdf\Application\Types\LeaveRequestPdf;
+use App\Modules\Pdf\Application\Types\MobileLineReceiptPdf;
 use App\Modules\Pdf\Application\Types\OvertimeRequestPdf;
 use App\Modules\Pdf\Application\Types\PayslipPdf;
 use App\Modules\Pdf\Application\Types\PdfDocument;
+use App\Modules\Pdf\Application\Types\ResignationPdf;
+use App\Modules\Pdf\Application\Types\WarningPdf;
 use App\Modules\Pdf\Domain\PdfType;
 use App\Support\Database\ConcurrencyConflict;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -47,6 +53,12 @@ final class PdfExports
             PdfType::Payslip => PayslipPdf::class,
             PdfType::LatePermission => LatePermissionPdf::class,
             PdfType::EarlyLeavePermission => EarlyLeavePermissionPdf::class,
+            PdfType::MobileLineReceipt => MobileLineReceiptPdf::class,
+            PdfType::Warning => WarningPdf::class,
+            PdfType::Resignation => ResignationPdf::class,
+            PdfType::Clearance => ClearancePdf::class,
+            PdfType::EndOfService => EndOfServicePdf::class,
+            PdfType::JobOffer => JobOfferPdf::class,
         });
     }
 
@@ -324,7 +336,8 @@ final class PdfExports
     /** True or false for an advance (the copy with or without the salary; a snapshot older than the flag has the salary), true for a payslip, null for the types that never carry pay. */
     public static function showsPay(stdClass $row): ?bool
     {
-        if ($row->form_type === PdfType::Payslip->value) {
+        // papers that print a wage: the payslip, the end-of-service bonus (the last wage and the bonus), the offer letter (the salary)
+        if (in_array($row->form_type, [PdfType::Payslip->value, PdfType::EndOfService->value, PdfType::JobOffer->value], true)) {
             return true;
         }
 
@@ -413,7 +426,7 @@ final class PdfExports
      * @param  array<string, mixed>  $snapshot
      * @param  int|null  $serial  one already reserved with reserveSerials(); null reserves the next one
      */
-    public function storeUnsigned(PdfType $type, string $employee, string $actor, string $key, array $snapshot, ?string $previousId, ?string $periodId = null, ?int $serial = null): stdClass
+    public function storeUnsigned(PdfType $type, ?string $employee, string $actor, string $key, array $snapshot, ?string $previousId, ?string $periodId = null, ?int $serial = null): stdClass
     {
         $id = (string) Str::uuid7();
         $now = now();

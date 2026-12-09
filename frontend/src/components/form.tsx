@@ -51,11 +51,13 @@ function OpenItems({ items }: { items: OpenItem[] }) {
     <ul>
       {items.map((it) => (
         <li key={`${it.kind}-${it.id}`}>
-          <Link to={it.kind === 'leave_request' ? `/leave?request=${it.id}` : `/wage-proposals?proposal=${it.id}`} className={cn('inline-flex min-h-tap items-center font-medium text-primary underline underline-offset-4', FOCUS)}>
+          <Link to={it.kind === 'leave_request' ? `/leave?request=${it.id}` : it.kind === 'custody' ? '?tab=custody' : `/wage-proposals?proposal=${it.id}`} className={cn('inline-flex min-h-tap items-center font-medium text-primary underline underline-offset-4', FOCUS)}>
             <span>
               {it.kind === 'leave_request'
                 ? ltrDates(t('employee.openItems.leave_request', { from: it.from_date, to: it.to_date, status: t(`leave.status.${it.status}`) }))
-                : t('employee.openItems.wage_proposal')}
+                : it.kind === 'custody'
+                  ? t('employee.openItems.custody', { description: it.description })
+                  : t('employee.openItems.wage_proposal')}
             </span>
           </Link>
         </li>

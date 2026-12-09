@@ -479,3 +479,14 @@ test('the viewer says who uploaded the file and when', async () => {
   expect(dialog).toHaveTextContent(/scan\.pdf · رُفع في .*2026.* بواسطة HR/)
   expect(within(dialog).getByText('HR').tagName).toBe('BDI') // a Latin name ending in a digit must not reorder the Arabic sentence
 })
+
+test('a signed attendance sheet asks for its period', async () => {
+  const post = vi.fn(created)
+  mockFetch({ [POST]: post })
+  const { user, onClose } = open({ kind: 'attendance_signoff' })
+  await user.upload(screen.getByLabelText('الملف'), pdf())
+  await user.type(screen.getByLabelText('أول يوم في فترة الكشف'), '2026-09-26')
+  await user.click(screen.getByRole('button', { name: 'رفع مستند' }))
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+  expect([body(post).get('kind'), body(post).get('period_start')]).toEqual(['attendance_signoff', '2026-09-26'])
+})

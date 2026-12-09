@@ -15,4 +15,6 @@ enum DocumentKind: string
     case Photos = 'photos';
     case MilitaryStatus = 'military_status';
     case Other = 'other';
+    // The signed paper sheet of an attendance period (Release 3 item 8); not part of the hiring checklist.
+    case AttendanceSignoff = 'attendance_signoff';
 }

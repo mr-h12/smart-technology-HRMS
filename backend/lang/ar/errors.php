@@ -46,6 +46,7 @@ return [
     'document_too_large' => 'حجم الملف أكبر من :max ميجابايت.',
     'payload_too_large' => 'حجم الملف المرفوع كبير جدًا.',
     'document_type' => 'يُقبل فقط ملف PDF أو JPG أو PNG أو WEBP.',
+    'document_period' => 'كشف الحضور الموقّع يحتاج أول يوم في فترته، ولا يأخذه أي نوع آخر.',
     'fare_site_not_yours' => 'هذا الموقع ليس من مواقعك.',
     'fare_period_locked' => 'هذا التاريخ داخل فترة حضور مقفلة.',
     'dated_change_period_locked' => 'هذا التغيير يمس فترة حضور مقفلة. أعد فتح الفترة أولًا.',

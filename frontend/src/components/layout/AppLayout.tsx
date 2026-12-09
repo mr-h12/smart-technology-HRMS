@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Sun,
   UserCog,
+  UserPlus,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -47,6 +48,7 @@ export const NAV: { group: string; items: { path: string; key: string; icon: Luc
     group: 'nav.group.hr',
     items: [
       { path: '/employees', key: 'nav.employees', icon: Users, abilities: ['employee.view'] },
+      { path: '/candidates', key: 'nav.candidates', icon: UserPlus, abilities: ['candidate.view'] },
       { path: '/attendance', key: 'nav.attendance', icon: CalendarCheck, abilities: ['attendance.view'] },
       { path: '/site-day', key: 'nav.siteDay', icon: ClipboardCheck, abilities: ['attendance.record'] },
       { path: '/site-sign-off', key: 'nav.siteSignoff', icon: PenLine, abilities: ['attendance.record.own'] },

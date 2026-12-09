@@ -29,6 +29,7 @@ final class EmployeeDocumentController
             'file' => ['required', File::types(EmployeeDocuments::extensions())->max(self::MAX_KB)],
             'kind' => ['required', Rule::enum(DocumentKind::class)],
             'expires_at' => ['nullable', 'date_format:Y-m-d'],
+            'period_start' => self::periodStart(),
             'note' => ['nullable', 'string'],
             'replaces' => ['nullable', 'uuid'],
         ], [
@@ -46,6 +47,7 @@ final class EmployeeDocumentController
         $data = $request->validate([
             'kind' => ['sometimes', Rule::enum(DocumentKind::class)],
             'expires_at' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'period_start' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before_or_equal:'.now('Africa/Cairo')->toDateString()],
             'note' => ['sometimes', 'nullable', 'string'],
         ]);
 
@@ -69,5 +71,15 @@ final class EmployeeDocumentController
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
         ]);
+    }
+
+    /**
+     * A sign-off scan names its period's first day, which has begun; no other kind takes one.
+     *
+     * @return list<mixed>
+     */
+    private static function periodStart(): array
+    {
+        return ['required_if:kind,attendance_signoff', 'prohibited_unless:kind,attendance_signoff', 'nullable', 'date_format:Y-m-d', 'before_or_equal:'.now('Africa/Cairo')->toDateString()];
     }
 }
