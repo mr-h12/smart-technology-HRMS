@@ -32,6 +32,12 @@ const SPEC: Record<Exclude<PdfType, 'payslip'>, [string, boolean, number][]> = {
   overtime_request: [['job_title', true, 160], ['reason', true, 300]],
   late_permission: [['job_title', true, 120]],
   early_leave_permission: [['job_title', true, 120]],
+  mobile_line_receipt: [],
+  warning: [['job_title', true, 80]],
+  resignation_letter: [],
+  clearance: [['job_title', true, 80]],
+  end_of_service_bonus: [['job_title', true, 80]],
+  job_offer_letter: [],
 }
 
 test.each(Object.keys(SPEC) as (keyof typeof SPEC)[])('%s with no PDF yet shows the empty line and the form with its fields', async (type) => {

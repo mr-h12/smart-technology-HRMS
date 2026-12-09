@@ -55,7 +55,8 @@
     "attendanceRequests": "Attendance requests",
     "fareRequests": "Transport requests",
     "advances": "Open advances",
-    "reminders": "Upcoming dates"
+    "reminders": "Upcoming dates",
+    "candidates": "Candidates"
   },
   "toggle": {
     "language": "Language",
@@ -110,7 +111,11 @@
       "site": "Site",
       "leave": "Leave",
       "attendance": "Attendance",
-      "advances": "Advances"
+      "advances": "Advances",
+      "custody": "Custody",
+      "warnings": "Warnings",
+      "offboarding": "Offboarding",
+      "onboarding": "Onboarding"
     },
     "subtitle": "Every employee and worker, of every type.",
     "stat": {
@@ -136,7 +141,8 @@
     },
     "openItems": {
       "leave_request": "Leave request {{from}} – {{to}} ({{status}})",
-      "wage_proposal": "Proposed daily wage awaiting a decision"
+      "wage_proposal": "Proposed daily wage awaiting a decision",
+      "custody": "Custody not returned: {{description}}"
     },
     "reactivate": {
       "button": "Reactivate",
@@ -514,7 +520,9 @@
       "leaveTypes": "Leave types",
       "fares": "Transport fares",
       "rules": "Business rules",
-      "holidays": "Official holidays"
+      "holidays": "Official holidays",
+      "custodyKinds": "Custody kinds",
+      "warningTemplates": "Warning texts"
     },
     "subtitle": "Manage sites, residences, leave types, transport fares and business rules.",
     "desc": {
@@ -522,7 +530,9 @@
       "residences": "Areas employees travel from to reach a site.",
       "leaveTypes": "Days recorded instead of a work site, such as Fridays, official holidays and absences.",
       "rules": "The numbers payroll, lateness and leave calculations rely on.",
-      "holidays": "Days recorded automatically as an official holiday for everyone."
+      "holidays": "Days recorded automatically as an official holiday for everyone.",
+      "custodyKinds": "The kinds offered when handing over custody. A kind in use is stopped, never deleted.",
+      "warningTemplates": "Ready-made violations with their text. Picking one fills the warning, and the text stays editable."
     }
   },
   "status": {
@@ -1758,7 +1768,14 @@
     "issueArchived": "Former (archived) employees only",
     "noRequests": "No recorded requests for this employee",
     "newRequest": "Record a new request",
-    "recordOnSiteDay": "Record it in Attendance"
+    "recordOnSiteDay": "Record it in Attendance",
+    "mobileLineReceipt": "Mobile-line receipt",
+    "warning": "Warning form",
+    "resignation": "Resignation",
+    "clearance": "Clearance certificate",
+    "endOfServiceBonus": "End-of-service bonus",
+    "jobOffer": "Job offer letter",
+    "replyBy": "Reply by"
   },
   "attendanceRequests": {
     "paperDateOptional": "Paper decision date (optional)",
@@ -2045,5 +2062,262 @@
   },
   "signaturePad": {
     "clear": "Clear"
+  },
+  "custody": {
+    "title": "Custody",
+    "empty": "No custody recorded for this employee",
+    "heldCount": "Holds {{count}} item(s) not returned yet",
+    "allBack": "Every item is back",
+    "held": "Held",
+    "returnedOn": "Returned on",
+    "field": {
+      "kind": "Kind",
+      "description": "Description",
+      "identifier": "Number or serial",
+      "lineNumber": "Line number",
+      "handedOn": "Handed over on",
+      "returnedOn": "Returned on",
+      "returnNote": "Return note (condition)",
+      "note": "Note",
+      "amount": "Amount"
+    },
+    "hand": {
+      "title": "Hand over an item",
+      "open": "Hand over an item"
+    },
+    "edit": {
+      "title": "Edit the item",
+      "open": "Edit"
+    },
+    "return": {
+      "title": "Record the return",
+      "open": "Record return"
+    },
+    "undo": {
+      "title": "Undo the return",
+      "open": "Undo return",
+      "description": "The item counts as held again."
+    },
+    "remove": {
+      "title": "Remove the item",
+      "open": "Remove",
+      "description": "For a wrong entry only. The audit log keeps it."
+    },
+    "error": {
+      "description": "Enter the item's description.",
+      "lineNumber": "Enter the line number.",
+      "amount": "Enter the amount in pounds, with at most two decimals."
+    }
+  },
+  "custodyKinds": {
+    "add": "Add a kind",
+    "edit": "Edit",
+    "nameAr": "Arabic name",
+    "nameEn": "English name",
+    "builtIn": "(built-in)",
+    "active": "Active",
+    "inactive": "Stopped",
+    "stop": "Stop",
+    "start": "Restart",
+    "stopped": "Kind «{{name}}» stopped",
+    "started": "Kind «{{name}}» restarted",
+    "error": {
+      "nameAr": "Enter the kind name."
+    }
+  },
+  "warnings": {
+    "title": "Warnings",
+    "empty": "No warnings for this employee",
+    "field": {
+      "issuedOn": "Warning date",
+      "body": "Warning text (the violation and what the employee must do)",
+      "template": "Violation"
+    },
+    "give": {
+      "title": "New warning",
+      "open": "New warning"
+    },
+    "edit": {
+      "title": "Edit the warning",
+      "open": "Edit"
+    },
+    "remove": {
+      "title": "Remove the warning",
+      "open": "Remove",
+      "description": "For a wrong entry only. The audit log keeps it."
+    },
+    "error": {
+      "body": "Enter the warning text (at least 10 characters)."
+    },
+    "bodyHint": "This text prints as written on the warning form.",
+    "freeText": "Free text"
+  },
+  "warningTemplates": {
+    "add": "Add a text",
+    "edit": "Edit",
+    "title": "Violation",
+    "body": "Warning text",
+    "stopped": "Text «{{name}}» stopped",
+    "started": "Text «{{name}}» restarted",
+    "error": {
+      "title": "Enter the violation name."
+    },
+    "active": "Active",
+    "inactive": "Stopped",
+    "stop": "Stop",
+    "start": "Restart"
+  },
+  "offboarding": {
+    "title": "Offboarding",
+    "empty": "No offboarding case for this employee",
+    "settle": "To settle",
+    "kind": {
+      "resignation": "Resignation",
+      "termination": "Ended by the company",
+      "contract_end": "Contract end"
+    },
+    "field": {
+      "kind": "Reason",
+      "submittedOn": "Submitted on",
+      "lastDay": "Last day",
+      "reason": "Notes",
+      "service": "Service",
+      "lastWage": "Last total wage",
+      "eosSuggested": "Suggested bonus",
+      "eosAmount": "End-of-service bonus",
+      "eosNote": "Bonus note",
+      "clearedOn": "Clearance date"
+    },
+    "serviceLength": "{{years}} y {{months}} m {{days}} d",
+    "custodyBack": "All custody returned",
+    "custodyHeld_one": "1 custody item held",
+    "custodyHeld_other": "{{count}} custody items held",
+    "noOpenItems": "No open requests or advance balance",
+    "openItem": {
+      "leave_request": "Open leave request",
+      "advance_balance": "Advance balance left",
+      "wage_proposal": "Pending wage proposal"
+    },
+    "clearedOn": "Cleared on",
+    "notCleared": "Not cleared yet",
+    "open": {
+      "title": "Open an offboarding case",
+      "open": "Open offboarding case"
+    },
+    "edit": {
+      "title": "Edit the offboarding case",
+      "open": "Edit"
+    },
+    "bonus": {
+      "title": "End-of-service bonus",
+      "open": "End-of-service bonus",
+      "suggested": "Suggested: half a month per full year on the last total wage = {{amount}}",
+      "noSuggestion": "No suggestion: no monthly wage or hire date."
+    },
+    "clear": {
+      "title": "Clearance",
+      "open": "Clear",
+      "description": "All custody is back. Record the clearance date."
+    },
+    "unclear": {
+      "title": "Undo clearance",
+      "open": "Undo clearance",
+      "description": "The case goes back to not cleared."
+    },
+    "terminate": {
+      "title": "Save the termination date",
+      "open": "Save termination date",
+      "description": "Saves {{date}} as the employee's termination date; they are archived after it and their account is deactivated. Refused while open requests or an advance balance remain."
+    },
+    "remove": {
+      "title": "Remove the offboarding case",
+      "open": "Remove case",
+      "description": "The case is removed; the audit log keeps it."
+    },
+    "error": {
+      "lastDay": "The last day is before the submission date.",
+      "amount": "Enter a valid amount with at most two decimals."
+    }
+  },
+  "onboarding": {
+    "title": "Onboarding",
+    "probation": "Probation",
+    "pending": "Not decided yet",
+    "until": "until",
+    "decidedOn": "Decided on",
+    "field": {
+      "hireDate": "Hire date",
+      "endsOn": "Probation ends",
+      "outcome": "Decision",
+      "decidedOn": "Decision date",
+      "extendedTo": "Extend probation to",
+      "note": "Review notes"
+    },
+    "outcome": {
+      "confirmed": "Confirmed",
+      "extended": "Probation extended",
+      "ended": "Employment ended"
+    },
+    "decide": {
+      "title": "Probation review",
+      "open": "Record the probation decision"
+    },
+    "edit": {
+      "title": "Edit the probation decision",
+      "open": "Edit decision"
+    },
+    "remove": {
+      "title": "Remove the probation decision",
+      "open": "Remove decision",
+      "description": "The decision is removed; the audit log keeps it."
+    },
+    "error": {
+      "extendedTo": "Choose the extension end after the decision date."
+    },
+    "offboardingOpened": "An offboarding case was opened with the decision date as the last day."
+  },
+  "candidates": {
+    "page": "Candidates",
+    "description": "Job offers before the candidate is an employee: the job offer letter prints from the candidate, and «Hire» opens a new employee file filled from it.",
+    "all": "All statuses",
+    "add": "Add a candidate",
+    "edit": "Edit the offer",
+    "hire": "Hire",
+    "openEmployee": "Employee file",
+    "offerHint": "Everything comes from the offer recorded for the candidate.",
+    "marked": "«{{name}}»: {{status}}",
+    "linkFailed": "The employee was added but could not be linked to the candidate. Refresh the candidates page.",
+    "field": {
+      "name": "Name",
+      "gender": "Gender",
+      "phone": "Mobile",
+      "address": "Address",
+      "job": "Job",
+      "salary": "Monthly salary",
+      "startDate": "Start date",
+      "replyBy": "Reply by",
+      "status": "Status",
+      "note": "Notes"
+    },
+    "status": {
+      "offered": "Offered",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "hired": "Hired"
+    },
+    "mark": {
+      "offered": "Back to «Offered»",
+      "accepted": "Accepted the offer",
+      "declined": "Declined the offer"
+    },
+    "error": {
+      "name": "Enter the candidate name.",
+      "job": "Enter the job.",
+      "salary": "Enter a salary above zero (two decimals at most).",
+      "date": "Pick the date.",
+      "replyBy": "The reply deadline must be on or before the start date."
+    },
+    "list": "Offers",
+    "listHint": "Open offers first. A hired candidate's offer stays as it was, for the record."
   }
 }

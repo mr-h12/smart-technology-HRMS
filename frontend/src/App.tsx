@@ -25,6 +25,7 @@ const FareRequestsPage = page(() => import('@/pages/fare-requests'), 'FareReques
 const PayrollPage = page(() => import('@/pages/payroll'), 'PayrollPage')
 const OpenAdvancesPage = page(() => import('@/pages/open-advances'), 'OpenAdvancesPage')
 const RemindersPage = page(() => import('@/pages/reminders'), 'RemindersPage')
+const CandidatesPage = page(() => import('@/pages/candidates'), 'CandidatesPage')
 const IssuedFormsPage = page(() => import('@/pages/hr-forms'), 'IssuedFormsPage')
 const SignaturePage = page(() => import('@/pages/hr-forms'), 'SignaturePage')
 const NotFoundPage = page(() => import('@/pages/pages'), 'NotFoundPage')
@@ -64,6 +65,7 @@ export function AppRoutes() {
         <Route path="payroll" element={nav('/payroll', <PayrollPage />)} />
         <Route path="advances" element={nav('/advances', <OpenAdvancesPage />)} />
         <Route path="reminders" element={nav('/reminders', <RemindersPage />)} />
+        <Route path="candidates" element={nav('/candidates', <CandidatesPage />)} />
         <Route path="settings" element={nav('/settings', <SettingsPage />)} />
         {/* old links, kept for one release */}
         <Route path="sites" element={<Navigate to="/settings?tab=sites" replace />} />

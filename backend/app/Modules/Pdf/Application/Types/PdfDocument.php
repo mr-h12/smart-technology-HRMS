@@ -26,7 +26,7 @@ interface PdfDocument
      * Locks the subject row, checks reach and builds the snapshot.
      *
      * @param  array<string, mixed>  $fields  normalised
-     * @return array{0: string, 1: array<string, mixed>} [employee_id, snapshot]
+     * @return array{0: string|null, 1: array<string, mixed>} [employee_id, snapshot]; null for a subject that is no employee yet (a candidate)
      */
     public function snapshot(string $subjectId, array $fields, ?string $scope, bool $showsPay): array;
 
