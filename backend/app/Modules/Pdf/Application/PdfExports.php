@@ -16,6 +16,7 @@ use App\Modules\Pdf\Application\Types\EarlyLeavePermissionPdf;
 use App\Modules\Pdf\Application\Types\ExperienceCertificatePdf;
 use App\Modules\Pdf\Application\Types\LatePermissionPdf;
 use App\Modules\Pdf\Application\Types\LeaveRequestPdf;
+use App\Modules\Pdf\Application\Types\MobileLineReceiptPdf;
 use App\Modules\Pdf\Application\Types\OvertimeRequestPdf;
 use App\Modules\Pdf\Application\Types\PayslipPdf;
 use App\Modules\Pdf\Application\Types\PdfDocument;
@@ -47,6 +48,7 @@ final class PdfExports
             PdfType::Payslip => PayslipPdf::class,
             PdfType::LatePermission => LatePermissionPdf::class,
             PdfType::EarlyLeavePermission => EarlyLeavePermissionPdf::class,
+            PdfType::MobileLineReceipt => MobileLineReceiptPdf::class,
         });
     }
 

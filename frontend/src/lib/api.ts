@@ -2,7 +2,7 @@ import i18n from '@/i18n'
 
 export type ApiErrorDetail = { field?: string; code: string; message: string }
 /** An item a refusal names as still open (`error.items` of employee_has_open_items); `ErrorBanner` links each to where it is decided. */
-export type OpenItem = { kind: 'leave_request' | 'wage_proposal'; id: string; status?: string; from_date?: string; to_date?: string }
+export type OpenItem = { kind: 'leave_request' | 'wage_proposal' | 'custody'; id: string; status?: string; from_date?: string; to_date?: string; description?: string }
 
 export class ApiError extends Error {
   code: string

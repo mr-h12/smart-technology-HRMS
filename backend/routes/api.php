@@ -12,6 +12,8 @@ use App\Modules\Attendance\Presentation\TimePermissionController;
 use App\Modules\Audit\Presentation\AuditLogController;
 use App\Modules\Audit\Presentation\ErrorLogController;
 use App\Modules\Audit\Presentation\RequestLogController;
+use App\Modules\Custody\Presentation\CustodyController;
+use App\Modules\Custody\Presentation\CustodyKindController;
 use App\Modules\Employees\Presentation\EmployeeController;
 use App\Modules\Employees\Presentation\EmployeeDocumentController;
 use App\Modules\Employees\Presentation\WageProposalController;
@@ -116,6 +118,23 @@ Route::middleware('auth')->group(function (): void {
         Route::patch('{employee}/documents/{document}', [EmployeeDocumentController::class, 'update'])->middleware(['permission:employee_document.edit', 'employee.scope'])->whereUuid('document');
         Route::get('{employee}/documents/{document}/file', [EmployeeDocumentController::class, 'file'])->middleware(['permission:employee_document.view', 'employee.scope'])->whereUuid('document');
         Route::delete('{employee}/documents/{document}', [EmployeeDocumentController::class, 'destroy'])->middleware(['permission:employee_document.edit', 'employee.scope'])->whereUuid('document');
+    });
+
+    // HR's list of custody kinds, kept from Settings (owner 2026-12-09).
+    Route::prefix('custody-kinds')->controller(CustodyKindController::class)->whereUuid('kind')->group(function (): void {
+        Route::get('/', 'index')->middleware('permission:custody.view');
+        Route::post('/', 'store')->middleware('permission:custody.manage');
+        Route::patch('{kind}', 'update')->middleware('permission:custody.manage');
+    });
+
+    // The custody register (عهدة, Release 3 item 5): a return and its correction are allowed after the employee left.
+    Route::prefix('employees/{employee}/custody')->controller(CustodyController::class)->whereUuid(['employee', 'item'])->group(function (): void {
+        Route::get('/', 'index')->middleware(['permission:custody.view', 'employee.scope']);
+        Route::post('/', 'store')->middleware(['permission:custody.manage', 'employee.scope']);
+        Route::put('{item}', 'update')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
+        Route::post('{item}/return', 'giveBack')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
+        Route::delete('{item}/return', 'undoReturn')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
+        Route::delete('{item}', 'destroy')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
     });
 
     Route::prefix('sites')->controller(SiteController::class)->group(function (): void {
