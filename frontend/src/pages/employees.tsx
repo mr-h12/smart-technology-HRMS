@@ -1,4 +1,4 @@
-import { Archive, Banknote, Briefcase, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, FileText, HardHat, History as HistoryIcon, IdCard, KeyRound, type LucideIcon, MapPin, PencilLine, RotateCcw, UserCog, UserPlus, Users, Wrench } from 'lucide-react'
+import { Archive, Banknote, Briefcase, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, FileText, HardHat, History as HistoryIcon, IdCard, KeyRound, type LucideIcon, MapPin, Package, PencilLine, RotateCcw, TriangleAlert, UserCog, UserPlus, Users, Wrench } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -30,6 +30,8 @@ import { RESIDENCES, USERS, useApi, useList, useSave, WORK_SITES } from '@/lib/q
 import { noGenerator } from './console'
 import { EmployeeAttendance } from './employee-attendance'
 import { Advances } from './employee-advances'
+import { Custody } from './employee-custody'
+import { Warnings } from './employee-warnings'
 import { Documents } from './employee-documents'
 import { Leave } from './employee-leave'
 
@@ -245,6 +247,8 @@ const TABS: [string, LucideIcon][] = [
   ['documents', FileText],
   ['leave', CalendarDays],
   ['advances', Banknote],
+  ['custody', Package],
+  ['warnings', TriangleAlert],
   ['attendance', CalendarCheck],
 ]
 
@@ -447,7 +451,7 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
   const tabs = scoped
     // no type, history or manager reaches a site manager: the profile, and documents only with the Developer's grant (D2)
     ? TABS.filter(([v]) => v === 'profile' || (v === 'documents' && can('employee_document.view')))
-    : TABS.filter(([v]) => (v !== 'manager' || !worker) && (v !== 'site' || sited) && (v !== 'leave' || (can('leave.view.all') && emp.current_type !== 'day_laborer')) && (v !== 'documents' || can('employee_document.view') || canUsePdf(can, 'view', 'experience_certificate')) && (v !== 'attendance' || can('attendance.view')) && (v !== 'advances' || can('payroll.view')))
+    : TABS.filter(([v]) => (v !== 'manager' || !worker) && (v !== 'site' || sited) && (v !== 'leave' || (can('leave.view.all') && emp.current_type !== 'day_laborer')) && (v !== 'documents' || can('employee_document.view') || canUsePdf(can, 'view', 'experience_certificate')) && (v !== 'attendance' || can('attendance.view')) && (v !== 'advances' || can('payroll.view')) && (v !== 'custody' || can('custody.view')) && (v !== 'warnings' || can('warning.view')))
   const tab = tabs.some(([v]) => v === params.get('tab')) ? params.get('tab')! : 'profile'
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -537,6 +541,8 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
             ),
             leave: <Leave emp={emp} initialYear={params.get('year')} readOnly={archived} />,
             advances: <Advances emp={emp} readOnly={archived} />,
+            custody: <Custody emp={emp} archived={archived} />,
+            warnings: <Warnings emp={emp} archived={archived} />,
             attendance: <EmployeeAttendance emp={emp} readOnly={archived} />,
           }[tab]}
         </TabsContent>
