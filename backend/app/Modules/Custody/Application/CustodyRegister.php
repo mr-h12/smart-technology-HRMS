@@ -7,6 +7,7 @@ namespace App\Modules\Custody\Application;
 use App\Modules\Custody\Domain\BuiltInCustodyKind;
 use App\Modules\Custody\Infrastructure\Eloquent\CustodyItem;
 use App\Modules\Custody\Infrastructure\Eloquent\CustodyKindRow;
+use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Support\Database\ConcurrencyConflict;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -58,15 +59,22 @@ final class CustodyRegister
      */
     public function hand(string $employeeId, array $data): array
     {
-        $this->assertUsable($data['kind']);
-        $item = new CustodyItem([
-            'employee_id' => $employeeId, 'kind' => $data['kind'], 'description' => $data['description'], 'identifier' => $data['identifier'] ?? null,
-            'amount' => $data['amount'] ?? null, 'handed_on' => $data['handed_on'], 'note' => $data['note'] ?? null, 'version' => 1,
-        ]);
-        self::assertDetails($item);
-        $item->save();
+        return DB::transaction(function () use ($employeeId, $data): array {
+            // an employee with a termination date takes no new custody: the date waits for every item (owner 2026-12-09, custody س1),
+            // so an item handed after it would leave with them. The lock settles a termination date being saved at the same time.
+            if (Employee::whereKey($employeeId)->lockForUpdate()->value('termination_date') !== null) {
+                throw ValidationException::withMessages(['handed_on' => __('custody.employee_leaving')]);
+            }
+            $this->assertUsable($data['kind']);
+            $item = new CustodyItem([
+                'employee_id' => $employeeId, 'kind' => $data['kind'], 'description' => $data['description'], 'identifier' => $data['identifier'] ?? null,
+                'amount' => $data['amount'] ?? null, 'handed_on' => $data['handed_on'], 'note' => $data['note'] ?? null, 'version' => 1,
+            ]);
+            self::assertDetails($item);
+            $item->save();
 
-        return self::row($item->refresh());   // the amount as stored (NUMERIC 18,6), the same on every read
+            return self::row($item->refresh());   // the amount as stored (NUMERIC 18,6), the same on every read
+        });
     }
 
     /**

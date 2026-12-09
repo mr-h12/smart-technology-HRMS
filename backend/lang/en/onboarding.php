@@ -9,4 +9,5 @@ return [
     'candidate_employee_taken' => 'This employee is linked to another candidate.',
     'reply_after_start' => 'The reply deadline must be on or before the start date.',
     'ended_case_reason' => 'Employment ended during probation',
+    'candidate_declined' => 'The candidate declined the offer. Change the status to offered or accepted before hiring.',
 ];
