@@ -88,3 +88,20 @@ test.each([
     fields: { job_title: 'Synthetic technician', reason: 'Synthetic reason' },
   })
 })
+
+test('an early-leave permission offers HR both papers: «إذن انصراف» and «طلب انصراف باكراً»', async () => {
+  const request = {
+    id: 'early1', version: 1, type: 'early', status: 'pending', date: '2026-12-09', in_time: '15:00:00', out_time: '17:00:00', minutes: 120,
+    employee: { id: 'eng1', code: 7, name_ar: 'مهندس اختبار', name_en: null },
+  }
+  mockFetch({
+    'GET /api/v1/attendance/requests': () => json(200, { data: [request], meta: { pagination } }),
+    'GET /api/v1/attendance/requests/early1': () => json(200, { data: request }),
+    'GET /api/v1/hr-form-exports': () => json(200, { data: [], meta: { pagination } }),
+  })
+  renderWithAuth(<AttendanceRequestsPage />, ['attendance_request.decide.all', 'employee.view.all', 'hr_forms.view.all', 'hr_forms.generate.all'], { path: '/attendance-requests?request=early1' })
+
+  const review = within(await screen.findByRole('dialog'))
+  expect(await review.findByText('نموذج إذن الانصراف')).toBeInTheDocument()
+  expect(review.getByText('طلب انصراف باكراً')).toBeInTheDocument()
+})

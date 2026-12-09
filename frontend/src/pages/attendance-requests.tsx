@@ -155,6 +155,8 @@ function RequestDialog({ row, value, close }: { row: RequestRow; value: string |
           )}
           {(row.type === 'late' || row.type === 'early') && <p className="text-sm text-muted-foreground">{t(`${PERMISSION_KINDS[row.type].text}.effect`)}</p>}
           {row.employee && <PdfPanel type={row.type === 'late' || row.type === 'early' ? PERMISSION_KINDS[row.type].pdf : `${row.type}_request`} subject={row.id} />}
+          {/* the early-leave permission's second paper, «طلب انصراف باكراً» (owner 2026-12-09), as the site manager sees it */}
+          {row.employee && row.type === 'early' && <PdfPanel type={PERMISSION_KINDS.early.letter.pdf} subject={row.id} />}
           {refusing && (
             <label className="grid gap-1">
               {t('attendanceRequests.refusalReason')}

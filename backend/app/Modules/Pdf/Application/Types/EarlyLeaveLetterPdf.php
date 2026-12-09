@@ -22,6 +22,6 @@ final class EarlyLeaveLetterPdf extends EarlyLeavePermissionPdf
     {
         [$employeeId, $snapshot] = parent::snapshot($subjectId, $fields, $scope, $showsPay);
 
-        return [$employeeId, [...$snapshot, 'department' => Employee::query()->whereKey($employeeId)->value('department')]];
+        return [$employeeId, [...$snapshot, 'department' => Employee::query()->withTrashed()->whereKey($employeeId)->value('department')]];
     }
 }
