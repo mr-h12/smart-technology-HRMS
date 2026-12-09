@@ -41,7 +41,7 @@ final class OffboardingTest extends TestCase
 
         $data = $this->getJson($this->path())->assertOk()->json('data');
         $this->assertSame(['years' => 1, 'months' => 5, 'days' => 13, 'extra_days' => 166], $data['summary']['service']);
-        $this->assertSame('8001.369863', $data['summary']['eos_suggested']);   // 5500 + 5500 × 166 ÷ 365 (2026-05-01 → 2026-10-13)
+        $this->assertSame('8001.37', $data['summary']['eos_suggested']);   // 5500 + 5500 × 166 ÷ 365 = 8001.369863, to the piastre (2026-05-01 → 2026-10-13)
         $this->assertSame([], $data['summary']['custody_held']);
 
         $this->putJson($this->path($case['id']), ['last_day' => '2026-09-01', 'version' => 1])->assertStatus(422);
@@ -67,6 +67,18 @@ final class OffboardingTest extends TestCase
         $this->postJson($this->path($case['id']).'/clearance', ['cleared_on' => '2026-10-13', 'version' => 1])->assertOk()
             ->assertJsonPath('data.cleared_on', '2026-10-13');
         $this->deleteJson($this->path($case['id']).'/clearance', ['version' => 2])->assertOk()->assertJsonPath('data.cleared_on', null);
+    }
+
+    public function test_a_return_undone_after_the_clearance_holds_back_the_certificate(): void
+    {
+        $case = $this->open('resignation', '2026-10-01', '2026-10-13');
+        $item = $this->postJson("/api/v1/employees/{$this->emp}/custody", ['kind' => 'laptop', 'description' => 'لابتوب', 'handed_on' => '2026-01-10'])->json('data');
+        $this->postJson("/api/v1/employees/{$this->emp}/custody/{$item['id']}/return", ['returned_on' => '2026-10-12', 'version' => 1])->assertOk();
+        $this->postJson($this->path($case['id']).'/clearance', ['cleared_on' => '2026-10-13', 'version' => 1])->assertOk();
+        $this->deleteJson("/api/v1/employees/{$this->emp}/custody/{$item['id']}/return", ['version' => 2])->assertOk();
+
+        $this->issue('clearance', $case['id'], ['job_title' => 'مهندسة'])->assertStatus(422);
+        $this->assertSame(0, DB::table('hr_form_exports')->where('form_type', 'clearance')->count());
     }
 
     public function test_closing_saves_the_last_day_as_the_termination_date(): void

@@ -147,7 +147,8 @@ final class Offboardings
             'hire_date' => $hire ? substr((string) $hire, 0, 10) : null,
             'service' => $service,
             'last_wage' => $wage,
-            'eos_suggested' => $service && $wage !== null ? EndOfServiceBonus::suggest($service['years'], $service['extra_days'], $wage) : null,
+            // to the piastre, half up (bcround), as the PDF compares it: HR's amount is typed with 2 decimals
+            'eos_suggested' => $service && $wage !== null ? bcround(EndOfServiceBonus::suggest($service['years'], $service['extra_days'], $wage), 2) : null,
         ];
     }
 

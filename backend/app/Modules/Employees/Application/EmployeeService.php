@@ -205,7 +205,7 @@ final class EmployeeService
     public function update(string $id, array $data): array
     {
         self::fingerprintNameRace(fn () => DB::transaction(function () use ($id, $data): void {
-            $employee = Employee::findOrFail($id);
+            $employee = Employee::lockForUpdate()->findOrFail($id);   // a custody hand-over in flight settles first (CustodyRegister::hand)
             $archived = Employee::isArchived($employee->termination_date);
             $employee->fill($data);
             if ($archived && array_diff(array_keys($employee->getDirty()), ['termination_date', 'termination_reason']) !== []) {
