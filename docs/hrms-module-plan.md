@@ -111,6 +111,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
    - job offer
    - إذن تأخير (late permission)
    - طلب انصراف باكراً (early-leave request)
+     - **Owner 2026-12-09:** a one-day permission like the late one (never a standing change of hours), no deduction, the site manager asks and HR approves or refuses (built in PR #136). The company's «طلب انصراف باكراً» paper is a second PDF of that permission (`early_leave_letter`, beside «إذن انصراف»), its request worded for the day and window; the site manager prints both for their own employees.
    - طلب إجازة (leave request)
    - استقالة (resignation)
    - إنذار (warning)

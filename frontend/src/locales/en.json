@@ -1758,7 +1758,8 @@
     "issueArchived": "Former (archived) employees only",
     "noRequests": "No recorded requests for this employee",
     "newRequest": "Record a new request",
-    "recordOnSiteDay": "Record it in Attendance"
+    "recordOnSiteDay": "Record it in Attendance",
+    "earlyLeaveLetter": "Early-leave request letter"
   },
   "attendanceRequests": {
     "paperDateOptional": "Paper decision date (optional)",

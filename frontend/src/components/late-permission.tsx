@@ -2,7 +2,7 @@ import { Clock, FileText, PenLine } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ErrorBanner, isHhmm, TimeInput } from '@/components/form'
-import { canUsePdf, PdfPanel } from '@/components/PdfPanel'
+import { canUsePdf, PdfPanel, type PdfType } from '@/components/PdfPanel'
 import { SignaturePad } from '@/components/signature-pad'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -18,7 +18,7 @@ export type PermissionKind = 'late' | 'early'
 
 export const PERMISSION_KINDS = {
   late: { path: '/attendance/late-permissions', text: 'latePermission', pdf: 'late_permission', pdfTitle: 'hrForms.latePermission' },
-  early: { path: '/attendance/early-leave-permissions', text: 'earlyLeavePermission', pdf: 'early_leave_permission', pdfTitle: 'hrForms.earlyLeavePermission' },
+  early: { path: '/attendance/early-leave-permissions', text: 'earlyLeavePermission', pdf: 'early_leave_permission', pdfTitle: 'hrForms.earlyLeavePermission', letter: { pdf: 'early_leave_letter', pdfTitle: 'hrForms.earlyLeaveLetter' } },
 } as const
 
 const hhmm = (t: string | null) => (t ?? '').slice(0, 5)
@@ -167,12 +167,26 @@ export function useWithdrawLatePermission(kind: PermissionKind = 'late') {
   return (p: LatePermission) => save(`${PERMISSION_KINDS[kind].path}/${p.id}`, { method: 'DELETE', body: { version: p.version } }, ['/attendance', '/payroll'])
 }
 
-/** «نموذج إذن التأخير» / «نموذج إذن الانصراف»: the company's letter for a permission not refused, in a dialog with its PDF panel (owner, 2026-12-04, 3أ). */
+/**
+ * «نموذج إذن التأخير» / «نموذج إذن الانصراف»: the company's letter for a permission not refused, in a dialog with its PDF panel (owner,
+ * 2026-12-04, 3أ). The early-leave permission has a second paper, «طلب انصراف باكراً» (owner 2026-12-09), with its own button.
+ */
 export function LatePermissionPdfButton({ p, name, kind = 'late' }: { p: LatePermission; name: string; kind?: PermissionKind }) {
+  const k: { pdf: PdfType; pdfTitle: string; letter?: { pdf: PdfType; pdfTitle: string } } = PERMISSION_KINDS[kind]
+  if (p.status === 'refused') return null
+  return (
+    <>
+      <PaperButton p={p} name={name} pdf={k.pdf} title={k.pdfTitle} />
+      {k.letter && <PaperButton p={p} name={name} pdf={k.letter.pdf} title={k.letter.pdfTitle} />}
+    </>
+  )
+}
+
+function PaperButton({ p, name, pdf, title }: { p: LatePermission; name: string; pdf: PdfType; title: string }) {
   const { t } = useTranslation()
   const { can } = useAuth()
-  const k = PERMISSION_KINDS[kind]
-  if (p.status === 'refused' || !canUsePdf(can, 'view', k.pdf)) return null
+  if (!canUsePdf(can, 'view', pdf)) return null
+  const k = { pdf, pdfTitle: title }
   return (
     <Dialog>
       <DialogTrigger asChild>

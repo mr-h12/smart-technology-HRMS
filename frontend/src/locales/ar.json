@@ -1801,7 +1801,8 @@
     "issueArchived": "من الموظفين السابقين (المؤرشفين) فقط",
     "noRequests": "لا توجد طلبات مسجلة لهذا الموظف",
     "newRequest": "تسجيل طلب جديد",
-    "recordOnSiteDay": "سجّلها من الحضور والانصراف"
+    "recordOnSiteDay": "سجّلها من الحضور والانصراف",
+    "earlyLeaveLetter": "طلب انصراف باكراً"
   },
   "attendanceRequests": {
     "paperDateOptional": "تاريخ القرار الورقي (اختياري)",

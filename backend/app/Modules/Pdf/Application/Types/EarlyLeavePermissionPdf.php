@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * job title is typed. The employee's signature drawn for them (owner, 2026-12-06) prints on «التوقيع/»; the copy keeps the signature
  * it was made with, so a signature added later needs a new copy.
  */
-final class EarlyLeavePermissionPdf extends LatePermissionPdf
+class EarlyLeavePermissionPdf extends LatePermissionPdf
 {
     protected const REQUEST_TYPE = 'early';
 
