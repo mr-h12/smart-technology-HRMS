@@ -127,8 +127,8 @@ function IssuedForms() {
 }
 
 // the mobile-line receipt, the warning and the offboarding forms are issued from the employee's tabs, where their subject is picked
-const OUTSIDE: PdfType[] = ['payslip', 'mobile_line_receipt', 'warning', 'resignation_letter', 'clearance', 'end_of_service_bonus']
-type Kind = Exclude<PdfType, 'payslip' | 'mobile_line_receipt' | 'warning' | 'resignation_letter' | 'clearance' | 'end_of_service_bonus'>
+const OUTSIDE: PdfType[] = ['payslip', 'mobile_line_receipt', 'warning', 'resignation_letter', 'clearance', 'end_of_service_bonus', 'job_offer_letter']
+type Kind = Exclude<PdfType, 'payslip' | 'mobile_line_receipt' | 'warning' | 'resignation_letter' | 'clearance' | 'end_of_service_bonus' | 'job_offer_letter'>
 
 /** Issues one of the four HR forms: the form, the employee, and (leave, advance, overtime) one of that employee's recorded requests. */
 function IssueFormDialog({ close }: { close: () => void }) {

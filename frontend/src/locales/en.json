@@ -55,7 +55,8 @@
     "attendanceRequests": "Attendance requests",
     "fareRequests": "Transport requests",
     "advances": "Open advances",
-    "reminders": "Upcoming dates"
+    "reminders": "Upcoming dates",
+    "candidates": "Candidates"
   },
   "toggle": {
     "language": "Language",
@@ -113,7 +114,8 @@
       "advances": "Advances",
       "custody": "Custody",
       "warnings": "Warnings",
-      "offboarding": "Offboarding"
+      "offboarding": "Offboarding",
+      "onboarding": "Onboarding"
     },
     "subtitle": "Every employee and worker, of every type.",
     "stat": {
@@ -1771,7 +1773,9 @@
     "warning": "Warning form",
     "resignation": "Resignation",
     "clearance": "Clearance certificate",
-    "endOfServiceBonus": "End-of-service bonus"
+    "endOfServiceBonus": "End-of-service bonus",
+    "jobOffer": "Job offer letter",
+    "replyBy": "Reply by"
   },
   "attendanceRequests": {
     "paperDateOptional": "Paper decision date (optional)",
@@ -2234,5 +2238,86 @@
       "lastDay": "The last day is before the submission date.",
       "amount": "Enter a valid amount with at most two decimals."
     }
+  },
+  "onboarding": {
+    "title": "Onboarding",
+    "probation": "Probation",
+    "pending": "Not decided yet",
+    "until": "until",
+    "decidedOn": "Decided on",
+    "field": {
+      "hireDate": "Hire date",
+      "endsOn": "Probation ends",
+      "outcome": "Decision",
+      "decidedOn": "Decision date",
+      "extendedTo": "Extend probation to",
+      "note": "Review notes"
+    },
+    "outcome": {
+      "confirmed": "Confirmed",
+      "extended": "Probation extended",
+      "ended": "Employment ended"
+    },
+    "decide": {
+      "title": "Probation review",
+      "open": "Record the probation decision"
+    },
+    "edit": {
+      "title": "Edit the probation decision",
+      "open": "Edit decision"
+    },
+    "remove": {
+      "title": "Remove the probation decision",
+      "open": "Remove decision",
+      "description": "The decision is removed; the audit log keeps it."
+    },
+    "error": {
+      "extendedTo": "Choose the extension end after the decision date."
+    },
+    "offboardingOpened": "An offboarding case was opened with the decision date as the last day."
+  },
+  "candidates": {
+    "page": "Candidates",
+    "description": "Job offers before the candidate is an employee: the job offer letter prints from the candidate, and «Hire» opens a new employee file filled from it.",
+    "all": "All statuses",
+    "add": "Add a candidate",
+    "edit": "Edit the offer",
+    "hire": "Hire",
+    "openEmployee": "Employee file",
+    "offerHint": "Everything comes from the offer recorded for the candidate.",
+    "marked": "«{{name}}»: {{status}}",
+    "linkFailed": "The employee was added but could not be linked to the candidate. Refresh the candidates page.",
+    "field": {
+      "name": "Name",
+      "gender": "Gender",
+      "phone": "Mobile",
+      "address": "Address",
+      "job": "Job",
+      "salary": "Monthly salary",
+      "startDate": "Start date",
+      "replyBy": "Reply by",
+      "status": "Status",
+      "note": "Notes"
+    },
+    "status": {
+      "offered": "Offered",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "hired": "Hired"
+    },
+    "mark": {
+      "offered": "Back to «Offered»",
+      "accepted": "Accepted the offer",
+      "declined": "Declined the offer"
+    },
+    "error": {
+      "name": "Enter the candidate name.",
+      "job": "Enter the job.",
+      "salary": "Enter a salary above zero (two decimals at most).",
+      "date": "Pick the date.",
+      "replyBy": "The reply deadline must be on or before the start date."
+    },
+    "list": "Offers",
+    "listHint": "Open offers first. A hired candidate's offer stays as it was, for the record."
   }
 }

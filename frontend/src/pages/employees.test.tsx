@@ -1178,3 +1178,20 @@ test('a site manager opens an engineer with no Leave tab: balances are HR\'s (ow
   renderWithAuth(<EmployeeDetailRoute id="e1" tab="leave" />, ['employee.view.all', 'leave.view.all'], { router: false })
   expect(await screen.findByRole('tab', { name: 'الإجازات' })).toHaveAttribute('aria-selected', 'true')
 })
+
+test('«تعيين» opens the form filled from the candidate and links the new employee to it', async () => {
+  const create = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { id: 'e9' } }))
+  const hired = vi.fn((_url: string, _init?: RequestInit) => json(200, { data: { id: 'c1', status: 'hired' } }))
+  mockFetch({ 'GET /api/v1/residences': residences, 'POST /api/v1/employees': create, 'POST /api/v1/candidates/c1/hired': hired })
+  const candidate = { id: 'c1', name_ar: 'منى مرشحة', gender: 'female', phone: '01001234567', address: 'سموحة', salary: '9250.500000', start_date: '2027-01-01', version: 2 }
+  renderWithAuth(
+    <MemoryRouter initialEntries={[{ pathname: '/employees/new', state: { candidate } }]}><Routes><Route path="employees/new" element={<EmployeeFormPage />} /></Routes></MemoryRouter>,
+    [...ALL, 'candidate.manage.all'], { router: false },
+  )
+  const user = userEvent.setup()
+  expect(screen.getByLabelText('الاسم بالعربية')).toHaveValue('منى مرشحة')
+  await user.click(screen.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(hired).toHaveBeenCalled())
+  expect(JSON.parse(String(create.mock.calls[0]?.[1]?.body))).toMatchObject({ name_ar: 'منى مرشحة', gender: 'female', phone: '01001234567', address: 'سموحة', hire_date: '2027-01-01', salary: '9250.5' })
+  expect(JSON.parse(String(hired.mock.calls[0]?.[1]?.body))).toEqual({ employee_id: 'e9', version: 2 })
+})

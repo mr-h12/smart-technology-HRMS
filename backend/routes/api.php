@@ -24,6 +24,8 @@ use App\Modules\Leave\Presentation\LeaveBalanceController;
 use App\Modules\Leave\Presentation\LeaveRequestController;
 use App\Modules\Notifications\Presentation\NotificationController;
 use App\Modules\Offboarding\Presentation\OffboardingController;
+use App\Modules\Onboarding\Presentation\CandidateController;
+use App\Modules\Onboarding\Presentation\ProbationController;
 use App\Modules\Payroll\Presentation\AdvanceController;
 use App\Modules\Payroll\Presentation\PayrollController;
 use App\Modules\Pdf\Presentation\PayslipController;
@@ -145,6 +147,24 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/', 'index')->middleware('permission:warning.view');
         Route::post('/', 'store')->middleware('permission:warning.manage');
         Route::patch('{template}', 'update')->middleware('permission:warning.manage');
+    });
+
+    // Candidates «المرشحين» (owner 2026-12-09): the offers HR makes before the person is an employee.
+    Route::prefix('candidates')->controller(CandidateController::class)->whereUuid('candidate')->group(function (): void {
+        Route::get('/', 'index')->middleware('permission:candidate.view');
+        Route::get('{candidate}', 'show')->middleware('permission:candidate.view');
+        Route::post('/', 'store')->middleware('permission:candidate.manage');
+        Route::patch('{candidate}', 'update')->middleware('permission:candidate.manage');
+        Route::post('{candidate}/hired', 'hired')->middleware(['permission:candidate.manage', 'permission:employee.create']);
+        Route::delete('{candidate}', 'destroy')->middleware('permission:candidate.manage');
+    });
+
+    // The probation review (Release 3 item 6): HR's decision at the end of the 90-day probation.
+    Route::prefix('employees/{employee}/probation')->controller(ProbationController::class)->whereUuid(['employee', 'review'])->group(function (): void {
+        Route::get('/', 'show')->middleware(['permission:probation.view', 'employee.scope']);
+        Route::post('/', 'store')->middleware(['permission:probation.decide', 'employee.scope']);
+        Route::put('{review}', 'update')->middleware(['permission:probation.decide', 'employee.scope:archived_ok']);
+        Route::delete('{review}', 'destroy')->middleware(['permission:probation.decide', 'employee.scope:archived_ok']);
     });
 
     // Offboarding (إنهاء الخدمة, Release 3 item 4): one case per employee; HR settles it after the employee left too.

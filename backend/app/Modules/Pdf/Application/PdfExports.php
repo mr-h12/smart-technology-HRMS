@@ -16,6 +16,7 @@ use App\Modules\Pdf\Application\Types\ClearancePdf;
 use App\Modules\Pdf\Application\Types\EarlyLeavePermissionPdf;
 use App\Modules\Pdf\Application\Types\EndOfServicePdf;
 use App\Modules\Pdf\Application\Types\ExperienceCertificatePdf;
+use App\Modules\Pdf\Application\Types\JobOfferPdf;
 use App\Modules\Pdf\Application\Types\LatePermissionPdf;
 use App\Modules\Pdf\Application\Types\LeaveRequestPdf;
 use App\Modules\Pdf\Application\Types\MobileLineReceiptPdf;
@@ -57,6 +58,7 @@ final class PdfExports
             PdfType::Resignation => ResignationPdf::class,
             PdfType::Clearance => ClearancePdf::class,
             PdfType::EndOfService => EndOfServicePdf::class,
+            PdfType::JobOffer => JobOfferPdf::class,
         });
     }
 
@@ -423,7 +425,7 @@ final class PdfExports
      * @param  array<string, mixed>  $snapshot
      * @param  int|null  $serial  one already reserved with reserveSerials(); null reserves the next one
      */
-    public function storeUnsigned(PdfType $type, string $employee, string $actor, string $key, array $snapshot, ?string $previousId, ?string $periodId = null, ?int $serial = null): stdClass
+    public function storeUnsigned(PdfType $type, ?string $employee, string $actor, string $key, array $snapshot, ?string $previousId, ?string $periodId = null, ?int $serial = null): stdClass
     {
         $id = (string) Str::uuid7();
         $now = now();
