@@ -111,7 +111,8 @@
       "leave": "Leave",
       "attendance": "Attendance",
       "advances": "Advances",
-      "custody": "Custody"
+      "custody": "Custody",
+      "warnings": "Warnings"
     },
     "subtitle": "Every employee and worker, of every type.",
     "stat": {
@@ -517,7 +518,8 @@
       "fares": "Transport fares",
       "rules": "Business rules",
       "holidays": "Official holidays",
-      "custodyKinds": "Custody kinds"
+      "custodyKinds": "Custody kinds",
+      "warningTemplates": "Warning texts"
     },
     "subtitle": "Manage sites, residences, leave types, transport fares and business rules.",
     "desc": {
@@ -526,7 +528,8 @@
       "leaveTypes": "Days recorded instead of a work site, such as Fridays, official holidays and absences.",
       "rules": "The numbers payroll, lateness and leave calculations rely on.",
       "holidays": "Days recorded automatically as an official holiday for everyone.",
-      "custodyKinds": "The kinds offered when handing over custody. A kind in use is stopped, never deleted."
+      "custodyKinds": "The kinds offered when handing over custody. A kind in use is stopped, never deleted.",
+      "warningTemplates": "Ready-made violations with their text. Picking one fills the warning, and the text stays editable."
     }
   },
   "status": {
@@ -1763,7 +1766,8 @@
     "noRequests": "No recorded requests for this employee",
     "newRequest": "Record a new request",
     "recordOnSiteDay": "Record it in Attendance",
-    "mobileLineReceipt": "Mobile-line receipt"
+    "mobileLineReceipt": "Mobile-line receipt",
+    "warning": "Warning form"
   },
   "attendanceRequests": {
     "paperDateOptional": "Paper decision date (optional)",
@@ -2112,5 +2116,47 @@
     "error": {
       "nameAr": "Enter the kind name."
     }
+  },
+  "warnings": {
+    "title": "Warnings",
+    "empty": "No warnings for this employee",
+    "field": {
+      "issuedOn": "Warning date",
+      "body": "Warning text (the violation and what the employee must do)",
+      "template": "Violation"
+    },
+    "give": {
+      "title": "New warning",
+      "open": "New warning"
+    },
+    "edit": {
+      "title": "Edit the warning",
+      "open": "Edit"
+    },
+    "remove": {
+      "title": "Remove the warning",
+      "open": "Remove",
+      "description": "For a wrong entry only. The audit log keeps it."
+    },
+    "error": {
+      "body": "Enter the warning text (at least 10 characters)."
+    },
+    "bodyHint": "This text prints as written on the warning form.",
+    "freeText": "Free text"
+  },
+  "warningTemplates": {
+    "add": "Add a text",
+    "edit": "Edit",
+    "title": "Violation",
+    "body": "Warning text",
+    "stopped": "Text «{{name}}» stopped",
+    "started": "Text «{{name}}» restarted",
+    "error": {
+      "title": "Enter the violation name."
+    },
+    "active": "Active",
+    "inactive": "Stopped",
+    "stop": "Stop",
+    "start": "Restart"
   }
 }

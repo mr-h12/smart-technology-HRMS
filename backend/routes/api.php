@@ -34,6 +34,8 @@ use App\Modules\Sites\Presentation\FareController;
 use App\Modules\Sites\Presentation\FareRequestController;
 use App\Modules\Sites\Presentation\ResidenceController;
 use App\Modules\Sites\Presentation\SiteController;
+use App\Modules\Warnings\Presentation\WarningController;
+use App\Modules\Warnings\Presentation\WarningTemplateController;
 use App\Support\Http\ApiEnvelope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -135,6 +137,21 @@ Route::middleware('auth')->group(function (): void {
         Route::post('{item}/return', 'giveBack')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
         Route::delete('{item}/return', 'undoReturn')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
         Route::delete('{item}', 'destroy')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
+    });
+
+    // HR's ready-made violation texts for warnings, kept from Settings (owner 2026-12-09).
+    Route::prefix('warning-templates')->controller(WarningTemplateController::class)->whereUuid('template')->group(function (): void {
+        Route::get('/', 'index')->middleware('permission:warning.view');
+        Route::post('/', 'store')->middleware('permission:warning.manage');
+        Route::patch('{template}', 'update')->middleware('permission:warning.manage');
+    });
+
+    // Warnings (إنذار, Release 3 item 2): none is given to an employee who left.
+    Route::prefix('employees/{employee}/warnings')->controller(WarningController::class)->whereUuid(['employee', 'warning'])->group(function (): void {
+        Route::get('/', 'index')->middleware(['permission:warning.view', 'employee.scope']);
+        Route::post('/', 'store')->middleware(['permission:warning.manage', 'employee.scope']);
+        Route::put('{warning}', 'update')->middleware(['permission:warning.manage', 'employee.scope']);
+        Route::delete('{warning}', 'destroy')->middleware(['permission:warning.manage', 'employee.scope:archived_ok']);
     });
 
     Route::prefix('sites')->controller(SiteController::class)->group(function (): void {

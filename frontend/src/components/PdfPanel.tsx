@@ -13,7 +13,7 @@ import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
 import { cn, FOCUS } from '@/lib/utils'
 
-export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request' | 'late_permission' | 'early_leave_permission' | 'mobile_line_receipt' | 'payslip'
+export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request' | 'late_permission' | 'early_leave_permission' | 'mobile_line_receipt' | 'warning' | 'payslip'
 
 /** One generated PDF as the API answers it ("The row" of the Step 1 spec); `actions` is computed for the caller. */
 export type PdfExport = {
@@ -76,6 +76,8 @@ export const PDF_TYPES: Record<PdfType, { title: string; ownScope: boolean; hint
   early_leave_permission: { title: 'hrForms.earlyLeavePermission', ownScope: true, fields: [{ ...jobTitle, max: 120 }] },
   // «استلام خط موبايل»: the line number and the day come from the custody item; nothing is typed
   mobile_line_receipt: { title: 'hrForms.mobileLineReceipt', ownScope: false, fields: [] },
+  // «نموذج انذار»: the day and the text come from the warning (WarningPdf::LIMITS)
+  warning: { title: 'hrForms.warning', ownScope: false, fields: [{ ...jobTitle, max: 80 }] },
   // issued only from the payroll page (PayslipActions); PdfPanel is never mounted for it, the entry feeds the forms list's label and filter
   payslip: { title: 'hrForms.payslip', ownScope: false, fields: [] },
 }

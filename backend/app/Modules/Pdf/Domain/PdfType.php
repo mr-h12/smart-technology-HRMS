@@ -15,6 +15,7 @@ enum PdfType: string
     case LatePermission = 'late_permission';
     case EarlyLeavePermission = 'early_leave_permission';
     case MobileLineReceipt = 'mobile_line_receipt';
+    case Warning = 'warning';
 
     /** Null when the type is never signed. */
     public function approvePermission(): ?string
@@ -22,7 +23,7 @@ enum PdfType: string
         return match ($this) {
             self::ExperienceCertificate => 'hr_forms.approve',
             self::LeaveRequest => 'hr_forms.approve_leave_request',
-            self::AdvanceRequest, self::OvertimeRequest, self::Payslip, self::LatePermission, self::EarlyLeavePermission, self::MobileLineReceipt => null,
+            self::AdvanceRequest, self::OvertimeRequest, self::Payslip, self::LatePermission, self::EarlyLeavePermission, self::MobileLineReceipt, self::Warning => null,
         };
     }
 
