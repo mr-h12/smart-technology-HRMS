@@ -133,7 +133,7 @@ export function PayrollPage() {
   return (
     // ponytail: the page is capped at the viewport so the card is the one scroller (both axes) and its sticky head and totals stay in
     // view; 6rem / 7rem = the navbar (4rem, hardcoded, as in AppLayout) + main's vertical padding (2rem, 3rem from sm).
-    <div className="flex max-h-[calc(100dvh-6rem)] flex-col gap-6 sm:max-h-[calc(100dvh-7rem)]">
+    <div className="flex max-h-[calc(100dvh-6rem)] flex-col sm:max-h-[calc(100dvh-7rem)]">
       <PageHeader title={t('nav.payroll')} description={t('payroll.subtitle')} />
       <Card tabIndex={0} role="region" aria-label={t('nav.payroll')} className={cn('@container isolate min-h-80 overflow-auto', FOCUS)}>
         <div className="w-min min-w-full">
@@ -164,9 +164,9 @@ export function PayrollPage() {
           // each cell owns its row line, as the attendance grid: collapsed borders leave a band under a sticky cell. Head and
           // totals sit on `secondary`, which equals `muted` in light mode and stands out from the card in dark mode. Their cells
           // (never the thead, tfoot or tr) are sticky to the card, the only scroller; the table's own wrapper does not scroll.
-          // The scroll margin on the body cells keeps a focused cell clear of the sticky head and totals (80 / 48 px: the head wraps to 2-3 lines in the payout layout, 65 px measured) and columns
-          // (their widths: the name button's max plus the column's 1 px edge line, 145 / 241 px; the widest net cell, an override
-          // with both icons, about 140 px).
+          // The scroll margin on the body cells keeps a focused cell clear of the sticky head and totals (80 / 48 px: the head
+          // wraps to 2-3 lines in the payout layout, 65 px measured) and columns (their widths: the name button's max plus the
+          // column's 1 px edge line, 145 / 241 px; the widest net cell, an override with both icons, about 140 px).
           <Table scroller="overflow-visible" className="border-separate border-spacing-0 [&_td]:border-b [&_th]:border-b [&_th]:tracking-normal [&_th]:normal-case">
             <TableHeader className="bg-secondary [&_th]:sticky [&_th]:top-0 [&_th]:z-20 [&_th]:bg-secondary">
               <TableRow className="hover:bg-transparent">
