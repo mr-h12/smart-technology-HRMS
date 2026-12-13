@@ -2,7 +2,6 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { json, me, mockFetch, pagination, renderApp, renderWithAuth } from '@/test-utils'
-import i18n from '@/i18n'
 import { toast } from 'sonner'
 import { AccountsPage, RolesPage } from './console'
 import { AuditPage } from './audit'
@@ -381,7 +380,8 @@ test('the matrix names the system logs permission in Arabic', async () => {
   expect(screen.getByRole('checkbox', { name: 'سجلات النظام: عرض' })).not.toBeChecked()
 })
 
-test.each(['ar', 'en'])('the matrix shows no raw permission key (%s)', async (lang) => {
+// Arabic only: locales.test.ts holds en to the same keys, and a missing en key would fall back to Arabic here.
+test('the matrix shows no raw permission key', async () => {
   const all = [
     ...perms.map((p) => p.key), 'employee.assign_site.all', 'employee.edit_code.all', 'employee.approve_wage.all', 'employee.crew.own',
     'employee.propose_laborer.own', 'employee.propose_wage.own', 'user.impersonate.all', 'setting.view.all', 'setting.manage.all',
@@ -395,15 +395,10 @@ test.each(['ar', 'en'])('the matrix shows no raw permission key (%s)', async (la
     return { id: key, resource, action, scope, key }
   })
   mockFetch({ 'GET /api/v1/roles': () => json(200, { data: [role] }), 'GET /api/v1/permissions': () => json(200, { data: all }) })
-  await i18n.changeLanguage(lang)
-  try {
-    renderWithAuth(<RolesPage />, ['role.view.all', 'role.manage.all'])
-    await user.click(await screen.findByRole('button', { name: /Manager|مدير/ }))
-    // the whole markup: visible text and aria-label alike
-    expect([...new Set(screen.getByRole('table').outerHTML.match(/perm\.[\w.]+/g))]).toEqual([])
-  } finally {
-    await i18n.changeLanguage('ar')
-  }
+  renderWithAuth(<RolesPage />, ['role.view.all', 'role.manage.all'])
+  await pickRole()
+  // the whole markup: visible text and aria-label alike
+  expect([...new Set(screen.getByRole('table').outerHTML.match(/perm\.[\w.]+/g))]).toEqual([])
 })
 
 test('the matrix has an Edit ID column, so employee.edit_code can be granted', async () => {
