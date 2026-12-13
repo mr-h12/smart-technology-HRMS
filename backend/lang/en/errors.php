@@ -50,6 +50,7 @@ return [
     'fare_period_locked' => 'This date is in a locked attendance period.',
     'dated_change_period_locked' => 'This change would alter a locked attendance period. Reopen the period first.',
     'type_change_not_period_start' => 'A type change must start on the first day of a period of the new type.',
+    'first_month_pay_required' => 'Choose the first month\'s pay: full or prorated.',
     'payroll_field_not_used' => ':attribute is not used for :type.',
     'already_site_manager' => 'This employee already has a site manager account.',
     'fare_request_pending' => 'This employee already has a transport request at this site waiting for HR.',

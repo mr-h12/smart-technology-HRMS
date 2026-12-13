@@ -301,6 +301,13 @@ Day cost comes from the engineer (section 2), permanent worker (section 3) or da
   - The insured basic is the one on the pay row in force on the last day of the period that the employee holds the type. Incentives = the period's salary (before the not-employed deduction) − the insured basic.
 - A salary change splits the period at its effective date; each part uses its own day rate.
 - A type change starts on the first day of a period of the new type. ⚠️ (R32) When that day does not start a period of the old type (engineers or permanent workers ↔ office or day laborers; office → day laborer on the 16th), the old type's last period ends the day before, and its remaining days are not employed (first bullet). This is the default until the owner answers.
+- **Day laborer → permanent worker on any day** (owner, 2026-12-13, F2). This one change may start on any date; every other type change keeps the rule above. When the date is not the 26th, HR picks the first monthly period's pay, stored on the type change (`first_month_pay`, audited with it):
+  - `full`: the full monthly salary.
+  - `prorated`: salary ÷ 30 (month days) × the days from the change date to the period end, both counted; no make-up to 30 days in a 31- or 28-day period. Example: salary 6000, change on Dec 20, period Nov 26 → Dec 25: 6000 ÷ 30 × 6 = **1200**; `full` pays **6000**.
+  - The days of that monthly period before the change are not absence: no غ and no not-employed deduction. They are paid as a day laborer (daily wage + site allowance, §4) in his half-month, which ends the day before the change; its later days are not employed there and earn nothing.
+  - Each day is paid once: a day before the change is a day-laborer day (its day total is its site cost, §8), a day from the change is a permanent-worker day (day cost = day rate + OT money, §3), and the other line shows it as not employed with day cost 0. **[default]** With `full`, the salary for the days before the change is not a day cost of any site.
+  - **[default]** A not-employed day after the change (a leaver in the same period) still deducts (first bullet). Incentives = that period's salary (full or prorated) − the insured basic.
+  - Length of service and the leave year count from the hire date, not from the change. **[default]**
 - End-of-service bonus suggestion = **0.5** month × years of service × last total wage (basic + incentives). HR edits it. ⚠️ Are fractions of a year counted? Which wage is the base? (The client's form drops the extra months.)
 - Clearance is allowed only when the employee has no open custody items.
 
