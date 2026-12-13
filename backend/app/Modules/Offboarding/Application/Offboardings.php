@@ -148,7 +148,7 @@ final class Offboardings
             'service' => $service,
             'last_wage' => $wage,
             // to the piastre, half up (bcround), as the PDF compares it: HR's amount is typed with 2 decimals
-            'eos_suggested' => $service && $wage !== null ? bcround(EndOfServiceBonus::suggest($service['years'], $service['extra_days'], $wage), 2) : null,
+            'eos_suggested' => $service && $wage !== null ? bcround(EndOfServiceBonus::suggest($service['years'], $wage), 2) : null,
         ];
     }
 
