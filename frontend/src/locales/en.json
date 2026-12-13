@@ -343,40 +343,11 @@
     "viewAsReason": "Reason (optional)"
   },
   "perm": {
-    "employee": {
-      "view": "Employees: view",
-      "create": "Employees: create",
-      "edit": "Employees: edit",
-      "delete": "Employees: delete",
-      "assign_manager": "Employees: assign manager",
-      "assign_site": "Employees: assign home site",
-      "edit_code": "Employees: edit ID"
-    },
-    "site": {
-      "view": "Sites: view",
-      "manage": "Sites: manage",
-      "assign_manager": "Sites: assign site managers"
-    },
-    "user": {
-      "view": "User accounts: view",
-      "manage": "User accounts: manage",
-      "impersonate": "User accounts: view as"
-    },
-    "role": {
-      "view": "Roles and permissions: view",
-      "manage": "Roles and permissions: manage"
-    },
-    "audit_log": {
-      "view": "Audit log: view"
-    },
+    "cell": "{{resource}}: {{action}}",
     "scope": {
       "none": "None",
       "own": "Own",
       "all": "All"
-    },
-    "setting": {
-      "view": "Business rules: view",
-      "manage": "Business rules: manage"
     },
     "resource": {
       "employee": "Employees",
@@ -394,7 +365,9 @@
       "attendance_request": "Attendance requests",
       "hr_forms": "HR forms",
       "hr_signatures": "HR form signatures",
-      "reminder": "Reminders"
+      "reminder": "Reminders",
+      "fare": "Transport",
+      "fingerprint_device": "Fingerprint device"
     },
     "action": {
       "view": "View",
@@ -413,37 +386,14 @@
       "adjust": "Adjust balance",
       "impersonate": "View as",
       "generate": "Generate",
-      "approve_leave_request": "Approve leave form"
-    },
-    "attendance": {
-      "view": "Attendance: view",
-      "edit": "Attendance: edit",
-      "lock": "Attendance: lock period",
-      "record": "Attendance: record"
-    },
-    "employee_document": {
-      "view": "Employee documents: view",
-      "edit": "Employee documents: edit"
-    },
-    "holiday": {
-      "manage": "Official holidays: manage"
-    },
-    "leave": {
-      "view": "Leave: view",
-      "request": "Leave: request",
-      "decide": "Leave: decide requests",
-      "decide_escalated": "Leave: decide requests escalated to the CEO",
-      "adjust": "Leave: adjust balance"
-    },
-    "system_log": {
-      "view": "System logs: view"
-    },
-    "payroll": {
-      "view": "Payroll: view",
-      "manage": "Payroll: manage"
-    },
-    "reminder": {
-      "view": "Reminders: view"
+      "approve_leave_request": "Approve leave form",
+      "approve_wage": "Approve wage",
+      "crew": "Edit today's crew",
+      "propose_laborer": "Propose new day laborer",
+      "propose_wage": "Propose wage",
+      "approve": "Approve",
+      "close": "Close period",
+      "pay": "Pay"
     }
   },
   "audit": {
