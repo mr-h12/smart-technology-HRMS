@@ -55,7 +55,8 @@
     "attendanceRequests": "طلبات الحضور",
     "fareRequests": "طلبات المواصلات",
     "advances": "أرصدة السلف",
-    "reminders": "تواريخ قادمة"
+    "reminders": "تواريخ قادمة",
+    "leaveYearEnd": "رصيد آخر السنة"
   },
   "toggle": {
     "language": "اللغة",
@@ -371,7 +372,8 @@
       "hr_signatures": "توقيعات نماذج الموارد البشرية",
       "reminder": "التذكيرات",
       "fare": "المواصلات",
-      "fingerprint_device": "جهاز البصمة"
+      "fingerprint_device": "جهاز البصمة",
+      "leave_year_end": "رصيد آخر السنة"
     },
     "action": {
       "view": "عرض",
@@ -543,7 +545,11 @@
     "late_permission_max_per_month": "أقصى عدد أذونات تأخير في الشهر (فارغ = بدون حد)",
     "early_leave_permission_max_minutes": "أقصى مدة لإذن الانصراف بالدقائق (فارغ = بدون حد)",
     "early_leave_permission_max_per_month": "أقصى عدد أذونات انصراف في الشهر (فارغ = بدون حد)",
-    "early_leave_hr_signs_office": "الموارد البشرية توقّع عن موظفي المكتب في إذن الانصراف (لو مش مفعّل: خانة التوقيع تفضل فاضية ويمضي الموظف بالقلم بعد الطباعة)"
+    "early_leave_hr_signs_office": "الموارد البشرية توقّع عن موظفي المكتب في إذن الانصراف (لو مش مفعّل: خانة التوقيع تفضل فاضية ويمضي الموظف بالقلم بعد الطباعة)",
+    "leave_cashout_min_years": "سنوات الخدمة الكاملة للصرف النقدي",
+    "leave_cashout_day_value_office": "قيمة يوم الإجازة للصرف — موظفين مثبتين",
+    "leave_cashout_day_value_engineer": "قيمة يوم الإجازة للصرف — مهندسين",
+    "leave_cashout_day_value_permanent_worker": "قيمة يوم الإجازة للصرف — عمال مثبتين"
   },
   "weekday": {
     "saturday": "السبت",
@@ -1169,7 +1175,20 @@
     },
     "reminderDate": "في {{date}}",
     "reminderDocument": "{{kind}}، في {{date}}",
-    "signed": "وقّع {{name}} حضور الفترة ({{count}})"
+    "signed": "وقّع {{name}} حضور الفترة ({{count}})",
+    "leaveCashoutRequested": {
+      "line": "طلب صرف نقدي للإجازات ينتظر اعتمادك: <name/> (<code/>)",
+      "unknown": "طلب صرف نقدي للإجازات ينتظر اعتمادك"
+    },
+    "leaveCashoutApproved": {
+      "line": "اعتُمد الصرف النقدي للإجازات: <name/> (<code/>)",
+      "unknown": "اعتُمد الصرف النقدي للإجازات"
+    },
+    "leaveCashoutRefused": {
+      "line": "رُفض الصرف النقدي للإجازات: <name/> (<code/>)",
+      "unknown": "رُفض الصرف النقدي للإجازات"
+    },
+    "leaveCashoutDetail": "رصيد آخر السنة {{year}}"
   },
   "time": {
     "am": "ص",
@@ -1395,7 +1414,8 @@
         "submit": "إحالة الطلب",
         "done": "أُحيل الطلب إلى الرئيس التنفيذي."
       }
-    }
+    },
+    "carriedIn": "رصيد مُرحَّل"
   },
   "teamFare": {
     "title": "مواصلات التيم",
@@ -1516,7 +1536,8 @@
       "insurance_company": "التأمينات (حصة الشركة)",
       "insured_basic": "الأساسي التأميني",
       "incentives": "الحوافز",
-      "net": "صافي المرتب"
+      "net": "صافي المرتب",
+      "leave_cashout": "صرف نقدي للإجازات"
     },
     "field": {
       "lateness_exemption_minutes": "الإعفاء من التأخير (دقيقة)",
@@ -2046,5 +2067,51 @@
   },
   "signaturePad": {
     "clear": "مسح التوقيع"
+  },
+  "yearEnd": {
+    "title": "رصيد آخر السنة",
+    "description": "رصيد إجازات {{year}}: ترحيل إلى {{next}} أو عدم ترحيل أو صرف نقدي.",
+    "close": "إقفال السنة",
+    "closed": "أُقفلت السنة.",
+    "isClosed": "رصيد آخر السنة لسنة {{year}} مقفل، ولا تتغير القرارات حتى يُعاد فتحه.",
+    "reopen": {
+      "open": "إعادة فتح السنة",
+      "title": "إعادة فتح رصيد آخر السنة {{year}}",
+      "yes": "إعادة الفتح"
+    },
+    "reopened": "أُعيد فتح السنة.",
+    "pending": "طلبات صرف نقدي تنتظر قرار المدير التنفيذي: {{count}}",
+    "pendingOnly": "طلبات الصرف المنتظرة فقط",
+    "bulk": "قرار للصفوف المحددة",
+    "ticked": "المحدد: {{count}}",
+    "tick": "تحديد",
+    "tickRow": "تحديد {{name}}",
+    "carriedIn": "المُرحَّل إليها",
+    "serviceYears": "سنوات الخدمة في 31/12",
+    "choiceLabel": "القرار",
+    "choiceFor": "قرار {{name}}",
+    "choice": {
+      "undecided": "لم يُحدَّد",
+      "carry": "ترحيل",
+      "none": "عدم ترحيل",
+      "cashout": "صرف نقدي"
+    },
+    "cashout": "الصرف النقدي",
+    "status": {
+      "pending": "بانتظار المدير التنفيذي",
+      "approved": "معتمد",
+      "refused": "مرفوض"
+    },
+    "stale": "تغيّر الرصيد بعد القرار ({{days}} يوم). اختر القرار مرة أخرى.",
+    "saved": "حُفظ القرار.",
+    "approve": "اعتماد",
+    "approved": "اعتُمد الصرف النقدي.",
+    "refuse": {
+      "open": "رفض",
+      "title": "رفض الصرف النقدي لـ {{name}}",
+      "yes": "رفض الطلب"
+    },
+    "refused": "رُفض الصرف النقدي.",
+    "reason": "السبب"
   }
 }

@@ -11,7 +11,7 @@ final class OfficeEngine
 {
     /**
      * @param  list<DayInput>  $days  the month's days in date order
-     * @param  array{lateness_exemption_minutes?: int|null, ot_minutes?: int|null, travel_days?: int|null, tower_days?: int|null, bonus?: numeric-string|null, negligence?: numeric-string|null, advances?: numeric-string|null, insurance_employee?: numeric-string|null, insurance_company?: numeric-string|null, income_tax?: numeric-string|null, insured_basic?: numeric-string|null}  $entry  HR's inputs for the period and the pay row's insured basic; blank = 0
+     * @param  array{lateness_exemption_minutes?: int|null, ot_minutes?: int|null, travel_days?: int|null, tower_days?: int|null, bonus?: numeric-string|null, leave_cashout?: numeric-string|null, negligence?: numeric-string|null, advances?: numeric-string|null, insurance_employee?: numeric-string|null, insurance_company?: numeric-string|null, income_tax?: numeric-string|null, insured_basic?: numeric-string|null}  $entry  HR's inputs for the period and the pay row's insured basic; blank = 0
      */
     public static function compute(array $days, Rates $r, array $entry): Line
     {
@@ -39,7 +39,7 @@ final class OfficeEngine
         $tower = Money::div(Money::mul((string) ($entry['tower_days'] ?? 0), $salary), Money::mul($r->monthDays, $r->towerDivisor));   // a day rate over the tower divisor per tower day
         $insuredBasic = $entry['insured_basic'] ?? '0';
 
-        // §1: net = salary + travel + tower + overtime + bonus − insurance − tax − advance − negligence − lateness − absence, less
+        // §1: net = salary + travel + tower + overtime + bonus + leave cash-out − insurance − tax − advance − negligence − lateness − absence, less
         // the not-employed days and leave pay (§7, §10) (Line::net).
         return Line::computed([
             Component::Salary->value => $salary,
@@ -47,6 +47,7 @@ final class OfficeEngine
             Component::Tower->value => $tower,
             Component::Overtime->value => $overtime,
             Component::Bonus->value => $entry['bonus'] ?? '0',
+            Component::LeaveCashout->value => $entry['leave_cashout'] ?? '0',
             Component::Lateness->value => $lateness,
             Component::Absence->value => $absence,
             Component::UnpaidLeave->value => $unpaid,

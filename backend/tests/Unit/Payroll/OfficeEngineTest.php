@@ -158,6 +158,7 @@ class OfficeEngineTest extends TestCase
             'tower' => '150.000000',
             'overtime' => '56.250000',
             'bonus' => '500.000000',
+            'leave_cashout' => '0.000000',
             'lateness' => '12.500000',             // (25 − 5) × 0.625
             'absence' => '300.000000',
             'unpaid_leave' => '0.000000',

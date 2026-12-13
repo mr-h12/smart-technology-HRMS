@@ -76,6 +76,11 @@ final class SettingController
         'early_leave_permission_max_minutes' => self::OPTIONAL_INTEGER,
         'early_leave_permission_max_per_month' => self::OPTIONAL_INTEGER,
         'early_leave_hr_signs_office' => self::SWITCH,
+        // leave_carry_first_year is not here: the owner set it (2027) and only a migration changes it
+        'leave_cashout_min_years' => self::INTEGER,
+        'leave_cashout_day_value_office' => self::DECIMAL,
+        'leave_cashout_day_value_engineer' => self::DECIMAL,
+        'leave_cashout_day_value_permanent_worker' => self::DECIMAL,
     ];
 
     public function __construct(private readonly BusinessRules $rules) {}

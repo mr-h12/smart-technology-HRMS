@@ -258,13 +258,24 @@ Spec: `docs/superpowers/specs/2026-11-03-leave-design.md`. Attendance is the led
 - Casual cap = min(**6**, entitlement)
 - Used = annual days + casual days stored in Y + opening used (typed by HR for days taken before the system; blank = 0)
 - Casual used = casual days stored in Y + opening casual used
-- Balance = entitlement − used (may go negative); casual balance = casual cap − casual used
+- Balance = entitlement + carried in − used (may go negative); casual balance = casual cap − casual used. Carried in («رصيد مُرحَّل») is 0 unless HR carried days out of Y − 1 (see «Year end» below)
 - Sick days are counted apart and do not reduce the balance (L4). Unpaid days are counted apart too.
-- The year starts Jan 1. Nothing carries over.
+- The year starts Jan 1. Nothing carries over unless HR decides it at the year end (below).
 - Read date for year Y: D = the earliest of today, Dec 31 of Y and the termination date, moved up to the hire date when that is later (an employee HR created ahead of their start date). The type on D decides balance or none (day laborer → none); a mid-year monthly ↔ daily change is not pro-rated.
 - The balances list for Y holds everyone employed at some point in Y (hired by Dec 31 or with no hire date, not terminated before Jan 1) whose type on D is monthly. A site manager reads no balance (owner, 2026-11-19): the list, an employee's balance, the preview's balance, split and remaining, and the approval preview are `leave.view.all` only; the site day shows no day-type on a day an approved leave request wrote, and a request's `decision_reason` reaches them only once it is refused or cancelled. Archived employees (termination date before today) are left out for every year (owner, 2026-11-11); their balance stays on their own page.
 - Someone who passes 1 year of service mid-year: HR gets an alert on the anniversary and decides whether to change the year's entitlement.
   The alert fires on date D for an employee of a monthly type employed on D whose hire date plus one year is D (a Feb 29 hire: Feb 28), unless the hire date is Jan 1 (they already have 1 year on Jan 1). Each holder of `leave.decide.all` gets it once, dated D (`leave:alert-anniversary`, daily 08:00 Cairo). A run on day R covers every D from R − 6 to R, so the next run makes up a missed or failed one.
+
+**Year end «رصيد آخر السنة» (owner, 2026-12-13)**
+- For each year Y ≥ `leave_carry_first_year` (**2027**; nothing from 2026 carries, and the screen refuses any earlier year), HR chooses per monthly employee, one by one or for ticked rows: carry over (ترحيل), don't carry (عدم ترحيل), or cash out (صرف نقدي). Day laborers have no balance and are not listed.
+- The screen lists entitlement, carried in, used, remaining and the full years of service on Dec 31 of Y (from the hire date; unknown without one).
+- An undecided employee carries nothing. Don't carry moves 0 days.
+- Carry: days = max(0, remaining of Y) at the moment HR chooses, with **no cap**. They enter Y + 1 as their own line «رصيد مُرحَّل» (carried in), add to its remaining balance (not to the casual cap) and can be carried again, since they are part of the remaining balance. If the balance of Y changes after the choice, the row is flagged and HR chooses again; the stored days are what carries. ⚑ [default]
+- Cash-out: allowed only with ≥ `leave_cashout_min_years` (**3**) full years of service on Dec 31 of Y ⚑ [default ≥ 3], a remaining balance above 0, and a day value set for the employee's type. Amount = days × `leave_cashout_day_value_<type>` (office, engineer, permanent worker; HR edits it; seeded 0, which refuses a cash-out), exact at scale 6. All remaining days count, annual and casual alike ⚑ [default].
+- HR's cash-out request waits for the CEO (`leave_year_end.approve`), who approves or refuses it with a reason; the requester can never decide their own (a developer holding both is refused). Holders of the approve permission are notified of each request, and the requester of each decision; the notification carries ids and the year, never an amount.
+- Once approved, the amount is the payroll component `leave_cashout` (an addition, counted in the net and printed on the payslip) on the employee's first payroll period starting in Y + 1 for the type they held in Y: office Jan 1, engineers and permanent workers Jan 26 ⚑ [default]. Approval is refused when that period is already closed or approved. An approved cash-out is final: the choice cannot change.
+- A refused cash-out leaves HR free to choose again. Every choice, decision, close and reopen is audited.
+- HR closes a year (refused while a cash-out waits for the CEO); a closed year refuses every choice (423) until HR reopens it with a reason.
 
 **Leave request days**
 - A request's days = its dates, minus days not employed as a monthly type, the type's weekly off and official holidays (§2a). Those are not counted and not written.
