@@ -38,7 +38,7 @@ Employee types, each with its own payroll cycle:
 
 - **Site** (موقع): where a day is worked. Attendance records a site or a leave day-type per day. Leave day-types (Friday, official holiday, sick, absent غ) appear as their own rows in site costing.
 - **Daily wage** lives on the day laborer, effective-dated (`docs/adr/0002-daily-wage-on-worker.md`). **Site allowance** is a rule on the site (a share of the wage or a fixed amount). **Fare** = residence × site default, with an optional per-worker override.
-- An employee's type can change (monthly ↔ daily); it is the same employee with a dated type history starting at a period boundary.
+- An employee's type can change (monthly ↔ daily); it is the same employee with a dated type history starting at a period boundary. Exception (owner, 2026-12-13): day laborer → permanent worker may start on any date; HR picks full or prorated salary for that first month, and the days before the change are not absence.
 - **Insured basic** (الأساسي التأميني): splits the payslip into insured basic + incentives (حوافز).
 - **Advance** (سلفة): a ledger of amount, installments, repayments and balance. HR chooses one payment or installments for every advance, including those logged on a timesheet day.
 - **Custody** (عهدة): items held by an employee (mobile line, devices). Clearance (إخلاء طرف) is blocked until every item is returned.
