@@ -504,7 +504,8 @@
       "leave": "Leave",
       "reminders": "Reminders",
       "company": "Company",
-      "overtimeApproval": "Overtime the site manager records: needs HR approval"
+      "overtimeApproval": "Overtime the site manager records: needs HR approval",
+      "missedPunch": "Forgot-to-punch deduction (office staff)"
     },
     "month_days": "Days per month",
     "day_hours": "Hours per day",
@@ -539,7 +540,9 @@
     "late_permission_max_per_month": "Late permissions a month, at most (blank = no limit)",
     "early_leave_permission_max_minutes": "Early-leave permission maximum, in minutes (blank = no limit)",
     "early_leave_permission_max_per_month": "Early-leave permissions a month, at most (blank = no limit)",
-    "early_leave_hr_signs_office": "HR signs office staff's early-leave permissions for them (off: the signature line stays blank for a pen after printing)"
+    "early_leave_hr_signs_office": "HR signs office staff's early-leave permissions for them (off: the signature line stays blank for a pen after printing)",
+    "missed_punch_deduction_days": "Forgot-to-punch deduction, no punch (days)",
+    "half_punch_deduction_days": "Forgot-to-punch deduction, half punch (days)"
   },
   "weekday": {
     "saturday": "Saturday",
@@ -640,7 +643,8 @@
       "grid": "Period grid",
       "sheet": "Day sheet",
       "import": "Import from Excel",
-      "importShort": "Import"
+      "importShort": "Import",
+      "missed": "No punch"
     },
     "day": {
       "title": "{{date}} — {{name}}",
@@ -970,6 +974,39 @@
         "commKeySet": "Saved; type a new one to change it",
         "saved": "Settings saved."
       }
+    },
+    "missed": {
+      "title": "No punch",
+      "desc": "Office staff with no punch or half a punch on the day. Choose for each: absent, mission or forgot to punch. A choice can change until the month locks.",
+      "date": "Date",
+      "deductions": "Forgot to punch deducts {{none}} day for no punch and {{half}} day for half a punch (from Settings).",
+      "offDay": "This day is a weekly off or an official holiday, so there is no list.",
+      "locked": "The month is locked, so this day's choices cannot change.",
+      "empty": "Nobody on the list: everyone punched or has their day recorded.",
+      "table": "No punch on {{date}}",
+      "code": "Code",
+      "punch": "Punch",
+      "kind": {
+        "none": "No punch",
+        "half": "Half punch"
+      },
+      "inOnly": "In {{time}}, no out",
+      "outOnly": "Out {{time}}, no in",
+      "decision": "Decision",
+      "undecided": "Not decided",
+      "note": "Note",
+      "noteFor": "Note for {{name}}",
+      "choice": {
+        "absent": "Absent",
+        "mission": "Mission",
+        "forgot": "Forgot to punch"
+      },
+      "choiceFor": "{{choice}}: {{name}}",
+      "forgotDays": "Forgot to punch ({{days}} day deducted)",
+      "select": "Select {{name}}",
+      "selectAll": "Select all",
+      "bulk": "For the selected ({{count}}):",
+      "saved": "Choice saved."
     }
   },
   "holiday": {
@@ -1500,7 +1537,8 @@
       "negative_net": "Negative net",
       "leave_to_check": "Leave to check",
       "leave_on_holiday": "Leave on an official holiday",
-      "inputs_changed": "Inputs changed"
+      "inputs_changed": "Inputs changed",
+      "missed_punch": "Forgot-to-punch deduction"
     },
     "override": {
       "title": "Override: {{label}} - {{name}}",

@@ -9,6 +9,7 @@ use App\Modules\Attendance\Application\AttendanceRequests;
 use App\Modules\Attendance\Application\EarlyLeavePermissions;
 use App\Modules\Attendance\Application\EffectiveDays;
 use App\Modules\Attendance\Application\LatePermissions;
+use App\Modules\Attendance\Application\MissedPunches;
 use App\Modules\Attendance\Domain\Employment;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EffectiveDated;
@@ -37,6 +38,7 @@ final class PayrollInputs
         private readonly AttendanceRequests $requests,
         private readonly LatePermissions $latePermissions,
         private readonly EarlyLeavePermissions $earlyLeavePermissions,
+        private readonly MissedPunches $missedPunches,
     ) {}
 
     /**
@@ -91,6 +93,9 @@ final class PayrollInputs
             : [];
         $permitted = $this->latePermissions->approvedUntil(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end);
         $leaveFrom = $this->earlyLeavePermissions->approvedFrom(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end);
+        $missed = $p->group === EmployeeType::Office
+            ? $this->missedPunches->deductions(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end)
+            : [];
 
         $inputs = [];
         foreach ($employees as $e) {
@@ -137,6 +142,7 @@ final class PayrollInputs
                     approvedOt: self::approvedOt($overtime[$id][(string) $date] ?? null, $day),
                     permittedUntil: $permitted[$id][(string) $date] ?? null,
                     leavePermittedFrom: $leaveFrom[$id][(string) $date] ?? null,
+                    missedPunchDays: $missed[$id][(string) $date] ?? null,
                 );
             }
             $inputs[$id] = $input;

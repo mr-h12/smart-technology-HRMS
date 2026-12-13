@@ -26,6 +26,9 @@ final class SettingController
     /** A whole number of minutes, 0 to 720. */
     private const NIGHT_WINDOW = 'regex:/^(?:\d{1,2}|[1-6]\d{2}|7(?:[01]\d|20))$/D';
 
+    /** A fraction of a day, 0 to 1, up to 6 decimal digits (the «نسي البصمة» deductions, F5). */
+    private const DAY_FRACTION = 'regex:/^(0(\.\d{1,6})?|1(\.0{1,6})?)$/D';
+
     private const TIME = 'date_format:H:i';
 
     private const DAYS = 'regex:/^(saturday|sunday|monday|tuesday|wednesday|thursday|friday)(,(saturday|sunday|monday|tuesday|wednesday|thursday|friday))*$/D';
@@ -52,6 +55,8 @@ final class SettingController
         'office_grace_minutes' => self::INTEGER,
         'tower_transport_divisor' => self::POSITIVE_DECIMAL,
         'night_shift_window_minutes' => self::NIGHT_WINDOW,
+        'missed_punch_deduction_days' => self::DAY_FRACTION,
+        'half_punch_deduction_days' => self::DAY_FRACTION,
         'office_shift_start' => self::TIME,
         'office_shift_end' => self::TIME,
         'worker_shift_start' => self::TIME,
