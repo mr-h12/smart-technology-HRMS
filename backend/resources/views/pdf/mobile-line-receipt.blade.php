@@ -12,7 +12,7 @@
 <div class="lines">
 <x-pdf.line label="الاسم/" :value="$snapshot['name_ar']" />
 <x-pdf.line label="رقم الخط/" :value="$snapshot['line_number']" />
-<x-pdf.line label="التوقيع/" />
+<x-pdf.line label="التوقيع/" hand />
 </div>
 <p class="written">تحريراً في <bdi>{{ $written }}</bdi></p>
 @endsection
