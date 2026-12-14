@@ -12,6 +12,7 @@ import {
   HandCoins,
   Languages,
   LogOut,
+  LayoutDashboard,
   MapPin,
   Menu,
   MessageCircle,
@@ -50,6 +51,7 @@ export const NAV: { group: string; items: { path: string; key: string; icon: Luc
   {
     group: 'nav.group.hr',
     items: [
+      { path: '/dashboard', key: 'nav.dashboard', icon: LayoutDashboard, abilities: ['dashboard.view'] },
       { path: '/employees', key: 'nav.employees', icon: Users, abilities: ['employee.view'] },
       { path: '/candidates', key: 'nav.candidates', icon: UserPlus, abilities: ['candidate.view'] },
       { path: '/attendance', key: 'nav.attendance', icon: CalendarCheck, abilities: ['attendance.view'] },

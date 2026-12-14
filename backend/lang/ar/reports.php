@@ -18,4 +18,7 @@ return [
         'group' => ['engineer' => 'المهندسين', 'permanent_worker' => 'العمال المثبتين', 'day_laborer' => 'عمال اليومية'],
         'state' => ['open' => 'مفتوحة', 'closed' => 'مقفولة', 'approved' => 'معتمدة'],
     ],
+    'dashboard' => [
+        'future_month' => 'لا يمكن عرض شهر لم يبدأ بعد.',
+    ],
 ];

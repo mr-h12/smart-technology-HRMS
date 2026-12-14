@@ -6,6 +6,7 @@ namespace App\Modules\Reports\Application;
 
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
+use App\Modules\Payroll\Application\PayrollSheet;
 use App\Modules\Payroll\Domain\Component;
 use App\Modules\Payroll\Domain\Money;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
@@ -15,7 +16,8 @@ use UnexpectedValueException;
 
 /**
  * Site labor cost «ملخص المواقع» (calculations §8, docs/superpowers/specs/2026-12-15-site-labor-cost-design.md): Σ day cost per site and
- * per leave type, read only from the frozen snapshot of a closed or approved payroll period; an open period is listed, never computed.
+ * per leave type, read from the frozen snapshot of a closed or approved payroll period; the page lists an open period and never computes
+ * it, while the CEO dashboard asks for an estimate of it, computed now (design 2026-12-15-ceo-dashboard).
  * An HR override moves the line's net: that difference goes wholly to the site of the employee's last work day in the period, else
  * to the «unallocated» row (owner, 2026-12-15).
  */
@@ -41,23 +43,51 @@ final class SiteLaborCost
         ];
     }
 
+    public function __construct(private readonly PayrollSheet $sheet) {}
+
     /**
      * @param  list<Period>  $periods
      * @return array{periods: list<array{group: string, start: string, end: string, state: string, included: bool}>, rows: list<array<string, mixed>>, employees: list<array<string, mixed>>, total: numeric-string}
      */
     public function report(array $periods): array
     {
+        return $this->reportOf(array_map(fn (Period $p) => $this->load($p, false), $periods));
+    }
+
+    /**
+     * One period's lines: the current snapshot's of a closed or approved period; of an open one, none, or with $estimate the lines
+     * computed now.
+     *
+     * @return array{group: string, start: string, end: string, state: string, included: bool, estimate: bool, lines: list<array<string, mixed>>}
+     */
+    public function load(Period $p, bool $estimate): array
+    {
+        $row = PayrollPeriod::where(['employee_type' => $p->group->value, 'period_start' => $p->start])->first();
+        $state = $row === null ? 'open' : (string) $row->state;
+        $snapshot = $state === 'open' ? null : PayrollSnapshot::where('payroll_period_id', $row?->getKey())->whereNull('stale_at')->orderByDesc('number')->first();
+        $computed = $snapshot === null && $estimate;
+        /** @var list<array<string, mixed>> $lines */
+        $lines = $snapshot !== null ? array_values((array) ($snapshot->data['lines'] ?? [])) : ($computed ? $this->sheet->compute($p)['lines'] : []);
+
+        return ['group' => $p->group->value, 'start' => $p->start, 'end' => $p->end, 'state' => $state, 'included' => $snapshot !== null || $computed, 'estimate' => $computed, 'lines' => $lines];
+    }
+
+    /**
+     * The report of periods already loaded (load()).
+     *
+     * @param  list<array{group: string, start: string, end: string, state: string, included: bool, estimate: bool, lines: list<array<string, mixed>>}>  $loaded
+     * @return array{periods: list<array{group: string, start: string, end: string, state: string, included: bool}>, rows: list<array<string, mixed>>, employees: list<array<string, mixed>>, total: numeric-string}
+     */
+    public function reportOf(array $loaded): array
+    {
         $rows = [];
         $employees = [];
         $listed = [];
-        foreach ($periods as $p) {
-            $row = PayrollPeriod::where(['employee_type' => $p->group->value, 'period_start' => $p->start])->first();
-            $state = $row === null ? 'open' : (string) $row->state;
-            $snapshot = $state === 'open' ? null : PayrollSnapshot::where('payroll_period_id', $row?->getKey())->whereNull('stale_at')->orderByDesc('number')->first();
-            $listed[] = ['group' => $p->group->value, 'start' => $p->start, 'end' => $p->end, 'state' => $state, 'included' => $snapshot !== null];
-            foreach ($snapshot === null ? [] : (array) ($snapshot->data['lines'] ?? []) as $line) {
+        foreach ($loaded as $l) {
+            $listed[] = ['group' => $l['group'], 'start' => $l['start'], 'end' => $l['end'], 'state' => $l['state'], 'included' => $l['included']];
+            foreach ($l['lines'] as $line) {
                 $id = (string) $line['employee']['id'];
-                $employees[$id] = [...$line['employee'], 'id' => $id, 'group' => $p->group->value];
+                $employees[$id] = [...$line['employee'], 'id' => $id, 'group' => $l['group']];
                 $this->addLine($rows, $id, $line);
             }
         }
@@ -153,7 +183,7 @@ final class SiteLaborCost
      *
      * @return numeric-string
      */
-    private static function num(mixed $v): string
+    public static function num(mixed $v): string
     {
         $s = is_int($v) || is_float($v) || is_string($v) ? (string) $v : '';
 

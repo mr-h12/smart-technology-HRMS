@@ -59,7 +59,8 @@
     "leaveYearEnd": "Year-end balance",
     "candidates": "Candidates",
     "messages": "Group messages",
-    "siteCost": "Site labor cost"
+    "siteCost": "Site labor cost",
+    "dashboard": "CEO dashboard"
   },
   "toggle": {
     "language": "Language",
@@ -389,7 +390,8 @@
       "fare": "Transport",
       "fingerprint_device": "Fingerprint device",
       "leave_year_end": "Year-end leave balance",
-      "site_cost": "Site labor cost"
+      "site_cost": "Site labor cost",
+      "dashboard": "CEO dashboard"
     },
     "action": {
       "view": "View",
@@ -2498,5 +2500,36 @@
       "unrecorded": "Unrecorded days",
       "unallocated": "Not allocated to a site"
     }
+  },
+  "dashboard": {
+    "title": "CEO dashboard",
+    "subtitle": "Headcount, payroll and site cost for the month, against the month before.",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "site": "Site",
+    "allSites": "All sites",
+    "estimate": "Estimated figures: these periods are still open and computed up to today",
+    "estimateShort": "estimate",
+    "versus": "{{change}} vs the month before",
+    "headcount": "Headcount",
+    "headcountSite": "Worked at the site",
+    "hired": "Hired",
+    "left": "Left",
+    "payroll": "Net payroll",
+    "siteCost": "Site cost",
+    "topSites": "Costliest sites",
+    "allSitesReport": "Full site summary",
+    "siteTotal": "Total site cost",
+    "noSites": "No site cost this month.",
+    "today": "Today",
+    "group": "Group",
+    "present": "Present",
+    "presentSite": "Present at the site",
+    "absent": "Absent",
+    "leave": "On leave",
+    "missing": "Not recorded yet",
+    "awaiting": "Awaiting the CEO",
+    "escalatedLeave": "Escalated leave: {{n}}",
+    "pendingCashouts": "Year-end cash-outs: {{n}}"
   }
 }

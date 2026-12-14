@@ -31,6 +31,7 @@ const CandidatesPage = page(() => import('@/pages/candidates'), 'CandidatesPage'
 const MessagesPage = page(() => import('@/pages/messages'), 'MessagesPage')
 const IssuedFormsPage = page(() => import('@/pages/hr-forms'), 'IssuedFormsPage')
 const SignaturePage = page(() => import('@/pages/hr-forms'), 'SignaturePage')
+const DashboardPage = page(() => import('@/pages/dashboard'), 'DashboardPage')
 const NotFoundPage = page(() => import('@/pages/pages'), 'NotFoundPage')
 
 function Home() {
@@ -67,6 +68,7 @@ export function AppRoutes() {
         <Route path="team-fares" element={<TeamFaresPage />} />
         <Route path="fare-requests" element={nav('/fare-requests', <FareRequestsPage />)} />
         <Route path="payroll" element={nav('/payroll', <PayrollPage />)} />
+        <Route path="dashboard" element={nav('/dashboard', <DashboardPage />)} />
         <Route path="site-cost" element={nav('/site-cost', <SiteCostPage />)} />
         <Route path="advances" element={nav('/advances', <OpenAdvancesPage />)} />
         <Route path="reminders" element={nav('/reminders', <RemindersPage />)} />
