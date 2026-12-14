@@ -225,6 +225,14 @@ test('an advance with only cash installments shows the cash badge; saving the pl
   expect(body(put)).toEqual({ advance_id: 'a1', installments: 3, due_date: '2026-09-30', version: 2 })
 })
 
+test('a cash installment shows its own amount in the scheduled column while deducted stays 0', async () => {
+  const cash: Advance = { ...manual, amount: '500.000000', installments: 1, due_date: '2026-11-30', installments_schedule: [row('2026-11-30', '500.000000', false)], schedule: [inst(1, '2026-11-26', '2026-12-25', '0.000000', 'due', false, '0.000000')] }
+  setup(ledger([cash]))
+  await u().click(await screen.findByRole('button', { name: /2026-09-10/ }))
+  const table = await screen.findByRole('table', { name: 'أقساط السلفة' })
+  expect(within(table).getByText('500.00')).toBeInTheDocument()
+})
+
 test('the installments table totals exactly, warns and blocks the save until it equals the advance amount, then saves the rows', async () => {
   const put = vi.fn(saved)
   const rows = [row('2026-11-26', '33.330000'), row('2026-12-26', '33.330000'), row('2027-01-26', '33.340000')]

@@ -7,7 +7,7 @@ import { ErrorBanner, ltrDates, type Row, useMoney } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/misc'
-import { type Advance, type Installment, type Ledger, ledgerPath, repayKind, type Repayment } from '@/lib/advances'
+import { type Advance, type Installment, type Ledger, ledgerPath, repayKind, type Repayment, sumMoney } from '@/lib/advances'
 import { AddAdvance, DeleteDialog, PlanDialog, RepayDialog, ScheduleDialog } from './advance-dialogs'
 import { useAuth } from '@/lib/auth'
 import { useApi } from '@/lib/query'
@@ -161,7 +161,8 @@ function Schedule({ advance: a }: { advance: Advance }) {
         ...(a.installments_schedule?.length
           ? [{ header: t('advances.schedule.method'), cell: (s: Installment) => a.installments_schedule?.filter((r) => r.date >= s.period_start && r.date <= s.period_end).map((r) => t(r.deduct_from_salary ? 'advances.schedule.fromSalary' : 'advances.schedule.cash')).join(' / ') || '—' }]
           : []),
-        { header: t('advances.schedule.amount'), numeric: true, cell: (s) => money(s.amount) },
+        // The installment's own amount (a cash row's planned payroll amount is 0); `deducted` stays what payroll takes.
+        { header: t('advances.schedule.amount'), numeric: true, cell: (s) => { const own = a.installments_schedule?.filter((r) => r.date >= s.period_start && r.date <= s.period_end); return money(own?.length ? sumMoney(own.map((r) => r.amount)) ?? s.amount : s.amount) } },
         { header: t('advances.schedule.deducted'), numeric: true, cell: (s) => money(s.deducted) },
       ]}
       status={{
