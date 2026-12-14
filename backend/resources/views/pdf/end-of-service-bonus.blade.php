@@ -24,7 +24,7 @@
 @endif
 <p class="body">وبذلك تصبح مكافأة نهاية الخدمة {{ $feminine ? 'للموظفة المذكورة' : 'للموظف المذكور' }} هي <bdi>{{ $amount }}</bdi> ج</p>
 <div class="lines">
-<x-pdf.line :label="$feminine ? 'توقيع الموظفة/' : 'توقيع الموظف/'" />
+<x-pdf.line :label="$feminine ? 'توقيع الموظفة/' : 'توقيع الموظف/'" hand />
 <x-pdf.line label="الرقم القومي/" :value="$snapshot['national_id']" />
 </div>
 <p class="ceo">مدير الشركة</p>
