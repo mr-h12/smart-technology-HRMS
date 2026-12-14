@@ -2186,7 +2186,14 @@
       "eosNote": "Bonus note",
       "clearedOn": "Clearance date"
     },
-    "serviceLength": "{{years}} y {{months}} m {{days}} d",
+    "serviceAnd": ", ",
+    "serviceNone": "Less than a day",
+    "serviceYears_one": "1 year",
+    "serviceYears_other": "{{count}} years",
+    "serviceMonths_one": "1 month",
+    "serviceMonths_other": "{{count}} months",
+    "serviceDays_one": "1 day",
+    "serviceDays_other": "{{count}} days",
     "custodyBack": "All custody returned",
     "custodyHeld_one": "1 custody item held",
     "custodyHeld_other": "{{count}} custody items held",
@@ -2209,7 +2216,7 @@
     "bonus": {
       "title": "End-of-service bonus",
       "open": "End-of-service bonus",
-      "suggested": "Suggested: half a month per full year on the last total wage = {{amount}}",
+      "suggested": "Suggested: half a month per year of service, part years by days, on the last total wage = {{amount}}",
       "noSuggestion": "No suggestion: no monthly wage or hire date."
     },
     "clear": {
