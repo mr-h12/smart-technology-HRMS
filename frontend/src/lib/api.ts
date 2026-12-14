@@ -85,9 +85,21 @@ async function send(path: string, { method = 'GET', body, signal }: Options = {}
 
 const call = async (path: string, opts?: Options) => (await send(path, opts)).json().catch(() => null)
 
-/** A file download (the body as a Blob), with the same headers and error handling as api(). */
-export async function apiBlob(path: string): Promise<Blob> {
-  return (await send(path)).blob()
+/** A file download (the body as a Blob), with the same headers and error handling as api(). `onProgress` gets the share read (0–1) when the size is known. */
+export async function apiBlob(path: string, onProgress?: (share: number) => void): Promise<Blob> {
+  const res = await send(path)
+  const total = Number(res.headers.get('Content-Length'))
+  // a compressed response's Content-Length counts the encoded bytes, not the ones read
+  if (!onProgress || !total || !res.body || res.headers.has('Content-Encoding')) return res.blob()
+  const reader = res.body.getReader()
+  const parts: Uint8Array<ArrayBuffer>[] = []
+  let read = 0
+  for (let r = await reader.read(); !r.done; r = await reader.read()) {
+    parts.push(r.value)
+    read += r.value.length
+    onProgress(Math.min(1, read / total))
+  }
+  return new Blob(parts)
 }
 
 /** Calls /api/v1 and returns the envelope's `data`; throws ApiError on an error envelope. */
