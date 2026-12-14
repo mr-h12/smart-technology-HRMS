@@ -69,7 +69,13 @@ _Avoid_: leave site
 A request for annual, casual, sick or unpaid leave over a date range, filed by a site manager or HR, approved, refused or escalated to the CEO by HR, and cancellable; approval writes its days into attendance and cancelling an approved one clears them.
 
 **Leave balance** (رصيد الإجازات):
-A monthly employee's annual entitlement for the year minus the annual and casual days stored in attendance and the days HR records as used before the system; it may go negative.
+A monthly employee's annual entitlement for the year, plus the days carried in from the year before, minus the annual and casual days stored in attendance and the days HR records as used before the system; it may go negative.
+
+**Carry-over** (ترحيل الرصيد):
+HR's year-end decision, per employee and from 2027, to move the remaining leave balance of a year into the next, where it is its own line «رصيد مُرحَّل» (carried in); an undecided employee carries nothing.
+
+**Leave cash-out** (صرف نقدي للإجازات):
+HR's year-end request, for an employee with 3 or more full years of service on Dec 31, to pay the remaining balance at the day value of their type; the CEO approves it, and the amount is added to the employee's first payroll period of the next year.
 
 **Annual leave** (اعتيادية):
 A paid leave day-type that counts against the leave balance.
