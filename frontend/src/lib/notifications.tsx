@@ -191,6 +191,9 @@ export const view = (n: Notification, ctx: Ctx): View => {
   return !own && 'employee' in n && n.employee === null && 'employee_id' in n.data ? { ...v, lines: v.lines.map((l) => ({ ...l, to: null })) } : v
 }
 
+/** The types the server lists, in the order the page's type filter shows them. */
+export const KNOWN_TYPES = Object.keys(VIEWS) as Notification['type'][]
+
 /** A line's click: marks the notification read (once) and opens its target; null `to` only marks it read. */
 export function useOpenNotification() {
   const navigate = useNavigate()

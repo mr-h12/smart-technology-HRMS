@@ -113,7 +113,7 @@ export async function apiEnvelope<T = unknown>(path: string, opts?: Options): Pr
 }
 
 /** Like api(), for list endpoints: also returns `meta` (meta.pagination). */
-export async function apiList<T = unknown>(path: string, opts?: { signal?: AbortSignal }): Promise<{ data: T[]; meta: { pagination: Pagination } }> {
+export async function apiList<T = unknown>(path: string, opts?: { signal?: AbortSignal }): Promise<{ data: T[]; meta: { pagination: Pagination; [key: string]: unknown } }> {
   const j = await call(path, opts)
   return { data: j.data, meta: j.meta }
 }

@@ -12,17 +12,17 @@ import { cn, FOCUS } from '@/lib/utils'
 
 const PATH = '/notifications?per_page=10'
 
-/** The header bell: the latest 10 notifications, the badge counting the unread among them; a line opens what it is about (a group's grid for its period, an employee's Leave tab, a leave request). */
+/** The header bell: the latest 10 notifications, the badge showing the server's count of all unread; a line opens what it is about (a group's grid for its period, an employee's Leave tab, a leave request). */
 export function NotificationBell() {
   const { t, i18n } = useTranslation()
   const open = useOpenNotification()
   const id = useId()
-  const { rows, err, loading } = useList(PATH, { refetchInterval: 5 * 60_000 }) // and on window focus, the query default
+  const { rows, err, loading, meta } = useList(PATH, { refetchInterval: 5 * 60_000 }) // and on window focus, the query default
   // useList drops its rows on an error; a failed refetch keeps the last good answer in the cache, so the bell keeps showing it
-  const kept = useQueryClient().getQueryData<{ data: Notification[] }>(queryKey(PATH))?.data
-  const list = ((err ? kept : rows) ?? []) as { type: string }[]
+  const cached = useQueryClient().getQueryData<{ data: Notification[]; meta: { unread_count?: number } }>(queryKey(PATH))
+  const list = ((err ? cached?.data : rows) ?? []) as { type: string }[]
   const known = list.filter((n): n is Notification => Object.hasOwn(VIEWS, n.type)) // an unknown type is neither counted nor shown
-  const unread = known.filter((n) => !n.read_at).length
+  const unread = Number((err ? cached?.meta : meta)?.unread_count ?? 0) // all the reader's unread, not only the ten shown
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
