@@ -1859,7 +1859,9 @@
       "search": "Search by ID or name",
       "employee": "Employee",
       "next": "Next installment",
-      "nextOf": "{{amount}} · {{from}} to {{to}}"
+      "nextOf": "{{amount}} · {{from}} to {{to}}",
+      "cash": "Cash repayment",
+      "cashNext": "Next installment: {{date}}"
     },
     "title": "Advances",
     "asOf": "Balance as of {{date}}",
@@ -1929,6 +1931,8 @@
     },
     "field": {
       "dueDate": "Due date",
+      "deduct": "Deduct from salary",
+      "deductOffHint": "This advance is repaid in cash and is not deducted from payroll.",
       "date": "Date",
       "amount": "Amount",
       "note": "Note"

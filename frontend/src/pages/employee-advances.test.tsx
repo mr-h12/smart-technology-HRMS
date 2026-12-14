@@ -163,7 +163,7 @@ test('«تقسيط» previews the schedule before saving (100 / 3) and sends the
   expect(d.getAllByText(/^[123]$/)).toHaveLength(3) // the numbers are text, not list markers (which render ".1" in RTL)
   await user.click(d.getByRole('button', { name: 'حفظ' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  expect(body(put)).toEqual({ advance_id: 'a1', installments: 3, version: 2 })
+  expect(body(put)).toEqual({ advance_id: 'a1', installments: 3, deduct_from_salary: true, version: 2 })
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 
@@ -182,7 +182,23 @@ test('a due date is sent with the plan, previewed as dated equal cents, and list
   expect(d.getByText('33.34')).toBeInTheDocument()
   await user.click(d.getByRole('button', { name: 'حفظ' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  expect(body(put)).toEqual({ advance_id: 'a1', installments: 3, due_date: '2026-12-26', version: 2 })
+  expect(body(put)).toEqual({ advance_id: 'a1', installments: 3, due_date: '2026-12-26', deduct_from_salary: true, version: 2 })
+})
+
+test('the deduct switch is sent off with the plan and an advance repaid in cash shows its badge', async () => {
+  const put = vi.fn(saved)
+  setup(ledger([{ ...manual, deduct_from_salary: false }]), { 'PUT /api/v1/advances/employees/e1/plan': put })
+  const user = u()
+  expect(await within(await rowOf('2026-09-10')).findByText('سداد نقدي')).toBeInTheDocument()
+  await user.click(within(await rowOf('2026-09-10')).getByRole('button', { name: 'تقسيط' }))
+  const d = await dialog('تقسيط السلفة')
+  const box = d.getByRole('checkbox', { name: 'الخصم من المرتب' })
+  expect(box).not.toBeChecked()
+  expect(d.getByText(/تُسدَّد هذه السلفة نقدًا/)).toBeInTheDocument()
+  await user.click(box)
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put)).toEqual({ advance_id: 'a1', installments: 3, deduct_from_salary: true, version: 2 })
 })
 
 test('the installments table totals exactly, warns and blocks the save until it equals the advance amount, then saves the rows', async () => {
@@ -219,7 +235,7 @@ test('a day advance with no plan is planned by its day', async () => {
   await user.type(count, '2')
   await user.click(d.getByRole('button', { name: 'حفظ' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  expect(body(put)).toEqual({ day: '2026-11-20', installments: 2, version: null })
+  expect(body(put)).toEqual({ day: '2026-11-20', installments: 2, deduct_from_salary: true, version: null })
   expect(within(await rowOf('2026-11-20')).queryByRole('button', { name: 'حذف' })).toBeNull() // only a manual advance is deleted
 })
 
@@ -250,7 +266,7 @@ test('«إضافة سلفة» posts date, amount, installments and note', async 
   await user.type(d.getByRole('textbox', { name: 'ملاحظة' }), 'رصيد افتتاحي')
   await user.click(d.getByRole('button', { name: 'حفظ' }))
   await waitFor(() => expect(post).toHaveBeenCalled())
-  expect(body(post)).toEqual({ date: '2026-11-28', amount: '300', installments: 3, note: 'رصيد افتتاحي' })
+  expect(body(post)).toEqual({ date: '2026-11-28', amount: '300', installments: 3, note: 'رصيد افتتاحي', deduct_from_salary: true })
 })
 
 test('deleting an advance needs a reason and sends it with the version', async () => {

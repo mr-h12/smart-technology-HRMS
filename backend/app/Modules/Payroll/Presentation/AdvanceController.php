@@ -46,14 +46,14 @@ final class AdvanceController
     {
         $d = $request->validate(AdvanceRules::add());
 
-        return ApiEnvelope::single($request, $this->writes->addAdvance($employee, $d['date'], $d['amount'], $d['installments'], $d['note'] ?? null, $d['due_date'] ?? null), 201);
+        return ApiEnvelope::single($request, $this->writes->addAdvance($employee, $d['date'], $d['amount'], $d['installments'], $d['note'] ?? null, $d['due_date'] ?? null, $d['deduct_from_salary'] ?? true), 201);
     }
 
     public function plan(Request $request, string $employee): JsonResponse
     {
         $d = $request->validate(AdvanceRules::plan());
 
-        return ApiEnvelope::single($request, $this->writes->setPlan($employee, $d['advance_id'] ?? null, $d['day'] ?? null, $d['installments'], isset($d['version']) ? (int) $d['version'] : null, $d['due_date'] ?? null));
+        return ApiEnvelope::single($request, $this->writes->setPlan($employee, $d['advance_id'] ?? null, $d['day'] ?? null, $d['installments'], isset($d['version']) ? (int) $d['version'] : null, $d['due_date'] ?? null, $d['deduct_from_salary'] ?? null));
     }
 
     public function installments(Request $request, string $employee, string $advance): JsonResponse

@@ -62,10 +62,13 @@ export function Advances({ emp, readOnly = false }: { emp: Row; readOnly?: boole
                       const shown = selected === k
                       const Chevron = shown ? ChevronDown : ChevronRight
                       return (
+                        <>
                         <button type="button" aria-expanded={shown} aria-controls={`adv-${k}`} title={t(shown ? 'advances.schedule.hide' : 'advances.schedule.show')} className="inline-flex min-h-tap items-center gap-1" onClick={() => setSelected(shown ? null : k)}>
                           <Chevron aria-hidden className="size-4 rtl:-scale-x-100" />
                           <bdi dir="ltr" className="whitespace-nowrap">{a.date}</bdi>
                         </button>
+                        {a.deduct_from_salary === false && <Badge variant="info" className="ms-2">{t('advances.open.cash')}</Badge>}
+                        </>
                       )
                     },
                   }}

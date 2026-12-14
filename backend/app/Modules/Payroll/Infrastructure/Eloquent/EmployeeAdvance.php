@@ -17,5 +17,5 @@ class EmployeeAdvance extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['amount' => Precision::CAST_MONEY, 'installments' => 'integer', 'version' => 'integer'];
+    protected $casts = ['amount' => Precision::CAST_MONEY, 'installments' => 'integer', 'version' => 'integer', 'deduct_from_salary' => 'boolean'];
 }

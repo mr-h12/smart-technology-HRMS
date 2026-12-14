@@ -210,7 +210,7 @@ class AdvanceApiTest extends TestCase
             ->assertJsonPath('data.0.balance', '30.000000')
             ->assertJsonPath('data.0.next_installment', ['period_group' => 'office', 'period_start' => '2026-12-01', 'period_end' => '2026-12-25', 'amount' => '30.000000'])
             ->json('data');
-        $this->assertSame(['employee', 'balance', 'next_installment'], array_keys($rows[0]));
+        $this->assertSame(['employee', 'balance', 'next_installment', 'cash_repayment'], array_keys($rows[0]));
 
         $this->getJson(self::BASE.'/open?q=Office-2')->assertOk()->assertJsonPath('meta.pagination.total', 1)->assertJsonPath('data.0.employee.id', $two);
         $this->getJson(self::BASE.'/open?per_page=1&page=2')->assertOk()->assertJsonPath('data.0.employee.id', $two)->assertJsonPath('meta.pagination.has_next_page', false);
