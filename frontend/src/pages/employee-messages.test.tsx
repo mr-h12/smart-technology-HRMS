@@ -1,0 +1,49 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, test, vi } from 'vitest'
+import { json, mockFetch, renderWithAuth } from '@/test-utils'
+import { Messages } from './employee-messages'
+import { MessagesPage } from './messages'
+
+afterEach(() => vi.unstubAllGlobals())
+
+const emp = { id: 'e1', name_ar: 'منى مثال', phone: '01012345678' }
+const PATH = 'GET /api/v1/employees/e1/messages'
+
+test('a kind fills its starter text, and sending logs the message then opens WhatsApp', async () => {
+  const user = userEvent.setup()
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  const post = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { id: 'm1', wa_url: 'https://wa.me/201012345678?text=x' } }))
+  mockFetch({ [PATH]: () => json(200, { data: { items: [] } }), 'POST /api/v1/employees/e1/messages': post })
+  renderWithAuth(<Messages emp={emp} archived={false} />, ['message.view.all', 'message.send.all'])
+
+  await user.click(await screen.findByRole('button', { name: 'رسالة جديدة' }))
+  const dialog = await screen.findByRole('dialog', { name: 'رسالة واتساب' })
+  await user.selectOptions(within(dialog).getByRole('combobox', { name: 'نوع الرسالة' }), 'congratulation')
+  expect(within(dialog).getByRole('textbox', { name: 'نص الرسالة' })).toHaveValue('مبروك يا {الاسم}، خالص التهاني من إدارة سمارت تكنولوجي.')
+  await user.click(within(dialog).getByRole('button', { name: 'سجّل وافتح واتساب' }))
+  await vi.waitFor(() => expect(open).toHaveBeenCalledWith('https://wa.me/201012345678?text=x', '_blank', 'noopener,noreferrer'))
+  expect(JSON.parse(String(post.mock.calls[0]?.[1]?.body))).toMatchObject({ kind: 'congratulation' })
+  open.mockRestore()
+})
+
+test('the group page sends to the picked employees and skips those without a number', async () => {
+  const user = userEvent.setup()
+  const post = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { batch_id: 'b1', sent: [{ id: 'm1', name_ar: 'منى مثال', phone: '01012345678', wa_url: 'https://wa.me/x' }], skipped: [] } }))
+  mockFetch({
+    'GET /api/v1/sites': () => json(200, { data: [] }),
+    'GET /api/v1/employees': () => json(200, { data: [emp, { id: 'e2', name_ar: 'بلا رقم', phone: null }] }),
+    'POST /api/v1/messages/group': post,
+  })
+  renderWithAuth(<MessagesPage />, ['message.send.all'])
+  expect(await screen.findByRole('checkbox', { name: 'بلا رقم' })).toBeDisabled()
+  await user.click(screen.getByRole('checkbox', { name: 'منى مثال' }))
+  await user.click(screen.getByRole('button', { name: 'رسالة لموظف واحد' }))
+  const dialog = await screen.findByRole('dialog')
+  await user.type(within(dialog).getByRole('textbox', { name: 'نص الرسالة' }), 'اجتماع غدًا')
+  await user.click(within(dialog).getByRole('button', { name: 'سجّل الرسائل' }))
+  await vi.waitFor(() => expect(post).toHaveBeenCalled())
+  expect(JSON.parse(String(post.mock.calls[0]?.[1]?.body))).toMatchObject({ employee_ids: ['e1'], body: 'اجتماع غدًا' })
+  expect(await screen.findByText('سُجّلت رسالة واحدة')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'فتح واتساب' })).toBeInTheDocument()
+})
