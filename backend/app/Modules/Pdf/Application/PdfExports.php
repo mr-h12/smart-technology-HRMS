@@ -21,6 +21,7 @@ use App\Modules\Pdf\Application\Types\MobileLineReceiptPdf;
 use App\Modules\Pdf\Application\Types\OvertimeRequestPdf;
 use App\Modules\Pdf\Application\Types\PayslipPdf;
 use App\Modules\Pdf\Application\Types\PdfDocument;
+use App\Modules\Pdf\Application\Types\WarningPdf;
 use App\Modules\Pdf\Domain\PdfType;
 use App\Support\Database\ConcurrencyConflict;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -51,6 +52,7 @@ final class PdfExports
             PdfType::EarlyLeavePermission => EarlyLeavePermissionPdf::class,
             PdfType::EarlyLeaveLetter => EarlyLeaveLetterPdf::class,
             PdfType::MobileLineReceipt => MobileLineReceiptPdf::class,
+            PdfType::Warning => WarningPdf::class,
         });
     }
 
