@@ -327,7 +327,7 @@ Day cost comes from the engineer (section 2), permanent worker (section 3) or da
   - Each day is paid once: a day before the change is a day-laborer day (its day total is its site cost, §8), a day from the change is a permanent-worker day (day cost = day rate + OT money, §3), and the other line shows it as not employed with day cost 0. **[default]** With `full`, the salary for the days before the change is not a day cost of any site.
   - **[default]** A not-employed day after the change (a leaver in the same period) still deducts (first bullet). Incentives = that period's salary (full or prorated) − the insured basic.
   - Length of service and the leave year count from the hire date, not from the change. **[default]**
-- End-of-service bonus suggestion = **0.5** month × years of service × last total wage (basic + incentives). HR edits it. ⚠️ Are fractions of a year counted? Which wage is the base? (The client's form drops the extra months.)
+- End-of-service bonus suggestion = **0.5** month × **full years of service** × last total wage, no intermediate rounding. A part year earns nothing (HR answer 4 and owner, 2026-12-13; it replaces the part-years-by-days rule of 2026-12-09), as on the client's form. The last total wage is the last month's salary before deductions: insured basic + incentives for an insured employee, the whole salary for an uninsured one, never the net (owner 2026-12-13). Permanent (monthly) staff only; a day laborer gets no bonus (HR answer 6). HR edits the figure.
 - Clearance is allowed only when the employee has no open custody items.
 
 ## 11. Reminders

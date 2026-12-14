@@ -12,8 +12,10 @@ use App\Modules\Identity\Domain\Rbac\AuthorizationRefused;
 use App\Modules\Identity\Domain\Rbac\Scope;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
+use App\Modules\Pdf\Application\Types\ClearancePdf;
 use App\Modules\Pdf\Application\Types\EarlyLeaveLetterPdf;
 use App\Modules\Pdf\Application\Types\EarlyLeavePermissionPdf;
+use App\Modules\Pdf\Application\Types\EndOfServicePdf;
 use App\Modules\Pdf\Application\Types\ExperienceCertificatePdf;
 use App\Modules\Pdf\Application\Types\LatePermissionPdf;
 use App\Modules\Pdf\Application\Types\LeaveRequestPdf;
@@ -21,6 +23,7 @@ use App\Modules\Pdf\Application\Types\MobileLineReceiptPdf;
 use App\Modules\Pdf\Application\Types\OvertimeRequestPdf;
 use App\Modules\Pdf\Application\Types\PayslipPdf;
 use App\Modules\Pdf\Application\Types\PdfDocument;
+use App\Modules\Pdf\Application\Types\ResignationPdf;
 use App\Modules\Pdf\Application\Types\WarningPdf;
 use App\Modules\Pdf\Domain\PdfType;
 use App\Support\Database\ConcurrencyConflict;
@@ -53,6 +56,9 @@ final class PdfExports
             PdfType::EarlyLeaveLetter => EarlyLeaveLetterPdf::class,
             PdfType::MobileLineReceipt => MobileLineReceiptPdf::class,
             PdfType::Warning => WarningPdf::class,
+            PdfType::Resignation => ResignationPdf::class,
+            PdfType::Clearance => ClearancePdf::class,
+            PdfType::EndOfService => EndOfServicePdf::class,
         });
     }
 
@@ -330,7 +336,8 @@ final class PdfExports
     /** True or false for an advance (the copy with or without the salary; a snapshot older than the flag has the salary), true for a payslip, null for the types that never carry pay. */
     public static function showsPay(stdClass $row): ?bool
     {
-        if ($row->form_type === PdfType::Payslip->value) {
+        // papers that print a wage: the payslip, and the end-of-service bonus (the last wage and the bonus)
+        if (in_array($row->form_type, [PdfType::Payslip->value, PdfType::EndOfService->value], true)) {
             return true;
         }
 
