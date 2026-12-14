@@ -12,10 +12,16 @@ final class MonthlyBase
      * a change at the old salary ÷ monthDays and the rest of the monthDays at the new one, whatever the period's length.
      * Each not-employed day deducts one day rate, floored so the salary part is never below 0 (calculations §10).
      *
+     * $firstMonthPay is set when the employee became a permanent worker from a day laborer inside the period (F2, owner 2026-12-13):
+     * the not-employed days before the change are his day-laborer days, paid in his half-month, so they deduct nothing. `full` pays
+     * the salary as above; `prorated` pays each day from the change to the period end, both counted, at its day rate (salary ÷ monthDays
+     * × those days at one salary), with no make-up to monthDays days. A not-employed day after the change (a leaver) still deducts.
+     *
      * @param  list<DayInput>  $days  the period's days in date order
+     * @param  'full'|'prorated'|null  $firstMonthPay
      * @return array{salary: numeric-string, not_employed: numeric-string} unrounded
      */
-    public static function salary(array $days, Rates $r): array
+    public static function salary(array $days, Rates $r, ?string $firstMonthPay = null): array
     {
         $wages = self::wages($days);
         if ($wages === []) {
@@ -27,9 +33,15 @@ final class MonthlyBase
         $fillDays = Money::sub($r->monthDays, (string) count($wages));
         $salary = Money::div(Money::add(Money::sum(...$wages), Money::mul($fillDays, $wages[array_key_last($wages)])), $r->monthDays);
 
+        // The days before the first employed day: a mid-period change from day laborer leaves them out of this line (F2).
+        $before = $firstMonthPay === null ? 0 : self::leadingNotEmployed($days);
+        if ($firstMonthPay === 'prorated' && $before > 0) {
+            $salary = Money::div(Money::sum(...array_slice($wages, $before)), $r->monthDays);
+        }
+
         $notEmployed = '0';
         foreach ($days as $i => $d) {
-            if ($d->state === 'not_employed') {
+            if ($d->state === 'not_employed' && $i >= $before) {
                 $notEmployed = Money::add($notEmployed, $wages[$i]);
             }
         }
@@ -87,6 +99,17 @@ final class MonthlyBase
         }
 
         return $flags;
+    }
+
+    /** @param  list<DayInput>  $days */
+    private static function leadingNotEmployed(array $days): int
+    {
+        $n = 0;
+        while ($n < count($days) && $days[$n]->state === 'not_employed') {
+            $n++;
+        }
+
+        return $n;
     }
 
     /**

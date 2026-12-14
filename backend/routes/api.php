@@ -260,6 +260,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('employees/{employee}', 'show')->middleware('permission:payroll.view');
         Route::post('employees/{employee}/advances', 'add')->middleware('permission:payroll.manage');
         Route::put('employees/{employee}/plan', 'plan')->middleware('permission:payroll.manage');
+        Route::put('employees/{employee}/advances/{advance}/installments', 'installments')->middleware('permission:payroll.manage');
         Route::post('employees/{employee}/repayments', 'repay')->middleware('permission:payroll.manage');
         Route::delete('employees/{employee}/advances/{advance}', 'deleteAdvance')->middleware('permission:payroll.manage');
         Route::delete('employees/{employee}/repayments/{repayment}', 'deleteRepayment')->middleware('permission:payroll.manage');

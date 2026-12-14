@@ -2,6 +2,8 @@
 
 namespace Tests\Unit\Payroll;
 
+use App\Modules\Attendance\Domain\Period;
+use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Domain\Component;
 use App\Modules\Payroll\Domain\DayInput;
 use App\Modules\Payroll\Domain\Line;
@@ -114,6 +116,18 @@ class OfficeEngineTest extends TestCase
         $this->assertSame('3000.000000', $this->component($line, Component::NotEmployed));   // Oct 1–10: 10 × 300
         $this->assertSame('6000.000000', $this->component($line, Component::Net));
         $this->assertSame('0.000000', $line->days[0]->dayCost);
+    }
+
+    public function test_the_25_day_bridge_period_pays_a_full_salary(): void
+    {
+        // Owner 2026-12-14: 1–25 December 2026 is office staff's first 26th→25th period, paid as one whole month.
+        $days = array_map(fn (string $d): DayInput => $this->day((int) substr($d, 8)), Period::containing(EmployeeType::Office, '2026-12-10')->days());
+        $line = $this->office($days);
+
+        $this->assertCount(25, $line->days);
+        $this->assertSame('9000.000000', $this->component($line, Component::Salary));
+        $this->assertSame('0.000000', $this->component($line, Component::NotEmployed));
+        $this->assertSame('9000.000000', $this->component($line, Component::Net));
     }
 
     public function test_leaver_negative_net(): void
