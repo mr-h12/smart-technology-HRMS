@@ -55,7 +55,8 @@
     "attendanceRequests": "Attendance requests",
     "fareRequests": "Transport requests",
     "advances": "Open advances",
-    "reminders": "Upcoming dates"
+    "reminders": "Upcoming dates",
+    "leaveYearEnd": "Year-end balance"
   },
   "toggle": {
     "language": "Language",
@@ -164,7 +165,13 @@
   "change": {
     "add": "Add change",
     "effective_from": "Effective from",
-    "sameType": "Select a type different from the one in effect on that date."
+    "sameType": "Select a type different from the one in effect on that date.",
+    "firstMonthPay": "First month's pay",
+    "firstMonthPayHint": "The days before the change are paid at the daily wage in the day-laborer half-month; they are not absence and are not deducted.",
+    "firstMonthPayOption": {
+      "full": "Full monthly salary",
+      "prorated": "Prorated: the days from the change to the period end"
+    }
   },
   "history": {
     "types": "Type history",
@@ -372,7 +379,8 @@
       "hr_signatures": "HR form signatures",
       "reminder": "Reminders",
       "fare": "Transport",
-      "fingerprint_device": "Fingerprint device"
+      "fingerprint_device": "Fingerprint device",
+      "leave_year_end": "Year-end leave balance"
     },
     "action": {
       "view": "View",
@@ -513,7 +521,8 @@
       "leave": "Leave",
       "reminders": "Reminders",
       "company": "Company",
-      "overtimeApproval": "Overtime the site manager records: needs HR approval"
+      "overtimeApproval": "Overtime the site manager records: needs HR approval",
+      "missedPunch": "Forgot-to-punch deduction (office staff)"
     },
     "month_days": "Days per month",
     "day_hours": "Hours per day",
@@ -548,7 +557,12 @@
     "late_permission_max_per_month": "Late permissions a month, at most (blank = no limit)",
     "early_leave_permission_max_minutes": "Early-leave permission maximum, in minutes (blank = no limit)",
     "early_leave_permission_max_per_month": "Early-leave permissions a month, at most (blank = no limit)",
-    "early_leave_hr_signs_office": "HR signs office staff's early-leave permissions for them (off: the signature line stays blank for a pen after printing)"
+    "early_leave_hr_signs_office": "HR signs office staff's early-leave permissions for them (off: the signature line stays blank for a pen after printing)",
+    "leave_cashout_min_years": "Full years of service for a cash-out",
+    "leave_cashout_day_value_office": "Leave day value for cash-out — office",
+    "leave_cashout_day_value_engineer": "Leave day value for cash-out — engineers",
+    "leave_cashout_day_value_permanent_worker": "Leave day value for cash-out — permanent workers",
+    "missed_punch_deduction_days": "Forgot-to-punch deduction (days)"
   },
   "weekday": {
     "saturday": "Saturday",
@@ -649,7 +663,8 @@
       "grid": "Period grid",
       "sheet": "Day sheet",
       "import": "Import from Excel",
-      "importShort": "Import"
+      "importShort": "Import",
+      "missed": "No punch"
     },
     "day": {
       "title": "{{date}} — {{name}}",
@@ -979,6 +994,39 @@
         "commKeySet": "Saved; type a new one to change it",
         "saved": "Settings saved."
       }
+    },
+    "missed": {
+      "title": "No punch",
+      "desc": "Office staff with no punch or half a punch on the day. Choose for each: absent, mission or forgot to punch. A choice can change until the month locks.",
+      "date": "Date",
+      "deductions": "Forgot to punch deducts {{days}} day for everyone chosen, no punch or half a punch (from Settings).",
+      "offDay": "This day is a weekly off or an official holiday, so there is no list.",
+      "locked": "The month is locked, so this day's choices cannot change.",
+      "empty": "Nobody on the list: everyone punched or has their day recorded.",
+      "table": "No punch on {{date}}",
+      "code": "Code",
+      "punch": "Punch",
+      "kind": {
+        "none": "No punch",
+        "half": "Half punch"
+      },
+      "inOnly": "In {{time}}, no out",
+      "outOnly": "Out {{time}}, no in",
+      "decision": "Decision",
+      "undecided": "Not decided",
+      "note": "Note",
+      "noteFor": "Note for {{name}}",
+      "choice": {
+        "absent": "Absent",
+        "mission": "Mission",
+        "forgot": "Forgot to punch"
+      },
+      "choiceFor": "{{choice}}: {{name}}",
+      "forgotDays": "Forgot to punch ({{days}} day deducted)",
+      "select": "Select {{name}}",
+      "selectAll": "Select all",
+      "bulk": "For the selected ({{count}}):",
+      "saved": "Choice saved."
     }
   },
   "holiday": {
@@ -1155,7 +1203,20 @@
     },
     "reminderDate": "On {{date}}",
     "reminderDocument": "{{kind}}, on {{date}}",
-    "signed": "{{name}} signed the period's attendance ({{count}})"
+    "signed": "{{name}} signed the period's attendance ({{count}})",
+    "leaveCashoutRequested": {
+      "line": "Leave cash-out waiting for your approval: <name/> (<code/>)",
+      "unknown": "Leave cash-out waiting for your approval"
+    },
+    "leaveCashoutApproved": {
+      "line": "Leave cash-out approved: <name/> (<code/>)",
+      "unknown": "Leave cash-out approved"
+    },
+    "leaveCashoutRefused": {
+      "line": "Leave cash-out refused: <name/> (<code/>)",
+      "unknown": "Leave cash-out refused"
+    },
+    "leaveCashoutDetail": "Year-end balance {{year}}"
   },
   "time": {
     "am": "AM",
@@ -1373,7 +1434,8 @@
         "submit": "Escalate request",
         "done": "Request escalated to the CEO."
       }
-    }
+    },
+    "carriedIn": "Carried over"
   },
   "teamFare": {
     "title": "Team transport",
@@ -1490,7 +1552,8 @@
       "insurance_company": "Social insurance (company share)",
       "insured_basic": "Insured basic",
       "incentives": "Incentives",
-      "net": "Net pay"
+      "net": "Net pay",
+      "leave_cashout": "Leave cash-out"
     },
     "field": {
       "lateness_exemption_minutes": "Lateness exemption (minutes)",
@@ -1509,7 +1572,8 @@
       "negative_net": "Negative net",
       "leave_to_check": "Leave to check",
       "leave_on_holiday": "Leave on an official holiday",
-      "inputs_changed": "Inputs changed"
+      "inputs_changed": "Inputs changed",
+      "missed_punch": "Forgot-to-punch deduction"
     },
     "override": {
       "title": "Override: {{label}} - {{name}}",
@@ -1718,6 +1782,7 @@
     "noRequests": "No recorded requests for this employee",
     "newRequest": "Record a new request",
     "recordOnSiteDay": "Record it in Attendance",
+    "earlyLeaveLetter": "Early-leave request letter",
     "mobileLineReceipt": "Mobile-line receipt",
     "warning": "Warning form"
   },
@@ -1870,7 +1935,10 @@
       "search": "Search by ID or name",
       "employee": "Employee",
       "next": "Next installment",
-      "nextOf": "{{amount}} · {{from}} to {{to}}"
+      "nextOf": "{{amount}} · {{from}} to {{to}}",
+      "cash": "Cash repayment",
+      "cashNext": "Next installment: {{date}}",
+      "cashPartial": "Partly cash repayment"
     },
     "title": "Advances",
     "asOf": "Balance as of {{date}}",
@@ -1892,6 +1960,9 @@
       "title": "Installments of the advance",
       "show": "Show installments",
       "hide": "Hide installments",
+      "method": "Repayment method",
+      "fromSalary": "From salary",
+      "cash": "Cash",
       "n": "No.",
       "range": "{{from}} – {{to}}",
       "period": "Period",
@@ -1915,6 +1986,18 @@
       "count": "Number of installments",
       "preview": "Installments after saving"
     },
+    "scheduleEdit": {
+      "open": "Edit installments",
+      "title": "Edit installments",
+      "description": "Set each installment's date and amount. The installments must add up to the advance amount.",
+      "date": "Date of installment {{n}}",
+      "amount": "Amount of installment {{n}}",
+      "add": "Add installment",
+      "remove": "Remove installment {{n}}",
+      "total": "Total",
+      "fromSalary": "Installment {{n}} from salary",
+      "mismatch": "The installments must add up to {{amount}} before you can save."
+    },
     "repay": {
       "open": "Record repayment",
       "title": "Record repayment",
@@ -1928,6 +2011,10 @@
       "reasonRequired": "Enter the reason for deleting."
     },
     "field": {
+      "dueDate": "Due date",
+      "deduct": "Deduct from salary",
+      "deductOffHint": "The installments of this advance are repaid in cash and not deducted from payroll.",
+      "deductMixed": "Some installments are deducted from salary and some repaid in cash. Ticking this applies to all open installments.",
       "date": "Date",
       "amount": "Amount",
       "note": "Note"
@@ -1941,6 +2028,7 @@
       "repayment_exceeds_balance": "The repayment is more than the balance.",
       "employee_not_employed": "The employee was not employed on this date.",
       "advance_has_repayments": "Delete the repayments of this advance first.",
+      "due_date_before_advance": "The due date cannot be before the advance date.",
       "date_out_of_range": "The date cannot be before the advance or in the future.",
       "advances_override_exceeds_balance": "The manual Advances amount on the payroll sheet cannot be more than the employee owes by the end of that period. Revert or lower it first.",
       "amount_required": "Enter the amount."
@@ -2006,6 +2094,55 @@
   },
   "signaturePad": {
     "clear": "Clear"
+  },
+  "yearEnd": {
+    "title": "Year-end balance",
+    "description": "Leave balance of {{year}}: carry into {{next}}, don't carry, or cash out.",
+    "close": "Close the year",
+    "closed": "The year is closed.",
+    "isClosed": "The year-end balance of {{year}} is closed; choices stay as they are until it is reopened.",
+    "reopen": {
+      "open": "Reopen the year",
+      "title": "Reopen the year-end balance of {{year}}",
+      "yes": "Reopen"
+    },
+    "reopened": "The year is reopened.",
+    "pending": "Cash-outs waiting for the CEO: {{count}}",
+    "pendingOnly": "Waiting cash-outs only",
+    "bulk": "Choice for the ticked rows",
+    "ticked": "Ticked: {{count}}",
+    "tick": "Tick",
+    "tickRow": "Tick {{name}}",
+    "carriedIn": "Carried in",
+    "serviceYears": "Years of service on 31/12",
+    "choiceLabel": "Choice",
+    "choiceFor": "Choice for {{name}}",
+    "days": "Days",
+    "daysFor": "Days for {{name}}",
+    "daysOf": "of {{max}}",
+    "choice": {
+      "undecided": "Not chosen",
+      "carry": "Carry over",
+      "none": "Don't carry",
+      "cashout": "Cash out"
+    },
+    "cashout": "Cash-out",
+    "status": {
+      "pending": "Waiting for the CEO",
+      "approved": "Approved",
+      "refused": "Refused"
+    },
+    "stale": "The balance changed after the choice ({{days}} days). Choose again.",
+    "saved": "Choice saved.",
+    "approve": "Approve",
+    "approved": "Cash-out approved.",
+    "refuse": {
+      "open": "Refuse",
+      "title": "Refuse the cash-out of {{name}}",
+      "yes": "Refuse it"
+    },
+    "refused": "Cash-out refused.",
+    "reason": "Reason"
   },
   "custody": {
     "title": "Custody",

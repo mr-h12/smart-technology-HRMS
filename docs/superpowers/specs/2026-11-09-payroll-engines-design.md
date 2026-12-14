@@ -278,6 +278,9 @@ attendance pages). Every answer uses the response envelope; money is a decimal s
   run from the 1st. A change between a monthly field type and another type has no date that starts a period of both. Default
   until the owner answers: the change starts at the new type's period start, and the old type's last period is cut short at
   the day before (its salary pro-rated by the not-employed rule of §10). Asked in the PR.
+  **Update (owner, 2026-12-13, F2):** a change from day laborer to permanent worker may start on any date (error
+  `type_change_not_period_start` no longer applies to it), with HR's first-month pay `full` or `prorated` stored on the type change;
+  the days before it are not deducted. Every other change keeps this rule. See `docs/calculations.md` §10.
 - Questions still open with the client that touch pay but have working defaults: R18 (raw late minutes; built as raw),
   question 8 (sick pay 100%), question 15 (end of service, Release 3).
 

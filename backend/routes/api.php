@@ -6,6 +6,7 @@ use App\Modules\Attendance\Presentation\AttendanceRequestController;
 use App\Modules\Attendance\Presentation\AttendanceSignoffController;
 use App\Modules\Attendance\Presentation\FingerprintDeviceController;
 use App\Modules\Attendance\Presentation\HolidayController;
+use App\Modules\Attendance\Presentation\MissedPunchController;
 use App\Modules\Attendance\Presentation\SiteDayController;
 use App\Modules\Attendance\Presentation\SiteDayCrewController;
 use App\Modules\Attendance\Presentation\TimePermissionController;
@@ -22,6 +23,7 @@ use App\Modules\Identity\Presentation\RoleController;
 use App\Modules\Identity\Presentation\UserController;
 use App\Modules\Leave\Presentation\LeaveBalanceController;
 use App\Modules\Leave\Presentation\LeaveRequestController;
+use App\Modules\Leave\Presentation\LeaveYearEndController;
 use App\Modules\Notifications\Presentation\NotificationController;
 use App\Modules\Payroll\Presentation\AdvanceController;
 use App\Modules\Payroll\Presentation\PayrollController;
@@ -247,6 +249,9 @@ Route::middleware('auth')->group(function (): void {
         Route::get('settings', 'settings')->middleware('permission:fingerprint_device.manage');
         Route::put('settings', 'updateSettings')->middleware('permission:fingerprint_device.manage');
     });
+    // the daily «لم يبصم» list (F5): read with attendance.view, decided with attendance.edit, both at all scope only (the controller checks)
+    Route::get('attendance/missed-punches', [MissedPunchController::class, 'index'])->middleware('permission:attendance.view');
+    Route::post('attendance/missed-punches', [MissedPunchController::class, 'store'])->middleware(['permission:attendance.view', 'permission:attendance.edit']);
     Route::prefix('attendance/locks')->controller(AttendanceLockController::class)->group(function (): void {
         Route::post('/', 'store')->middleware('permission:attendance.lock');
         Route::post('reopen', 'reopen')->middleware('permission:attendance.lock');
@@ -292,6 +297,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('employees/{employee}', 'show')->middleware('permission:payroll.view');
         Route::post('employees/{employee}/advances', 'add')->middleware('permission:payroll.manage');
         Route::put('employees/{employee}/plan', 'plan')->middleware('permission:payroll.manage');
+        Route::put('employees/{employee}/advances/{advance}/installments', 'installments')->middleware('permission:payroll.manage');
         Route::post('employees/{employee}/repayments', 'repay')->middleware('permission:payroll.manage');
         Route::delete('employees/{employee}/advances/{advance}', 'deleteAdvance')->middleware('permission:payroll.manage');
         Route::delete('employees/{employee}/repayments/{repayment}', 'deleteRepayment')->middleware('permission:payroll.manage');
@@ -349,6 +355,17 @@ Route::middleware('auth')->group(function (): void {
         Route::post('{id}/cancel', 'cancel')->middleware('permission:leave.view')->whereUuid('id');
         // Deciding also needs the permission the request's status asks for (pending: leave.decide, escalated: leave.decide_escalated); LeaveRequests checks it.
         Route::post('{id}/{action}', 'decide')->middleware('permission:leave.view')->whereUuid('id')->whereIn('action', ['approve', 'refuse', 'escalate']);
+    });
+
+    // Leave year end «رصيد آخر السنة»: HR chooses and closes (leave_year_end.manage), the CEO decides cash-outs (leave_year_end.approve); site managers get 403.
+    Route::prefix('leave/year-end')->controller(LeaveYearEndController::class)->group(function (): void {
+        Route::get('{year}', 'status')->middleware('permission:leave_year_end.manage,leave_year_end.approve')->where('year', '[0-9]{4}');
+        Route::get('{year}/employees', 'employees')->middleware('permission:leave_year_end.manage,leave_year_end.approve')->where('year', '[0-9]{4}');
+        Route::put('{year}/decisions', 'decide')->middleware('permission:leave_year_end.manage')->where('year', '[0-9]{4}');
+        Route::post('{year}/close', 'close')->middleware('permission:leave_year_end.manage')->where('year', '[0-9]{4}');
+        Route::post('{year}/reopen', 'reopen')->middleware('permission:leave_year_end.manage')->where('year', '[0-9]{4}');
+        Route::post('decisions/{id}/approve', 'approve')->middleware('permission:leave_year_end.approve')->whereUuid('id');
+        Route::post('decisions/{id}/refuse', 'refuse')->middleware('permission:leave_year_end.approve')->whereUuid('id');
     });
 
     // Date reminders: HR's upcoming and overdue contract ends, probation ends and document expiries.

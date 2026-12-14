@@ -25,6 +25,14 @@ test('each row shows the employee, the balance and the next installment date, an
   expect(screen.getByRole('link', { name: /سامي فؤاد/ })).toHaveAttribute('href', '/employees/e7?tab=advances')
 })
 
+test('an employee with an advance repaid in cash shows the badge and its next installment date', async () => {
+  mockFetch({ [OPEN]: list([{ ...row(7, 'سامي فؤاد', '900.000000', null), cash_repayment: { next_due: '2027-01-26' } }]) })
+  renderWithAuth(<OpenAdvancesPage />, ['payroll.view'])
+  const r = (await screen.findByText(/سامي فؤاد/)).closest('tr')!
+  expect(r).toHaveTextContent('سداد نقدي')
+  expect(r).toHaveTextContent('القسط القادم: 2027-01-26')
+})
+
 test('the search box sends q to the API', async () => {
   const get = vi.fn((_url: string) => list([row(7, 'سامي فؤاد', '10.000000')])())
   mockFetch({ [OPEN]: get })

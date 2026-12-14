@@ -18,7 +18,7 @@ import { type LeaveRequest, useRequestColumns } from './leave'
 import { RequestDialog } from './leave-dialogs'
 
 /** `GET /employees/{id}/leave`: every number is the server's (docs/calculations.md §7); `balance` is null for a day laborer. */
-type Balance = { entitlement: number | null; casual_cap: number | null; used: number; casual_used: number; remaining: number | null; sick_days: number; unpaid_days: number }
+type Balance = { entitlement: number | null; carried_in?: number; casual_cap: number | null; used: number; casual_used: number; remaining: number | null; sick_days: number; unpaid_days: number }
 type Adjustment = { entitlement: number | null; opening_used: number; opening_casual_used: number; reason: string | null; version: number }
 type EmployeeLeave = { balance: Balance | null; adjustment: Adjustment | null }
 
@@ -71,6 +71,8 @@ export function Leave({ emp, initialYear, readOnly = false }: { emp: Row; initia
                   }}
                   stats={[
                     { label: t('leave.entitlement'), value: b.entitlement ?? '—' },
+                    // «رصيد مُرحَّل»: the days HR carried from last year, from 2028 (calculations §7, "Year end")
+                    ...(b.carried_in ? [{ label: t('leave.carriedIn'), value: b.carried_in }] : []),
                     { label: t('leave.used'), value: b.used },
                     { label: t('leave.casualUsed'), value: b.casual_cap === null ? b.casual_used : <span className={cn(b.casual_used > b.casual_cap && 'text-destructive')}>{t('leave.ofCap', { used: b.casual_used, cap: b.casual_cap })}</span> },
                     { label: t('leave.sickDays'), value: b.sick_days },
