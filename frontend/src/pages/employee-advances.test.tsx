@@ -233,6 +233,15 @@ test('a cash installment shows its own amount in the scheduled column while dedu
   expect(within(table).getByText('500.00')).toBeInTheDocument()
 })
 
+test('a salary period shows the scheduled amount payroll takes, not the rows own amount', async () => {
+  const salary: Advance = { ...manual, amount: '500.000000', installments: 1, due_date: '2026-11-30', installments_schedule: [row('2026-11-30', '500.000000', true)], schedule: [inst(1, '2026-11-26', '2026-12-25', '120.000000', 'due')] }
+  setup(ledger([salary]))
+  await u().click(await screen.findByRole('button', { name: /2026-09-10/ }))
+  const table = await screen.findByRole('table', { name: 'أقساط السلفة' })
+  expect(within(table).queryByText('500.00')).not.toBeInTheDocument()
+  expect(within(table).getAllByText('120.00').length).toBeGreaterThan(0)
+})
+
 test('the installments table totals exactly, warns and blocks the save until it equals the advance amount, then saves the rows', async () => {
   const put = vi.fn(saved)
   const rows = [row('2026-11-26', '33.330000'), row('2026-12-26', '33.330000'), row('2027-01-26', '33.340000')]
@@ -253,7 +262,7 @@ test('the installments table totals exactly, warns and blocks the save until it 
   expect(d.queryByRole('alert')).toBeNull()
   await user.click(d.getByRole('button', { name: 'حفظ' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  expect(body(put)).toEqual({ installments: [{ due_date: '2026-11-26', amount: '40', deduct_from_salary: true }, { due_date: '2026-12-26', amount: '33.33', deduct_from_salary: true }, { due_date: '2027-01-26', amount: '26.67', deduct_from_salary: true }] })
+  expect(body(put)).toEqual({ version: 2, installments: [{ due_date: '2026-11-26', amount: '40', deduct_from_salary: true }, { due_date: '2026-12-26', amount: '33.33', deduct_from_salary: true }, { due_date: '2027-01-26', amount: '26.67', deduct_from_salary: true }] })
 })
 
 test('each installment row has its own «من المرتب» checkbox, prefilled and sent in the body', async () => {
@@ -268,7 +277,7 @@ test('each installment row has its own «من المرتب» checkbox, prefilled
   await user.click(d.getByRole('checkbox', { name: 'القسط 3 من المرتب' }))
   await user.click(d.getByRole('button', { name: 'حفظ' }))
   await waitFor(() => expect(put).toHaveBeenCalled())
-  expect(body(put)).toEqual({ installments: [{ due_date: '2026-09-30', amount: '33.33', deduct_from_salary: true }, { due_date: '2026-10-30', amount: '33.33', deduct_from_salary: true }, { due_date: '2026-11-30', amount: '33.34', deduct_from_salary: false }] })
+  expect(body(put)).toEqual({ version: 2, installments: [{ due_date: '2026-09-30', amount: '33.33', deduct_from_salary: true }, { due_date: '2026-10-30', amount: '33.33', deduct_from_salary: true }, { due_date: '2026-11-30', amount: '33.34', deduct_from_salary: false }] })
 })
 
 test('a day advance with no plan is planned by its day', async () => {

@@ -242,7 +242,7 @@ class AdvanceApiTest extends TestCase
             ['POST', "{$url}/repayments", ['advance_id' => $advance, 'date' => '2026-11-01', 'amount' => '1']],
             ['DELETE', "{$url}/advances/{$advance}", ['reason' => 'x', 'version' => 1]],
             ['DELETE', "{$url}/repayments/{$advance}", ['reason' => 'x', 'version' => 1]],
-            ['PUT', "{$url}/advances/{$advance}/installments", ['installments' => [['due_date' => '2026-11-01', 'amount' => '100']]]],
+            ['PUT', "{$url}/advances/{$advance}/installments", ['version' => 1, 'installments' => [['due_date' => '2026-11-01', 'amount' => '100']]]],
         ];
     }
 

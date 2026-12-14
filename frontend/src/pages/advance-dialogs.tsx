@@ -200,7 +200,7 @@ export function ScheduleDialog({ employeeId, advance: a }: { employeeId: string;
       init={{ dates: rows.map((r) => r.date), amounts: rows.map((r) => typed(r.amount)), salary: rows.map((r) => (r.deduct_from_salary ? 'y' : '')) }}
       reloadKey={a.version ?? 0}
       disableSave={(f) => !addsUp(amountsOf(f), a.amount) || (f.dates as string[]).some((d) => !d)}
-      submit={(f: Row) => write(`/advances/${a.id}/installments`, 'PUT', { installments: (f.dates as string[]).map((due_date, i) => ({ due_date, amount: amountsOf(f)[i], deduct_from_salary: (f.salary as string[])[i] === 'y' })) })}
+      submit={(f: Row) => write(`/advances/${a.id}/installments`, 'PUT', { version: a.version, installments: (f.dates as string[]).map((due_date, i) => ({ due_date, amount: amountsOf(f)[i], deduct_from_salary: (f.salary as string[])[i] === 'y' })) })}
       shown={[]}
     >
       {({ values, set }) => {

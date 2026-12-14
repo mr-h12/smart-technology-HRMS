@@ -114,10 +114,10 @@ class AdvanceCashRepaymentTest extends TestCase
         app(PayrollClose::class)->close($p, null);
 
         $rows = [['due_date' => '2026-10-20', 'amount' => '30', 'deduct_from_salary' => false], ['due_date' => '2026-11-01', 'amount' => '30'], ['due_date' => '2026-12-01', 'amount' => '30']];
-        $this->putJson(self::BASE."/employees/{$e}/advances/{$a['id']}/installments", ['installments' => $rows])->assertStatus(423)->assertJsonPath('error.code', 'payroll_period_closed');
+        $this->putJson(self::BASE."/employees/{$e}/advances/{$a['id']}/installments", ['version' => $a['version'], 'installments' => $rows])->assertStatus(423)->assertJsonPath('error.code', 'payroll_period_closed');
         $rows[0]['deduct_from_salary'] = true;
         $rows[1]['deduct_from_salary'] = false;   // an open period may flip
-        $this->putJson(self::BASE."/employees/{$e}/advances/{$a['id']}/installments", ['installments' => $rows])->assertOk();
+        $this->putJson(self::BASE."/employees/{$e}/advances/{$a['id']}/installments", ['version' => $a['version'], 'installments' => $rows])->assertOk();
     }
 
     public function test_cash_without_a_due_date_is_422_on_the_due_date_field(): void
@@ -148,8 +148,9 @@ class AdvanceCashRepaymentTest extends TestCase
     /** 3000 over 1500 (salary) 26 Jan, 500 (cash) 26 Feb, 1000 (salary) 26 Mar 2027; returns the advance id. */
     private function mixed(string $e): string
     {
-        $id = $this->add($e, ['date' => '2026-11-20', 'amount' => '3000', 'installments' => 3, 'due_date' => '2027-01-26'])->json('data.advances.0.id');
-        $this->putJson(self::BASE."/employees/{$e}/advances/{$id}/installments", ['installments' => [
+        $adv = $this->add($e, ['date' => '2026-11-20', 'amount' => '3000', 'installments' => 3, 'due_date' => '2027-01-26'])->json('data.advances.0');
+        $id = $adv['id'];
+        $this->putJson(self::BASE."/employees/{$e}/advances/{$id}/installments", ['version' => $adv['version'], 'installments' => [
             ['due_date' => '2027-01-26', 'amount' => '1500', 'deduct_from_salary' => true],
             ['due_date' => '2027-02-26', 'amount' => '500', 'deduct_from_salary' => false],
             ['due_date' => '2027-03-26', 'amount' => '1000', 'deduct_from_salary' => true],

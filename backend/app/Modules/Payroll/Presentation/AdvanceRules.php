@@ -49,7 +49,7 @@ final class AdvanceRules
     /** @return array<string, array<mixed>> the rows' dates and amounts; AdvanceWrites checks them against the advance */
     public static function installments(): array
     {
-        return ['installments' => ['required', 'array', 'min:1', 'max:120'], 'installments.*.due_date' => self::DATE, 'installments.*.amount' => self::amount(), 'installments.*.deduct_from_salary' => ['sometimes', 'boolean']];
+        return ['version' => self::VERSION, 'installments' => ['required', 'array', 'min:1', 'max:120'], 'installments.*.due_date' => self::DATE, 'installments.*.amount' => self::amount(), 'installments.*.deduct_from_salary' => ['sometimes', 'boolean']];
     }
 
     /** @return array<string, array<mixed>> */

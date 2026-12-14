@@ -102,19 +102,21 @@ final class AdvanceWrites
 
     /**
      * Replaces the advance's stored installments with HR's own dates and amounts. They must sum to the advance's amount, none before its date,
-     * no two on one date. Any row removed, changed or added (by date, amount and salary flag) inside a closed or approved period of the employee is refused (423);
-     * an advance with no rows yet is guarded by the ledger's deduction check alone, as setPlan with a due date is.
+     * no two on one date. Any row removed, changed or added (by date, amount and salary flag) inside a closed or approved period of the employee is refused (423),
+     * also when the advance had no rows yet. Needs the advance's current $version (409 when stale) and bumps it.
      *
      * @param  list<array{due_date: string, amount: string, deduct_from_salary?: bool}>  $rows
      * @return array<string, mixed>
      *
      * @throws ValidationException
+     * @throws ConcurrencyConflict
      * @throws ModelNotFoundException
      */
-    public function setInstallments(string $employeeId, string $advanceId, array $rows): array
+    public function setInstallments(string $employeeId, string $advanceId, array $rows, int $version): array
     {
-        return $this->write($employeeId, function () use ($employeeId, $advanceId, $rows): void {
+        return $this->write($employeeId, function () use ($employeeId, $advanceId, $rows, $version): void {
             $advance = EmployeeAdvance::where('employee_id', $employeeId)->lockForUpdate()->findOrFail($advanceId);
+            $advance->version !== $version && throw new ConcurrencyConflict;
             $total = Decimal::of((string) ($advance->amount ?? AttendanceDay::where(['employee_id' => $employeeId, 'date' => $advance->date])->value('advance_amount')), 'amount');
             $new = [];
             $sum = '0';
@@ -131,23 +133,11 @@ final class AdvanceWrites
             bccomp($sum, $total, 6) !== 0 && throw ValidationException::withMessages(['installments' => __('errors.installments_sum')]);
 
             $old = AdvanceInstallment::where('advance_id', $advance->id)->get();
-            if ($old->isNotEmpty()) {
-                $was = [];
-                $now = [];
-                foreach ($old as $o) {
-                    $was[$o->due_date.'|'.bcadd((string) $o->amount, '0', 6).'|'.(int) $o->deduct_from_salary] = (string) $o->due_date;
-                }
-                foreach ($new as $n) {
-                    $now[$n['date'].'|'.$n['amount'].'|'.(int) $n['salary']] = $n['date'];
-                }
-                $changed = [...array_diff_key($was, $now), ...array_diff_key($now, $was)];
-                $employee = $this->roster->find($employeeId, true) ?? throw new ModelNotFoundException;
-                $type = EmployeeType::from(end($employee['types'])['type']);
-                foreach (array_unique(array_values($changed)) as $date) {
-                    PayrollGuard::assertOpen(Period::containing(Employment::typeOn($employee, $date) ?? $type, $date));
-                }
-            }
-            $advance->installments !== count($new) && $advance->update(['installments' => count($new)]);
+            $employee = $this->roster->find($employeeId, true) ?? throw new ModelNotFoundException;
+            $this->assertRowsOpen($employee, $old, $new);
+            $advance->installments = count($new);
+            $advance->version = $advance->version + 1;
+            $advance->save();
             foreach ($old as $o) {
                 $o->forceDelete();
             }
@@ -260,23 +250,52 @@ final class AdvanceWrites
         if ($dueDate < (string) $advance->date) {
             throw new AdvanceRefused('due_date_before_advance');
         }
-        $flags = [];
-        foreach (AdvanceInstallment::where('advance_id', $advance->id)->orderBy('due_date')->get() as $old) {
-            $flags[] = (bool) $old->deduct_from_salary;
-            $old->forceDelete();
-        }
+        $olds = AdvanceInstallment::where('advance_id', $advance->id)->orderBy('due_date')->get();
+        $flags = $olds->map(fn ($o) => (bool) $o->deduct_from_salary)->all();
         $n = $advance->installments;
         $each = bcdiv($amount, (string) $n, 2);
         $left = bcadd($amount, '0', 6);
         $date = $dueDate;
         $type = EmployeeType::from(end($employee['types'])['type']);
+        $new = [];
         for ($k = 1; $k <= $n; $k++) {
             $type = Employment::typeOn($employee, $date) ?? $type;
             $part = $k === $n ? $left : bcadd($each, '0', 6);
             $flag = $deduct === null || PayrollGuard::isFrozen(Period::containing($type, $date)) ? ($flags[$k - 1] ?? true) : $deduct;
-            AdvanceInstallment::create(['advance_id' => $advance->id, 'due_date' => $date, 'amount' => $part, 'deduct_from_salary' => $flag]);
+            $new[] = ['date' => $date, 'amount' => $part, 'salary' => $flag];
             $left = bcsub($left, $part, 6);
             $date = Period::containing($type, $date)->next()->start;
+        }
+        $this->assertRowsOpen($employee, $olds, $new);
+        foreach ($olds as $old) {
+            $old->forceDelete();
+        }
+        foreach ($new as $r) {
+            AdvanceInstallment::create(['advance_id' => $advance->id, 'due_date' => $r['date'], 'amount' => $r['amount'], 'deduct_from_salary' => $r['salary']]);
+        }
+    }
+
+    /**
+     * Refuses (423) a change of rows, by date, amount and salary flag, whose date falls in a closed or approved period: every old row not kept
+     * and every new row not already stored counts, so cash rows and rows a payroll override hides are guarded too.
+     *
+     * @param  array<string, mixed>  $employee
+     * @param  iterable<AdvanceInstallment>  $old
+     * @param  list<array{date: string, amount: string, salary: bool}>  $new
+     */
+    private function assertRowsOpen(array $employee, iterable $old, array $new): void
+    {
+        $was = [];
+        $now = [];
+        foreach ($old as $o) {
+            $was[$o->due_date.'|'.bcadd((string) $o->amount, '0', 6).'|'.(int) $o->deduct_from_salary] = (string) $o->due_date;
+        }
+        foreach ($new as $n) {
+            $now[$n['date'].'|'.$n['amount'].'|'.(int) $n['salary']] = $n['date'];
+        }
+        $type = EmployeeType::from(end($employee['types'])['type']);
+        foreach (array_unique([...array_values(array_diff_key($was, $now)), ...array_values(array_diff_key($now, $was))]) as $date) {
+            PayrollGuard::assertOpen(Period::containing(Employment::typeOn($employee, $date) ?? $type, $date));
         }
     }
 

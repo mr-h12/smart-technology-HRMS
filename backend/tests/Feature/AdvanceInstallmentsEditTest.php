@@ -82,6 +82,46 @@ class AdvanceInstallmentsEditTest extends TestCase
         $this->save($e, $a, [['2026-10-20', '30'], ['2026-11-01', '40'], ['2026-12-01', '20']])->assertOk()->assertJsonPath('data.advances.0.installments_schedule.1.amount', '40.000000');
     }
 
+    public function test_a_stale_version_is_409_and_a_save_raises_the_version(): void
+    {
+        [$e, $a] = $this->advance('engineer', '2026-11-20', '3000', 3, '2027-01-26');
+        $v = $this->getJson(self::BASE."/employees/{$e}")->json('data.advances.0.version');
+
+        $this->save($e, $a, [['2027-01-26', '3000']], $v + 5)->assertStatus(409);
+        $this->save($e, $a, [['2027-01-26', '3000']], $v)->assertOk()->assertJsonPath('data.advances.0.version', $v + 1);
+        $this->save($e, $a, [['2027-01-26', '3000']], $v)->assertStatus(409);
+    }
+
+    public function test_rows_added_into_a_closed_period_to_an_advance_without_rows_are_423(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => '2026-10-02', 'amount' => '90', 'installments' => 1])->assertCreated()->json('data.advances.0.id');
+        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        app(PayrollClose::class)->close($p, null);
+
+        $this->save($e, $a, [['2026-10-20', '30'], ['2026-11-01', '60']])->assertStatus(423)->assertJsonPath('error.code', 'payroll_period_closed');
+    }
+
+    public function test_a_plan_save_that_regenerates_cash_rows_in_a_closed_period_is_423(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => '2026-10-02', 'amount' => '90', 'installments' => 3, 'due_date' => '2026-10-20', 'deduct_from_salary' => false])->assertCreated()->json('data.advances.0');
+        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        app(PayrollClose::class)->close($p, null);
+
+        $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a['id'], 'installments' => 2, 'version' => $a['version']])->assertStatus(423)->assertJsonPath('error.code', 'payroll_period_closed');
+    }
+
+    public function test_deduct_from_salary_sent_as_zero_makes_cash_rows(): void
+    {
+        $e = $this->employee('engineer');
+        $r = $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => '2026-11-20', 'amount' => '300', 'installments' => 2, 'due_date' => '2027-01-26', 'deduct_from_salary' => 0])->assertCreated();
+
+        $this->assertSame([false, false], array_column($r->json('data.advances.0.installments_schedule'), 'deduct_from_salary'));
+    }
+
     public function test_a_user_without_payroll_manage_is_403_and_an_unknown_advance_404(): void
     {
         [$e, $a] = $this->advance('engineer', '2026-11-20', '300', 3, '2027-01-26');
@@ -101,8 +141,10 @@ class AdvanceInstallmentsEditTest extends TestCase
     }
 
     /** @param  list<array{string, string}>  $rows */
-    private function save(string $e, string $a, array $rows): TestResponse
+    private function save(string $e, string $a, array $rows, ?int $version = null): TestResponse
     {
-        return $this->putJson(self::BASE."/employees/{$e}/advances/{$a}/installments", ['installments' => array_map(fn (array $r) => ['due_date' => $r[0], 'amount' => $r[1]], $rows)]);
+        $version ??= collect($this->getJson(self::BASE."/employees/{$e}")->json('data.advances'))->firstWhere('id', $a)['version'] ?? 1;
+
+        return $this->putJson(self::BASE."/employees/{$e}/advances/{$a}/installments", ['version' => $version, 'installments' => array_map(fn (array $r) => ['due_date' => $r[0], 'amount' => $r[1]], $rows)]);
     }
 }

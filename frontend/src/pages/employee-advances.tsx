@@ -161,8 +161,8 @@ function Schedule({ advance: a }: { advance: Advance }) {
         ...(a.installments_schedule?.length
           ? [{ header: t('advances.schedule.method'), cell: (s: Installment) => a.installments_schedule?.filter((r) => r.date >= s.period_start && r.date <= s.period_end).map((r) => t(r.deduct_from_salary ? 'advances.schedule.fromSalary' : 'advances.schedule.cash')).join(' / ') || '—' }]
           : []),
-        // The installment's own amount (a cash row's planned payroll amount is 0); `deducted` stays what payroll takes.
-        { header: t('advances.schedule.amount'), numeric: true, cell: (s) => { const own = a.installments_schedule?.filter((r) => r.date >= s.period_start && r.date <= s.period_end); return money(own?.length ? sumMoney(own.map((r) => r.amount)) ?? s.amount : s.amount) } },
+        // A salary period shows what payroll takes (the scheduled amount); a period whose rows are all cash shows their own amount (their planned payroll amount is 0).
+        { header: t('advances.schedule.amount'), numeric: true, cell: (s) => { const own = a.installments_schedule?.filter((r) => r.date >= s.period_start && r.date <= s.period_end); return money(own?.length && own.every((r) => !r.deduct_from_salary) ? sumMoney(own.map((r) => r.amount)) ?? s.amount : s.amount) } },
         { header: t('advances.schedule.deducted'), numeric: true, cell: (s) => money(s.deducted) },
       ]}
       status={{
