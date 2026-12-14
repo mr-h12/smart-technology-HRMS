@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { SearchInput } from '@/components/common/Filters'
 import { localName, ltrDates, type Row, useMoney } from '@/components/form'
 import { DataList } from '@/components/common/DataList'
+import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { useDebounced } from '@/hooks/useDebounced'
 import { ADVANCES, advancesTab, type OpenBalance } from '@/lib/advances'
@@ -38,7 +39,20 @@ export function OpenAdvancesPage() {
           error={err}
           empty={{ icon: HandCoins, title: t('advances.empty') }}
           title={{ header: t('advances.open.employee'), cell: (r) => `${r.employee.code} · ${name(r)}` }}
-          fields={[{ header: t('advances.open.next'), cell: (r) => (r.next_installment ? ltrDates(t('advances.open.nextOf', { from: r.next_installment.period_start, to: r.next_installment.period_end, amount: money(r.next_installment.amount) })) : '—') }]}
+          fields={[{
+            header: t('advances.open.next'),
+            cell: (r) => (
+              <>
+                {r.next_installment ? ltrDates(t('advances.open.nextOf', { from: r.next_installment.period_start, to: r.next_installment.period_end, amount: money(r.next_installment.amount) })) : !r.cash_repayment && '—'}
+                {r.cash_repayment && (
+                  <span className="block">
+                    <Badge variant="info">{t('advances.open.cash')}</Badge>
+                    {r.cash_repayment.next_due && <> {ltrDates(t('advances.open.cashNext', { date: r.cash_repayment.next_due }))}</>}
+                  </span>
+                )}
+              </>
+            ),
+          }]}
           hero={{ header: t('advances.balance'), cell: (r) => money(r.balance) }}
           page={{ page, pageSize: PAGE, total, onPageChange: setPage }}
         />

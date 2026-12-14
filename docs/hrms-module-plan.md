@@ -18,7 +18,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 | Fingerprint | Office staff only; HR uploads the device's Excel export; 15-min grace; shift 09:00–17:00 (per-employee override); import flags missing punches / early leave / OT, HR confirms. Office attendance is HR's, not the managers' |
 | Payroll types | Office staff (monthly; 26→25 from the 1–25 Dec 2026 bridge), engineers/permanent workers (26→25), day laborers (half-month). Lateness/OT multipliers are settings per type (1× / 1.5× / 2×, OT 1.5×) |
 | Rates | Day laborer's daily wage on the worker (effective-dated, `docs/adr/0002-daily-wage-on-worker.md`); site allowance rule per site; residence × site fare + per-worker override. Permanent workers' transport is paid (full/half per day) |
-| Leave | <1 year on Jan 1 → 10 days, ≥1 year → 21, of which 6 casual (both). Year from Jan 1, no carry-over; crossing 1 year mid-year alerts HR. Day laborers: none. Leave pay and request rules: `docs/superpowers/specs/2026-11-03-leave-design.md` (owner, 2026-11-03; L1–L3 are defaults until the client answers questions 8–10). All values are settings |
+| Leave | <1 year on Jan 1 → 10 days, ≥1 year → 21, of which 6 casual (both). Year from Jan 1; carry-over only by HR's per-employee decision from 2027, cash-out at 3+ years with HR then CEO approval (owner, 2026-12-13); crossing 1 year mid-year alerts HR. Day laborers: none. Leave pay and request rules: `docs/superpowers/specs/2026-11-03-leave-design.md` (owner, 2026-11-03; L1–L3 are defaults until the client answers questions 8–10). All values are settings |
 | Insurance / tax | Manual: HR types employee share, company share and income tax per employee per period; blank = 0. Insured basic only splits the payslip |
 | End-of-service | System suggests ½ month × years × last total wage; HR edits (rule pending client) |
 | HR override | System computes everything; HR can override any computed value (reason, highlighted, survives recompute, revertible) |
@@ -76,12 +76,14 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
      - **Manager mobile screen**: the manager enters today, and yesterday until 12:00; older days are HR-only. ~~«زي امبارح» quick fill~~ (removed 2026-11-19: the manager marks each day with «حضور الكل», «انصراف الكل» or per person); the manager's own sites only; the «تم التوقيع» sign-off per employee period, after which only HR edits; HR returns a period with a notification to the manager; an alert to HR when a manager skips a day.
      - **Paste site attendance messages**: HR pastes a site's attendance message in a fixed format, and the system parses it per person.
 6. **Leave**: balances and rules above, recorded by the manager, HR approves or escalates. Built in 6 slices per `docs/superpowers/plans/2026-11-03-leave.md`.
+   - **Status (2026-12-13):** Year end «رصيد آخر السنة» built on branch `feature/leave-year-end` (F3 of `plans/2026-12-13-five-features-plan.md`): per-employee carry / don't carry / cash-out from 2027, the CEO's approval of cash-outs (`leave_year_end.manage` for HR, `leave_year_end.approve` for the CEO), the payroll component `leave_cashout` on the first period of the next year, and HR's close and reopen with a reason. Page `/leave-year-end`, API `/api/v1/leave/year-end`; formulas in `docs/calculations.md` §7 «Year end».
 7. **Notifications**: in-app, instant + daily digest.
 8. **Migration step 1**: step 1 (master data: employees, sites, rates, fares) is done by `hrms:import-master`; opening advance balances and leave already taken are entered manually by HR (R29, 2026-12-05).
 
 ### Release 2 — end of Month 2: Payroll
 1. **Fingerprint import** (office) → late minutes with grace, exemptions.
    - **Status (2026-12-05):** Built and merged. FP-0 to FP-3 merged (#65, #67, #83, #84); FP-4 to FP-6 (the preview and confirm API, the «ملف البصمة» tab under the attendance import, and the check against the client's October file) merged 2026-12-04 in #109, with #110 (the live link to the ZKTeco fingerprint device) and #108 (the database alone normalises fingerprint names). Spec `docs/superpowers/specs/2026-11-17-fingerprint-import-design.md`. The `attendance_days.source` column grows to `varchar(20)` for `fingerprint`. F2, F3 and F5 were answered by the owner on 2026-12-05 (calendar month; no monthly file, the live link is enough; HR decides 2026-10-08); F4 stays open with the client, and F7 (is the deploy server on the office network) with the owner.
+   - **Status (2026-12-13), F5 «لم يبصم»:** built on branch `feature/missed-punch-review`: the «لم يبصم» tab on `/attendance` (attendance view at all scope to read, view and edit at all scope to decide; a site manager is refused), HR's per-row and bulk choice of absent, mission or forgot to punch, one setting `missed_punch_deduction_days` for everyone (seeded 0 until HR sets it; owner, 2026-12-14), and the forgot-to-punch deduction in the office payroll (`docs/calculations.md` §1). Table `missed_punch_decisions`, audited.
 2. **Payroll engines** for the 3 types, reproducing the Excel formulas (section 2.3 / 3.2–3.3 / 4.2 of the analysis doc).
    - The configurable multipliers above.
    - Known Excel bugs fixed in the engine (e.g., raises included in net), and an **Excel-difference report** (employee, amount, reason) the client signs off: one Arabic document for October 2026, generated from the regression test (owner, 2026-11-09).
@@ -111,6 +113,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
    - job offer
    - إذن تأخير (late permission)
    - طلب انصراف باكراً (early-leave request)
+     - **Owner 2026-12-09:** a one-day permission like the late one (never a standing change of hours), no deduction, the site manager asks and HR approves or refuses (built in PR #136). The company's «طلب انصراف باكراً» paper is a second PDF of that permission (`early_leave_letter`, beside «إذن انصراف»), its request worded for the day and window; the site manager prints both for their own employees.
    - طلب إجازة (leave request)
    - استقالة (resignation)
    - إنذار (warning)
@@ -304,7 +307,7 @@ Builds Q4 (item 12). Spec and API: `docs/superpowers/specs/2026-11-12-site-manag
 ### Site workbook: owner decisions of 2026-11-12
 Item 10, approved by the owner after a grilling round and four sample files. Rules: `docs/calculations.md` §14 (W1–W17); spec and API: `docs/superpowers/specs/2026-11-12-site-workbook-design.md`.
 - **HR downloads and uploads:** a second download and upload beside the per-type template, which stays unchanged. No new site manager permission and no change to the site manager's write window; every row is HR's write (source `imported`).
-- **One site and a range per file:** at most 31 days, the current half-month by default, one sheet per day.
+- **One site and a range per file:** at most 31 days, the attendance month holding today (26th → 25th) by default, one sheet per day.
 - **The file comes out empty:** no roster, nothing prefilled; the site manager fills every row.
 - **Columns:** الاسم · الحالة · حضور · ص/م · انصراف · ص/م · سلفة · ملاحظات · الرقم القومي · الموبايل · محل الإقامة · الأجر المقترح (the two ص/م columns, owner 2026-11-14: times typed in 12-hour form, a blank ص/م being ص for the arrival and م for the departure; `docs/calculations.md` W8). No ID, type or site column: the file is the site, and «حاضر» means present there.
 - **People are chosen by name, never by ID:** the name cell is a dropdown of `name (type) · Employee ID`, this site's own people first, then every other day laborer, permanent worker and engineer, each group sorted by name. Office staff of other sites or of none are not listed. The ID in the text only tells equal names apart and lets the import find the person.

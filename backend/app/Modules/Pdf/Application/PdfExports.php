@@ -13,6 +13,7 @@ use App\Modules\Identity\Domain\Rbac\Scope;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
 use App\Modules\Pdf\Application\Types\ClearancePdf;
+use App\Modules\Pdf\Application\Types\EarlyLeaveLetterPdf;
 use App\Modules\Pdf\Application\Types\EarlyLeavePermissionPdf;
 use App\Modules\Pdf\Application\Types\EndOfServicePdf;
 use App\Modules\Pdf\Application\Types\ExperienceCertificatePdf;
@@ -52,6 +53,7 @@ final class PdfExports
             PdfType::Payslip => PayslipPdf::class,
             PdfType::LatePermission => LatePermissionPdf::class,
             PdfType::EarlyLeavePermission => EarlyLeavePermissionPdf::class,
+            PdfType::EarlyLeaveLetter => EarlyLeaveLetterPdf::class,
             PdfType::MobileLineReceipt => MobileLineReceiptPdf::class,
             PdfType::Warning => WarningPdf::class,
             PdfType::Resignation => ResignationPdf::class,

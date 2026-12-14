@@ -77,7 +77,7 @@ test('the per-site switch needs both attendance.view.all and attendance.edit.all
   }
 })
 
-test('the download asks for the chosen site and the current half-month', async () => {
+test('the download asks for the chosen site and the attendance month holding today (26th to 25th)', async () => {
   onThe12th()
   const user = userEvent.setup()
   const workbook = vi.fn((_url: string) => new Response('PK', { status: 200 }))
@@ -90,35 +90,29 @@ test('the download asks for the chosen site and the current half-month', async (
     saved.push([this.download, this.href])
   })
   renderWithAuth(<SiteWorkbookTab />, perms)
-  expect(screen.getByLabelText('من تاريخ')).toHaveValue('2026-11-01')
-  expect(screen.getByLabelText('إلى تاريخ')).toHaveValue('2026-11-15')
+  expect(screen.getByLabelText('من تاريخ')).toHaveValue('2026-10-26')
+  expect(screen.getByLabelText('إلى تاريخ')).toHaveValue('2026-11-25')
   const download = screen.getByRole('button', { name: 'تنزيل ملف الموقع' })
   expect(download).toBeDisabled() // until a site is picked
   await pickSite(user)
   await user.click(download)
-  await vi.waitFor(() => expect(saved).toEqual([['site-workbook-2026-11-01-2026-11-15.xlsx', 'blob:w']]))
-  expect(workbook.mock.calls[0][0]).toBe('/api/v1/attendance/site-workbook?site_id=s1&from=2026-11-01&to=2026-11-15')
+  await vi.waitFor(() => expect(saved).toEqual([['site-workbook-2026-10-26-2026-11-25.xlsx', 'blob:w']]))
+  expect(workbook.mock.calls[0][0]).toBe('/api/v1/attendance/site-workbook?site_id=s1&from=2026-10-26&to=2026-11-25')
 })
 
 test.each([
-  ['2028-02-20T10:00:00Z', '2028-02-16', '2028-02-29'], // a leap February
-  ['2026-11-15T22:30:00Z', '2026-11-16', '2026-11-30'], // already the 16th in Cairo
-])('from the 16th the default runs to the month\'s last day (now %s)', (now, from, to) => {
+  ['2026-11-25T10:00:00Z', '2026-10-26', '2026-11-25'], // the 25th still closes the month that began on the 26th before it
+  ['2026-11-26T10:00:00Z', '2026-11-26', '2026-12-25'], // the 26th opens the next
+  ['2026-11-25T22:30:00Z', '2026-11-26', '2026-12-25'], // already the 26th in Cairo
+  ['2026-12-31T10:00:00Z', '2026-12-26', '2027-01-25'], // across the year end
+  ['2027-02-28T10:00:00Z', '2027-02-26', '2027-03-25'], // a short February
+])('the default range is the attendance month holding today (now %s)', (now, from, to) => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(now))
   mockFetch(routes)
   renderWithAuth(<SiteWorkbookTab />, perms)
   expect(screen.getByLabelText('من تاريخ')).toHaveValue(from)
   expect(screen.getByLabelText('إلى تاريخ')).toHaveValue(to)
-})
-
-test('the 15th still gives the 1st to the 15th', () => {
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date('2026-11-15T10:00:00Z'))
-  mockFetch(routes)
-  renderWithAuth(<SiteWorkbookTab />, perms)
-  expect(screen.getByLabelText('من تاريخ')).toHaveValue('2026-11-01')
-  expect(screen.getByLabelText('إلى تاريخ')).toHaveValue('2026-11-15')
 })
 
 test('a download refusal goes away once HR changes the site or the dates', async () => {
@@ -129,7 +123,7 @@ test('a download refusal goes away once HR changes the site or the dates', async
   await pickSite(user)
   await user.click(screen.getByRole('button', { name: 'تنزيل ملف الموقع' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('The selected site is invalid.')
-  fireEvent.change(screen.getByLabelText('إلى تاريخ'), { target: { value: '2026-11-14' } })
+  fireEvent.change(screen.getByLabelText('إلى تاريخ'), { target: { value: '2026-11-24' } })
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'تنزيل ملف الموقع' }))
   expect(await screen.findByRole('alert')).toBeInTheDocument()
@@ -147,19 +141,19 @@ test('a reversed range or one over 31 days disables the download and says why', 
   const to = screen.getByLabelText('إلى تاريخ')
   expect(download).toBeEnabled()
 
-  fireEvent.change(to, { target: { value: '2026-10-31' } })
+  fireEvent.change(to, { target: { value: '2026-10-25' } }) // the default starts on 2026-10-26
   expect(download).toBeDisabled()
   expect(to).toHaveAccessibleDescription('تاريخ النهاية قبل تاريخ البداية.')
 
-  fireEvent.change(to, { target: { value: '2026-11-01' } }) // one day: from = to
+  fireEvent.change(to, { target: { value: '2026-10-26' } }) // one day: from = to
   expect(download).toBeEnabled()
   expect(to).not.toHaveAccessibleDescription()
 
-  fireEvent.change(to, { target: { value: '2026-12-01' } }) // 31 days, both ends counted
+  fireEvent.change(to, { target: { value: '2026-11-25' } }) // 31 days, both ends counted: the default itself
   expect(download).toBeEnabled()
   expect(to).not.toHaveAccessibleDescription()
 
-  fireEvent.change(to, { target: { value: '2026-12-02' } })
+  fireEvent.change(to, { target: { value: '2026-11-26' } })
   expect(download).toBeDisabled()
   expect(to).toHaveAccessibleDescription('المدة 31 يومًا على الأكثر.')
   await act(() => i18n.changeLanguage('en'))
@@ -194,7 +188,7 @@ const timesError = rowError('الأحد 08-11', 4, '2026-11-08', 'Engineer-3 (م
 const futureError = rowError('السبت 14-11', 3, '2026-11-14', 'Laborer-1 (يومية) · 17', 'future_date', 'لا يمكن تسجيل حضور لتاريخ لم يأتِ بعد.')
 const preview = {
   site: { id: 's1', name_ar: 'Site-1', name_en: null },
-  from: '2026-11-03', // read from the file: not the picker's half-month
+  from: '2026-11-03', // read from the file: not the picker's range
   to: '2026-11-08',
   token: 'f8046191d278',
   // the server's total, shown as sent: the rows here hold 500, so a sum in the client would show 500

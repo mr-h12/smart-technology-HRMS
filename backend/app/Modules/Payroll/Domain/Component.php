@@ -16,6 +16,8 @@ enum Component: string
     case Overtime = 'overtime';
     case Outside = 'outside';
     case Bonus = 'bonus';
+    /** An approved leave cash-out (صرف نقدي للإجازات), added on the first period of the next year (calculations §7, "Year end"). */
+    case LeaveCashout = 'leave_cashout';
     case Lateness = 'lateness';
     case Absence = 'absence';
     case UnpaidLeave = 'unpaid_leave';
@@ -38,7 +40,7 @@ enum Component: string
     public function sign(): int
     {
         return match ($this) {
-            self::Salary, self::Wages, self::Allowance, self::Transport, self::Travel, self::Tower, self::Overtime, self::Outside, self::Bonus => 1,
+            self::Salary, self::Wages, self::Allowance, self::Transport, self::Travel, self::Tower, self::Overtime, self::Outside, self::Bonus, self::LeaveCashout => 1,
             self::Lateness, self::Absence, self::UnpaidLeave, self::SickCut, self::NotEmployed, self::Deduction, self::Negligence,
             self::InsuranceEmployee, self::IncomeTax, self::Advances => -1,
             self::InsuranceCompany, self::InsuredBasic, self::Incentives, self::Net => 0,
