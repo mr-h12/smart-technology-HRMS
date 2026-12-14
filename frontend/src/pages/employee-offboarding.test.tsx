@@ -2,7 +2,8 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { json, mockFetch, renderWithAuth } from '@/test-utils'
-import { Offboarding } from './employee-offboarding'
+import i18n from '@/i18n'
+import { Offboarding, serviceLength } from './employee-offboarding'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -34,8 +35,9 @@ test('the clearance stays closed while custody is held, and the bonus suggestion
   renderWithAuth(<Offboarding emp={emp} />, ['offboarding.view.all', 'offboarding.manage.all', 'hr_forms.view.all'])
   expect(await screen.findByText('عهدة لم تُسلَّم')).toBeInTheDocument()
   expect(screen.getByText('5,500.00')).toBeInTheDocument()
+  expect(screen.getByText(/سنة واحدة و5 أشهر و13 يومًا/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'إخلاء الطرف' })).toBeNull()
-  expect(screen.getByRole('button', { name: 'إستقالة' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'استقالة' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'شهادة إخلاء طرف' })).toBeNull()
 })
 
@@ -54,4 +56,12 @@ test('once everything is back HR clears, and the CEO only reads', async () => {
   expect(await screen.findByText('كل العهد مستلمة')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'إخلاء الطرف' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'تعديل' })).toBeNull()
+})
+
+test('the service length names only the parts that are not zero, in their Arabic number forms', () => {
+  const t = i18n.getFixedT('ar')
+  expect(serviceLength(t, { years: 1, months: 0, days: 0 })).toBe('سنة واحدة')
+  expect(serviceLength(t, { years: 2, months: 2, days: 2 })).toBe('سنتان وشهران ويومان')
+  expect(serviceLength(t, { years: 3, months: 11, days: 1 })).toBe('3 سنوات و11 شهرًا ويوم واحد')
+  expect(serviceLength(t, { years: 0, months: 0, days: 0 })).toBe('أقل من يوم')
 })
