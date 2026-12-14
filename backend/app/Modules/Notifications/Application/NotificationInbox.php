@@ -27,11 +27,13 @@ final class NotificationInbox
 
     public function __construct(private readonly EmployeeRoster $roster, private readonly AuthorizeAction $authorize) {}
 
-    /** @return array{data: list<array<string, mixed>>, pagination: array{page: int, per_page: int, total: int, total_pages: int, has_next_page: bool, has_previous_page: bool}, unread_count: int} unread_count: all the reader's unread known rows, whatever the filters */
+    /** Newest arrival first (created_at): `date` is the dedupe key and, for a late alert or a future reminder, not when it arrived.
+     *
+     * @return array{data: list<array<string, mixed>>, pagination: array{page: int, per_page: int, total: int, total_pages: int, has_next_page: bool, has_previous_page: bool}, unread_count: int} unread_count: all the reader's unread known rows, whatever the filters */
     public function list(Authenticatable $reader, int $perPage, bool $unreadOnly = false, ?string $type = null): array
     {
         $query = $this->mine($reader)->when($unreadOnly, fn ($q) => $q->whereNull('read_at'))->when($type !== null, fn ($q) => $q->where('type', $type));
-        $page = $this->page($query->orderByDesc('date')->orderByDesc('id'), $perPage);
+        $page = $this->page($query->orderByDesc('created_at')->orderByDesc('id'), $perPage);
 
         return [...$page, 'data' => $this->named($page['data'], $reader), 'unread_count' => $this->mine($reader)->whereNull('read_at')->count()];
     }
@@ -40,6 +42,7 @@ final class NotificationInbox
     public function markAllRead(Authenticatable $reader): int
     {
         // row by row, not a bulk update: each change writes its audit entry, as the single mark does
+        // ponytail: unbounded, one save + audit row per unread row in a single transaction; fine for hundreds, chunk (chunkById) past a few thousand
         $marked = 0;
         DB::transaction(function () use ($reader, &$marked): void {
             foreach ($this->mine($reader)->whereNull('read_at')->lockForUpdate()->get() as $n) {

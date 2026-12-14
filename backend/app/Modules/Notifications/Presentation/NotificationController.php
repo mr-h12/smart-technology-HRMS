@@ -23,8 +23,8 @@ final class NotificationController
     {
         $data = $request->validate([
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'unread' => ['sometimes', 'boolean'],
-            'type' => ['sometimes', 'string', Rule::in(NotificationTypes::KNOWN)],
+            'unread' => ['sometimes', 'nullable', 'boolean'],
+            'type' => ['sometimes', 'nullable', 'string', Rule::in(NotificationTypes::KNOWN)],
         ]);
         $page = $this->inbox->list(self::reader($request), (int) ($data['per_page'] ?? 20), (bool) ($data['unread'] ?? false), $data['type'] ?? null);
 

@@ -43,6 +43,7 @@ final class SendCashInstallmentAlert implements ShouldQueue
         }
         foreach ($holders->userIds('payroll.manage.all') as $userId) {
             foreach ($due as $r) {
+                // 'amount' is a deliberate exception to Notifier's ids-only rule: these holders already see advances, and the alert text needs it.
                 $notifier->notifyOnce($userId, 'advance_cash_installment_due', $r['due_date'], ['employee_id' => $r['employee_id'], 'advance_id' => $r['advance_id'], 'due_date' => $r['due_date'], 'amount' => $r['amount']], $r['advance_id']);
             }
         }

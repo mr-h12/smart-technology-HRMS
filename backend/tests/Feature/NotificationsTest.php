@@ -225,6 +225,27 @@ class NotificationsTest extends TestCase
         $this->getJson('/api/v1/notifications?type=nonsense')->assertStatus(422);
     }
 
+    public function test_the_inbox_lists_the_newest_arrival_first_even_when_its_date_is_old(): void
+    {
+        $a = $this->makeUser('manager');
+        $notifier = app(Notifier::class);
+        $notifier->notifyOnce($a->id, 'attendance_missing_days', '2026-10-20', ['date' => '2026-10-20']);
+        $this->travel(1)->hours();
+        $notifier->notifyOnce($a->id, 'leave_requested', '2026-01-05', []);   // a late alert: old date, newest arrival
+
+        $this->actingAs($a, 'api');
+        $this->assertSame(['2026-01-05', '2026-10-20'], array_column($this->getJson('/api/v1/notifications')->assertOk()->json('data'), 'date'));
+    }
+
+    public function test_empty_filter_values_are_ignored(): void
+    {
+        $a = $this->makeUser('manager');
+        app(Notifier::class)->notifyOnce($a->id, 'leave_requested', '2026-10-20', []);
+
+        $this->actingAs($a, 'api');
+        $this->getJson('/api/v1/notifications?type=&unread=')->assertOk()->assertJsonPath('meta.pagination.total', 1);
+    }
+
     public function test_read_all_marks_only_the_callers_known_unread_rows(): void
     {
         $a = $this->makeUser('manager');
