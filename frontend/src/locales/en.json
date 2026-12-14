@@ -1089,6 +1089,7 @@
       "payroll_closed": "Payroll closed",
       "payroll_approved": "Payroll approved",
       "payroll_refused": "Payroll refused",
+      "advance_cash_installment_due": "Cash advance installment due",
       "reminder_contract_end": "Contract ending",
       "reminder_probation_end": "Probation ending",
       "reminder_document_expiry": "Document expiring",
@@ -1176,6 +1177,11 @@
       "unknown": "A transport request was rejected"
     },
     "fareDecidedDetail": "Open the request for the approved amount or the reason",
+    "advanceCashDue": {
+      "line": "Cash advance installment due: <name/> — EGP {{amount}} on {{date}}",
+      "unknown": "A cash advance installment is due for an employee",
+      "detail": "Collected in cash, not deducted from salary"
+    },
     "reminderContractEnd": {
       "line": "The contract of <name/> (<code/>) ends soon",
       "unknown": "An employee’s contract ends soon"

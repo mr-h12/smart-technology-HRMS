@@ -1112,6 +1112,7 @@
       "payroll_closed": "إقفال الرواتب",
       "payroll_approved": "اعتماد الرواتب",
       "payroll_refused": "رفض الرواتب",
+      "advance_cash_installment_due": "قسط سلفة نقدي مستحق",
       "reminder_contract_end": "قرب انتهاء عقد",
       "reminder_probation_end": "قرب انتهاء فترة اختبار",
       "reminder_document_expiry": "قرب انتهاء مستند",
@@ -1199,6 +1200,11 @@
       "unknown": "رُفض طلب مواصلات"
     },
     "fareDecidedDetail": "افتح الطلب لمعرفة المبلغ المعتمد أو سبب الرفض",
+    "advanceCashDue": {
+      "line": "قسط سلفة نقدي مستحق: <name/> — {{amount}} ج.م بتاريخ {{date}}",
+      "unknown": "قسط سلفة نقدي مستحق لأحد الموظفين",
+      "detail": "يُحصَّل نقدًا ولا يُخصم من المرتب"
+    },
     "reminderContractEnd": {
       "line": "يقترب انتهاء عقد <name/> (<code/>)",
       "unknown": "يقترب انتهاء عقد أحد الموظفين"

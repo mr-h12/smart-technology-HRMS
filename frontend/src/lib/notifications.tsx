@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Trans } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { formatTime, localName } from '@/components/form'
+import { formatTime, intlLocale, localName } from '@/components/form'
 import { useSave } from '@/lib/query'
 import { reminderPath } from '@/lib/reminders'
 
@@ -36,7 +36,9 @@ type ReminderProbationEnd = Base & { type: 'reminder_probation_end'; data: Remin
 type ReminderDocumentExpiry = Base & { type: 'reminder_document_expiry'; data: ReminderData & { document_id: string; kind: string }; employee: Named }
 // the payroll period's close and CEO decision (HR and CEO); a period only, never an amount. reason: the refusal's, cut at 500
 type PayrollNotice = Base & { type: 'payroll_closed' | 'payroll_approved' | 'payroll_refused'; data: { group: string; period_start: string; number: number; reason?: string } }
-export type Notification = AttendanceSigned | PayrollNotice | AttendanceRequestCreated | AttendanceRequestDecided | MissingDays | LeaveAnniversary | LeaveRequested | LeaveEscalated | LeaveDecided | LeaveCancelled | WageProposed | WageDecided | FareRequested | FareDecided | PastEdit
+// a cash advance installment that is due and unpaid (the ref is the advance); amount is what is still unpaid of it
+type AdvanceCashDue = Base & { type: 'advance_cash_installment_due'; data: { employee_id: string; advance_id: string; due_date: string; amount: string }; employee: Named }
+export type Notification = AdvanceCashDue | AttendanceSigned | PayrollNotice | AttendanceRequestCreated | AttendanceRequestDecided | MissingDays | LeaveAnniversary | LeaveRequested | LeaveEscalated | LeaveDecided | LeaveCancelled | WageProposed | WageDecided | FareRequested | FareDecided | PastEdit
   | ReminderContractEnd | ReminderProbationEnd | ReminderDocumentExpiry
 
 /** One clickable line: what it says, the muted line under it, and where it opens (null: it only marks the notification read). */
@@ -177,6 +179,17 @@ export const VIEWS: { [K in Notification['type']]: (n: Extract<Notification, { t
         : ctx.t('notifications.pastEdit.unknown', { date: n.data.date }),
       detail: ctx.t('notifications.pastEdit.detail', { time: formatTime(n.data.out_time, ctx.lang), site: ctx.lang === 'en' ? n.data.site_name_en || n.data.site_name_ar : n.data.site_name_ar }),
       to: `/attendance?${new URLSearchParams({ group: n.data.group, period: n.data.period_start, tab: 'grid' })}`,
+    }],
+  }),
+  // HR collects a cash installment by hand: it opens the employee's advances tab
+  advance_cash_installment_due: (n, ctx) => ({
+    lines: [{
+      key: n.id,
+      text: n.employee
+        ? <Trans i18nKey="notifications.advanceCashDue.line" values={{ amount: new Intl.NumberFormat(intlLocale(ctx.lang), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n.data.amount)), date: n.data.due_date }} components={{ name: <bdi>{localName(n.employee, ctx.lang)}</bdi> }} />
+        : ctx.t('notifications.advanceCashDue.unknown'),
+      detail: ctx.t('notifications.advanceCashDue.detail'),
+      to: n.employee && `/employees/${n.employee.id}?tab=advances`,
     }],
   }),
   reminder_contract_end: (n, ctx) => reminderLine('notifications.reminderContractEnd', n, ctx),

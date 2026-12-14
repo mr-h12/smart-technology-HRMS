@@ -16,3 +16,8 @@ test('view resolves a known type to its lines and target', () => {
   expect(lines).toHaveLength(1)
   expect(lines[0]?.to).toBe('/employees/e1?tab=leave&year=2026')
 })
+
+test('a due cash installment opens the employee’s advances tab', () => {
+  const n: Notification = { id: 'a2', type: 'advance_cash_installment_due', date: '2027-02-26', ref: 'adv1', read_at: null, data: { employee_id: 'e1', advance_id: 'adv1', due_date: '2027-02-26', amount: '500.000000' }, employee: { id: 'e1', code: 7, name_ar: 'أحمد علي', name_en: null } }
+  expect(view(n, { t: i18n.t, lang: 'ar' }).lines[0]?.to).toBe('/employees/e1?tab=advances')
+})
