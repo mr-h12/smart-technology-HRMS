@@ -67,13 +67,18 @@ final class PayrollPayouts
      * line of the sheet; the sheet's block totals them (decisions 9 and 13).
      *
      * @param  list<array<string, mixed>>  $lines  the sheet's lines, each with `employee.id` and `components.net.final`
+     * @param  bool  $onlyLines  count only these lines' payments (no strays)
      * @return array{lines: list<array<string, mixed>>, payout: array<string, mixed>}
      */
-    public function serve(Period $p, string $state, array $lines): array
+    public function serve(Period $p, string $state, array $lines, bool $onlyLines = false): array
     {
         $approved = $state === 'approved';
         $row = $this->row($p);
         $context = $this->context($row, null, $approved);
+        if ($onlyLines) { // a filtered sheet: the paid figures, the method split and the strays follow its lines only
+            $keep = array_flip(array_map(fn (array $l) => (string) $l['employee']['id'], $lines));
+            $context['rows'] = $context['rows']->filter(fn (Collection $rows, string $id) => isset($keep[$id]));
+        }
         $out = [];
         $blocks = [];
         foreach ($lines as $line) {

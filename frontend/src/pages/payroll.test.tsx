@@ -684,3 +684,22 @@ test('HR does not see approve or refuse, nor the CEO totals card', async () => {
   expect(screen.queryByRole('button', { name: 'رفض' })).toBeNull()
   expect(screen.queryByTestId('payroll-review')).toBeNull()
 })
+
+test('the site filter sets and clears ?site=, and the sheet request carries site_id', async () => {
+  const filtered = { ...sheet, lines: [lines[0]], totals: { ...sheet.totals, net: '9000.000000' } }
+  mockFetch({ ...routes, [`GET ${BASE}`]: (url) => json(200, { data: url.includes('site_id=s1') ? filtered : sheet }) })
+  open(HR, '/payroll?group=engineer')
+  await table()
+  const sheetCalls = () => vi.mocked(fetch).mock.calls.map(([u]) => String(u)).filter((u) => u.startsWith(BASE) && !u.includes('/employees'))
+  expect(sheetCalls().every((u) => !u.includes('site_id'))).toBe(true)
+
+  const select = await screen.findByRole('combobox', { name: 'الموقع' })
+  await user.selectOptions(select, 's1')
+  await waitFor(() => expect(sheetCalls().at(-1)).toBe(`${BASE}?site_id=s1`))
+  await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3)) // header, 1 line, totals
+  expect(select).toHaveValue('s1')
+
+  await user.selectOptions(select, '')
+  await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(4))
+  expect(select).toHaveValue('')
+})

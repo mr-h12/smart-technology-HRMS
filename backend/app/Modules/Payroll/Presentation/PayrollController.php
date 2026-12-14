@@ -26,7 +26,11 @@ final class PayrollController
 
     public function sheet(Request $request, string $group, string $periodStart): JsonResponse
     {
-        return ApiEnvelope::single($request, $this->sheet->sheet($this->period($group, $periodStart)));
+        $q = $request->validate(['site_id' => ['sometimes', 'uuid', 'exists:sites,id,deleted_at,NULL']]);
+        $p = $this->period($group, $periodStart);
+        $ids = isset($q['site_id']) ? $this->grid->idsAtSite($p, $q['site_id'], $p->group === EmployeeType::Office) : null;
+
+        return ApiEnvelope::single($request, $this->sheet->sheet($p, $ids));
     }
 
     public function employee(Request $request, string $group, string $periodStart, string $employee): JsonResponse
