@@ -1839,7 +1839,18 @@
     "clearance": "شهادة إخلاء طرف",
     "endOfServiceBonus": "مكافأة نهاية الخدمة",
     "jobOffer": "خطاب قبول توظيف",
-    "replyBy": "آخر موعد للرد"
+    "replyBy": "آخر موعد للرد",
+    "signatureHint": "وقّع مرة واحدة هنا، والسيستم يضع توقيعك على سطرك في الأوراق لما توقّعها.",
+    "currentSignature": "التوقيع الحالي",
+    "signatureVersion": "النسخة {{version}} · {{date}}",
+    "noSignature": "لا يوجد توقيع محفوظ بعد.",
+    "drawSignature": "ارسم توقيعك",
+    "drawHint": "وقّع بالماوس أو بإصبعك داخل المربع",
+    "saveSignature": "حفظ التوقيع",
+    "uploadSignature": "أو ارفع صورة التوقيع",
+    "chooseFile": "اختيار ملف",
+    "noFileChosen": "لم يُختر ملف",
+    "signatureReplaceNote": "التوقيع الجديد يُستخدم في الأوراق التي توقّعها بعد ذلك فقط، والأوراق الموقّعة قبله تبقى بتوقيعها."
   },
   "attendanceRequests": {
     "paperDateOptional": "تاريخ القرار الورقي (اختياري)",

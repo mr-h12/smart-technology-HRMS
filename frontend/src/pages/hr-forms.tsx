@@ -1,18 +1,18 @@
 import { FilePlus, ScrollText } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { DataList } from '@/components/common/DataList'
 import { FilterSelect, SearchInput } from '@/components/common/Filters'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
+import { SignaturePad } from '@/components/signature-pad'
 import { ErrorBanner, Field, localName, selectCls, useCairoTime, useMoney, type Row } from '@/components/form'
 import { NoPayBadge, PDF_TYPES, PdfPanel, PdfRowActions, STATUS, ViewAsBadge, type PdfExport, type PdfType } from '@/components/PdfPanel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { useDebounced } from '@/hooks/useDebounced'
 import { apiBlob } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -27,7 +27,7 @@ const KEYS = ['type', 'stage', 'status', 'awaiting_approval', 'q', 'page'] as co
 type Filters = Record<(typeof KEYS)[number], string>
 // The table's cells keep one line; these may wrap between words, never inside one, so the row's buttons keep their room.
 const WRAP = 'whitespace-normal wrap-normal'
-type Signature = { signature: { version: number } | null }
+type Signature = { signature: { version: number; created_at: string } | null }
 
 /** `/hr-forms`: every issued form the caller may read, newest first (the server's order). The filters live in the URL, so Back from an employee keeps the list. */
 export function IssuedFormsPage() {
@@ -220,15 +220,58 @@ function RequestPicker({ type, employee, value, onChange }: { type: Kind; employ
   )
 }
 
+/** The drawing cut to its strokes plus a small margin, so the stamp fills the paper's line rather than the pad's empty box. */
+async function trimmed(png: string): Promise<Blob> {
+  const original = await (await fetch(png)).blob()
+  try {
+    const img = new Image()
+    img.src = png
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = img.width
+    c.height = img.height
+    const ctx = c.getContext('2d')
+    if (!ctx) return original
+    ctx.drawImage(img, 0, 0)
+    const { data } = ctx.getImageData(0, 0, c.width, c.height)
+    let [left, top, right, bottom] = [c.width, c.height, -1, -1]
+    for (let y = 0; y < c.height; y++) {
+      for (let x = 0; x < c.width; x++) {
+        if (data[(y * c.width + x) * 4 + 3]! > 0) {
+          left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y)
+        }
+      }
+    }
+    if (right < 0) return original
+    const pad = 8
+    const [x0, y0] = [Math.max(0, left - pad), Math.max(0, top - pad)]
+    const [w, h] = [Math.min(c.width, right + pad + 1) - x0, Math.min(c.height, bottom + pad + 1) - y0]
+    const out = document.createElement('canvas')
+    out.width = w
+    out.height = h
+    out.getContext('2d')?.drawImage(c, x0, y0, w, h, 0, 0, w, h)
+    return await new Promise<Blob>((done) => out.toBlob((b) => done(b ?? original), 'image/png'))
+  } catch {
+    // a browser that cannot read the canvas back still saves the whole drawing, which is a valid signature, only smaller on paper
+    return original
+  }
+}
+
 export function SignaturePage() {
   const { t } = useTranslation()
   const { me } = useAuth()
   const { data, err } = useApi<Signature>(me?.view_as ? null : signaturePath)
   const save = useSave()
+  const when = useCairoTime({ dateStyle: 'medium', timeStyle: 'short' })
   const [error, setError] = useState<Error>()
   const [busy, setBusy] = useState(false)
   const [image, setImage] = useState('')
-  const version = data?.signature?.version
+  const [drawn, setDrawn] = useState<string | null>(null)
+  const [pad, setPad] = useState(0)
+  const [file, setFile] = useState<File | null>(null)
+  const picker = useRef<HTMLInputElement>(null)
+  const current = data?.signature
+  const version = current?.version
   useEffect(() => {
     if (!version || me?.view_as) return
     let active = true
@@ -241,35 +284,58 @@ export function SignaturePage() {
     return () => { active = false; if (url) URL.revokeObjectURL(url) }
   }, [version, me?.view_as])
 
-  async function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget
+  // One way in for both: the drawing goes up as a PNG file, the same upload the picked image uses (owner, 2026-12-14).
+  async function store(upload: Blob, name: string) {
+    const body = new FormData()
+    body.append('file', upload, name)
     setBusy(true)
     setError(undefined)
     try {
-      await save(signaturePath, { body: new FormData(form) })
-      form.reset()
+      await save(signaturePath, { body })
+      setDrawn(null)
+      setPad((n) => n + 1)
+      setFile(null)
+      if (picker.current) picker.current.value = ''
     } catch (err) {
       setError(err as Error)
     } finally {
       setBusy(false)
     }
   }
+  const saveDrawn = async () => drawn && store(await trimmed(drawn), 'signature.png')
+  const savePicked = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (file) void store(file, file.name) }
 
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold">{t('hrForms.signature')}</h1>
+      <PageHeader title={t('hrForms.signature')} description={t('hrForms.signatureHint')} />
       {me?.view_as ? <p>{t('hrForms.viewAsBlocked')}</p> : (
         <>
           <ErrorBanner shown={[]} err={error ?? err} />
-          {version && image && <img src={image} alt={t('hrForms.signature')} className="h-28 max-w-full rounded border bg-white p-2 object-contain" />}
-          <form onSubmit={upload} className="flex flex-wrap items-end gap-3">
-            <label className="space-y-1">
-              <span>{t('hrForms.signatureFile')}</span>
-              <Input type="file" name="file" accept="image/png,image/jpeg" required />
-            </label>
-            <Button disabled={busy}>{t('hrForms.upload')}</Button>
-          </form>
+          <Card className="space-y-3 p-4">
+            <h2 className="font-semibold">{t('hrForms.currentSignature')}</h2>
+            {current && image ? (
+              <>
+                <img src={image} alt={t('hrForms.currentSignature')} className="h-28 max-w-full rounded border bg-white p-2 object-contain" />
+                <p className="text-sm text-muted-foreground">{t('hrForms.signatureVersion', { version: current.version, date: when(current.created_at) })}</p>
+              </>
+            ) : <p className="text-sm text-muted-foreground">{current ? '…' : t('hrForms.noSignature')}</p>}
+          </Card>
+          <Card className="space-y-3 p-4">
+            <h2 className="font-semibold">{t('hrForms.drawSignature')}</h2>
+            <SignaturePad key={pad} label={t('hrForms.drawHint')} disabled={busy} onChange={setDrawn} />
+            <Button type="button" disabled={busy || !drawn} onClick={() => void saveDrawn()}>{t('hrForms.saveSignature')}</Button>
+          </Card>
+          <Card className="space-y-3 p-4">
+            <h2 className="font-semibold">{t('hrForms.uploadSignature')}</h2>
+            <form onSubmit={savePicked} className="flex flex-wrap items-center gap-3">
+              <input ref={picker} id="signature-file" type="file" name="file" accept="image/png,image/jpeg" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              <Button type="button" variant="outline" disabled={busy} onClick={() => picker.current?.click()}>{t('hrForms.chooseFile')}</Button>
+              <span className="text-sm text-muted-foreground"><bdi>{file?.name ?? t('hrForms.noFileChosen')}</bdi></span>
+              <Button disabled={busy || !file}>{t('hrForms.upload')}</Button>
+            </form>
+            <p className="text-[13px] text-muted-foreground">{t('hrForms.signatureFile')}</p>
+          </Card>
+          <p className="text-[13px] text-muted-foreground">{t('hrForms.signatureReplaceNote')}</p>
         </>
       )}
     </section>

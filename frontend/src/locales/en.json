@@ -1796,7 +1796,18 @@
     "clearance": "Clearance certificate",
     "endOfServiceBonus": "End-of-service bonus",
     "jobOffer": "Job offer letter",
-    "replyBy": "Reply by"
+    "replyBy": "Reply by",
+    "signatureHint": "Sign once here; the system puts your signature on your line of a paper when you sign it.",
+    "currentSignature": "Current signature",
+    "signatureVersion": "Version {{version}} · {{date}}",
+    "noSignature": "No signature saved yet.",
+    "drawSignature": "Draw your signature",
+    "drawHint": "Sign with the mouse or your finger inside the box",
+    "saveSignature": "Save signature",
+    "uploadSignature": "Or upload an image of your signature",
+    "chooseFile": "Choose file",
+    "noFileChosen": "No file chosen",
+    "signatureReplaceNote": "A new signature is used only on papers you sign after it; papers signed before keep their signature."
   },
   "attendanceRequests": {
     "paperDateOptional": "Paper decision date (optional)",

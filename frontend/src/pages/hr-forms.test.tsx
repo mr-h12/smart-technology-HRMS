@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { PdfExport } from '@/components/PdfPanel'
 import { navAbilities } from '@/components/layout/AppLayout'
 import { json, me, mockFetch, pagination, renderApp, renderWithAuth } from '@/test-utils'
-import { IssuedFormsPage } from './hr-forms'
+import { IssuedFormsPage, SignaturePage } from './hr-forms'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => {
@@ -411,4 +411,37 @@ test('the Attendance link is hidden without attendance.edit', async () => {
   await pickEmployee(user, dialog)
   await within(dialog).findByText('لا توجد طلبات مسجلة لهذا الموظف')
   expect(within(dialog).queryByRole('link', { name: 'سجّلها من الحضور والانصراف' })).toBeNull()
+})
+
+const SIGN = ['hr_signatures.manage.own']
+
+test('«توقيعي» shows the saved signature with its version, and an uploaded image goes up as the new one (owner 2026-12-14)', async () => {
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:sig'), revokeObjectURL: vi.fn() }))
+  const store = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { signature: { version: 3, created_at: '2026-12-14T10:00:00Z' } } }))
+  mockFetch({
+    'GET /api/v1/me/hr-signature': () => json(200, { data: { signature: { version: 2, created_at: '2026-12-01T09:30:00Z' } } }),
+    'GET /api/v1/me/hr-signature/file': () => new Response(new Blob(['png'], { type: 'image/png' }), { status: 200 }),
+    'POST /api/v1/me/hr-signature': store,
+  })
+  const { container } = renderWithAuth(<SignaturePage />, SIGN)
+  expect(await screen.findByRole('img', { name: 'التوقيع الحالي' })).toHaveAttribute('src', 'blob:sig')
+  expect(screen.getByText(/النسخة 2/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'حفظ التوقيع' })).toBeDisabled()
+  const upload = screen.getByRole('button', { name: 'رفع التوقيع' })
+  expect(upload).toBeDisabled()
+  expect(screen.getByText('لم يُختر ملف')).toBeInTheDocument()
+  await userEvent.upload(container.querySelector<HTMLInputElement>('#signature-file')!, new File(['x'], 'sig.png', { type: 'image/png' }))
+  expect(screen.getByText('sig.png')).toBeInTheDocument()
+  await userEvent.click(upload)
+  await waitFor(() => expect(store).toHaveBeenCalledOnce())
+  const body = store.mock.calls[0]![1]!.body as FormData
+  expect((body.get('file') as File).name).toBe('sig.png')
+  await waitFor(() => expect(screen.getByText('لم يُختر ملف')).toBeInTheDocument())
+})
+
+test('«توقيعي» with no saved signature says so', async () => {
+  mockFetch({ 'GET /api/v1/me/hr-signature': () => json(200, { data: { signature: null } }) })
+  renderWithAuth(<SignaturePage />, SIGN)
+  expect(await screen.findByText('لا يوجد توقيع محفوظ بعد.')).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'وقّع بالماوس أو بإصبعك داخل المربع' })).toBeInTheDocument()
 })
