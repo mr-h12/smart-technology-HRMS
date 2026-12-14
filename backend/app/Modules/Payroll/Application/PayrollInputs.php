@@ -62,12 +62,13 @@ final class PayrollInputs
 
     /**
      * Per employee: one DayInput per calendar day of the period, in date order from index 0; the insured basic of the pay row in force on
-     * their last day of the group's type in the period; `no_fare` when a day that pays a fare found none (the engines cannot tell
+     * their last day of the group's type in the period; `first_month_pay` (`full` or `prorated`) when they became a permanent worker
+     * from a day laborer inside this period (F2, calculations §10), else null; `no_fare` when a day that pays a fare found none (the engines cannot tell
      * "no fare" from 0); and `leave_on_holiday` for a stored leave day on an official holiday.
      *
      * @param  list<array<string, mixed>>  $employees  EmployeeRoster rows
      * @param  array<string, string>|null  $settings  one BusinessRules::all() read, threaded by PayrollSheet::compute; read here when null
-     * @return array<string, array{days: list<DayInput>, insured_basic: numeric-string|null, flags: list<string>}> by employee id
+     * @return array<string, array{days: list<DayInput>, insured_basic: numeric-string|null, first_month_pay: 'full'|'prorated'|null, flags: list<string>}> by employee id
      */
     public function forPeriod(Period $p, array $employees, ?array $settings = null): array
     {
@@ -95,7 +96,7 @@ final class PayrollInputs
         $inputs = [];
         foreach ($employees as $e) {
             $id = (string) $e['id'];
-            $input = ['days' => [], 'insured_basic' => null, 'flags' => []];
+            $input = ['days' => [], 'insured_basic' => null, 'first_month_pay' => self::firstMonthPay($p, $e), 'flags' => []];
             foreach ($effective[$id] as $date => $day) {
                 $state = self::state($p->group, $day);
                 $pay = $state === 'not_employed' ? null : EffectiveDated::at($e['pays'], (string) $date);
@@ -268,6 +269,28 @@ final class PayrollInputs
         }
 
         return $request['status'] === 'approved' ? $request['minutes'] : 0;
+    }
+
+    /**
+     * HR's first-month pay of a mid-period change from day laborer to permanent worker that starts inside this permanent-worker period
+     * (after its first day), or null (EmployeeService::addTypeChange stores it on no other change).
+     *
+     * @param  array<string, mixed>  $employee
+     * @return 'full'|'prorated'|null
+     */
+    private static function firstMonthPay(Period $p, array $employee): ?string
+    {
+        if ($p->group !== EmployeeType::PermanentWorker) {
+            return null;
+        }
+        foreach ($employee['types'] as $t) {
+            if ($t['type'] === EmployeeType::PermanentWorker->value && $p->start < $t['effective_from'] && $t['effective_from'] <= $p->end
+                && in_array($t['first_month_pay'] ?? null, ['full', 'prorated'], true)) {
+                return $t['first_month_pay'];
+            }
+        }
+
+        return null;
     }
 
     /** @return numeric-string|null */

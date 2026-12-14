@@ -13,7 +13,7 @@ final class MonthlyFieldEngine
 {
     /**
      * @param  list<DayInput>  $days  the period's days in date order
-     * @param  array{bonus?: numeric-string|null, deduction?: numeric-string|null, advances?: numeric-string|null, insurance_employee?: numeric-string|null, insurance_company?: numeric-string|null, income_tax?: numeric-string|null, insured_basic?: numeric-string|null}  $entry  HR's inputs for the period and the pay row's insured basic; blank = 0
+     * @param  array{bonus?: numeric-string|null, deduction?: numeric-string|null, advances?: numeric-string|null, insurance_employee?: numeric-string|null, insurance_company?: numeric-string|null, income_tax?: numeric-string|null, insured_basic?: numeric-string|null, first_month_pay?: 'full'|'prorated'|null}  $entry  HR's inputs, the insured basic and the first-month pay (§10); blank = 0
      */
     public static function compute(EmployeeType $type, array $days, Rates $r, array $entry): Line
     {
@@ -32,7 +32,7 @@ final class MonthlyFieldEngine
             $dayLines[] = new DayLine($d->date, $d->siteId, array_map(Money::round6(...), $parts), Money::round6($dayCost), $flags);
         }
 
-        ['salary' => $salary, 'not_employed' => $notEmployed] = MonthlyBase::salary($days, $r);
+        ['salary' => $salary, 'not_employed' => $notEmployed] = MonthlyBase::salary($days, $r, $entry['first_month_pay'] ?? null);
         ['absence' => $absence, 'unpaid' => $unpaid, 'sick_cut' => $sickCut] = MonthlyBase::leave($days, $r);
         $insuredBasic = $entry['insured_basic'] ?? '0';
 
