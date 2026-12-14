@@ -7,6 +7,7 @@ use App\Modules\Pdf\Domain\Contracts\PdfRendererInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -70,22 +71,21 @@ final class CustodyRegisterTest extends TestCase
         $this->putJson($this->path($tool['id']), ['kind' => 'mobile_line', 'version' => 1])->assertStatus(422)->assertJsonPath('error.details.0.field', 'identifier');
     }
 
-    public function test_cash_custody_carries_its_amount_and_only_it_does(): void
+    public function test_custody_is_things_only_with_no_cash_kind_and_no_amount(): void
     {
+        // owner 2026-12-14: no cash custody «عهدة مالية», and an item carries no amount
+        $this->assertNull(DB::table('custody_kinds')->where('code', 'money')->first());
+        $this->assertFalse(Schema::hasColumn('custody_items', 'amount'));
         $this->postJson($this->path(), ['kind' => 'money', 'description' => 'عهدة مشتريات', 'handed_on' => '2026-11-01'])->assertStatus(422)
-            ->assertJsonPath('error.details.0.field', 'amount');
-        $this->postJson($this->path(), ['kind' => 'tool', 'description' => 'x', 'amount' => '100', 'handed_on' => '2026-11-01'])->assertStatus(422)
-            ->assertJsonPath('error.details.0.field', 'amount');
-        $cash = $this->postJson($this->path(), ['kind' => 'money', 'description' => 'عهدة مشتريات', 'amount' => '2500.50', 'handed_on' => '2026-11-01'])
-            ->assertCreated()->assertJsonPath('data.kind_name_ar', 'عهدة مالية')->assertJsonPath('data.amount', '2500.500000')->json('data');
-
-        // moved to another kind, the amount goes with it
-        $this->putJson($this->path($cash['id']), ['kind' => 'document', 'version' => 1])->assertOk()->assertJsonPath('data.amount', null);
+            ->assertJsonPath('error.details.0.field', 'kind');
+        $tool = $this->postJson($this->path(), ['kind' => 'tool', 'description' => 'شنطة عدة', 'amount' => '100', 'handed_on' => '2026-11-01'])
+            ->assertCreated()->json('data');
+        $this->assertArrayNotHasKey('amount', $tool);
     }
 
     public function test_hr_keeps_the_kinds_list_and_a_stopped_kind_is_not_offered_for_new_items(): void
     {
-        $this->getJson('/api/v1/custody-kinds')->assertOk()->assertJsonCount(8, 'data.items');
+        $this->getJson('/api/v1/custody-kinds')->assertOk()->assertJsonCount(7, 'data.items');
         $kind = $this->postJson('/api/v1/custody-kinds', ['name_ar' => ' كاميرا ', 'name_en' => 'Camera'])->assertCreated()
             ->assertJsonPath('data.name_ar', 'كاميرا')->assertJsonPath('data.active', true)->json('data');
         $this->postJson('/api/v1/custody-kinds', ['name_ar' => 'كاميرا'])->assertStatus(422)->assertJsonPath('error.details.0.field', 'name_ar');
