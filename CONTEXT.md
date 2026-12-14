@@ -249,7 +249,7 @@ What the employee still owes on an advance (or in total) as of a date: the amoun
 
 **Period** (فترة):
 One payroll cycle for one employee type: 26th → 25th (office too from December 2026; calendar month before), or half month. A period whose payroll is closed or approved is read-only.
-_Avoid_: month (for non-office types), payroll run
+_Avoid_: month, payroll run
 
 ## Leaving
 
