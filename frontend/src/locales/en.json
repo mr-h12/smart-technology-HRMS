@@ -1917,6 +1917,7 @@
       "reasonRequired": "Enter the reason for deleting."
     },
     "field": {
+      "dueDate": "Due date",
       "date": "Date",
       "amount": "Amount",
       "note": "Note"
@@ -1930,6 +1931,7 @@
       "repayment_exceeds_balance": "The repayment is more than the balance.",
       "employee_not_employed": "The employee was not employed on this date.",
       "advance_has_repayments": "Delete the repayments of this advance first.",
+      "due_date_before_advance": "The due date cannot be before the advance date.",
       "date_out_of_range": "The date cannot be before the advance or in the future.",
       "advances_override_exceeds_balance": "The manual Advances amount on the payroll sheet cannot be more than the employee owes by the end of that period. Revert or lower it first.",
       "amount_required": "Enter the amount."

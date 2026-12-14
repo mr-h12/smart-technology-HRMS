@@ -153,6 +153,36 @@ class AdvanceApiTest extends TestCase
         $this->deleteJson("{$url}/advances/{$a}", ['reason' => 'x', 'version' => 1])->assertStatus(422)->assertJsonPath('error.code', 'advance_has_repayments');
     }
 
+    public function test_a_due_date_stores_equal_installments_one_per_period_and_refuses_one_before_the_advance(): void
+    {
+        $e = $this->employee('engineer');
+        $url = self::BASE."/employees/{$e}";
+
+        $this->postJson("{$url}/advances", ['date' => '2026-11-20', 'amount' => '3000', 'installments' => 3, 'due_date' => '2026-11-15'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'due_date_before_advance');
+        $r = $this->postJson("{$url}/advances", ['date' => '2026-11-20', 'amount' => '100', 'installments' => 3, 'due_date' => '2027-01-26'])->assertCreated();
+        $this->assertSame(
+            [['date' => '2027-01-26', 'amount' => '33.330000'], ['date' => '2027-02-26', 'amount' => '33.330000'], ['date' => '2027-03-26', 'amount' => '33.340000']],
+            $r->json('data.advances.0.installments_schedule'),
+        );
+        $r->assertJsonPath('data.advances.0.due_date', '2027-01-26');
+
+        // a later due date rewrites the rows; a count change alone keeps the first date
+        $id = $r->json('data.advances.0.id');
+        $this->putJson("{$url}/plan", ['advance_id' => $id, 'installments' => 2, 'version' => 1])->assertOk()->assertJsonPath('data.advances.0.installments_schedule.1.date', '2027-02-26');
+    }
+
+    public function test_an_installment_in_a_closed_period_is_refused(): void
+    {
+        $e = $this->employee('office');
+        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        app(PayrollClose::class)->close($p, null);
+
+        $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => '2026-10-02', 'amount' => '90', 'installments' => 1, 'due_date' => '2026-10-20'])
+            ->assertStatus(423)->assertJsonPath('error.code', 'payroll_period_closed');
+    }
+
     public function test_a_frozen_period_is_423_with_the_period_in_details(): void
     {
         $e = $this->employee('office');

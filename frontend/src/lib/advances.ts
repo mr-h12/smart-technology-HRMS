@@ -1,7 +1,7 @@
 /** The advances ledger API (`/api/v1/advances`, docs/superpowers/specs/2026-11-28-advances-ledger-design.md). Every amount is the server's decimal string. */
 export type Installment = { n: number; period_group: string; period_start: string; period_end: string; amount: string; deducted: string; overridden: boolean; status: 'deducted' | 'due' }
 /** `id` and `version` are null for a day advance that has no plan yet ("one payment"). */
-export type Advance = { id: string | null; source: 'day' | 'manual'; date: string; amount: string; installments: number; version: number | null; schedule: Installment[]; repaid: string; balance: string }
+export type Advance = { id: string | null; source: 'day' | 'manual'; date: string; amount: string; installments: number; version: number | null; schedule: Installment[]; repaid: string; balance: string; due_date?: string | null; installments_schedule?: { date: string; amount: string }[] }
 export type Repayment = { id: string; advance_id: string | null; date: string; amount: string; note: string | null; version: number }
 export type Ledger = { advances: Advance[]; repayments: Repayment[]; balance: string; as_of: string }
 export type OpenBalance = {
@@ -41,4 +41,12 @@ export function previewSchedule(a: Advance, repayment: string, count: number): s
     left -= x
   }
   return out
+}
+
+/** The equal installments stored for an advance given a due date: cents truncated, the last taking the remainder (docs/calculations.md §6). */
+export function splitEqual(amount: string, count: number): string[] | null {
+  if (!Number.isInteger(count) || count < 1 || count > 120 || !/^\d+(\.\d{1,6})?$/.test(amount)) return null
+  const total = units(amount)
+  const each = (total / BigInt(count) / 10_000n) * 10_000n
+  return Array.from({ length: count }, (_, i) => text(i === count - 1 ? total - each * BigInt(count - 1) : each))
 }

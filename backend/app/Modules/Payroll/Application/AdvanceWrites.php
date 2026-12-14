@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Payroll\Application;
 
 use App\Modules\Attendance\Domain\Employment;
+use App\Modules\Attendance\Domain\Period;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
 use App\Modules\Employees\Application\EmployeeRoster;
+use App\Modules\Employees\Domain\EmployeeType;
+use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceInstallment;
 use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
 use App\Modules\Payroll\Infrastructure\PayrollGuard;
@@ -31,15 +34,16 @@ final class AdvanceWrites
     }
 
     /** @return array<string, mixed> */
-    public function addAdvance(string $employeeId, string $date, string $amount, int $installments, ?string $note): array
+    public function addAdvance(string $employeeId, string $date, string $amount, int $installments, ?string $note, ?string $dueDate = null): array
     {
-        return $this->write($employeeId, function () use ($employeeId, $date, $amount, $installments, $note): void {
+        return $this->write($employeeId, function () use ($employeeId, $date, $amount, $installments, $note, $dueDate): void {
             $employee = $this->roster->find($employeeId, true) ?? throw new ModelNotFoundException;
             if (Employment::typeOn($employee, $date) === null) {
                 throw new AdvanceRefused('employee_not_employed');
             }
             self::assertPast($date);
-            EmployeeAdvance::create(['employee_id' => $employeeId, 'source' => 'manual', 'date' => $date, 'amount' => $amount, 'installments' => $installments, 'note' => $note, 'version' => 1]);
+            $row = EmployeeAdvance::create(['employee_id' => $employeeId, 'source' => 'manual', 'date' => $date, 'amount' => $amount, 'installments' => $installments, 'note' => $note, 'version' => 1]);
+            $dueDate !== null && $this->storeInstallments($employee, $row, $dueDate, Decimal::of($amount, 'amount'));
         });
     }
 
@@ -52,21 +56,35 @@ final class AdvanceWrites
      * @throws ConcurrencyConflict
      * @throws ModelNotFoundException
      */
-    public function setPlan(string $employeeId, ?string $advanceId, ?string $day, int $installments, ?int $version): array
+    public function setPlan(string $employeeId, ?string $advanceId, ?string $day, int $installments, ?int $version, ?string $dueDate = null): array
     {
-        return $this->write($employeeId, function () use ($employeeId, $advanceId, $day, $installments, $version): void {
+        return $this->write($employeeId, function () use ($employeeId, $advanceId, $day, $installments, $version, $dueDate): void {
             $row = $this->advance($employeeId, $advanceId, $day);
             if ($row?->version !== $version) {
                 throw new ConcurrencyConflict;
             }
-            if ($row === null) {
-                $installments > 1 && $this->createPlan($employeeId, (string) $day, $installments);
-            } elseif ($row->source === 'day' && $installments === 1) {
+            // Dated installments are rewritten from the given due date, or from the stored first one when only the count changes.
+            $due = $dueDate ?? ($row === null ? null : AdvanceInstallment::where('advance_id', $row->id)->min('due_date'));
+            if ($row === null && $installments === 1 && $dueDate === null) {
+                return;
+            }
+            $row ??= $this->createPlan($employeeId, (string) $day, $installments);
+            if ($due !== null && (string) $due < $row->date) {
+                throw new AdvanceRefused('due_date_before_advance');
+            }
+            if ($row->source === 'day' && $installments === 1 && $due === null) {
                 $row->delete();
-            } elseif ($row->installments !== $installments) {
+
+                return;
+            }
+            if ($row->installments !== $installments || $dueDate !== null) {
                 $row->installments = $installments;
                 $row->version = $row->version + 1;
                 $row->save();
+            }
+            if ($due !== null) {
+                $amount = $row->amount ?? AttendanceDay::where(['employee_id' => $employeeId, 'date' => $row->date])->value('advance_amount');
+                $this->storeInstallments($this->roster->find($employeeId, true) ?? throw new ModelNotFoundException, $row, (string) $due, Decimal::of((string) $amount, 'amount'));
             }
         });
     }
@@ -159,6 +177,35 @@ final class AdvanceWrites
         }
 
         return EmployeeAdvance::where(['employee_id' => $employeeId, 'source' => 'day', 'date' => $day])->lockForUpdate()->first();
+    }
+
+    /**
+     * Replaces the advance's installments with equal ones, cents truncated and the last taking the remainder so they sum to the amount: the
+     * first dated $dueDate, each next at the start of the following period of the employee's type on that day.
+     *
+     * @param  array<string, mixed>  $employee
+     * @param  numeric-string  $amount
+     */
+    private function storeInstallments(array $employee, EmployeeAdvance $advance, string $dueDate, string $amount): void
+    {
+        if ($dueDate < (string) $advance->date) {
+            throw new AdvanceRefused('due_date_before_advance');
+        }
+        foreach (AdvanceInstallment::where('advance_id', $advance->id)->get() as $old) {
+            $old->forceDelete();
+        }
+        $n = $advance->installments;
+        $each = bcdiv($amount, (string) $n, 2);
+        $left = bcadd($amount, '0', 6);
+        $date = $dueDate;
+        $type = EmployeeType::from(end($employee['types'])['type']);
+        for ($k = 1; $k <= $n; $k++) {
+            $type = Employment::typeOn($employee, $date) ?? $type;
+            $part = $k === $n ? $left : bcadd($each, '0', 6);
+            AdvanceInstallment::create(['advance_id' => $advance->id, 'due_date' => $date, 'amount' => $part]);
+            $left = bcsub($left, $part, 6);
+            $date = Period::containing($type, $date)->next()->start;
+        }
     }
 
     private function createPlan(string $employeeId, string $day, int $installments): EmployeeAdvance

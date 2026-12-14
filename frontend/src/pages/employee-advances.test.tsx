@@ -167,6 +167,24 @@ test('«تقسيط» previews the schedule before saving (100 / 3) and sends the
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 
+test('a due date is sent with the plan, previewed as dated equal cents, and listed in the advance schedule', async () => {
+  const put = vi.fn(saved)
+  setup(ledger([{ ...manual, due_date: '2026-11-26', installments_schedule: [{ date: '2026-11-26', amount: '33.330000' }] }]), { 'PUT /api/v1/advances/employees/e1/plan': put })
+  const user = u()
+  await user.click(await screen.findByRole('button', { name: /2026-09-10/ }))
+  expect(within(await screen.findByRole('table', { name: 'أقساط السلفة' })).getAllByText('2026-11-26')).toHaveLength(2) // the period's start and the due-date column
+  await user.click(within(await rowOf('2026-09-10')).getByRole('button', { name: 'تقسيط' }))
+  const d = await dialog('تقسيط السلفة')
+  const due = d.getByLabelText('تاريخ الاستحقاق')
+  await user.clear(due)
+  await user.type(due, '2026-12-26')
+  expect(d.getAllByText('33.33')).toHaveLength(2)
+  expect(d.getByText('33.34')).toBeInTheDocument()
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put)).toEqual({ advance_id: 'a1', installments: 3, due_date: '2026-12-26', version: 2 })
+})
+
 test('a day advance with no plan is planned by its day', async () => {
   const put = vi.fn(saved)
   setup(ledger([day]), { 'PUT /api/v1/advances/employees/e1/plan': put })

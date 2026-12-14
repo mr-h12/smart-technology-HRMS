@@ -10,6 +10,7 @@ use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Domain\AdvanceSchedule;
+use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceInstallment;
 use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollOverride;
@@ -77,7 +78,7 @@ final class AdvanceLedger
             $total = bcadd($total, $owed, 6);
             $rows[] = [
                 'id' => $a['id'], 'source' => $a['source'], 'date' => $a['date'], 'amount' => bcadd($a['amount'], '0', 6), 'installments' => $a['n'],
-                'version' => $a['version'],
+                'version' => $a['version'], 'due_date' => $a['rows'][0]['date'] ?? null, 'installments_schedule' => $a['rows'],
                 'schedule' => array_map(fn (array $c) => [
                     'n' => $c['k'], 'period_group' => $c['period']->group->value, 'period_start' => $c['period']->start, 'period_end' => $c['period']->end,
                     'amount' => $c['scheduled'], 'deducted' => $c['deducted'], 'overridden' => $c['overridden'], 'status' => $c['period']->end <= $asOf ? 'deducted' : 'due',
@@ -245,6 +246,26 @@ final class AdvanceLedger
     }
 
     /**
+     * The installments dated inside $p, capped at the balance; from the period holding the last one on, the whole balance (it absorbs repayments and amount changes).
+     *
+     * @param  list<array{date: string, amount: numeric-string}>  $rows
+     * @param  numeric-string  $balance
+     * @return numeric-string
+     */
+    private static function dated(array $rows, Period $p, string $balance): string
+    {
+        if (bccomp($balance, '0', 6) <= 0) {
+            return '0.000000';
+        }
+        $sum = '0';
+        foreach ($rows as $r) {
+            $sum = $r['date'] >= $p->start && $r['date'] <= $p->end ? bcadd($sum, $r['amount'], 6) : $sum;
+        }
+
+        return $rows[count($rows) - 1]['date'] <= $p->end || bccomp($sum, $balance, 6) > 0 ? bcadd($balance, '0', 6) : bcadd($sum, '0', 6);
+    }
+
+    /**
      * What an advance still owes on $asOf: its amount less what the periods that ended by then deducted and the repayments dated by then.
      * $anyPeriod counts every cell given whatever its end (the termination check: the last period deducts from the final pay).
      *
@@ -286,7 +307,7 @@ final class AdvanceLedger
      * repayments in date order.
      *
      * @param  list<string>|null  $ids
-     * @return array<string, list<array{key: string, id: string|null, source: string, date: string, amount: numeric-string, n: int, version: int|null, created_at: string, repayments: list<array{id: string, date: string, amount: numeric-string, note: string|null, version: int}>}>>
+     * @return array<string, list<array{key: string, id: string|null, source: string, date: string, amount: numeric-string, n: int, version: int|null, created_at: string, rows: list<array{date: string, amount: numeric-string}>, repayments: list<array{id: string, date: string, amount: numeric-string, note: string|null, version: int}>}>>
      */
     private function load(?array $ids, ?string $until): array
     {
@@ -299,6 +320,11 @@ final class AdvanceLedger
         $repaid = [];
         foreach (AdvanceRepayment::when($ids !== null, fn ($q) => $q->whereIn('employee_id', $ids))->orderBy('date')->get() as $r) {
             $repaid[(string) $r->advance_id][] = ['id' => (string) $r->id, 'date' => (string) $r->date, 'amount' => Decimal::of((string) $r->amount, 'amount'), 'note' => $r->note, 'version' => (int) $r->version];
+        }
+
+        $installments = [];
+        foreach (AdvanceInstallment::when($ids !== null, fn ($q) => $q->whereIn('advance_id', $rows->pluck('id')))->orderBy('due_date')->get() as $i) {
+            $installments[(string) $i->advance_id][] = ['date' => (string) $i->due_date, 'amount' => Decimal::of((string) $i->amount, 'amount')];
         }
 
         $out = [];
@@ -316,13 +342,13 @@ final class AdvanceLedger
             $out[$emp][] = [
                 'key' => (string) $r->id, 'id' => (string) $r->id, 'source' => (string) $r->source, 'date' => (string) $r->date,
                 'amount' => Decimal::of($day !== null ? (string) $day->advance_amount : (string) $r->amount, 'amount'), 'n' => (int) $r->installments,
-                'version' => (int) $r->version, 'created_at' => (string) $r->created_at, 'repayments' => $repaid[(string) $r->id] ?? [],
+                'version' => (int) $r->version, 'created_at' => (string) $r->created_at, 'rows' => $installments[(string) $r->id] ?? [], 'repayments' => $repaid[(string) $r->id] ?? [],
             ];
         }
         foreach ($dayAmount as $emp => $byDate) {
             foreach ($byDate as $date => $d) {
                 if (! isset($planned[$emp][$date])) {
-                    $out[$emp][] = ['key' => "day:{$date}", 'id' => null, 'source' => 'day', 'date' => $date, 'amount' => Decimal::of((string) $d->advance_amount, 'amount'), 'n' => 1, 'version' => null, 'created_at' => (string) $d->created_at, 'repayments' => []];
+                    $out[$emp][] = ['key' => "day:{$date}", 'id' => null, 'source' => 'day', 'date' => $date, 'amount' => Decimal::of((string) $d->advance_amount, 'amount'), 'n' => 1, 'version' => null, 'created_at' => (string) $d->created_at, 'rows' => [], 'repayments' => []];
                 }
             }
         }
@@ -358,7 +384,7 @@ final class AdvanceLedger
      * override only counts when $overrideStop) or, with none, once every advance is paid off.
      *
      * @param  array<string, mixed>  $employee
-     * @param  list<array{key: string, id: string|null, source: string, date: string, amount: numeric-string, n: int, version: int|null, created_at: string, repayments: list<array{id: string, date: string, amount: numeric-string, note: string|null, version: int}>}>  $advances  load()'s
+     * @param  list<array{key: string, id: string|null, source: string, date: string, amount: numeric-string, n: int, version: int|null, created_at: string, rows: list<array{date: string, amount: numeric-string}>, repayments: list<array{id: string, date: string, amount: numeric-string, note: string|null, version: int}>}>  $advances  load()'s
      * @param  array<string, numeric-string>  $overrides
      * @return list<array{key: string, k: int, period: Period, scheduled: numeric-string, deducted: numeric-string, overridden: bool}>
      */
@@ -388,12 +414,17 @@ final class AdvanceLedger
                 if ($state[$a['key']]['settled'] ?? false) {
                     continue;
                 }
+                if (($a['rows'][0]['date'] ?? '') > $period->end) {
+                    $open = true;   // dated installments: nothing falls due before the first
+
+                    continue;
+                }
                 $s = ['k' => ($state[$a['key']]['k'] ?? 0) + 1, 'deducted' => $state[$a['key']]['deducted'] ?? '0', 'settled' => false];
                 $state[$a['key']] = $s;
                 // A repayment dated on or before this period's last day lowers this period's installment too (step 3).
                 $repaid = self::repaidBy($a, $period->end);
                 $balance = bcsub(bcsub($a['amount'], $s['deducted'], 6), $repaid, 6);
-                $round[$a['key']] = ['a' => $a, 'k' => $s['k'], 'balance' => $balance, 'scheduled' => AdvanceSchedule::installment($balance, $a['n'] - $s['k'] + 1), 'repaid' => $repaid];
+                $round[$a['key']] = ['a' => $a, 'k' => $s['k'], 'balance' => $balance, 'scheduled' => $a['rows'] === [] ? AdvanceSchedule::installment($balance, $a['n'] - $s['k'] + 1) : self::dated($a['rows'], $period, $balance), 'repaid' => $repaid];
             }
             $isStop = $stop !== null && $period->group === $stop->group && $period->start === $stop->start;
             $override = $isStop && ! $overrideStop ? null : ($overrides["{$period->group->value}|{$period->start}"] ?? null);

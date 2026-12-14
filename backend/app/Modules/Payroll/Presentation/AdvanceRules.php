@@ -14,6 +14,8 @@ final class AdvanceRules
 
     private const INSTALLMENTS = ['required', 'integer:strict', 'between:1,120'];
 
+    private const DUE = ['nullable', 'date_format:Y-m-d'];
+
     private const NOTE = ['nullable', 'string', 'max:500'];
 
     private const REASON = ['required', 'string', 'max:500'];
@@ -33,13 +35,13 @@ final class AdvanceRules
     /** @return array<string, array<mixed>> */
     public static function add(): array
     {
-        return ['date' => self::DATE, 'amount' => self::amount(), 'installments' => self::INSTALLMENTS, 'note' => self::NOTE];
+        return ['date' => self::DATE, 'amount' => self::amount(), 'installments' => self::INSTALLMENTS, 'note' => self::NOTE, 'due_date' => self::DUE];
     }
 
     /** @return array<string, array<mixed>> exactly one of `advance_id` (a manual advance or plan row) or `day` (a day advance without a row yet) */
     public static function plan(): array
     {
-        return [...self::target(), 'installments' => self::INSTALLMENTS, 'version' => ['nullable', 'integer', 'min:1']];
+        return [...self::target(), 'installments' => self::INSTALLMENTS, 'version' => ['nullable', 'integer', 'min:1'], 'due_date' => self::DUE];
     }
 
     /** @return array<string, array<mixed>> */

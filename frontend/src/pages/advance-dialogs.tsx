@@ -2,11 +2,11 @@ import { useTranslation } from 'react-i18next'
 import { type Errs, Field, FormDialog, TextField, cairoToday, asciiDigits, type Row, useMoney } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
-import { ADVANCES, type Advance, ledgerPath, previewSchedule, type Repayment } from '@/lib/advances'
+import { ADVANCES, type Advance, ledgerPath, previewSchedule, type Repayment, splitEqual } from '@/lib/advances'
 import { ApiError } from '@/lib/api'
 import { useSave } from '@/lib/query'
 
-const REFUSALS = ['repayment_exceeds_balance', 'employee_not_employed', 'advance_has_repayments', 'date_out_of_range', 'advances_override_exceeds_balance']
+const REFUSALS = ['repayment_exceeds_balance', 'employee_not_employed', 'advance_has_repayments', 'date_out_of_range', 'due_date_before_advance', 'advances_override_exceeds_balance']
 const WHOLE = /^\d+$/
 const MONEY = /^\d+(\.\d{1,6})?$/
 // a whole number goes as a number; anything else goes as typed, so the server's 422 names the field
@@ -62,17 +62,19 @@ export function AddAdvance({ employeeId }: { employeeId: string }) {
       title={t('advances.add.title')}
       description={t('advances.add.description')}
       trigger={<Button type="button" variant="outline">{t('advances.add.open')}</Button>}
-      init={{ date: cairoToday(), amount: '', installments: '1', note: '' }}
+      init={{ date: cairoToday(), amount: '', installments: '1', due_date: '', note: '' }}
       validate={(f): Errs => (f.amount.trim() ? {} : { amount: t('advances.error.amount_required') })}
-      submit={(f: Row) => write('/advances', 'POST', { date: f.date, amount: asciiDigits(f.amount).trim(), installments: whole(asciiDigits(f.installments)), note: f.note.trim() || null })}
-      shown={['date', 'amount', 'installments', 'note']}
+      submit={(f: Row) => write('/advances', 'POST', { date: f.date, amount: asciiDigits(f.amount).trim(), installments: whole(asciiDigits(f.installments)), ...(f.due_date && { due_date: f.due_date }), note: f.note.trim() || null })}
+      shown={['date', 'amount', 'installments', 'due_date', 'note']}
     >
       {({ values, set, errs }) => (
         <>
           <TextField name="date" ns={ns} type="date" label={t('advances.field.date')} values={values} set={set} errs={errs} />
           <TextField name="amount" ns={ns} label={t('advances.field.amount')} inputMode="decimal" dir="ltr" values={values} set={set} errs={errs} />
           <TextField name="installments" ns={ns} label={t('advances.plan.count')} inputMode="numeric" dir="ltr" values={values} set={set} errs={errs} />
+          <TextField name="due_date" ns={ns} type="date" label={t('advances.field.dueDate')} values={values} set={set} errs={errs} />
           <TextField name="note" ns={ns} label={t('advances.field.note')} values={values} set={set} errs={errs} />
+          <Preview amounts={values.due_date ? splitEqual(asciiDigits(values.amount).trim(), Number(asciiDigits(values.installments).trim())) : null} />
         </>
       )}
     </FormDialog>
@@ -87,15 +89,17 @@ export function PlanDialog({ employeeId, advance: a }: { employeeId: string; adv
     <FormDialog
       title={t('advances.plan.title')}
       trigger={<Button type="button" variant="outline" size="sm">{t('advances.plan.open')}</Button>}
-      init={{ installments: String(a.installments) }}
+      init={{ installments: String(a.installments), due_date: a.due_date ?? '' }}
       reloadKey={a.version ?? 0}
-      submit={(f: Row) => write('/plan', 'PUT', { ...target(a), installments: whole(asciiDigits(f.installments)), version: a.version })}
-      shown={['installments', 'advance_id', 'day']}
+      submit={(f: Row) => write('/plan', 'PUT', { ...target(a), installments: whole(asciiDigits(f.installments)), ...(f.due_date && { due_date: f.due_date }), version: a.version })}
+      shown={['installments', 'due_date', 'advance_id', 'day']}
     >
       {({ values, set, errs }) => (
         <>
           <TextField name="installments" ns="plan-" label={t('advances.plan.count')} inputMode="numeric" dir="ltr" values={values} set={set} errs={errs} />
-          <Preview amounts={WHOLE.test(asciiDigits(values.installments).trim()) ? previewSchedule(a, '0', Number(asciiDigits(values.installments))) : null} />
+          <TextField name="due_date" ns="plan-" type="date" label={t('advances.field.dueDate')} values={values} set={set} errs={errs} />
+          {/* ponytail: with a due date the preview splits the whole amount; repayments reach the stored rows only through the last one */}
+          <Preview amounts={WHOLE.test(asciiDigits(values.installments).trim()) ? (values.due_date ? splitEqual(a.amount, Number(asciiDigits(values.installments))) : previewSchedule(a, '0', Number(asciiDigits(values.installments)))) : null} />
         </>
       )}
     </FormDialog>

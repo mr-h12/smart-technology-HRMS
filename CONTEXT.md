@@ -241,6 +241,9 @@ The record of every advance, its installments, repayments and balance, read by t
 **Installment** (قسط):
 The part of an advance a pay period deducts: the balance ÷ the installments left, the last taking the remainder. Periods are those of the employee's type; an override of the Advances component is the amount actually deducted and re-spreads the rest.
 
+**Due date** (تاريخ الاستحقاق):
+The date of an advance's first installment (owner, 2026-12-14). With one, the system stores equal dated installments, one per period of the employee's type from the period holding it (`advance_installments`); without one, the advance follows the older rule.
+
 **Repayment** (سداد):
 Cash HR receives against one advance, dated. It lowers the balance and the installment of its own period, and re-spreads the remaining installments.
 

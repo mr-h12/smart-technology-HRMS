@@ -22,6 +22,7 @@ return [
     'holiday_too_long' => 'لا تزيد مدة الإجازة الرسمية على :max يومًا.',
     'employee_not_employed' => 'لم يكن الموظف على رأس العمل في هذا التاريخ.',
     'date_out_of_range' => 'لا يجوز أن يسبق التاريخ تاريخ السلفة أو يكون في المستقبل.',
+    'due_date_before_advance' => 'تاريخ الاستحقاق لا يسبق تاريخ السلفة.',
     'repayment_exceeds_balance' => 'مبلغ السداد أكبر من رصيد السلفة في هذا التاريخ.',
     'advance_removed_from_day' => 'حُذفت السلفة من اليوم',
     'advance_has_repayments' => 'احذف عمليات سداد هذه السلفة أولاً.',

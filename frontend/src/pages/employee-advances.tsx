@@ -151,6 +151,9 @@ function Schedule({ advance: a }: { advance: Advance }) {
         ),
       }}
       fields={[
+        ...(a.installments_schedule?.length
+          ? [{ header: t('advances.field.dueDate'), cell: (s: Installment) => <bdi dir="ltr">{a.installments_schedule?.filter((r) => r.date >= s.period_start && r.date <= s.period_end).map((r) => r.date).join(' ') || '—'}</bdi> }]
+          : []),
         { header: t('advances.schedule.amount'), numeric: true, cell: (s) => money(s.amount) },
         { header: t('advances.schedule.deducted'), numeric: true, cell: (s) => money(s.deducted) },
       ]}
