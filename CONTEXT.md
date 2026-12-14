@@ -245,7 +245,7 @@ The part of an advance a pay period deducts: the balance ÷ the installments lef
 The date of an advance's first installment (owner, 2026-12-14). With one, the system stores equal dated installments, one per period of the employee's type from the period holding it (`advance_installments`); without one, the advance follows the older rule.
 
 **Deduct from salary** (الخصم من المرتب):
-A per-advance switch (owner, 2026-12-14), on by default. Off means the employee repays in cash (the UI says «سداد نقدي», Cash repayment): payroll deducts nothing for that advance from the first open period on, and HR is reminded when an installment falls due. Closed periods keep what they deducted.
+A flag on each installment (owner, 2026-12-14), on by default. An installment without it is repaid in cash (the UI says «نقدي»; an advance with only cash rows «سداد نقدي», with some «سداد نقدي جزئي»): payroll never deducts it, and HR is reminded when it falls due. The checkbox on the add and plan dialogs is a shortcut that sets every open installment at once. Closed periods keep what they deducted.
 
 **Repayment** (سداد):
 Cash HR receives against one advance, dated. It lowers the balance and the installment of its own period, and re-spreads the remaining installments.

@@ -1,15 +1,22 @@
 /** The advances ledger API (`/api/v1/advances`, docs/superpowers/specs/2026-11-28-advances-ledger-design.md). Every amount is the server's decimal string. */
 export type Installment = { n: number; period_group: string; period_start: string; period_end: string; amount: string; deducted: string; overridden: boolean; status: 'deducted' | 'due' }
 /** `id` and `version` are null for a day advance that has no plan yet ("one payment"). */
-export type Advance = { id: string | null; source: 'day' | 'manual'; date: string; amount: string; installments: number; version: number | null; schedule: Installment[]; repaid: string; balance: string; due_date?: string | null; installments_schedule?: { date: string; amount: string }[]; deduct_from_salary?: boolean; next_due?: string | null }
+export type Advance = { id: string | null; source: 'day' | 'manual'; date: string; amount: string; installments: number; version: number | null; schedule: Installment[]; repaid: string; balance: string; due_date?: string | null; installments_schedule?: { date: string; amount: string; deduct_from_salary: boolean }[]; next_due?: string | null }
 export type Repayment = { id: string; advance_id: string | null; date: string; amount: string; note: string | null; version: number }
 export type Ledger = { advances: Advance[]; repayments: Repayment[]; balance: string; as_of: string }
 export type OpenBalance = {
   employee: { id: string; code: number; name_ar: string; name_en: string | null }
   balance: string
   next_installment: { period_group: string; period_start: string; period_end: string; amount: string } | null
-  /** Set while an advance with the deduction switched off still owes: the date of its next installment, or null. */
+  /** Set while an advance still has an uncovered cash installment: the date of the earliest. */
   cash_repayment?: { next_due: string | null } | null
+}
+
+/** How an advance is repaid, from its stored installments: all from salary (or none stored), all in cash, or a mix. */
+export function repayKind(a: Advance): 'salary' | 'cash' | 'mixed' {
+  const rows = a.installments_schedule ?? []
+  const cash = rows.filter((r) => !r.deduct_from_salary).length
+  return cash === 0 ? 'salary' : cash === rows.length ? 'cash' : 'mixed'
 }
 
 export const ADVANCES = '/advances'

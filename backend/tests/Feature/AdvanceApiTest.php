@@ -162,7 +162,7 @@ class AdvanceApiTest extends TestCase
             ->assertStatus(422)->assertJsonPath('error.code', 'due_date_before_advance');
         $r = $this->postJson("{$url}/advances", ['date' => '2026-11-20', 'amount' => '100', 'installments' => 3, 'due_date' => '2027-01-26'])->assertCreated();
         $this->assertSame(
-            [['date' => '2027-01-26', 'amount' => '33.330000'], ['date' => '2027-02-26', 'amount' => '33.330000'], ['date' => '2027-03-26', 'amount' => '33.340000']],
+            [['date' => '2027-01-26', 'amount' => '33.330000', 'deduct_from_salary' => true], ['date' => '2027-02-26', 'amount' => '33.330000', 'deduct_from_salary' => true], ['date' => '2027-03-26', 'amount' => '33.340000', 'deduct_from_salary' => true]],
             $r->json('data.advances.0.installments_schedule'),
         );
         $r->assertJsonPath('data.advances.0.due_date', '2027-01-26');

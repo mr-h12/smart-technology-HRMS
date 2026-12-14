@@ -3,13 +3,13 @@ import { type Errs, Field, FormDialog, TextField, cairoToday, asciiDigits, type 
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
 import { Plus, X } from 'lucide-react'
-import { ADVANCES, addsUp, type Advance, ledgerPath, sumMoney, previewSchedule, type Repayment, splitEqual } from '@/lib/advances'
+import { ADVANCES, addsUp, type Advance, ledgerPath, repayKind, sumMoney, previewSchedule, type Repayment, splitEqual } from '@/lib/advances'
 import { ApiError } from '@/lib/api'
 import { useSave } from '@/lib/query'
 
 const REFUSALS = ['repayment_exceeds_balance', 'employee_not_employed', 'advance_has_repayments', 'date_out_of_range', 'due_date_before_advance', 'advances_override_exceeds_balance']
-/** The «الخصم من المرتب» switch: on is the default; off says the advance is repaid in cash. */
-function DeductSwitch({ on, set }: { on: boolean; set: (v: boolean) => void }) {
+/** The «الخصم من المرتب» shortcut: on is the default; off makes every open installment a cash one. */
+function DeductSwitch({ on, set, mixed }: { on: boolean; set: (v: boolean) => void; mixed?: boolean }) {
   const { t } = useTranslation()
   return (
     <div className="grid gap-1">
@@ -17,7 +17,7 @@ function DeductSwitch({ on, set }: { on: boolean; set: (v: boolean) => void }) {
         <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
         {t('advances.field.deduct')}
       </label>
-      {!on && <p className="text-[13px] text-muted-foreground">{t('advances.field.deductOffHint')}</p>}
+      {mixed ? <p className="text-[13px] text-muted-foreground">{t('advances.field.deductMixed')}</p> : !on && <p className="text-[13px] text-muted-foreground">{t('advances.field.deductOffHint')}</p>}
     </div>
   )
 }
@@ -101,27 +101,33 @@ export function AddAdvance({ employeeId }: { employeeId: string }) {
 export function PlanDialog({ employeeId, advance: a }: { employeeId: string; advance: Advance }) {
   const { t } = useTranslation()
   const write = useWrite(employeeId)
+  const rows = a.installments_schedule ?? []
+  const kind = repayKind(a)
+  const initDeduct = kind === 'salary' ? 'true' : ''
   return (
     <FormDialog
       title={t('advances.plan.title')}
       trigger={<Button type="button" variant="outline" size="sm">{t('advances.plan.open')}</Button>}
-      init={{ installments: String(a.installments), due_date: a.due_date ?? '', deduct: a.deduct_from_salary === false ? '' : 'true' }}
+      init={{ installments: String(rows.length || a.installments), due_date: a.due_date ?? '', deduct: initDeduct }}
       reloadKey={a.version ?? 0}
-      submit={(f: Row) => write('/plan', 'PUT', { ...target(a), installments: whole(asciiDigits(f.installments)), ...(f.due_date && { due_date: f.due_date }), deduct_from_salary: f.deduct === 'true', version: a.version })}
+      submit={(f: Row) => write('/plan', 'PUT', { ...target(a), installments: whole(asciiDigits(f.installments)), ...(f.due_date && { due_date: f.due_date }), ...(f.deduct !== initDeduct && { deduct_from_salary: f.deduct === 'true' }), version: a.version })}
       shown={['installments', 'due_date', 'advance_id', 'day', 'deduct_from_salary']}
     >
       {({ values, set, errs }) => (
         <>
           <TextField name="installments" ns="plan-" label={t('advances.plan.count')} inputMode="numeric" dir="ltr" values={values} set={set} errs={errs} />
           <TextField name="due_date" ns="plan-" type="date" label={t('advances.field.dueDate')} values={values} set={set} errs={errs} />
-          <DeductSwitch on={values.deduct === 'true'} set={(v) => set('deduct', v ? 'true' : '')} />
-          {/* ponytail: with a due date the preview splits the whole amount; repayments reach the stored rows only through the last one */}
-          <Preview amounts={WHOLE.test(asciiDigits(values.installments).trim()) ? (values.due_date ? splitEqual(a.amount, Number(asciiDigits(values.installments))) : previewSchedule(a, '0', Number(asciiDigits(values.installments)))) : null} />
+          <DeductSwitch on={values.deduct === 'true'} set={(v) => set('deduct', v ? 'true' : '')} mixed={kind === 'mixed' && values.deduct !== 'true'} />
+          {/* ponytail: with a changed count or date the preview splits the whole amount; repayments reach the stored rows only through the last one. The same count and first date keep the stored rows. */}
+          <Preview amounts={WHOLE.test(asciiDigits(values.installments).trim()) ? (kept(rows, values) ? rows.map((r) => r.amount) : values.due_date ? splitEqual(a.amount, Number(asciiDigits(values.installments))) : previewSchedule(a, '0', Number(asciiDigits(values.installments)))) : null} />
         </>
       )}
     </FormDialog>
   )
 }
+
+/** Whether a save with these values keeps the stored installments: the same count and first date (the server regenerates only otherwise). */
+const kept = (rows: { date: string }[], v: Row) => rows.length > 0 && rows.length === Number(asciiDigits(v.installments).trim()) && (!v.due_date || v.due_date === rows[0].date)
 
 export function RepayDialog({ employeeId, advance: a }: { employeeId: string; advance: Advance }) {
   const { t } = useTranslation()
@@ -191,15 +197,16 @@ export function ScheduleDialog({ employeeId, advance: a }: { employeeId: string;
       title={t('advances.scheduleEdit.title')}
       description={t('advances.scheduleEdit.description')}
       trigger={<Button type="button" variant="outline" size="sm">{t('advances.scheduleEdit.open')}</Button>}
-      init={{ dates: rows.map((r) => r.date), amounts: rows.map((r) => typed(r.amount)) }}
+      init={{ dates: rows.map((r) => r.date), amounts: rows.map((r) => typed(r.amount)), salary: rows.map((r) => (r.deduct_from_salary ? 'y' : '')) }}
       reloadKey={a.version ?? 0}
       disableSave={(f) => !addsUp(amountsOf(f), a.amount) || (f.dates as string[]).some((d) => !d)}
-      submit={(f: Row) => write(`/advances/${a.id}/installments`, 'PUT', { installments: (f.dates as string[]).map((due_date, i) => ({ due_date, amount: amountsOf(f)[i] })) })}
+      submit={(f: Row) => write(`/advances/${a.id}/installments`, 'PUT', { installments: (f.dates as string[]).map((due_date, i) => ({ due_date, amount: amountsOf(f)[i], deduct_from_salary: (f.salary as string[])[i] === 'y' })) })}
       shown={[]}
     >
       {({ values, set }) => {
         const dates = values.dates as string[]
         const amounts = values.amounts as string[]
+        const salary = values.salary as string[]
         const sum = sumMoney(amountsOf(values))
         const ok = addsUp(amountsOf(values), a.amount)
         return (
@@ -208,12 +215,16 @@ export function ScheduleDialog({ employeeId, advance: a }: { employeeId: string;
               <div key={i} className="flex items-center gap-2">
                 <Input type="date" dir="ltr" aria-label={t('advances.scheduleEdit.date', { n: i + 1 })} value={d} onChange={(e) => set('dates', dates.map((x, j) => (j === i ? e.target.value : x)))} />
                 <Input inputMode="decimal" dir="ltr" aria-label={t('advances.scheduleEdit.amount', { n: i + 1 })} value={amounts[i]} onChange={(e) => set('amounts', amounts.map((x, j) => (j === i ? e.target.value : x)))} />
-                <Button type="button" variant="ghost" size="sm" aria-label={t('advances.scheduleEdit.remove', { n: i + 1 })} disabled={dates.length === 1} onClick={() => { set('dates', dates.filter((_, j) => j !== i)); set('amounts', amounts.filter((_, j) => j !== i)) }}>
+                <label className="flex min-h-tap items-center gap-1 whitespace-nowrap text-sm">
+                  <input type="checkbox" checked={salary[i] === 'y'} aria-label={t('advances.scheduleEdit.fromSalary', { n: i + 1 })} onChange={(e) => set('salary', salary.map((x, j) => (j === i ? (e.target.checked ? 'y' : '') : x)))} />
+                  {t('advances.schedule.fromSalary')}
+                </label>
+                <Button type="button" variant="ghost" size="sm" aria-label={t('advances.scheduleEdit.remove', { n: i + 1 })} disabled={dates.length === 1} onClick={() => { set('dates', dates.filter((_, j) => j !== i)); set('amounts', amounts.filter((_, j) => j !== i)); set('salary', salary.filter((_, j) => j !== i)) }}>
                   <X aria-hidden className="size-4" />
                 </Button>
               </div>
             ))}
-            <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => { set('dates', [...dates, '']); set('amounts', [...amounts, '']) }}>
+            <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => { set('dates', [...dates, '']); set('amounts', [...amounts, '']); set('salary', [...salary, 'y']) }}>
               <Plus aria-hidden className="size-4" />
               {t('advances.scheduleEdit.add')}
             </Button>

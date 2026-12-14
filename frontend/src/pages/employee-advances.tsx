@@ -7,7 +7,7 @@ import { ErrorBanner, ltrDates, type Row, useMoney } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/misc'
-import { type Advance, type Installment, type Ledger, ledgerPath, type Repayment } from '@/lib/advances'
+import { type Advance, type Installment, type Ledger, ledgerPath, repayKind, type Repayment } from '@/lib/advances'
 import { AddAdvance, DeleteDialog, PlanDialog, RepayDialog, ScheduleDialog } from './advance-dialogs'
 import { useAuth } from '@/lib/auth'
 import { useApi } from '@/lib/query'
@@ -67,7 +67,7 @@ export function Advances({ emp, readOnly = false }: { emp: Row; readOnly?: boole
                           <Chevron aria-hidden className="size-4 rtl:-scale-x-100" />
                           <bdi dir="ltr" className="whitespace-nowrap">{a.date}</bdi>
                         </button>
-                        {a.deduct_from_salary === false && <Badge variant="info" className="ms-2">{t('advances.open.cash')}</Badge>}
+                        {repayKind(a) !== 'salary' && <Badge variant="info" className="ms-2">{t(repayKind(a) === 'cash' ? 'advances.open.cash' : 'advances.open.cashPartial')}</Badge>}
                         </>
                       )
                     },
@@ -157,6 +157,9 @@ function Schedule({ advance: a }: { advance: Advance }) {
       fields={[
         ...(a.installments_schedule?.length
           ? [{ header: t('advances.field.dueDate'), cell: (s: Installment) => <bdi dir="ltr">{a.installments_schedule?.filter((r) => r.date >= s.period_start && r.date <= s.period_end).map((r) => r.date).join(' ') || '—'}</bdi> }]
+          : []),
+        ...(a.installments_schedule?.length
+          ? [{ header: t('advances.schedule.method'), cell: (s: Installment) => a.installments_schedule?.filter((r) => r.date >= s.period_start && r.date <= s.period_end).map((r) => t(r.deduct_from_salary ? 'advances.schedule.fromSalary' : 'advances.schedule.cash')).join(' / ') || '—' }]
           : []),
         { header: t('advances.schedule.amount'), numeric: true, cell: (s) => money(s.amount) },
         { header: t('advances.schedule.deducted'), numeric: true, cell: (s) => money(s.deducted) },

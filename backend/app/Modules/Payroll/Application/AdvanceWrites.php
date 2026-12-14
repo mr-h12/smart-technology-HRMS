@@ -43,8 +43,9 @@ final class AdvanceWrites
                 throw new AdvanceRefused('employee_not_employed');
             }
             self::assertPast($date);
-            $row = EmployeeAdvance::create(['employee_id' => $employeeId, 'source' => 'manual', 'date' => $date, 'amount' => $amount, 'installments' => $installments, 'note' => $note, 'version' => 1, 'deduct_from_salary' => $deduct, 'cash_from' => $deduct ? null : $date]);
-            $dueDate !== null && $this->storeInstallments($employee, $row, $dueDate, Decimal::of($amount, 'amount'));
+            ! $deduct && $dueDate === null && throw ValidationException::withMessages(['due_date' => __('errors.due_date_required_for_cash')]);
+            $row = EmployeeAdvance::create(['employee_id' => $employeeId, 'source' => 'manual', 'date' => $date, 'amount' => $amount, 'installments' => $installments, 'note' => $note, 'version' => 1]);
+            $dueDate !== null && $this->storeInstallments($employee, $row, $dueDate, Decimal::of($amount, 'amount'), $deduct);
         });
     }
 
@@ -64,41 +65,47 @@ final class AdvanceWrites
             if ($row?->version !== $version) {
                 throw new ConcurrencyConflict;
             }
-            // Dated installments are rewritten from the given due date, or from the stored first one when only the count changes.
-            $due = $dueDate ?? ($row === null ? null : AdvanceInstallment::where('advance_id', $row->id)->min('due_date'));
-            if ($row === null && $installments === 1 && $dueDate === null && $deduct !== false) {
+            $stored = $row === null ? 0 : AdvanceInstallment::where('advance_id', $row->id)->count();
+            $first = $row === null ? null : AdvanceInstallment::where('advance_id', $row->id)->min('due_date');
+            $due = $dueDate ?? $first;
+            $deduct === false && $due === null && throw ValidationException::withMessages(['due_date' => __('errors.due_date_required_for_cash')]);
+            if ($row === null && $installments === 1 && $due === null) {
                 return;
             }
             $row ??= $this->createPlan($employeeId, (string) $day, $installments);
             if ($due !== null && (string) $due < $row->date) {
                 throw new AdvanceRefused('due_date_before_advance');
             }
-            $deduct ??= (bool) $row->deduct_from_salary;
-            if ($row->source === 'day' && $installments === 1 && $due === null && $deduct) {
+            if ($row->source === 'day' && $installments === 1 && $due === null) {
                 $row->delete();
 
                 return;
             }
-            $switched = $deduct !== (bool) $row->deduct_from_salary;
-            if ($row->installments !== $installments || $dueDate !== null || $switched) {
+            if ($row->installments !== $installments || $dueDate !== null) {
                 $row->installments = $installments;
                 $row->version = $row->version + 1;
-                $switched && $this->switchDeduction($row, $deduct);
                 $row->save();
             }
-            if ($due !== null) {
+            if ($due === null) {
+                return;
+            }
+            $employee = $this->roster->find($employeeId, true) ?? throw new ModelNotFoundException;
+            // Rows are regenerated only when their count or first date changes: an edited schedule survives a change of the flag alone.
+            if ($stored === $installments && (string) $first === (string) $due) {
+                $deduct !== null && $this->setFlags($employee, $row, $deduct);
+            } else {
                 $amount = $row->amount ?? AttendanceDay::where(['employee_id' => $employeeId, 'date' => $row->date])->value('advance_amount');
-                $this->storeInstallments($this->roster->find($employeeId, true) ?? throw new ModelNotFoundException, $row, (string) $due, Decimal::of((string) $amount, 'amount'));
+                $this->storeInstallments($employee, $row, (string) $due, Decimal::of((string) $amount, 'amount'), $deduct);
             }
         });
     }
 
     /**
      * Replaces the advance's stored installments with HR's own dates and amounts. They must sum to the advance's amount, none before its date,
-     * no two on one date. Any row removed, changed or added (by date and amount) inside a closed or approved period of the employee is refused (423);
+     * no two on one date. Any row removed, changed or added (by date, amount and salary flag) inside a closed or approved period of the employee is refused (423);
      * an advance with no rows yet is guarded by the ledger's deduction check alone, as setPlan with a due date is.
      *
-     * @param  list<array{due_date: string, amount: string}>  $rows
+     * @param  list<array{due_date: string, amount: string, deduct_from_salary?: bool}>  $rows
      * @return array<string, mixed>
      *
      * @throws ValidationException
@@ -118,7 +125,7 @@ final class AdvanceWrites
                 isset($seen[$date]) && throw ValidationException::withMessages(["installments.{$i}.due_date" => __('errors.installment_date_taken')]);
                 $seen[$date] = true;
                 $amount = bcadd(Decimal::of($r['amount'], 'amount'), '0', 6);
-                $new[] = ['date' => $date, 'amount' => $amount];
+                $new[] = ['date' => $date, 'amount' => $amount, 'salary' => $r['deduct_from_salary'] ?? true];
                 $sum = bcadd($sum, $amount, 6);
             }
             bccomp($sum, $total, 6) !== 0 && throw ValidationException::withMessages(['installments' => __('errors.installments_sum')]);
@@ -128,10 +135,10 @@ final class AdvanceWrites
                 $was = [];
                 $now = [];
                 foreach ($old as $o) {
-                    $was[$o->due_date.'|'.bcadd((string) $o->amount, '0', 6)] = (string) $o->due_date;
+                    $was[$o->due_date.'|'.bcadd((string) $o->amount, '0', 6).'|'.(int) $o->deduct_from_salary] = (string) $o->due_date;
                 }
                 foreach ($new as $n) {
-                    $now[$n['date'].'|'.$n['amount']] = $n['date'];
+                    $now[$n['date'].'|'.$n['amount'].'|'.(int) $n['salary']] = $n['date'];
                 }
                 $changed = [...array_diff_key($was, $now), ...array_diff_key($now, $was)];
                 $employee = $this->roster->find($employeeId, true) ?? throw new ModelNotFoundException;
@@ -140,11 +147,12 @@ final class AdvanceWrites
                     PayrollGuard::assertOpen(Period::containing(Employment::typeOn($employee, $date) ?? $type, $date));
                 }
             }
+            $advance->installments !== count($new) && $advance->update(['installments' => count($new)]);
             foreach ($old as $o) {
                 $o->forceDelete();
             }
             foreach ($new as $n) {
-                AdvanceInstallment::create(['advance_id' => $advance->id, 'due_date' => $n['date'], 'amount' => $n['amount']]);
+                AdvanceInstallment::create(['advance_id' => $advance->id, 'due_date' => $n['date'], 'amount' => $n['amount'], 'deduct_from_salary' => $n['salary']]);
             }
         });
     }
@@ -242,16 +250,19 @@ final class AdvanceWrites
     /**
      * Replaces the advance's installments with equal ones, cents truncated and the last taking the remainder so they sum to the amount: the
      * first dated $dueDate, each next at the start of the following period of the employee's type on that day.
+     * A row takes $deduct (the salary flag; true when null) unless its period is closed or approved, where it keeps the flag of the old row at its place.
      *
      * @param  array<string, mixed>  $employee
      * @param  numeric-string  $amount
      */
-    private function storeInstallments(array $employee, EmployeeAdvance $advance, string $dueDate, string $amount): void
+    private function storeInstallments(array $employee, EmployeeAdvance $advance, string $dueDate, string $amount, ?bool $deduct): void
     {
         if ($dueDate < (string) $advance->date) {
             throw new AdvanceRefused('due_date_before_advance');
         }
-        foreach (AdvanceInstallment::where('advance_id', $advance->id)->get() as $old) {
+        $flags = [];
+        foreach (AdvanceInstallment::where('advance_id', $advance->id)->orderBy('due_date')->get() as $old) {
+            $flags[] = (bool) $old->deduct_from_salary;
             $old->forceDelete();
         }
         $n = $advance->installments;
@@ -262,48 +273,32 @@ final class AdvanceWrites
         for ($k = 1; $k <= $n; $k++) {
             $type = Employment::typeOn($employee, $date) ?? $type;
             $part = $k === $n ? $left : bcadd($each, '0', 6);
-            AdvanceInstallment::create(['advance_id' => $advance->id, 'due_date' => $date, 'amount' => $part]);
+            $flag = $deduct === null || PayrollGuard::isFrozen(Period::containing($type, $date)) ? ($flags[$k - 1] ?? true) : $deduct;
+            AdvanceInstallment::create(['advance_id' => $advance->id, 'due_date' => $date, 'amount' => $part, 'deduct_from_salary' => $flag]);
             $left = bcsub($left, $part, 6);
             $date = Period::containing($type, $date)->next()->start;
         }
     }
 
     /**
-     * Turns the salary deduction of an advance off (cash repayment) or back on. Periods that were closed keep what they deducted: off starts at the
-     * first open period; back on resumes from the first open period, the skipped closed ones staying skipped (cash_to).
-     * ponytail: one skipped window per advance; a second switch-off drops the first window, and the freeze check then refuses (423) if it held a closed period.
+     * The shortcut: sets the salary flag of every stored installment of $advance dated in a period still open.
+     *
+     * @param  array<string, mixed>  $employee
      */
-    private function switchDeduction(EmployeeAdvance $row, bool $deduct): void
+    private function setFlags(array $employee, EmployeeAdvance $advance, bool $deduct): void
     {
-        $row->deduct_from_salary = $deduct;
-        $first = $this->firstOpen($row);
-        if (! $deduct) {
-            $row->cash_from = $first;
-            $row->cash_to = null;
-        } elseif ($row->cash_from !== null) {
-            $row->cash_to = $first > (string) $row->cash_from ? $first : null;
-            $row->cash_from = $row->cash_to === null ? null : $row->cash_from;
+        $type = EmployeeType::from(end($employee['types'])['type']);
+        foreach (AdvanceInstallment::where('advance_id', $advance->id)->get() as $r) {
+            $date = (string) $r->due_date;
+            if ((bool) $r->deduct_from_salary !== $deduct && ! PayrollGuard::isFrozen(Period::containing(Employment::typeOn($employee, $date) ?? $type, $date))) {
+                $r->update(['deduct_from_salary' => $deduct]);
+            }
         }
-    }
-
-    /** Start of the first period, from the advance's own, that is neither closed nor approved. */
-    private function firstOpen(EmployeeAdvance $row): string
-    {
-        $employee = $this->roster->find((string) $row->employee_id, true) ?? throw new ModelNotFoundException;
-        $type = Employment::typeOn($employee, (string) $row->date) ?? EmployeeType::from(end($employee['types'])['type']);
-        $p = Period::containing($type, (string) $row->date);
-        for ($i = 0; $i < 600 && PayrollGuard::isFrozen($p); $i++) {
-            $next = $p->next()->start;
-            $type = Employment::typeOn($employee, $next) ?? $type;
-            $p = Period::containing($type, $next);
-        }
-
-        return $p->start;
     }
 
     private function createPlan(string $employeeId, string $day, int $installments): EmployeeAdvance
     {
-        return EmployeeAdvance::create(['employee_id' => $employeeId, 'source' => 'day', 'date' => $day, 'installments' => $installments, 'version' => 1, 'deduct_from_salary' => true]);
+        return EmployeeAdvance::create(['employee_id' => $employeeId, 'source' => 'day', 'date' => $day, 'installments' => $installments, 'version' => 1]);
     }
 
     /** The reason goes in the update that precedes the soft delete, so the audit log keeps it (as PayrollSheet::revertOverride). */

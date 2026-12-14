@@ -17,5 +17,5 @@ class AdvanceInstallment extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['amount' => Precision::CAST_MONEY];
+    protected $casts = ['amount' => Precision::CAST_MONEY, 'deduct_from_salary' => 'boolean'];
 }

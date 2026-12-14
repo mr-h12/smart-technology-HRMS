@@ -36,7 +36,7 @@ class AdvanceInstallmentsEditTest extends TestCase
         $r = $this->save($e, $a, [['2027-01-26', '1500.00'], ['2027-02-26', '500.00'], ['2027-03-26', '1000.00']])->assertOk();
 
         $this->assertSame(
-            [['date' => '2027-01-26', 'amount' => '1500.000000'], ['date' => '2027-02-26', 'amount' => '500.000000'], ['date' => '2027-03-26', 'amount' => '1000.000000']],
+            [['date' => '2027-01-26', 'amount' => '1500.000000', 'deduct_from_salary' => true], ['date' => '2027-02-26', 'amount' => '500.000000', 'deduct_from_salary' => true], ['date' => '2027-03-26', 'amount' => '1000.000000', 'deduct_from_salary' => true]],
             $r->json('data.advances.0.installments_schedule'),
         );
         $this->assertSame(['1500.000000', '500.000000', '1000.000000'], array_column($r->json('data.advances.0.schedule'), 'amount'));

@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
-use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\AdvanceLedger;
@@ -15,7 +14,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\AttendanceFixtures;
 use Tests\TestCase;
 
-/** The per-advance «deduct from salary» switch (B3): off means cash repayment, payroll deducts nothing from the first open period on. */
+/** Each installment is deducted from salary or repaid in cash (B3): payroll never deducts a cash row; the checkbox on the plan is a shortcut for all. */
 class AdvanceCashRepaymentTest extends TestCase
 {
     use AttendanceFixtures;
@@ -32,36 +31,66 @@ class AdvanceCashRepaymentTest extends TestCase
         $this->workSite();
     }
 
-    public function test_off_deducts_nothing_in_any_open_period_and_the_balance_is_amount_less_cash(): void
+    public function test_a_mixed_schedule_deducts_only_the_salary_rows_and_next_due_is_the_uncovered_cash_row(): void
+    {
+        $e = $this->employee('engineer');
+        $a = $this->mixed($e);
+
+        $this->assertSame(['1500.000000', '0', '1000.000000'], array_map(fn ($s) => $this->due($e, EmployeeType::Engineer, $s), ['2027-01-26', '2027-02-26', '2027-03-26']));
+        $l = $this->getJson(self::BASE."/employees/{$e}?as_of=2027-04-30")->assertOk()->json('data.advances.0');
+        $this->assertSame('500.000000', $l['balance']);
+        $this->assertSame('2027-02-26', $l['next_due']);
+        $this->assertSame([true, false, true], array_column($l['installments_schedule'], 'deduct_from_salary'));
+        $this->assertSame(['next_due' => '2027-02-26'], collect($this->getJson(self::BASE.'/open')->json('data'))->firstWhere('employee.id', $e)['cash_repayment']);
+
+        $r = $this->postJson(self::BASE."/employees/{$e}/repayments", ['advance_id' => $a, 'date' => '2026-12-01', 'amount' => '500'])->assertCreated();
+        $this->assertNull($r->json('data.advances.0.next_due'));
+        $this->assertSame('2500.000000', $r->json('data.advances.0.balance'));   // as of today nothing has ended
+        $this->assertSame('0.000000', $this->getJson(self::BASE."/employees/{$e}?as_of=2027-04-30")->json('data.advances.0.balance'));
+        $this->assertSame(['1500.000000', '0', '1000.000000'], array_map(fn ($s) => $this->due($e, EmployeeType::Engineer, $s), ['2027-01-26', '2027-02-26', '2027-03-26']));
+    }
+
+    public function test_cash_beyond_the_cash_rows_shrinks_the_salary_rows_from_the_last(): void
+    {
+        $e = $this->employee('engineer');
+        $a = $this->mixed($e);
+        $this->postJson(self::BASE."/employees/{$e}/repayments", ['advance_id' => $a, 'date' => '2026-12-01', 'amount' => '1200'])->assertCreated();   // 500 settles the cash row, 700 shrinks the last
+
+        $this->assertSame(['1500.000000', '0', '300.000000'], array_map(fn ($s) => $this->due($e, EmployeeType::Engineer, $s), ['2027-01-26', '2027-02-26', '2027-03-26']));
+    }
+
+    public function test_all_cash_rows_deduct_nothing_and_the_balance_is_amount_less_cash(): void
     {
         $e = $this->employee('engineer');
         $a = $this->add($e, ['date' => '2026-11-20', 'amount' => '3000', 'installments' => 3, 'due_date' => '2027-01-26', 'deduct_from_salary' => false])->json('data.advances.0');
 
-        $this->assertFalse($a['deduct_from_salary']);
-        $this->assertSame([], $a['schedule']);
-        $this->assertSame(['0', '0', '0'], array_map(fn ($s) => $this->due($e, EmployeeType::Engineer, $s), ['2026-12-26', '2027-01-26', '2027-02-26']));
-        $r = $this->postJson(self::BASE."/employees/{$e}/repayments", ['advance_id' => $a['id'], 'date' => '2026-12-01', 'amount' => '500'])->assertCreated();
-        $this->assertSame('2500.000000', $r->json('data.advances.0.balance'));
+        $this->assertSame([false, false, false], array_column($a['installments_schedule'], 'deduct_from_salary'));
+        $this->assertSame(['0', '0', '0'], array_map(fn ($s) => $this->due($e, EmployeeType::Engineer, $s), ['2027-01-26', '2027-02-26', '2027-03-26']));
+        $this->postJson(self::BASE."/employees/{$e}/repayments", ['advance_id' => $a['id'], 'date' => '2026-12-01', 'amount' => '1000'])->assertCreated();
+        $this->assertSame('2000.000000', $this->getJson(self::BASE."/employees/{$e}?as_of=2027-04-30")->json('data.advances.0.balance'));
     }
 
-    public function test_next_due_is_the_first_unpaid_row_on_or_after_today_when_off_and_null_when_on(): void
+    public function test_saving_the_plan_with_only_the_flag_changed_keeps_the_edited_schedule(): void
     {
         $e = $this->employee('engineer');
-        $a = $this->add($e, ['date' => '2026-11-20', 'amount' => '3000', 'installments' => 3, 'due_date' => '2026-12-26', 'deduct_from_salary' => false])->json('data.advances.0');   // 1000 on 26 Dec, 26 Jan, 26 Feb
-        $this->assertSame('2026-12-26', $a['next_due']);
+        $id = $this->mixed($e);
+        $v = $this->getJson(self::BASE."/employees/{$e}")->json('data.advances.0.version');
 
-        $r = $this->postJson(self::BASE."/employees/{$e}/repayments", ['advance_id' => $a['id'], 'date' => '2026-12-01', 'amount' => '1500'])->assertCreated();
-        $this->assertSame('2027-01-26', $r->json('data.advances.0.next_due'));   // the first row is paid, the second half paid
+        $r = $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $id, 'installments' => 3, 'version' => $v, 'due_date' => '2027-01-26', 'deduct_from_salary' => false])->assertOk();
 
-        $open = collect($this->getJson(self::BASE.'/open')->json('data'))->firstWhere('employee.id', $e);
-        $this->assertSame(['next_due' => '2027-01-26'], $open['cash_repayment']);
+        $rows = $r->json('data.advances.0.installments_schedule');
+        $this->assertSame(['1500.000000', '500.000000', '1000.000000'], array_column($rows, 'amount'));
+        $this->assertSame([false, false, false], array_column($rows, 'deduct_from_salary'));
 
-        $r = $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a['id'], 'installments' => 3, 'version' => $r->json('data.advances.0.version'), 'deduct_from_salary' => true])->assertOk();
-        $this->assertNull($r->json('data.advances.0.next_due'));
-        $this->assertTrue($r->json('data.advances.0.deduct_from_salary'));
+        $v = $r->json('data.advances.0.version');
+        $r = $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $id, 'installments' => 3, 'version' => $v, 'due_date' => '2027-01-26'])->assertOk();   // flag absent: unchanged
+        $this->assertSame([false, false, false], array_column($r->json('data.advances.0.installments_schedule'), 'deduct_from_salary'));
+
+        $r = $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $id, 'installments' => 2, 'version' => $r->json('data.advances.0.version'), 'due_date' => '2027-01-26'])->assertOk();   // a new count regenerates
+        $this->assertSame(['1500.000000', '1500.000000'], array_column($r->json('data.advances.0.installments_schedule'), 'amount'));
     }
 
-    public function test_off_after_a_closed_deduction_keeps_that_period_and_stops_from_the_first_open_one_then_on_resumes(): void
+    public function test_the_shortcut_off_leaves_closed_periods_alone_and_makes_the_later_rows_cash(): void
     {
         $e = $this->employee('office');
         $a = $this->add($e, ['date' => '2026-10-02', 'amount' => '90', 'installments' => 3, 'due_date' => '2026-10-20'])->json('data.advances.0');   // 30 on 20 Oct, 1 Nov, 1 Dec
@@ -70,53 +99,63 @@ class AdvanceCashRepaymentTest extends TestCase
         app(PayrollClose::class)->close($p, null);
 
         $r = $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a['id'], 'installments' => 3, 'version' => $a['version'], 'deduct_from_salary' => false])->assertOk();
-        $this->assertSame(['30.000000', '0', '0', '0'], array_map(fn ($s) => $this->due($e, EmployeeType::Office, $s), ['2026-10-01', '2026-11-01', '2026-12-01', '2026-12-26']));
-        $this->assertSame('60.000000', $r->json('data.advances.0.balance'));   // the closed 30 counts as repaid; nothing else is deducted
 
-        $r = $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a['id'], 'installments' => 3, 'version' => $r->json('data.advances.0.version'), 'deduct_from_salary' => true])->assertOk();
-        $this->assertSame(['30.000000', '30.000000', '30.000000'], array_map(fn ($s) => $this->due($e, EmployeeType::Office, $s), ['2026-10-01', '2026-11-01', '2026-12-01']));
-        $this->assertSame('30.000000', $r->json('data.advances.0.balance'));   // as of 1 Dec 2026 the Oct and Nov rows are deducted; the Dec one is in a period not yet ended
+        $this->assertSame([true, false, false], array_column($r->json('data.advances.0.installments_schedule'), 'deduct_from_salary'));
+        $this->assertSame(['30.000000', '0', '0', '0'], array_map(fn ($s) => $this->due($e, EmployeeType::Office, $s), ['2026-10-01', '2026-11-01', '2026-12-01', '2026-12-26']));
+        $this->assertSame('2026-11-01', $r->json('data.advances.0.next_due'));
     }
 
-    public function test_back_on_after_a_closed_period_passed_while_off_resumes_from_the_next_open_period(): void
+    public function test_flipping_a_row_in_a_closed_period_is_423(): void
     {
         $e = $this->employee('office');
-        $a = $this->add($e, ['date' => '2026-10-02', 'amount' => '90', 'installments' => 3, 'due_date' => '2026-10-20', 'deduct_from_salary' => false])->json('data.advances.0');
-        $this->assertSame('0', $this->due($e, EmployeeType::Office, '2026-11-01'));
-        foreach (['2026-10-01', '2026-11-01'] as $start) {   // payroll closes October and November with the advance off: both deduct 0
-            $p = Period::startingAt(EmployeeType::Office, $start);
-            app(AttendanceLocks::class)->lock($p->group, $p->start, true);
-            app(PayrollClose::class)->close($p, null);
-        }
+        $a = $this->add($e, ['date' => '2026-10-02', 'amount' => '90', 'installments' => 3, 'due_date' => '2026-10-20'])->json('data.advances.0');
+        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        app(PayrollClose::class)->close($p, null);
 
-        $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a['id'], 'installments' => 3, 'version' => $a['version'], 'deduct_from_salary' => true])->assertOk();
-
-        $this->assertSame(['0', '0', '90.000000'], array_map(fn ($s) => $this->due($e, EmployeeType::Office, $s), ['2026-10-01', '2026-11-01', '2026-12-01']));   // closed periods untouched; the tail absorbs the rest
+        $rows = [['due_date' => '2026-10-20', 'amount' => '30', 'deduct_from_salary' => false], ['due_date' => '2026-11-01', 'amount' => '30'], ['due_date' => '2026-12-01', 'amount' => '30']];
+        $this->putJson(self::BASE."/employees/{$e}/advances/{$a['id']}/installments", ['installments' => $rows])->assertStatus(423)->assertJsonPath('error.code', 'payroll_period_closed');
+        $rows[0]['deduct_from_salary'] = true;
+        $rows[1]['deduct_from_salary'] = false;   // an open period may flip
+        $this->putJson(self::BASE."/employees/{$e}/advances/{$a['id']}/installments", ['installments' => $rows])->assertOk();
     }
 
-    public function test_a_day_advance_with_no_plan_row_gets_one_to_carry_the_switch(): void
-    {
-        $e = $this->employee('day_laborer');
-        AttendanceDay::create(['employee_id' => $e, 'date' => '2026-11-20', 'site_id' => DB::table('sites')->value('id'), 'in_time' => '08:00', 'out_time' => '17:00', 'source' => 'entered', 'version' => 1, 'advance_amount' => '300']);
-
-        $r = $this->putJson(self::BASE."/employees/{$e}/plan", ['day' => '2026-11-20', 'installments' => 1, 'version' => null, 'deduct_from_salary' => false])->assertOk();
-
-        $this->assertFalse($r->json('data.advances.0.deduct_from_salary'));
-        $this->assertSame('0', $this->due($e, EmployeeType::DayLaborer, '2026-12-01'));
-        $this->assertSame('300.000000', $r->json('data.advances.0.balance'));
-    }
-
-    public function test_the_switch_is_audited_and_needs_payroll_manage(): void
+    public function test_cash_without_a_due_date_is_422_on_the_due_date_field(): void
     {
         $e = $this->employee('engineer');
-        $a = $this->add($e, ['date' => '2026-11-20', 'amount' => '300', 'installments' => 1])->json('data.advances.0');
-        $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a['id'], 'installments' => 1, 'version' => 1, 'deduct_from_salary' => false])->assertOk();
+        $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => '2026-11-20', 'amount' => '300', 'installments' => 1, 'deduct_from_salary' => false])->assertStatus(422)->assertJsonPath('error.details.0.field', 'due_date');
 
-        $update = DB::table('audit_log')->where(['entity_type' => 'employee_advances', 'entity_id' => $a['id'], 'event' => 'UPDATED'])->first();
+        $a = $this->add($e, ['date' => '2026-11-20', 'amount' => '300', 'installments' => 1])->json('data.advances.0');   // no rows: always from salary
+        $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a['id'], 'installments' => 1, 'version' => 1, 'deduct_from_salary' => false])->assertStatus(422)->assertJsonPath('error.details.0.field', 'due_date');
+        $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a['id'], 'installments' => 1, 'version' => 1, 'due_date' => '2027-01-26', 'deduct_from_salary' => false])->assertOk()
+            ->assertJsonPath('data.advances.0.installments_schedule.0.deduct_from_salary', false);
+    }
+
+    public function test_the_flag_is_audited_and_changing_it_needs_payroll_manage(): void
+    {
+        $e = $this->employee('engineer');
+        $id = $this->mixed($e);
+        $row = $this->getJson(self::BASE."/employees/{$e}")->json('data.advances.0');
+        $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $id, 'installments' => 3, 'version' => $row['version'], 'deduct_from_salary' => false])->assertOk();
+
+        $update = DB::table('audit_log')->where(['entity_type' => 'advance_installments', 'event' => 'UPDATED'])->first();
         $this->assertSame([true, false], [json_decode($update->old_values, true)['deduct_from_salary'], json_decode($update->new_values, true)['deduct_from_salary']]);
 
         $this->actingAs($this->makeUser('ceo'), 'api');
-        $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a['id'], 'installments' => 1, 'version' => 2, 'deduct_from_salary' => true])->assertForbidden();
+        $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $id, 'installments' => 3, 'version' => 2, 'deduct_from_salary' => true])->assertForbidden();
+    }
+
+    /** 3000 over 1500 (salary) 26 Jan, 500 (cash) 26 Feb, 1000 (salary) 26 Mar 2027; returns the advance id. */
+    private function mixed(string $e): string
+    {
+        $id = $this->add($e, ['date' => '2026-11-20', 'amount' => '3000', 'installments' => 3, 'due_date' => '2027-01-26'])->json('data.advances.0.id');
+        $this->putJson(self::BASE."/employees/{$e}/advances/{$id}/installments", ['installments' => [
+            ['due_date' => '2027-01-26', 'amount' => '1500', 'deduct_from_salary' => true],
+            ['due_date' => '2027-02-26', 'amount' => '500', 'deduct_from_salary' => false],
+            ['due_date' => '2027-03-26', 'amount' => '1000', 'deduct_from_salary' => true],
+        ]])->assertOk();
+
+        return $id;
     }
 
     /** @param  array<string, mixed>  $body */
