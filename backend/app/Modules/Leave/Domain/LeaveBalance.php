@@ -30,9 +30,10 @@ final class LeaveBalance
 
     /**
      * @param  array{annual: int, casual: int, sick: int, unpaid: int}  $counts  stored attendance days in the year, by leave code
-     * @return array{entitlement: ?int, casual_cap: ?int, used: int, casual_used: int, remaining: ?int, casual_remaining: ?int, sick_days: int, unpaid_days: int}
+     * @param  int  $carriedIn  «رصيد مُرحَّل»: the days HR carried from the year before; they add to the remaining balance, not the casual cap
+     * @return array{entitlement: ?int, carried_in: int, casual_cap: ?int, used: int, casual_used: int, remaining: ?int, casual_remaining: ?int, sick_days: int, unpaid_days: int}
      */
-    public static function compute(?int $entitlement, int $casualDays, int $openingUsed, int $openingCasualUsed, array $counts): array
+    public static function compute(?int $entitlement, int $casualDays, int $openingUsed, int $openingCasualUsed, array $counts, int $carriedIn = 0): array
     {
         $casualCap = $entitlement === null ? null : min($casualDays, $entitlement);
         $used = $counts['annual'] + $counts['casual'] + $openingUsed;
@@ -40,10 +41,11 @@ final class LeaveBalance
 
         return [
             'entitlement' => $entitlement,
+            'carried_in' => $carriedIn,
             'casual_cap' => $casualCap,
             'used' => $used,
             'casual_used' => $casualUsed,
-            'remaining' => $entitlement === null ? null : $entitlement - $used,
+            'remaining' => $entitlement === null ? null : $entitlement + $carriedIn - $used,
             'casual_remaining' => $casualCap === null ? null : $casualCap - $casualUsed,
             'sick_days' => $counts['sick'],
             'unpaid_days' => $counts['unpaid'],

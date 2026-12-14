@@ -44,9 +44,15 @@ class LeaveBalanceTest extends TestCase
     public function test_used_counts_annual_casual_and_opening_days(): void
     {
         $this->assertSame([
-            'entitlement' => 21, 'casual_cap' => 6, 'used' => 10, 'casual_used' => 3,
+            'entitlement' => 21, 'carried_in' => 0, 'casual_cap' => 6, 'used' => 10, 'casual_used' => 3,
             'remaining' => 11, 'casual_remaining' => 3, 'sick_days' => 4, 'unpaid_days' => 1,
         ], LeaveBalance::compute(21, 6, 3, 1, self::COUNTS));
+    }
+
+    public function test_carried_days_add_to_the_remaining_balance_not_the_casual_cap(): void
+    {
+        $b = LeaveBalance::compute(21, 6, 3, 1, self::COUNTS, 7);
+        $this->assertSame([7, 18, 6, 3], [$b['carried_in'], $b['remaining'], $b['casual_cap'], $b['casual_remaining']]);
     }
 
     public function test_the_casual_cap_never_exceeds_the_entitlement(): void

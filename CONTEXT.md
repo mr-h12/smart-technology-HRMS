@@ -69,7 +69,13 @@ _Avoid_: leave site
 A request for annual, casual, sick or unpaid leave over a date range, filed by a site manager or HR, approved, refused or escalated to the CEO by HR, and cancellable; approval writes its days into attendance and cancelling an approved one clears them.
 
 **Leave balance** (رصيد الإجازات):
-A monthly employee's annual entitlement for the year minus the annual and casual days stored in attendance and the days HR records as used before the system; it may go negative.
+A monthly employee's annual entitlement for the year, plus the days carried in from the year before, minus the annual and casual days stored in attendance and the days HR records as used before the system; it may go negative.
+
+**Carry-over** (ترحيل الرصيد):
+HR's year-end decision, per employee and from 2027, to move the remaining leave balance of a year into the next, where it is its own line «رصيد مُرحَّل» (carried in); an undecided employee carries nothing.
+
+**Leave cash-out** (صرف نقدي للإجازات):
+HR's year-end request, for an employee with 3 or more full years of service on Dec 31, to pay the remaining balance at the day value of their type; the CEO approves it, and the amount is added to the employee's first payroll period of the next year.
 
 **Annual leave** (اعتيادية):
 A paid leave day-type that counts against the leave balance.
@@ -240,6 +246,12 @@ The record of every advance, its installments, repayments and balance, read by t
 
 **Installment** (قسط):
 The part of an advance a pay period deducts: the balance ÷ the installments left, the last taking the remainder. Periods are those of the employee's type; an override of the Advances component is the amount actually deducted and re-spreads the rest.
+
+**Due date** (تاريخ الاستحقاق):
+The date of an advance's first installment (owner, 2026-12-14). With one, the system stores equal dated installments, one per period of the employee's type from the period holding it (`advance_installments`); without one, the advance follows the older rule.
+
+**Deduct from salary** (الخصم من المرتب):
+A flag on each installment (owner, 2026-12-14), on by default. An installment without it is repaid in cash (the UI says «نقدي»; an advance with only cash rows «سداد نقدي», with some «سداد نقدي جزئي»): payroll never deducts it, and HR is reminded when it falls due. The checkbox on the add and plan dialogs is a shortcut that sets every open installment at once. Closed periods keep what they deducted.
 
 **Repayment** (سداد):
 Cash HR receives against one advance, dated. It lowers the balance and the installment of its own period, and re-spreads the remaining installments.

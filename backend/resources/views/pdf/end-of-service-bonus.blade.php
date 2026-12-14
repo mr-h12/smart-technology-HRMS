@@ -2,7 +2,7 @@
 @php($paper = 'frame-logo')
 
 {{-- The company's «مكافأة نهاية الخدمة» (docs/templates/مكافأة نهاية الخدمة.docx): the service, the last total wage and the bonus HR
-     settled; the working prints only when HR kept the suggested half a month per year, part years by days. --}}
+     settled; the working prints only when HR kept the suggested half a month per full year (part years do not count, 2026-12-13). --}}
 @section('css')
     .day { margin: 0 0 10pt; }
     .body { margin: 0 0 10pt; line-height: 1.9; text-align: justify; }
@@ -20,7 +20,7 @@
 <x-pdf.line label="قسم/" :value="$snapshot['department']" />
 <p class="body">{{ $feminine ? 'عملت' : 'عمل' }} في الشركة مدة {{ $length }} وهي من <bdi>{{ $from }}</bdi>م إلى <bdi>{{ $to }}</bdi>م، {{ $feminine ? 'ومستحقاتها' : 'ومستحقاته' }} عن كل سنة طبقاً لقانون العمل هي نصف شهر وتحسب على آخر أجر شامل@if ($wage !== null)، وكان {{ $feminine ? 'أجرها' : 'أجره' }} في شهر <bdi>{{ $wageMonth }}</bdi> هو <bdi>{{ $wage }}</bdi> ج@endif.</p>
 @if ($calc !== null)
-<p class="calc">عدد السنوات (والأيام الزائدة ÷ 365) × نصف شهر: <bdi>{{ $calc }}</bdi> ج</p>
+<p class="calc">عدد السنوات الكاملة × نصف شهر: <bdi>{{ $calc }}</bdi> ج</p>
 @endif
 <p class="body">وبذلك تصبح مكافأة نهاية الخدمة {{ $feminine ? 'للموظفة المذكورة' : 'للموظف المذكور' }} هي <bdi>{{ $amount }}</bdi> ج</p>
 <div class="lines">

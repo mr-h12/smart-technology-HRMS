@@ -38,7 +38,7 @@ Employee types, each with its own payroll cycle:
 
 - **Site** (موقع): where a day is worked. Attendance records a site or a leave day-type per day. Leave day-types (Friday, official holiday, sick, absent غ) appear as their own rows in site costing.
 - **Daily wage** lives on the day laborer, effective-dated (`docs/adr/0002-daily-wage-on-worker.md`). **Site allowance** is a rule on the site (a share of the wage or a fixed amount). **Fare** = residence × site default, with an optional per-worker override.
-- An employee's type can change (monthly ↔ daily); it is the same employee with a dated type history starting at a period boundary.
+- An employee's type can change (monthly ↔ daily); it is the same employee with a dated type history starting at a period boundary. Exception (owner, 2026-12-13): day laborer → permanent worker may start on any date; HR picks full or prorated salary for that first month, and the days before the change are not absence.
 - **Insured basic** (الأساسي التأميني): splits the payslip into insured basic + incentives (حوافز).
 - **Advance** (سلفة): a ledger of amount, installments, repayments and balance. HR chooses one payment or installments for every advance, including those logged on a timesheet day.
 - **Custody** (عهدة): items held by an employee (mobile line, devices). Clearance (إخلاء طرف) is blocked until every item is returned.
@@ -48,7 +48,7 @@ These numbers are **settings** seeded with the values below. Read them from sett
 - Month = 30 days, day = 8 hours, overtime ×1.5.
 - Lateness (decided 2026-11-03, `docs/calculations.md` §0a): a 15-minute grace a day for every type, then chargeable minutes × wage ÷ divisor × **the multiplier of the employee's type** (office 1, engineers 1.5, permanent workers 2, day laborers 2; per type since 2026-11-06, R27). Divisor 14,400 for monthly staff, 480 for day laborers.
 - Office shift 09:00–17:00 (per-employee override). Weekly off per type: office Friday + Saturday, field Friday. Weekly off is paid for monthly staff.
-- Leave: under 1 year of service on Jan 1 → 10 days, 1 year or more → 21 days, 6 of them casual (عارضة) in both cases. The leave year starts Jan 1; nothing carries over. Passing 1 year mid-year alerts HR, who decides. Day laborers have no leave balance.
+- Leave: under 1 year of service on Jan 1 → 10 days, 1 year or more → 21 days, 6 of them casual (عارضة) in both cases. The leave year starts Jan 1; the remaining balance, or the number of its days HR types, carries over only by HR's per-employee decision, from 2027 (setting `leave_carry_first_year`; nothing from 2026 carries); cash-out at 3+ full years of service on Dec 31, with HR then CEO approval («رصيد آخر السنة», owner 2026-12-13). Passing 1 year mid-year alerts HR, who decides. Day laborers have no leave balance.
 - Social insurance (employee and company share) and income tax are **manual fields** HR types per employee per period. Blank means nothing is deducted.
 - End-of-service bonus: the system suggests half a month per year of service on the last total wage; HR edits it.
 - The system computes every amount; **HR can override any computed value** with a required reason. The override is highlighted, survives recomputation (with an "inputs changed" warning) and can be reverted.

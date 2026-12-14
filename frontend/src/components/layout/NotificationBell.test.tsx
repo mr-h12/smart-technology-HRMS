@@ -432,3 +432,20 @@ test('payroll types count as unread like the others', async () => {
   renderWithAuth(<NotificationBell />, [])
   expect(await screen.findByRole('button', { name: /2 غير مقروء/ })).toBeInTheDocument()
 })
+
+const cashout = (type: string, status?: string) => ({
+  id: `c-${type}`, type, date: '2027-12-20', ref: 'd1', read_at: null, employee: ahmed,
+  data: { employee_id: 'e1', decision_id: 'd1', year: 2027, ...(status && { status }) },
+})
+
+test('a leave cash-out waiting for the CEO and its refusal open the year-end screen of their year', async () => {
+  mockFetch({
+    'GET /api/v1/notifications': inbox([cashout('leave_cashout_requested'), cashout('leave_cashout_decided', 'refused')]),
+    'PATCH /api/v1/notifications/c-leave_cashout_requested/read': () => json(200, { data: {} }),
+  })
+  renderWithAuth(<><NotificationBell /><Where /></>, [])
+  await user.click(await screen.findByRole('button', { name: 'فتح الإشعارات (2 غير مقروء)' }))
+  expect(await screen.findByRole('menuitem', { name: /رُفض الصرف النقدي للإجازات: أحمد علي/ })).toBeInTheDocument()
+  await user.click(screen.getByRole('menuitem', { name: /طلب صرف نقدي للإجازات ينتظر اعتمادك: أحمد علي \(1042\)/ }))
+  expect(screen.getByRole('status')).toHaveTextContent('/leave-year-end?year=2027')
+})
