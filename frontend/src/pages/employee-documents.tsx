@@ -160,7 +160,8 @@ export function Documents({ emp, readOnly = false }: { emp: Row; readOnly?: bool
         </p>
       )}
       <UploadDialog empId={emp.id} preset={preset} onClose={() => setPreset(null)} />
-      {viewing && <DocumentViewer empId={emp.id} doc={viewing} onClose={() => setViewing(null)} />}
+      {/* closes once a refetch drops the document (deleted or replaced): its file route would 404 */}
+      {viewing && docs.some((d) => d.id === viewing.id) && <DocumentViewer empId={emp.id} doc={viewing} onClose={() => setViewing(null)} />}
       {dlg?.type === 'edit' && (
         <FormDialog
           title={t('document.editDetails')}

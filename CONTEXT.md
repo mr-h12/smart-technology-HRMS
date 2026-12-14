@@ -248,8 +248,8 @@ Cash HR receives against one advance, dated. It lowers the balance and the insta
 What the employee still owes on an advance (or in total) as of a date: the amount less what ended periods deducted and the repayments to that date. A balance left after the last pay period holds back a termination date.
 
 **Period** (فترة):
-One payroll cycle for one employee type: calendar month, 26th → 25th, or half month. A period whose payroll is closed or approved is read-only.
-_Avoid_: month (for non-office types), payroll run
+One payroll cycle for one employee type: 26th → 25th (office too from December 2026; calendar month before), or half month. A period whose payroll is closed or approved is read-only.
+_Avoid_: month, payroll run
 
 ## Leaving
 

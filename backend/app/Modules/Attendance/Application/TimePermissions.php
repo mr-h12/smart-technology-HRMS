@@ -141,7 +141,7 @@ abstract class TimePermissions
         if ($request !== null && $request->status !== 'refused') {
             throw AttendanceRefused::because($this->refusals()['exists']);
         }
-        $this->assertLimits($employeeId, $date, $minutes, $request === null ? null : (string) $request->id, ['pending', 'approved']);
+        $this->assertLimits($employeeId, $type, $date, $minutes, $request === null ? null : (string) $request->id, ['pending', 'approved']);
 
         $direct = in_array($userId, $this->holders->userIds('attendance_request.decide.all'), true);
         $request ??= new AttendanceRequest(['employee_id' => $employeeId, 'date' => $date, 'type' => static::TYPE, 'version' => 0]);
@@ -196,7 +196,7 @@ abstract class TimePermissions
         $employee = $this->roster->find((string) $request->employee_id) ?? throw new ConcurrencyConflict;
         $type = Employment::typeOn($employee, (string) $request->date) ?? throw AttendanceRefused::because(AttendanceRefusal::EmployeeNotActive);
         PeriodGuard::assertOpen(Period::containing($type, (string) $request->date));
-        $this->assertLimits((string) $request->employee_id, (string) $request->date, (int) $request->minutes, (string) $request->id, ['approved']);
+        $this->assertLimits((string) $request->employee_id, $type, (string) $request->date, (int) $request->minutes, (string) $request->id, ['approved']);
     }
 
     /**
@@ -279,8 +279,8 @@ abstract class TimePermissions
         return ValidationException::withMessages(['signature' => __('attendance.'.$key)]);
     }
 
-    /** @param list<string> $statuses the requests that count toward the month */
-    private function assertLimits(string $employeeId, string $date, int $minutes, ?string $exceptId, array $statuses): void
+    /** @param list<string> $statuses the requests that count toward the attendance period */
+    private function assertLimits(string $employeeId, EmployeeType $type, string $date, int $minutes, ?string $exceptId, array $statuses): void
     {
         $s = $this->rules->all();
         $maxMinutes = $s[static::SETTING.'_max_minutes'] ?? '';
@@ -291,9 +291,9 @@ abstract class TimePermissions
         if ($maxCount === '') {
             return;
         }
-        $month = substr($date, 0, 7);
+        $period = Period::containing($type, $date);
         $count = AttendanceRequest::where(['employee_id' => $employeeId, 'type' => static::TYPE])->whereIn('status', $statuses)
-            ->whereBetween('date', [$month.'-01', date('Y-m-t', (int) strtotime($month.'-01'))])
+            ->whereBetween('date', [$period->start, $period->end])
             ->when($exceptId !== null, fn ($q) => $q->where('id', '!=', $exceptId))->count();
         if ($count >= (int) $maxCount) {
             throw AttendanceRefused::because($this->refusals()['month_limit'], ['max' => $maxCount]);
