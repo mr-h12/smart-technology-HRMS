@@ -23,6 +23,8 @@ return [
     'employee_not_employed' => 'The employee was not employed on this date.',
     'date_out_of_range' => 'The date cannot be before the advance or in the future.',
     'due_date_before_advance' => 'The due date cannot be before the advance date.',
+    'installments_sum' => 'The installments must add up to the advance amount.',
+    'installment_date_taken' => 'Two installments cannot share a date.',
     'repayment_exceeds_balance' => 'The repayment is more than what is still owed on that date.',
     'advance_removed_from_day' => 'Advance removed from the day',
     'advance_has_repayments' => 'Delete the repayments of this advance first.',

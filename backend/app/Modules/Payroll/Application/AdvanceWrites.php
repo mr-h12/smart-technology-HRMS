@@ -18,6 +18,7 @@ use App\Support\Money\Decimal;
 use Closure;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * HR's writes to the advances ledger (spec 2026-11-28, "Write rules"). Each runs in one transaction under the employee's advisory lock, and
@@ -85,6 +86,62 @@ final class AdvanceWrites
             if ($due !== null) {
                 $amount = $row->amount ?? AttendanceDay::where(['employee_id' => $employeeId, 'date' => $row->date])->value('advance_amount');
                 $this->storeInstallments($this->roster->find($employeeId, true) ?? throw new ModelNotFoundException, $row, (string) $due, Decimal::of((string) $amount, 'amount'));
+            }
+        });
+    }
+
+    /**
+     * Replaces the advance's stored installments with HR's own dates and amounts. They must sum to the advance's amount, none before its date,
+     * no two on one date. Any row removed, changed or added (by date and amount) inside a closed or approved period of the employee is refused (423);
+     * an advance with no rows yet is guarded by the ledger's deduction check alone, as setPlan with a due date is.
+     *
+     * @param  list<array{due_date: string, amount: string}>  $rows
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     * @throws ModelNotFoundException
+     */
+    public function setInstallments(string $employeeId, string $advanceId, array $rows): array
+    {
+        return $this->write($employeeId, function () use ($employeeId, $advanceId, $rows): void {
+            $advance = EmployeeAdvance::where('employee_id', $employeeId)->lockForUpdate()->findOrFail($advanceId);
+            $total = Decimal::of((string) ($advance->amount ?? AttendanceDay::where(['employee_id' => $employeeId, 'date' => $advance->date])->value('advance_amount')), 'amount');
+            $new = [];
+            $sum = '0';
+            $seen = [];
+            foreach ($rows as $i => $r) {
+                $date = $r['due_date'];
+                $date < (string) $advance->date && throw ValidationException::withMessages(["installments.{$i}.due_date" => __('errors.due_date_before_advance')]);
+                isset($seen[$date]) && throw ValidationException::withMessages(["installments.{$i}.due_date" => __('errors.installment_date_taken')]);
+                $seen[$date] = true;
+                $amount = bcadd(Decimal::of($r['amount'], 'amount'), '0', 6);
+                $new[] = ['date' => $date, 'amount' => $amount];
+                $sum = bcadd($sum, $amount, 6);
+            }
+            bccomp($sum, $total, 6) !== 0 && throw ValidationException::withMessages(['installments' => __('errors.installments_sum')]);
+
+            $old = AdvanceInstallment::where('advance_id', $advance->id)->get();
+            if ($old->isNotEmpty()) {
+                $was = [];
+                $now = [];
+                foreach ($old as $o) {
+                    $was[$o->due_date.'|'.bcadd((string) $o->amount, '0', 6)] = (string) $o->due_date;
+                }
+                foreach ($new as $n) {
+                    $now[$n['date'].'|'.$n['amount']] = $n['date'];
+                }
+                $changed = [...array_diff_key($was, $now), ...array_diff_key($now, $was)];
+                $employee = $this->roster->find($employeeId, true) ?? throw new ModelNotFoundException;
+                $type = EmployeeType::from(end($employee['types'])['type']);
+                foreach (array_unique(array_values($changed)) as $date) {
+                    PayrollGuard::assertOpen(Period::containing(Employment::typeOn($employee, $date) ?? $type, $date));
+                }
+            }
+            foreach ($old as $o) {
+                $o->forceDelete();
+            }
+            foreach ($new as $n) {
+                AdvanceInstallment::create(['advance_id' => $advance->id, 'due_date' => $n['date'], 'amount' => $n['amount']]);
             }
         });
     }

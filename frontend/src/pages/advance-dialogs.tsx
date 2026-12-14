@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { type Errs, Field, FormDialog, TextField, cairoToday, asciiDigits, type Row, useMoney } from '@/components/form'
 import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/input'
-import { ADVANCES, type Advance, ledgerPath, previewSchedule, type Repayment, splitEqual } from '@/lib/advances'
+import { Input, Textarea } from '@/components/ui/input'
+import { Plus, X } from 'lucide-react'
+import { ADVANCES, addsUp, type Advance, ledgerPath, sumMoney, previewSchedule, type Repayment, splitEqual } from '@/lib/advances'
 import { ApiError } from '@/lib/api'
 import { useSave } from '@/lib/query'
 
@@ -155,6 +156,62 @@ export function DeleteDialog({ employeeId, row, kind }: { employeeId: string; ro
           {(p) => <Textarea {...p} value={values.reason} onChange={(e) => set('reason', e.target.value)} />}
         </Field>
       )}
+    </FormDialog>
+  )
+}
+
+// 1500.000000 is typed as 1500, 33.330000 as 33.33
+const typed = (x: string) => (x.includes('.') ? x.replace(/\.?0+$/, '') : x)
+
+/** HR's own date and amount for every installment of an advance that has stored ones; the total must equal the advance's amount before it saves. */
+export function ScheduleDialog({ employeeId, advance: a }: { employeeId: string; advance: Advance & { id: string } }) {
+  const { t } = useTranslation()
+  const money = useMoney()
+  const write = useWrite(employeeId)
+  const rows = a.installments_schedule ?? []
+  const amountsOf = (f: Row) => (f.amounts as string[]).map((x) => asciiDigits(x).trim())
+  return (
+    <FormDialog
+      title={t('advances.scheduleEdit.title')}
+      description={t('advances.scheduleEdit.description')}
+      trigger={<Button type="button" variant="outline" size="sm">{t('advances.scheduleEdit.open')}</Button>}
+      init={{ dates: rows.map((r) => r.date), amounts: rows.map((r) => typed(r.amount)) }}
+      reloadKey={a.version ?? 0}
+      disableSave={(f) => !addsUp(amountsOf(f), a.amount) || (f.dates as string[]).some((d) => !d)}
+      submit={(f: Row) => write(`/advances/${a.id}/installments`, 'PUT', { installments: (f.dates as string[]).map((due_date, i) => ({ due_date, amount: amountsOf(f)[i] })) })}
+      shown={[]}
+    >
+      {({ values, set }) => {
+        const dates = values.dates as string[]
+        const amounts = values.amounts as string[]
+        const sum = sumMoney(amountsOf(values))
+        const ok = addsUp(amountsOf(values), a.amount)
+        return (
+          <div className="grid gap-2">
+            {dates.map((d, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <Input type="date" dir="ltr" aria-label={t('advances.scheduleEdit.date', { n: i + 1 })} value={d} onChange={(e) => set('dates', dates.map((x, j) => (j === i ? e.target.value : x)))} />
+                <Input inputMode="decimal" dir="ltr" aria-label={t('advances.scheduleEdit.amount', { n: i + 1 })} value={amounts[i]} onChange={(e) => set('amounts', amounts.map((x, j) => (j === i ? e.target.value : x)))} />
+                <Button type="button" variant="ghost" size="sm" aria-label={t('advances.scheduleEdit.remove', { n: i + 1 })} disabled={dates.length === 1} onClick={() => { set('dates', dates.filter((_, j) => j !== i)); set('amounts', amounts.filter((_, j) => j !== i)) }}>
+                  <X aria-hidden className="size-4" />
+                </Button>
+              </div>
+            ))}
+            <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => { set('dates', [...dates, '']); set('amounts', [...amounts, '']) }}>
+              <Plus aria-hidden className="size-4" />
+              {t('advances.scheduleEdit.add')}
+            </Button>
+            <p className="text-sm" data-testid="schedule-total">
+              {t('advances.scheduleEdit.total')}: <bdi dir="ltr">{sum === null ? '—' : money(sum)}</bdi> / <bdi dir="ltr">{money(a.amount)}</bdi>
+            </p>
+            {!ok && (
+              <p role="alert" className="text-[13px] text-destructive">
+                {t('advances.scheduleEdit.mismatch', { amount: money(a.amount) })}
+              </p>
+            )}
+          </div>
+        )
+      }}
     </FormDialog>
   )
 }

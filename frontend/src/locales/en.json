@@ -1904,6 +1904,17 @@
       "count": "Number of installments",
       "preview": "Installments after saving"
     },
+    "scheduleEdit": {
+      "open": "Edit installments",
+      "title": "Edit installments",
+      "description": "Set each installment's date and amount. The installments must add up to the advance amount.",
+      "date": "Date of installment {{n}}",
+      "amount": "Amount of installment {{n}}",
+      "add": "Add installment",
+      "remove": "Remove installment {{n}}",
+      "total": "Total",
+      "mismatch": "The installments must add up to {{amount}} before you can save."
+    },
     "repay": {
       "open": "Record repayment",
       "title": "Record repayment",

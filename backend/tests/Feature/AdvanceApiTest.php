@@ -229,7 +229,7 @@ class AdvanceApiTest extends TestCase
         $this->putDay($employeeId, $date, ['site_id' => $this->site, 'in_time' => '08:00', 'out_time' => '17:00', 'advance_amount' => $amount, 'version' => null])->assertOk();
     }
 
-    /** @return list<array{string, string, array<string, mixed>}> the two reads, then the five writes */
+    /** @return list<array{string, string, array<string, mixed>}> the two reads, then the six writes */
     private function routes(string $employeeId, string $advance): array
     {
         $url = self::BASE."/employees/{$employeeId}";
@@ -242,6 +242,7 @@ class AdvanceApiTest extends TestCase
             ['POST', "{$url}/repayments", ['advance_id' => $advance, 'date' => '2026-11-01', 'amount' => '1']],
             ['DELETE', "{$url}/advances/{$advance}", ['reason' => 'x', 'version' => 1]],
             ['DELETE', "{$url}/repayments/{$advance}", ['reason' => 'x', 'version' => 1]],
+            ['PUT', "{$url}/advances/{$advance}/installments", ['installments' => [['due_date' => '2026-11-01', 'amount' => '100']]]],
         ];
     }
 

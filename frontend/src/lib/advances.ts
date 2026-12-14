@@ -50,3 +50,15 @@ export function splitEqual(amount: string, count: number): string[] | null {
   const each = (total / BigInt(count) / 10_000n) * 10_000n
   return Array.from({ length: count }, (_, i) => text(i === count - 1 ? total - each * BigInt(count - 1) : each))
 }
+
+const PLAIN = /^\d+(\.\d{1,6})?$/
+/** The sum of typed money amounts in integer micro-units (never floats): null while any of them is not a plain positive decimal. */
+export function sumMoney(amounts: string[]): string | null {
+  if (!amounts.every((x) => PLAIN.test(x) && units(x) > 0n)) return null
+  return text(amounts.reduce((sum, x) => sum + units(x), 0n))
+}
+/** Whether the typed installments add up to the advance's amount exactly. */
+export const addsUp = (amounts: string[], amount: string) => {
+  const sum = sumMoney(amounts)
+  return sum !== null && units(sum) === units(amount)
+}

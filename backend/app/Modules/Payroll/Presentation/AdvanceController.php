@@ -56,6 +56,13 @@ final class AdvanceController
         return ApiEnvelope::single($request, $this->writes->setPlan($employee, $d['advance_id'] ?? null, $d['day'] ?? null, $d['installments'], isset($d['version']) ? (int) $d['version'] : null, $d['due_date'] ?? null));
     }
 
+    public function installments(Request $request, string $employee, string $advance): JsonResponse
+    {
+        $d = $request->validate(AdvanceRules::installments());
+
+        return ApiEnvelope::single($request, $this->writes->setInstallments($employee, $advance, array_values($d['installments'])));
+    }
+
     public function repay(Request $request, string $employee): JsonResponse
     {
         $d = $request->validate(AdvanceRules::repayment());

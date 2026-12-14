@@ -185,6 +185,29 @@ test('a due date is sent with the plan, previewed as dated equal cents, and list
   expect(body(put)).toEqual({ advance_id: 'a1', installments: 3, due_date: '2026-12-26', version: 2 })
 })
 
+test('the installments table totals exactly, warns and blocks the save until it equals the advance amount, then saves the rows', async () => {
+  const put = vi.fn(saved)
+  const rows = [{ date: '2026-11-26', amount: '33.330000' }, { date: '2026-12-26', amount: '33.330000' }, { date: '2027-01-26', amount: '33.340000' }]
+  setup(ledger([{ ...manual, due_date: '2026-11-26', installments_schedule: rows }]), { 'PUT /api/v1/advances/employees/e1/advances/a1/installments': put })
+  const user = u()
+  await user.click(within(await rowOf('2026-09-10')).getByRole('button', { name: 'تعديل الأقساط' }))
+  const d = await dialog('تعديل الأقساط')
+  expect(d.getByTestId('schedule-total')).toHaveTextContent('100.00') // 33.33 + 33.33 + 33.34 without float drift
+  expect(d.queryByRole('alert')).toBeNull()
+  const first = d.getByRole('textbox', { name: 'مبلغ القسط 1' })
+  await user.clear(first)
+  await user.type(first, '40')
+  expect(d.getByRole('alert')).toBeInTheDocument()
+  expect(d.getByRole('button', { name: 'حفظ' })).toBeDisabled()
+  const last = d.getByRole('textbox', { name: 'مبلغ القسط 3' })
+  await user.clear(last)
+  await user.type(last, '26.67')
+  expect(d.queryByRole('alert')).toBeNull()
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put)).toEqual({ installments: [{ due_date: '2026-11-26', amount: '40' }, { due_date: '2026-12-26', amount: '33.33' }, { due_date: '2027-01-26', amount: '26.67' }] })
+})
+
 test('a day advance with no plan is planned by its day', async () => {
   const put = vi.fn(saved)
   setup(ledger([day]), { 'PUT /api/v1/advances/employees/e1/plan': put })

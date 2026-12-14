@@ -44,6 +44,12 @@ final class AdvanceRules
         return [...self::target(), 'installments' => self::INSTALLMENTS, 'version' => ['nullable', 'integer', 'min:1'], 'due_date' => self::DUE];
     }
 
+    /** @return array<string, array<mixed>> the rows' dates and amounts; AdvanceWrites checks them against the advance */
+    public static function installments(): array
+    {
+        return ['installments' => ['required', 'array', 'min:1', 'max:120'], 'installments.*.due_date' => self::DATE, 'installments.*.amount' => self::amount()];
+    }
+
     /** @return array<string, array<mixed>> */
     public static function repayment(): array
     {

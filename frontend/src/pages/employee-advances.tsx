@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/misc'
 import { type Advance, type Installment, type Ledger, ledgerPath, type Repayment } from '@/lib/advances'
-import { AddAdvance, DeleteDialog, PlanDialog, RepayDialog } from './advance-dialogs'
+import { AddAdvance, DeleteDialog, PlanDialog, RepayDialog, ScheduleDialog } from './advance-dialogs'
 import { useAuth } from '@/lib/auth'
 import { useApi } from '@/lib/query'
 import { cn } from '@/lib/utils'
@@ -81,6 +81,7 @@ export function Advances({ emp, readOnly = false }: { emp: Row; readOnly?: boole
                           cell: (a: Advance) => (
                             <div className="flex flex-wrap justify-end gap-1">
                               <PlanDialog employeeId={emp.id} advance={a} />
+                              {a.id && a.installments_schedule?.length ? <ScheduleDialog employeeId={emp.id} advance={{ ...a, id: a.id }} /> : null}
                               <RepayDialog employeeId={emp.id} advance={a} />
                               {a.source === 'manual' && <DeleteDialog employeeId={emp.id} row={a} kind="advance" />}
                             </div>
