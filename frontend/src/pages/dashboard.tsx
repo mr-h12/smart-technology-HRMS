@@ -30,7 +30,7 @@ export type Dashboard = {
   site_total: string
   site_total_previous: string
   today: { date: string; groups: TodayGroup[] } | null
-  approvals: { escalated_leave: number; pending_cashouts: number }
+  approvals: { escalated_leave: number; pending_cashouts: number; payroll: { group: Group; start: string; end: string }[] }
 }
 type Site = { id: string; name_ar: string; name_en: string | null }
 
@@ -184,6 +184,13 @@ export function DashboardPage() {
               <ul className="space-y-1 text-sm">
                 <li><Link to="/leave" className={cn('text-primary underline-offset-4 hover:underline', FOCUS)}>{t('dashboard.escalatedLeave', { n: data.approvals.escalated_leave })}</Link></li>
                 <li><Link to="/leave-year-end" className={cn('text-primary underline-offset-4 hover:underline', FOCUS)}>{t('dashboard.pendingCashouts', { n: data.approvals.pending_cashouts })}</Link></li>
+                {data.approvals.payroll.map((p) => (
+                  <li key={`${p.group}|${p.start}`}>
+                    <Link to={`/payroll?${new URLSearchParams({ group: p.group, period: p.start })}`} className={cn('text-primary underline-offset-4 hover:underline', FOCUS)}>
+                      {ltrDates(t('dashboard.payrollAwaiting', { group: t(`attendance.group.${p.group}`), start: p.start, end: p.end }))}
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </Card>
           )}

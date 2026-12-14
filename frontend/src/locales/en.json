@@ -2530,6 +2530,7 @@
     "missing": "Not recorded yet",
     "awaiting": "Awaiting the CEO",
     "escalatedLeave": "Escalated leave: {{n}}",
-    "pendingCashouts": "Year-end cash-outs: {{n}}"
+    "pendingCashouts": "Year-end cash-outs: {{n}}",
+    "payrollAwaiting": "Approve the payroll, {{group}}: {{start}} to {{end}}"
   }
 }

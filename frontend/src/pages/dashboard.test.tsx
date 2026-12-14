@@ -36,7 +36,7 @@ const DATA: Dashboard = {
   site_total: '12000.000000',
   site_total_previous: '0.000000',
   today: { date: '2026-11-20', groups: [{ group: 'engineer', present: 5, absent: 1, leave: 0, missing: 0 }] },
-  approvals: { escalated_leave: 2, pending_cashouts: 0 },
+  approvals: { escalated_leave: 2, pending_cashouts: 0, payroll: [{ group: 'engineer', start: '2026-09-26', end: '2026-10-25' }] },
 }
 const SITES = [{ id: 's1', name_ar: 'العامرية', name_en: 'Amreya' }]
 
@@ -65,6 +65,7 @@ test('opens on the current month: headcount, payroll against last month, the est
   expect(screen.getByRole('link', { name: 'ملخص المواقع كامل' })).toHaveAttribute('href', '/site-cost?mode=month&month=2026-11')
   expect(screen.getByRole('link', { name: 'إجازات مرفوعة: 2' })).toHaveAttribute('href', '/leave')
   expect(screen.getByRole('heading', { name: /النهارده/ })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /اعتماد المرتب، المهندسون/ })).toHaveAttribute('href', '/payroll?group=engineer&period=2026-09-26')
 })
 
 test('a site asks for that site and shows who worked there, without the top sites', async () => {

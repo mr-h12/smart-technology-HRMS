@@ -2605,6 +2605,7 @@
     "missing": "لسه ما اتسجلش",
     "awaiting": "مستني موافقة المدير العام",
     "escalatedLeave": "إجازات مرفوعة: {{n}}",
-    "pendingCashouts": "صرف رصيد آخر السنة: {{n}}"
+    "pendingCashouts": "صرف رصيد آخر السنة: {{n}}",
+    "payrollAwaiting": "اعتماد المرتب، {{group}}: من {{start}} إلى {{end}}"
   }
 }

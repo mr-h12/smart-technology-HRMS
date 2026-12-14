@@ -121,14 +121,22 @@ class CeoDashboardTest extends TestCase
         $this->assertSame([[], '330.000000'], [$data['top_sites'], $data['site_total']]);
     }
 
-    public function test_awaiting_the_ceo_counts_escalated_leave(): void
+    public function test_awaiting_the_ceo_counts_escalated_leave_and_lists_closed_payroll(): void
     {
         $e = $this->employee('office');
         $hr = $this->signIn('hr');
         LeaveRequest::forceCreate(['employee_id' => $e, 'kind' => 'annual', 'from_date' => '2026-11-22', 'to_date' => '2026-11-22', 'days' => 1, 'status' => 'escalated', 'requested_by' => $hr->id]);
         LeaveRequest::forceCreate(['employee_id' => $e, 'kind' => 'annual', 'from_date' => '2026-11-23', 'to_date' => '2026-11-23', 'days' => 1, 'status' => 'pending', 'requested_by' => $hr->id]);
 
-        $this->assertSame(['escalated_leave' => 1, 'pending_cashouts' => 0], $this->dashboard()['approvals']);
+        PayrollPeriod::create(['employee_type' => 'engineer', 'period_start' => '2026-09-26', 'period_end' => '2026-10-25', 'state' => 'closed']);
+        PayrollPeriod::create(['employee_type' => 'day_laborer', 'period_start' => '2026-10-16', 'period_end' => '2026-10-31', 'state' => 'closed']);
+        PayrollPeriod::create(['employee_type' => 'office', 'period_start' => '2026-10-01', 'period_end' => '2026-10-31', 'state' => 'approved']);
+        PayrollPeriod::create(['employee_type' => 'permanent_worker', 'period_start' => '2026-10-26', 'period_end' => '2026-11-25', 'state' => 'open']);
+
+        $this->assertSame(['escalated_leave' => 1, 'pending_cashouts' => 0, 'payroll' => [
+            ['group' => 'engineer', 'start' => '2026-09-26', 'end' => '2026-10-25'],
+            ['group' => 'day_laborer', 'start' => '2026-10-16', 'end' => '2026-10-31'],
+        ]], $this->dashboard()['approvals']);
     }
 
     public function test_only_the_ceo_and_the_developer_see_it_and_a_future_month_or_unknown_site_is_refused(): void

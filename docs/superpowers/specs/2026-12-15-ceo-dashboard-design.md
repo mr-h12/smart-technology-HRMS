@@ -17,7 +17,7 @@ Owner answers 2026-12-15 (STATUS.md). Builds on site labor cost (`2026-12-15-sit
 2. **Payroll**: net (final values, overrides included) per group and total, against the month before. With a site: the site's labor cost per group (its work days, plus the override difference of those whose last work day was there), against the month before.
 3. **Top sites**: the 5 costliest sites of the month and the total site cost, with a link to «ملخص المواقع». With a site: hidden.
 4. **Today** (only on the current month): from the periods holding today, each group's people present (work or open day), absent (`absent` leave code), on another leave day-type (Friday, holiday, sick, rest…), and not recorded yet. With a site: the people present at the site today.
-   **Awaiting the CEO**: escalated leave requests and year-end cash-outs pending approval, each a count with a link to its page. Not filtered by site.
+   **Awaiting the CEO**: escalated leave requests and year-end cash-outs pending approval, each a count with a link to its page, and each closed payroll period waiting for approval, with a link to it (owner, 2026-12-15). Not filtered by site.
 
 ## API
 `GET /api/v1/dashboard?month=YYYY-MM&site_id=` (`permission:dashboard.view`): `month`, `periods` (group, start, end, state, estimate), `headcount`, `payroll`, `top_sites`, `site_total`, `today` (null off the current month), `approvals`. 422 on a bad month or an unknown site.

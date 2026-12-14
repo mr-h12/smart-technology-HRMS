@@ -13,6 +13,7 @@ use App\Modules\Leave\Infrastructure\Eloquent\LeaveRequest;
 use App\Modules\Leave\Infrastructure\Eloquent\LeaveYearDecision;
 use App\Modules\Payroll\Domain\Component;
 use App\Modules\Payroll\Domain\Money;
+use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
 use Carbon\CarbonImmutable;
 
 /**
@@ -63,6 +64,9 @@ final class CeoDashboard
             'approvals' => [
                 'escalated_leave' => LeaveRequest::where('status', LeaveStatus::Escalated->value)->count(),
                 'pending_cashouts' => LeaveYearDecision::where('cashout_status', CashoutStatus::Pending->value)->count(),
+                // a closed payroll period waits for the CEO's approval (owner, 2026-12-15)
+                'payroll' => PayrollPeriod::where('state', 'closed')->orderBy('period_start')->orderBy('employee_type')->get(['employee_type', 'period_start', 'period_end'])
+                    ->map(fn (PayrollPeriod $r) => ['group' => (string) $r->employee_type, 'start' => self::date($r->period_start), 'end' => self::date($r->period_end)])->values()->all(),
             ],
         ];
     }
@@ -196,5 +200,10 @@ final class CeoDashboard
     private static function total(array $payroll): string
     {
         return Money::round6(Money::sum('0', ...array_column($payroll, 'amount')));
+    }
+
+    private static function date(mixed $v): string
+    {
+        return $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : substr((string) $v, 0, 10);
     }
 }
