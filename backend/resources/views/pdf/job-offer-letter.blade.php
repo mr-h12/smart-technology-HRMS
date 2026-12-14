@@ -28,11 +28,11 @@
 <li>فترة التجربة والتقييم 90 يوماً.</li>
 </ul>
 <x-pdf.line label="الوظيفة:" :value="$snapshot['job_title']" />
-<x-pdf.line label="التوقيع:" />
+<x-pdf.line label="التوقيع:" hand />
 <h2>إقرار قبول العرض الوظيفي</h2>
 <p class="body">{{ $feminine ? 'أُقر أنا الأستاذة/' : 'أُقر أنا الأستاذ/' }} <bdi>{{ $snapshot['name_ar'] }}</bdi> بمراجعة بنود هذا العرض والموافقة عليه بالكامل.</p>
 <x-pdf.line label="الاسم:" :value="$snapshot['name_ar']" />
-<x-pdf.line label="التوقيع:" />
-<x-pdf.line label="التاريخ:" />
+<x-pdf.line label="التوقيع:" hand />
+<x-pdf.line label="التاريخ:" hand />
 <p class="hr">قسم الموارد البشرية — <bdi>Smart Technology</bdi></p>
 @endsection

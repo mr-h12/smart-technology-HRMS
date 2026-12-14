@@ -16,7 +16,7 @@
 <div class="lines">
 <x-pdf.line :label="$feminine ? 'مقدمة لسيادتكم/' : 'مقدم لسيادتكم/'" :value="$snapshot['name_ar']" />
 <x-pdf.line :label="$feminine ? 'اسم الموظفة/' : 'اسم الموظف/'" :value="$snapshot['name_ar']" />
-<x-pdf.line label="التوقيع/" />
+<x-pdf.line label="التوقيع/" hand />
 <x-pdf.line label="الرقم القومي/" :value="$snapshot['national_id']" />
 </div>
 @endsection
