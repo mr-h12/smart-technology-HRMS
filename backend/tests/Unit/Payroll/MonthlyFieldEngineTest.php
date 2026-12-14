@@ -290,6 +290,7 @@ class MonthlyFieldEngineTest extends TestCase
             'overtime' => '56.250000',
             'outside' => '18.750000',
             'bonus' => '0.000000',
+            'leave_cashout' => '0.000000',
             'lateness' => '9.375000',
             'absence' => '300.000000',
             'unpaid_leave' => '0.000000',

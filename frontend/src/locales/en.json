@@ -55,7 +55,8 @@
     "attendanceRequests": "Attendance requests",
     "fareRequests": "Transport requests",
     "advances": "Open advances",
-    "reminders": "Upcoming dates"
+    "reminders": "Upcoming dates",
+    "leaveYearEnd": "Year-end balance"
   },
   "toggle": {
     "language": "Language",
@@ -377,7 +378,8 @@
       "hr_signatures": "HR form signatures",
       "reminder": "Reminders",
       "fare": "Transport",
-      "fingerprint_device": "Fingerprint device"
+      "fingerprint_device": "Fingerprint device",
+      "leave_year_end": "Year-end leave balance"
     },
     "action": {
       "view": "View",
@@ -553,6 +555,10 @@
     "early_leave_permission_max_minutes": "Early-leave permission maximum, in minutes (blank = no limit)",
     "early_leave_permission_max_per_month": "Early-leave permissions a month, at most (blank = no limit)",
     "early_leave_hr_signs_office": "HR signs office staff's early-leave permissions for them (off: the signature line stays blank for a pen after printing)",
+    "leave_cashout_min_years": "Full years of service for a cash-out",
+    "leave_cashout_day_value_office": "Leave day value for cash-out — office",
+    "leave_cashout_day_value_engineer": "Leave day value for cash-out — engineers",
+    "leave_cashout_day_value_permanent_worker": "Leave day value for cash-out — permanent workers",
     "missed_punch_deduction_days": "Forgot-to-punch deduction (days)"
   },
   "weekday": {
@@ -1194,7 +1200,20 @@
     },
     "reminderDate": "On {{date}}",
     "reminderDocument": "{{kind}}, on {{date}}",
-    "signed": "{{name}} signed the period's attendance ({{count}})"
+    "signed": "{{name}} signed the period's attendance ({{count}})",
+    "leaveCashoutRequested": {
+      "line": "Leave cash-out waiting for your approval: <name/> (<code/>)",
+      "unknown": "Leave cash-out waiting for your approval"
+    },
+    "leaveCashoutApproved": {
+      "line": "Leave cash-out approved: <name/> (<code/>)",
+      "unknown": "Leave cash-out approved"
+    },
+    "leaveCashoutRefused": {
+      "line": "Leave cash-out refused: <name/> (<code/>)",
+      "unknown": "Leave cash-out refused"
+    },
+    "leaveCashoutDetail": "Year-end balance {{year}}"
   },
   "time": {
     "am": "AM",
@@ -1412,7 +1431,8 @@
         "submit": "Escalate request",
         "done": "Request escalated to the CEO."
       }
-    }
+    },
+    "carriedIn": "Carried over"
   },
   "teamFare": {
     "title": "Team transport",
@@ -1529,7 +1549,8 @@
       "insurance_company": "Social insurance (company share)",
       "insured_basic": "Insured basic",
       "incentives": "Incentives",
-      "net": "Net pay"
+      "net": "Net pay",
+      "leave_cashout": "Leave cash-out"
     },
     "field": {
       "lateness_exemption_minutes": "Lateness exemption (minutes)",
@@ -2069,6 +2090,55 @@
   },
   "signaturePad": {
     "clear": "Clear"
+  },
+  "yearEnd": {
+    "title": "Year-end balance",
+    "description": "Leave balance of {{year}}: carry into {{next}}, don't carry, or cash out.",
+    "close": "Close the year",
+    "closed": "The year is closed.",
+    "isClosed": "The year-end balance of {{year}} is closed; choices stay as they are until it is reopened.",
+    "reopen": {
+      "open": "Reopen the year",
+      "title": "Reopen the year-end balance of {{year}}",
+      "yes": "Reopen"
+    },
+    "reopened": "The year is reopened.",
+    "pending": "Cash-outs waiting for the CEO: {{count}}",
+    "pendingOnly": "Waiting cash-outs only",
+    "bulk": "Choice for the ticked rows",
+    "ticked": "Ticked: {{count}}",
+    "tick": "Tick",
+    "tickRow": "Tick {{name}}",
+    "carriedIn": "Carried in",
+    "serviceYears": "Years of service on 31/12",
+    "choiceLabel": "Choice",
+    "choiceFor": "Choice for {{name}}",
+    "days": "Days",
+    "daysFor": "Days for {{name}}",
+    "daysOf": "of {{max}}",
+    "choice": {
+      "undecided": "Not chosen",
+      "carry": "Carry over",
+      "none": "Don't carry",
+      "cashout": "Cash out"
+    },
+    "cashout": "Cash-out",
+    "status": {
+      "pending": "Waiting for the CEO",
+      "approved": "Approved",
+      "refused": "Refused"
+    },
+    "stale": "The balance changed after the choice ({{days}} days). Choose again.",
+    "saved": "Choice saved.",
+    "approve": "Approve",
+    "approved": "Cash-out approved.",
+    "refuse": {
+      "open": "Refuse",
+      "title": "Refuse the cash-out of {{name}}",
+      "yes": "Refuse it"
+    },
+    "refused": "Cash-out refused.",
+    "reason": "Reason"
   },
   "custody": {
     "title": "Custody",

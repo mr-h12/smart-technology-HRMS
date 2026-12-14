@@ -172,7 +172,7 @@ class LeaveBalancesTest extends TestCase
             ->assertJsonPath('meta.pagination', ['page' => 1, 'per_page' => 20, 'total' => 1, 'total_pages' => 1, 'has_next_page' => false, 'has_previous_page' => false])
             ->assertJsonPath('data.0', [
                 'id' => $e, 'code' => DB::table('employees')->where('id', $e)->value('code'), 'name_ar' => 'Office-1', 'name_en' => null, 'type' => 'office',
-                'hire_date' => '2026-07-01', 'termination_date' => null, 'entitlement' => 8, 'casual_cap' => 6, 'used' => 4, 'casual_used' => 2, 'remaining' => 4,
+                'hire_date' => '2026-07-01', 'termination_date' => null, 'entitlement' => 8, 'carried_in' => 0, 'casual_cap' => 6, 'used' => 4, 'casual_used' => 2, 'remaining' => 4,
                 'casual_remaining' => 4, 'sick_days' => 0, 'unpaid_days' => 0,
             ]);
         $this->balance($e)->assertJsonPath('data.balance.remaining', 4);
