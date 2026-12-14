@@ -23,8 +23,11 @@ final class HrHtmlIdentityTest extends TestCase
 
     private const JOB_TITLE = 'مهندسة اختبار';
 
-    /** The leave and certificate HTML as approved; a shell edit must not change it. */
-    private const LEAVE_SHA256 = '5d120f8abce07205ab25f67e06c79bee4d5e54a3e7414856f29375f50313ca94';
+    /**
+     * The leave and certificate HTML as approved; a shell edit must not change it. The leave hash changed once on purpose (owner,
+     * 2026-12-14): its three rows the system fills (job title, department, notification method) no longer print dots after the value.
+     */
+    private const LEAVE_SHA256 = '30a436a78a35efafeef72f753a213c80a2ca1518ed3f87558bdf133a0f64462f';
 
     private const CERTIFICATE_SHA256 = 'a5cc2359721010a837f1339c87b72d0e9687c937b70e6bb0aec327ccfaafbce9';
 
