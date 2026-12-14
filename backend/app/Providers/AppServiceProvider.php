@@ -7,6 +7,7 @@ use App\Modules\Attendance\Domain\Contracts\PunchSourceInterface;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
 use App\Modules\Attendance\Infrastructure\XlsxPunchFileReader;
 use App\Modules\Attendance\Infrastructure\ZkTecoPunchSource;
+use App\Modules\Custody\Application\CustodyRegister;
 use App\Modules\Employees\Application\EmployeeOpenItems;
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Identity\Infrastructure\BearerSessionResolver;
@@ -57,6 +58,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Leave's open requests hold back a termination date, the same way (owner, 2026-11-11).
         Event::listen(EmployeeOpenItems::class, fn (EmployeeOpenItems $e) => app(LeaveRequests::class)->openRequests($e->employeeId));
+
+        // And custody still held (owner 2026-12-09: no leaving date until every item is back).
+        Event::listen(EmployeeOpenItems::class, fn (EmployeeOpenItems $e) => app(CustodyRegister::class)->openItems($e->employeeId));
 
         // So does an advance balance left after the last pay period; the lock keeps a ledger write from moving it meanwhile.
         Event::listen(EmployeeOpenItems::class, function (EmployeeOpenItems $e): array {
