@@ -37,7 +37,7 @@ leave request (Step 1 design, `2026-11-13-uniform-hr-pdfs-design.md`, "approve")
   `status = pending` and a new `storage_path`, and queues the render again; the older file stays on disk.
 - A signed row made by the old «اعتماد» (no `stamps`, a `signature_image_id`) renders as before: the certificate's image on `ceo`, the
   leave's on its `stamp_line` (`company_manager` = `ceo`). Signing its other line first turns the old stamp into `stamps`.
-- `hr_forms.approve` and `hr_forms.approve_leave_request` stay in the database but are no longer checked.
+- A later migration deletes `hr_forms.approve` and `hr_forms.approve_leave_request`, which nothing checks any more (owner, 2026-12-14).
 
 ## API
 - `POST hr-form-exports/{export}/sign` `{line: hr|ceo}`, `permission:hr_forms.sign_hr,hr_forms.sign_ceo`, 202 with the signed row.
@@ -58,8 +58,8 @@ leave request (Step 1 design, `2026-11-13-uniform-hr-pdfs-design.md`, "approve")
 - `x-pdf.line` and `x-pdf.sign-line` take `stamp` (an image data URL): when set, the image stands where the dots were.
 - Headings with no dots («مدير الشركة», «قسم الموارد البشرية») show the image under them when stamped.
 - The stamp styles print only on a signed copy, so an unsigned copy's HTML stays byte for byte.
-- ⚑ A `sign-line`'s hand date run («التاريخ/ … / … / 20م») stays dotted beside the image; whether the system fills the signing date
-  there is the owner's call.
+- A `sign-line`'s hand date run («التاريخ/ … / … / 20م») stays dotted beside the image: the system does not fill the signing date
+  (owner, 2026-12-14).
 
 ## UI
 - The PDF panel shows «توقيع الموارد البشرية» / «توقيع مدير الشركة» for the caller's own line, and on a signed row which lines are signed.
