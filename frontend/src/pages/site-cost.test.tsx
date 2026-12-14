@@ -40,7 +40,7 @@ test('opens on the current month of every group, names the periods left out, and
   mockFetch({ 'GET /api/v1/site-cost': report() })
   renderWithAuth(<SiteCostPage />, VIEW)
   expect(await screen.findByRole('button', { name: /العامرية/ })).toBeInTheDocument()
-  expect(urls('/site-cost')).toEqual(['/api/v1/site-cost?month=2026-11'])
+  expect(urls('/site-cost?')).toEqual(['/api/v1/site-cost?month=2026-11'])
   expect(screen.getByText('فترات لسه ما اتقفلتش ومش محسوبة في التقرير:')).toBeInTheDocument()
   expect(screen.getByText(/العمال المثبتون/)).toHaveTextContent('2026-10-26')
   const rows = bodyRows()
@@ -82,7 +82,7 @@ test('the group period view reads the period of the group and asks for that peri
   })
   renderWithAuth(<SiteCostPage />, VIEW, { path: '/?mode=period&group=day_laborer' })
   await screen.findByRole('button', { name: /العامرية/ })
-  expect(urls('/site-cost')).toEqual(['/api/v1/site-cost?group=day_laborer&period_start=2026-11-16'])
+  expect(urls('/site-cost?')).toEqual(['/api/v1/site-cost?group=day_laborer&period_start=2026-11-16'])
   expect(screen.queryByText('فترات لسه ما اتقفلتش ومش محسوبة في التقرير:')).toBeNull()
 })
 
@@ -110,4 +110,38 @@ test('without site_cost.view the page is not found and asks for nothing', () => 
   renderWithAuth(<SiteCostPage />, ['payroll.view.all'])
   expect(screen.getByRole('heading', { name: 'الصفحة غير موجودة' })).toBeInTheDocument()
   expect(urls('/site-cost')).toEqual([])
+})
+
+test('PDF: figures already rendered download at once', async () => {
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }))
+  mockFetch({
+    'GET /api/v1/site-cost': report(),
+    'GET /api/v1/site-cost/pdf': () => json(200, { data: { status: 'ready' } }),
+    'POST /api/v1/site-cost/pdf': () => json(200, { data: { status: 'ready' } }),
+    'GET /api/v1/site-cost/pdf/download': () => new Response(new Blob(['%PDF'])),
+  })
+  renderWithAuth(<SiteCostPage />, VIEW)
+  await user.click(await screen.findByRole('button', { name: /تصدير PDF/ }))
+  expect(urls('/site-cost/pdf/download')).toEqual(['/api/v1/site-cost/pdf/download?month=2026-11'])
+  expect(click).toHaveBeenCalled()
+  click.mockRestore()
+})
+
+test('PDF: a queued render shows it is building and offers a retry once it failed', async () => {
+  let status = 'none'
+  mockFetch({
+    'GET /api/v1/site-cost': report(),
+    'GET /api/v1/site-cost/pdf': () => json(200, { data: { status } }),
+    'POST /api/v1/site-cost/pdf': () => { status = 'pending'; return json(202, { data: { status: 'pending' } }) },
+  })
+  renderWithAuth(<SiteCostPage />, VIEW)
+  await user.click(await screen.findByRole('button', { name: /تصدير PDF/ }))
+  expect(await screen.findByRole('status')).toHaveTextContent('جاري تجهيز الـ PDF')
+  expect(screen.getByRole('button', { name: /تصدير PDF/ })).toBeDisabled()
+  status = 'failed'
+  queryClient.invalidateQueries()
+  expect(await screen.findByRole('alert')).toHaveTextContent('تجهيز الـ PDF فشل')
+  expect(screen.getByRole('button', { name: /إعادة تجهيز الـ PDF/ })).toBeEnabled()
+  expect(urls('/site-cost/pdf/download')).toEqual([])
 })

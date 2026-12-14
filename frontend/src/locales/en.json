@@ -2497,6 +2497,10 @@
     "kind": {
       "unrecorded": "Unrecorded days",
       "unallocated": "Not allocated to a site"
-    }
+    },
+    "pdf": "Export PDF",
+    "pdfRetry": "Build the PDF again",
+    "pdfBuilding": "Building the PDF…",
+    "pdfFailed": "Building the PDF failed. Try again."
   }
 }
