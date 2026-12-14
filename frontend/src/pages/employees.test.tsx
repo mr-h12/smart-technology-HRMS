@@ -513,6 +513,43 @@ test('pay dialog shapes its fields by the type in force on the chosen date', asy
   expect(screen.getByLabelText('الأجر اليومي')).toBeInTheDocument()
 })
 
+test('a day laborer becoming a permanent worker off the 26th asks for the first month pay and sends it', async () => {
+  const post = vi.fn(() => json(201, { data: {} }))
+  mockFetch({ 'GET /api/v1/residences': residences, 'POST /api/v1/employees/e1/type-changes': post,
+    'GET /api/v1/employees/e1': () => json(200, { data: { id: 'e1', name_ar: 'أحمد', current_type: 'day_laborer', type_changes: history, pay_changes: [], documents: [] } }) })
+  renderWithAuth(<EmployeeDetailRoute id="e1" tab="history" />, ALL, { router: false })
+  await user.click((await screen.findAllByRole('button', { name: 'إضافة تغيير' }))[0])
+  await user.type(screen.getByLabelText('ساري اعتبارًا من'), '2026-12-26')
+  await user.selectOptions(screen.getByLabelText('نوع الموظف'), 'permanent_worker')
+  // the 26th starts a permanent-worker period: nothing to choose
+  expect(screen.queryByLabelText('أجر الشهر الأول')).toBeNull()
+  await user.clear(screen.getByLabelText('ساري اعتبارًا من'))
+  await user.type(screen.getByLabelText('ساري اعتبارًا من'), '2026-12-20')
+  expect(screen.getByText('الأيام قبل التغيير تُصرف باليومية في نصف الشهر، ولا تُحسب غيابًا ولا تُخصم.')).toBeInTheDocument()
+  await user.selectOptions(screen.getByLabelText('أجر الشهر الأول'), 'prorated')
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+  expect(JSON.parse((post.mock.calls[0] as unknown as [string, RequestInit])[1].body as string))
+    .toEqual({ effective_from: '2026-12-20', type: 'permanent_worker', first_month_pay: 'prorated' })
+})
+
+test('other type changes never ask for the first month pay', async () => {
+  openEmp(history)
+  await user.click((await screen.findAllByRole('button', { name: 'إضافة تغيير' }))[0])
+  await user.type(screen.getByLabelText('ساري اعتبارًا من'), '2026-12-20')
+  await user.selectOptions(screen.getByLabelText('نوع الموظف'), 'engineer')
+  expect(screen.queryByLabelText('أجر الشهر الأول')).toBeNull()
+  await user.clear(screen.getByLabelText('ساري اعتبارًا من'))
+  await user.type(screen.getByLabelText('ساري اعتبارًا من'), '2026-01-20')   // office in force then
+  await user.selectOptions(screen.getByLabelText('نوع الموظف'), 'permanent_worker')
+  expect(screen.queryByLabelText('أجر الشهر الأول')).toBeNull()
+})
+
+test('the type history shows the first month pay HR chose', async () => {
+  openEmp([...history, { id: 't3', effective_from: '2026-12-20', type: 'permanent_worker', first_month_pay: 'full' }])
+  expect(await screen.findByText(/المرتب الشهري كاملًا/)).toBeInTheDocument()
+})
+
 test('pay dialog opens with the current pay', async () => {
   const post = vi.fn(() => json(201, { data: {} }))
   const current_pay = { id: 'p1', effective_from: '2026-01-01', salary: '9000.000000', raise: '500.000000', insured_basic: '5000.000000', daily_wage: null, shift_start: '10:00:00', shift_end: '18:00:00' }

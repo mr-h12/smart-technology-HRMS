@@ -9,6 +9,8 @@ use App\Modules\Employees\Application\EmployeeService;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Payroll\Application\AdvanceLedger;
+use App\Modules\Payroll\Application\AdvanceWrites;
+use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceInstallment;
 use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollOverride;
@@ -64,6 +66,31 @@ class AdvanceLedgerTest extends TestCase
             $this->due($e, EmployeeType::DayLaborer, '2026-10-01'), $this->due($e, EmployeeType::DayLaborer, '2026-10-16'),
             $this->due($e, EmployeeType::DayLaborer, '2026-11-01'), $this->due($e, EmployeeType::DayLaborer, '2026-11-16'),
         ]);
+    }
+
+    public function test_a_due_date_in_a_later_period_starts_the_equal_installments_there_for_each_type(): void
+    {
+        $office = $this->employee('office');
+        $engineer = $this->employee('engineer');
+        $day = $this->employee('day_laborer');
+        $this->dated($office, '2026-12-01', '2027-01-26', '3000', 3);   // 26th to 25th since December
+        $this->dated($engineer, '2026-12-01', '2027-01-26', '3000', 3);
+        $this->dated($day, '2026-12-01', '2027-01-16', '3000', 3);
+
+        $this->assertSame(['0', '0', '1000.000000', '1000.000000', '1000.000000', '0'], $this->dueRun($office, EmployeeType::Office, ['2026-12-01', '2026-12-26', '2027-01-26', '2027-02-26', '2027-03-26', '2027-04-26']));
+        $this->assertSame(['0', '1000.000000', '1000.000000', '1000.000000', '0'], $this->dueRun($engineer, EmployeeType::Engineer, ['2026-12-26', '2027-01-26', '2027-02-26', '2027-03-26', '2027-04-26']));
+        $this->assertSame(['0', '1000.000000', '1000.000000', '1000.000000', '0'], $this->dueRun($day, EmployeeType::DayLaborer, ['2027-01-01', '2027-01-16', '2027-02-01', '2027-02-16', '2027-03-01']));
+    }
+
+    public function test_dated_rows_sum_to_the_amount_and_a_repayment_shrinks_the_tail(): void
+    {
+        $e = $this->employee('engineer');
+        $a = $this->dated($e, '2026-12-01', '2027-01-26', '100', 3);   // 33.33, 33.33, 33.34
+
+        $this->assertSame(['33.330000', '33.330000', '33.340000'], AdvanceInstallment::where('advance_id', $a->id)->orderBy('due_date')->pluck('amount')->all());
+        $this->repay($a, '2027-02-01', '20');   // before the 2nd installment: the 2nd stays 33.33, the last takes what is left (13.34)
+
+        $this->assertSame(['33.330000', '33.330000', '13.340000', '0'], $this->dueRun($e, EmployeeType::Engineer, ['2027-01-26', '2027-02-26', '2027-03-26', '2027-04-26']));
     }
 
     public function test_installments_cross_a_year_end(): void
@@ -397,6 +424,15 @@ class AdvanceLedgerTest extends TestCase
     private function manual(string $employeeId, string $date, string $amount, int $installments): EmployeeAdvance
     {
         return EmployeeAdvance::create(['employee_id' => $employeeId, 'source' => 'manual', 'date' => $date, 'amount' => $amount, 'installments' => $installments, 'version' => 1]);
+    }
+
+    /** An advance with $n equal dated installments from $due (the rows the writer stores: cents truncated, the last takes the remainder). */
+    private function dated(string $employeeId, string $date, string $due, string $amount, int $n): EmployeeAdvance
+    {
+        $a = $this->manual($employeeId, $date, $amount, $n);
+        app(AdvanceWrites::class)->setPlan($employeeId, (string) $a->id, null, $n, 1, $due);
+
+        return $a;
     }
 
     private function repay(EmployeeAdvance $advance, string $date, string $amount): AdvanceRepayment

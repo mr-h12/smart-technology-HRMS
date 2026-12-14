@@ -287,7 +287,7 @@ export type FormApi = { values: Row; set: (k: string, v: string | string[]) => v
  * `reloadKey` names the record version `init` came from: when it changes while the dialog is open, the form restarts from the new `init`
  * and says so, so a Save after a conflict sends what the user now sees. `onDone` gets what `submit` resolved to.
  */
-export function FormDialog<R>({ title, description, trigger, open: openProp, onOpenChange, init, submit, validate, reloadKey, onDone, shown, children, footer = 'common.save', clearErrOnEdit, destructive }: {
+export function FormDialog<R>({ title, description, trigger, open: openProp, onOpenChange, init, submit, validate, reloadKey, onDone, shown, children, footer = 'common.save', clearErrOnEdit, destructive, disableSave }: {
   title: string
   description?: React.ReactNode
   trigger?: React.ReactNode
@@ -304,6 +304,8 @@ export function FormDialog<R>({ title, description, trigger, open: openProp, onO
   clearErrOnEdit?: boolean
   /** The footer button is red: the dialog confirms a delete. */
   destructive?: boolean
+  /** The footer button is disabled while this says so of the form as it stands. */
+  disableSave?: (form: Row) => boolean
 }) {
   const { t } = useTranslation()
   const [own, setOwn] = useState(false)
@@ -319,7 +321,7 @@ export function FormDialog<R>({ title, description, trigger, open: openProp, onO
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <FormBody key={reloadKey} init={init} submit={submit} validate={validate} shown={shown} footer={footer} clearErrOnEdit={clearErrOnEdit} destructive={destructive} description={description}
+        <FormBody key={reloadKey} init={init} submit={submit} validate={validate} shown={shown} footer={footer} clearErrOnEdit={clearErrOnEdit} destructive={destructive} disableSave={disableSave} description={description}
           notice={open && openedWith !== reloadKey ? t('common.reloaded') : undefined}
           onDone={(r) => { setOpen(false); onDone?.(r) }}>
           {children}
@@ -329,7 +331,7 @@ export function FormDialog<R>({ title, description, trigger, open: openProp, onO
   )
 }
 
-function FormBody<R>({ init, submit, validate, onDone, shown, footer, clearErrOnEdit, destructive, description, notice, children }: { init: Row; submit: (form: Row) => Promise<R>; validate?: (form: Row) => Errs; onDone: (result: R) => void; shown: string[]; footer: string; clearErrOnEdit?: boolean; destructive?: boolean; description?: React.ReactNode; notice?: string; children: (f: FormApi) => React.ReactNode }) {
+function FormBody<R>({ init, submit, validate, onDone, shown, footer, clearErrOnEdit, destructive, disableSave, description, notice, children }: { init: Row; submit: (form: Row) => Promise<R>; validate?: (form: Row) => Errs; onDone: (result: R) => void; shown: string[]; footer: string; clearErrOnEdit?: boolean; destructive?: boolean; disableSave?: (form: Row) => boolean; description?: React.ReactNode; notice?: string; children: (f: FormApi) => React.ReactNode }) {
   const { t } = useTranslation()
   const { form, set } = useForm(init)
   const [err, setErr] = useState<unknown>()
@@ -363,7 +365,7 @@ function FormBody<R>({ init, submit, validate, onDone, shown, footer, clearErrOn
         {children({ values: form, set: clearErrOnEdit ? (k, v) => { setErr(undefined); set(k, v) } : set, errs: { ...toErrs(err), ...invalid } })}
       </DialogBody>
       <DialogFooter>
-        <Button type="button" variant={destructive ? 'destructive' : undefined} disabled={busy.current} onClick={go}>
+        <Button type="button" variant={destructive ? 'destructive' : undefined} disabled={busy.current || !!disableSave?.(form)} onClick={go}>
           {t(footer)}
         </Button>
       </DialogFooter>

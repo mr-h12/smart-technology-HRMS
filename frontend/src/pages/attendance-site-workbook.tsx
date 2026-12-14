@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { api, apiBlob, ApiError } from '@/lib/api'
+import { attendanceMonth } from '@/lib/attendance-month'
 import { useApi, useSave, WORK_SITES } from '@/lib/query'
 import { cn } from '@/lib/utils'
 import { errorKey, STEP } from './attendance-import'
@@ -28,15 +29,6 @@ type Preview = { site: Row; from: string; to: string; token: string; summary: Su
 type Added = { employee_id: string; code: number; name_ar: string; proposal: boolean }
 type Result = { applied: number; unchanged: number; kept: number; advances_total: string; new_laborers: Added[]; errors: RowError[] }
 
-/** Today's half-month in Cairo: the 1st to the 15th, else the 16th to the month's last day. Built from the date's text, so no time zone moves it. */
-function halfMonth() {
-  const today = cairoToday()
-  const month = today.slice(0, 7)
-  if (Number(today.slice(8)) <= 15) return { from: `${month}-01`, to: `${month}-15` }
-  const last = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate() // day 0 of the next month
-  return { from: `${month}-16`, to: `${month}-${last}` }
-}
-
 /** The days from `from` to `to`, both counted. A YYYY-MM-DD string parses as UTC midnight, so the difference is whole days. */
 const span = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1
 /** A code's text in the UI language: the site workbook's own wording where the per-type one does not fit, else the shared one. */
@@ -50,15 +42,15 @@ const sheetRow = (r: Sheet) => (
 )
 
 /**
- * HR's site workbook (ملف الموقع), the import tab's per-site side: pick an active work site and up to MAX_DAYS days (today's
- * half-month by default) and download the empty file; then pick the filled file, preview what it would change (nothing is
+ * HR's site workbook (ملف الموقع), the import tab's per-site side: pick an active work site and up to MAX_DAYS days (the
+ * attendance month holding today, 26th to 25th, by default) and download the empty file; then pick the filled file, preview what it would change (nothing is
  * saved; the site and range come from the file), choose keep or replace for each conflict, and confirm with the same File.
  */
 export function SiteWorkbookTab() {
   const { t, i18n } = useTranslation()
   const save = useSave()
   const money = useMoney()
-  const { form, set } = useForm({ site_id: '', ...halfMonth() })
+  const { form, set } = useForm({ site_id: '', ...attendanceMonth(cairoToday()) })
   const { site_id, from, to } = form as Record<'site_id' | 'from' | 'to', string>
   const { data: sites, err: sitesErr } = useApi<Row[]>(WORK_SITES)
   const [busy, setBusy] = useState(false)

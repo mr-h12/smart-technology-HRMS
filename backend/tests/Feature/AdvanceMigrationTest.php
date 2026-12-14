@@ -26,6 +26,7 @@ class AdvanceMigrationTest extends TestCase
     /** The schema as it was before the migration: the tables gone, the column back. DDL rolls back with the test transaction. */
     private function before(): void
     {
+        DB::statement('drop table if exists advance_installments');   // a later table that references the advances
         $this->migration()->down();
     }
 
