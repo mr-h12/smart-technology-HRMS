@@ -34,4 +34,32 @@ class PeriodTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         Period::startingAt(EmployeeType::Engineer, '2026-10-01');
     }
+
+    public function test_office_moves_from_calendar_months_to_the_26th_after_a_bridge(): void
+    {
+        $o = EmployeeType::Office;
+        $nov = Period::startingAt($o, '2026-11-01');
+        $this->assertSame('2026-11-30', $nov->end);
+        $bridge = Period::containing($o, '2026-12-10');
+        $this->assertSame(['2026-12-01', '2026-12-25'], [$bridge->start, $bridge->end]);
+        $this->assertCount(25, $bridge->days());
+        $this->assertSame('2026-12-01', $nov->next()->start);
+        $this->assertSame('2026-12-25', $nov->next()->end);
+        $this->assertSame('2026-11-01', $bridge->previous()->start);
+        $jan = $bridge->next();
+        $this->assertSame(['2026-12-26', '2027-01-25'], [$jan->start, $jan->end]);
+        $this->assertSame('2026-12-01', $jan->previous()->start);
+        $this->assertSame('2027-01-26', $jan->next()->start);
+        $this->assertSame($jan->start, Period::containing($o, '2026-12-26')->start);
+        foreach (['2026-11-01', '2026-12-01', '2026-12-26'] as $start) {
+            $this->assertSame($start, Period::startingAt($o, $start)->start);
+        }
+        $this->assertSame('2026-10-31', Period::containing($o, '2026-10-31')->end);
+    }
+
+    public function test_an_office_period_cannot_start_mid_way(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Period::startingAt(EmployeeType::Office, '2026-12-02');
+    }
 }
