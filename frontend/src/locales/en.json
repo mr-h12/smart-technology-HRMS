@@ -217,7 +217,8 @@
     "download": "Download",
     "loadFailed": "The file could not be loaded.",
     "loadGone": "This file was deleted or replaced by a newer version.",
-    "loadNetwork": "The connection dropped. Check the internet and try again."
+    "loadNetwork": "The connection dropped. Check the internet and try again.",
+    "periodStart": "The sheet's period start"
   },
   "enum": {
     "type": {
@@ -243,7 +244,8 @@
       "insurance_form_6": "Social insurance form No. 6",
       "photos": "Photos",
       "military_status": "Military service status",
-      "other": "Other"
+      "other": "Other",
+      "attendance_signoff": "Signed attendance sheet"
     },
     "leave_code": {
       "friday": "Friday",
