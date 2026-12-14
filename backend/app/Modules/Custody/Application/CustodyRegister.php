@@ -54,7 +54,7 @@ final class CustodyRegister
     }
 
     /**
-     * @param  array{kind: string, description: string, identifier?: string|null, amount?: string|null, handed_on: string, note?: string|null}  $data
+     * @param  array{kind: string, description: string, identifier?: string|null, handed_on: string, note?: string|null}  $data
      * @return array<string, mixed>
      */
     public function hand(string $employeeId, array $data): array
@@ -68,19 +68,19 @@ final class CustodyRegister
             $this->assertUsable($data['kind']);
             $item = new CustodyItem([
                 'employee_id' => $employeeId, 'kind' => $data['kind'], 'description' => $data['description'], 'identifier' => $data['identifier'] ?? null,
-                'amount' => $data['amount'] ?? null, 'handed_on' => $data['handed_on'], 'note' => $data['note'] ?? null, 'version' => 1,
+                'handed_on' => $data['handed_on'], 'note' => $data['note'] ?? null, 'version' => 1,
             ]);
             self::assertDetails($item);
             $item->save();
 
-            return self::row($item->refresh());   // the amount as stored (NUMERIC 18,6), the same on every read
+            return self::row($item->refresh());
         });
     }
 
     /**
      * Corrects an item's details; a returned item keeps its return.
      *
-     * @param  array{kind?: string, description?: string, identifier?: string|null, amount?: string|null, handed_on?: string, note?: string|null}  $data
+     * @param  array{kind?: string, description?: string, identifier?: string|null, handed_on?: string, note?: string|null}  $data
      * @return array<string, mixed>
      */
     public function correct(string $employeeId, string $id, int $version, array $data): array
@@ -95,9 +95,6 @@ final class CustodyRegister
                 $this->assertUsable($data['kind']);
             }
             $item->fill($data);
-            if ($item->kind !== BuiltInCustodyKind::Money->value && ! array_key_exists('amount', $data)) {
-                $item->amount = null;   // moved off cash custody: the amount goes with it
-            }
             self::assertDetails($item);
             $item->version = $version + 1;
             $item->save();
@@ -153,18 +150,11 @@ final class CustodyRegister
         }
     }
 
-    /** A mobile line needs its number; cash custody, and only it, needs an amount. */
+    /** A mobile line needs its number. */
     private static function assertDetails(CustodyItem $item): void
     {
         if ($item->kind === BuiltInCustodyKind::MobileLine->value && ($item->identifier === null || $item->identifier === '')) {
             throw ValidationException::withMessages(['identifier' => __('custody.line_number_required')]);
-        }
-        $money = $item->kind === BuiltInCustodyKind::Money->value;
-        if ($money && $item->amount === null) {
-            throw ValidationException::withMessages(['amount' => __('custody.amount_required')]);
-        }
-        if (! $money && $item->amount !== null) {
-            throw ValidationException::withMessages(['amount' => __('custody.amount_not_allowed')]);
         }
     }
 
@@ -194,7 +184,7 @@ final class CustodyRegister
 
         return [
             'id' => $i->id, 'employee_id' => $i->employee_id, 'kind' => $i->kind, 'kind_name_ar' => $ar, 'kind_name_en' => $en,
-            'description' => $i->description, 'identifier' => $i->identifier, 'amount' => $i->amount,
+            'description' => $i->description, 'identifier' => $i->identifier,
             'handed_on' => $i->handed_on->format('Y-m-d'), 'returned_on' => $i->returned_on?->format('Y-m-d'), 'return_note' => $i->return_note,
             'note' => $i->note, 'version' => $i->version,
         ];

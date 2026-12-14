@@ -11,7 +11,7 @@ const PATH = 'GET /api/v1/employees/e1/offboarding'
 const CASE = { id: 'o1', kind: 'resignation', submitted_on: '2026-10-01', last_day: '2026-10-13', reason: null, eos_amount: null, eos_note: null, cleared_on: null, version: 1 }
 const summary = (held: number) => ({
   custody_held: Array.from({ length: held }, (_, i) => (i === 1 ? { id: 'c1', description: 'عهدة مشتريات', amount: '2500.500000' } : { id: `c${i}`, description: `لابتوب ${i}`, amount: null })), open_items: [], hire_date: '2025-05-01',
-  service: { years: 1, months: 5, days: 13, extra_days: 166 }, last_wage: '11000.000000', eos_suggested: '8001.37',
+  service: { years: 1, months: 5, days: 13 }, last_wage: '11000.000000', eos_suggested: '5500.00',
 })
 
 test('HR opens a case with the reason and the two dates', async () => {
@@ -33,7 +33,7 @@ test('the clearance stays closed while custody is held, and the bonus suggestion
   mockFetch({ [PATH]: () => json(200, { data: { case: CASE, summary: summary(1) } }) })
   renderWithAuth(<Offboarding emp={emp} />, ['offboarding.view.all', 'offboarding.manage.all', 'hr_forms.view.all'])
   expect(await screen.findByText('عهدة لم تُسلَّم')).toBeInTheDocument()
-  expect(screen.getByText('8,001.37')).toBeInTheDocument()
+  expect(screen.getByText('5,500.00')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'إخلاء الطرف' })).toBeNull()
   expect(screen.getByRole('button', { name: 'إستقالة' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'شهادة إخلاء طرف' })).toBeNull()
