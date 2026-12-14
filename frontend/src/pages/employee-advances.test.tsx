@@ -167,6 +167,119 @@ test('«تقسيط» previews the schedule before saving (100 / 3) and sends the
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 
+test('a due date is sent with the plan, previewed as dated equal cents, and listed in the advance schedule', async () => {
+  const put = vi.fn(saved)
+  setup(ledger([{ ...manual, due_date: '2026-11-26', installments_schedule: [{ date: '2026-11-26', amount: '33.330000', deduct_from_salary: true }, { date: '2026-12-26', amount: '33.330000', deduct_from_salary: true }, { date: '2027-01-26', amount: '33.340000', deduct_from_salary: true }] }]), { 'PUT /api/v1/advances/employees/e1/plan': put })
+  const user = u()
+  await user.click(await screen.findByRole('button', { name: /2026-09-10/ }))
+  expect(within(await screen.findByRole('table', { name: 'أقساط السلفة' })).getAllByText('2026-11-26')).toHaveLength(2) // the period's start and the due-date column
+  await user.click(within(await rowOf('2026-09-10')).getByRole('button', { name: 'تقسيط' }))
+  const d = await dialog('تقسيط السلفة')
+  const due = d.getByLabelText('تاريخ الاستحقاق')
+  await user.clear(due)
+  await user.type(due, '2026-12-26')
+  expect(d.getAllByText('33.33')).toHaveLength(2)
+  expect(d.getByText('33.34')).toBeInTheDocument()
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put)).toEqual({ advance_id: 'a1', installments: 3, due_date: '2026-12-26', version: 2 })
+})
+
+const row = (date: string, amount: string, deduct_from_salary = true) => ({ date, amount, deduct_from_salary })
+const mixedRows = [row('2026-09-30', '33.330000'), row('2026-10-30', '33.330000', false), row('2026-11-30', '33.340000')]
+
+test('a mixed advance shows the partial-cash badge and a method column; the plan shortcut starts unchecked with a note and sends only a change', async () => {
+  const put = vi.fn(saved)
+  setup(ledger([{ ...manual, due_date: '2026-09-30', installments_schedule: mixedRows }]), { 'PUT /api/v1/advances/employees/e1/plan': put })
+  const user = u()
+  expect(await within(await rowOf('2026-09-10')).findByText('سداد نقدي جزئي')).toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: /2026-09-10/ }))
+  const table = await screen.findByRole('table', { name: 'أقساط السلفة' })
+  expect(within(table).getAllByText('طريقة السداد').length).toBeGreaterThan(0)
+  expect(within(table).getAllByText('من المرتب').length).toBeGreaterThan(0)
+  expect(within(table).getAllByText('نقدي').length).toBeGreaterThan(0)
+  await user.click(within(await rowOf('2026-09-10')).getByRole('button', { name: 'تقسيط' }))
+  const d = await dialog('تقسيط السلفة')
+  const box = d.getByRole('checkbox', { name: 'الخصم من المرتب' })
+  expect(box).not.toBeChecked()
+  expect(d.getByText(/بعض الأقساط تُخصم من المرتب/)).toBeInTheDocument()
+  expect(d.getAllByText('33.33')).toHaveLength(2) // the kept schedule, not an equal re-split
+  expect(d.getByText('33.34')).toBeInTheDocument()
+  await user.click(box)
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put)).toEqual({ advance_id: 'a1', installments: 3, due_date: '2026-09-30', deduct_from_salary: true, version: 2 })
+})
+
+test('an advance with only cash installments shows the cash badge; saving the plan untouched sends no flag', async () => {
+  const put = vi.fn(saved)
+  setup(ledger([{ ...manual, due_date: '2026-09-30', installments_schedule: mixedRows.map((r) => ({ ...r, deduct_from_salary: false })) }]), { 'PUT /api/v1/advances/employees/e1/plan': put })
+  const user = u()
+  expect(await within(await rowOf('2026-09-10')).findByText('سداد نقدي')).toBeInTheDocument()
+  await user.click(within(await rowOf('2026-09-10')).getByRole('button', { name: 'تقسيط' }))
+  const d = await dialog('تقسيط السلفة')
+  expect(d.getByRole('checkbox', { name: 'الخصم من المرتب' })).not.toBeChecked()
+  expect(d.getByText(/تُسدَّد أقساط هذه السلفة نقدًا/)).toBeInTheDocument()
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put)).toEqual({ advance_id: 'a1', installments: 3, due_date: '2026-09-30', version: 2 })
+})
+
+test('a cash installment shows its own amount in the scheduled column while deducted stays 0', async () => {
+  const cash: Advance = { ...manual, amount: '500.000000', installments: 1, due_date: '2026-11-30', installments_schedule: [row('2026-11-30', '500.000000', false)], schedule: [inst(1, '2026-11-26', '2026-12-25', '0.000000', 'due', false, '0.000000')] }
+  setup(ledger([cash]))
+  await u().click(await screen.findByRole('button', { name: /2026-09-10/ }))
+  const table = await screen.findByRole('table', { name: 'أقساط السلفة' })
+  expect(within(table).getByText('500.00')).toBeInTheDocument()
+})
+
+test('a salary period shows the scheduled amount payroll takes, not the rows own amount', async () => {
+  const salary: Advance = { ...manual, amount: '500.000000', installments: 1, due_date: '2026-11-30', installments_schedule: [row('2026-11-30', '500.000000', true)], schedule: [inst(1, '2026-11-26', '2026-12-25', '120.000000', 'due')] }
+  setup(ledger([salary]))
+  await u().click(await screen.findByRole('button', { name: /2026-09-10/ }))
+  const table = await screen.findByRole('table', { name: 'أقساط السلفة' })
+  expect(within(table).queryByText('500.00')).not.toBeInTheDocument()
+  expect(within(table).getAllByText('120.00').length).toBeGreaterThan(0)
+})
+
+test('the installments table totals exactly, warns and blocks the save until it equals the advance amount, then saves the rows', async () => {
+  const put = vi.fn(saved)
+  const rows = [row('2026-11-26', '33.330000'), row('2026-12-26', '33.330000'), row('2027-01-26', '33.340000')]
+  setup(ledger([{ ...manual, due_date: '2026-11-26', installments_schedule: rows }]), { 'PUT /api/v1/advances/employees/e1/advances/a1/installments': put })
+  const user = u()
+  await user.click(within(await rowOf('2026-09-10')).getByRole('button', { name: 'تعديل الأقساط' }))
+  const d = await dialog('تعديل الأقساط')
+  expect(d.getByTestId('schedule-total')).toHaveTextContent('100.00') // 33.33 + 33.33 + 33.34 without float drift
+  expect(d.queryByRole('alert')).toBeNull()
+  const first = d.getByRole('textbox', { name: 'مبلغ القسط 1' })
+  await user.clear(first)
+  await user.type(first, '40')
+  expect(d.getByRole('alert')).toBeInTheDocument()
+  expect(d.getByRole('button', { name: 'حفظ' })).toBeDisabled()
+  const last = d.getByRole('textbox', { name: 'مبلغ القسط 3' })
+  await user.clear(last)
+  await user.type(last, '26.67')
+  expect(d.queryByRole('alert')).toBeNull()
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put)).toEqual({ version: 2, installments: [{ due_date: '2026-11-26', amount: '40', deduct_from_salary: true }, { due_date: '2026-12-26', amount: '33.33', deduct_from_salary: true }, { due_date: '2027-01-26', amount: '26.67', deduct_from_salary: true }] })
+})
+
+test('each installment row has its own «من المرتب» checkbox, prefilled and sent in the body', async () => {
+  const put = vi.fn(saved)
+  setup(ledger([{ ...manual, due_date: '2026-09-30', installments_schedule: mixedRows }]), { 'PUT /api/v1/advances/employees/e1/advances/a1/installments': put })
+  const user = u()
+  await user.click(within(await rowOf('2026-09-10')).getByRole('button', { name: 'تعديل الأقساط' }))
+  const d = await dialog('تعديل الأقساط')
+  expect(d.getByRole('checkbox', { name: 'القسط 1 من المرتب' })).toBeChecked()
+  expect(d.getByRole('checkbox', { name: 'القسط 2 من المرتب' })).not.toBeChecked()
+  await user.click(d.getByRole('checkbox', { name: 'القسط 2 من المرتب' }))
+  await user.click(d.getByRole('checkbox', { name: 'القسط 3 من المرتب' }))
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put)).toEqual({ version: 2, installments: [{ due_date: '2026-09-30', amount: '33.33', deduct_from_salary: true }, { due_date: '2026-10-30', amount: '33.33', deduct_from_salary: true }, { due_date: '2026-11-30', amount: '33.34', deduct_from_salary: false }] })
+})
+
 test('a day advance with no plan is planned by its day', async () => {
   const put = vi.fn(saved)
   setup(ledger([day]), { 'PUT /api/v1/advances/employees/e1/plan': put })
@@ -209,7 +322,7 @@ test('«إضافة سلفة» posts date, amount, installments and note', async 
   await user.type(d.getByRole('textbox', { name: 'ملاحظة' }), 'رصيد افتتاحي')
   await user.click(d.getByRole('button', { name: 'حفظ' }))
   await waitFor(() => expect(post).toHaveBeenCalled())
-  expect(body(post)).toEqual({ date: '2026-11-28', amount: '300', installments: 3, note: 'رصيد افتتاحي' })
+  expect(body(post)).toEqual({ date: '2026-11-28', amount: '300', installments: 3, note: 'رصيد افتتاحي', deduct_from_salary: true })
 })
 
 test('deleting an advance needs a reason and sends it with the version', async () => {

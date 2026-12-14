@@ -7,8 +7,8 @@ import { ErrorBanner, ltrDates, type Row, useMoney } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/misc'
-import { type Advance, type Installment, type Ledger, ledgerPath, type Repayment } from '@/lib/advances'
-import { AddAdvance, DeleteDialog, PlanDialog, RepayDialog } from './advance-dialogs'
+import { type Advance, type Installment, type Ledger, ledgerPath, repayKind, type Repayment, sumMoney } from '@/lib/advances'
+import { AddAdvance, DeleteDialog, PlanDialog, RepayDialog, ScheduleDialog } from './advance-dialogs'
 import { useAuth } from '@/lib/auth'
 import { useApi } from '@/lib/query'
 import { cn } from '@/lib/utils'
@@ -62,10 +62,13 @@ export function Advances({ emp, readOnly = false }: { emp: Row; readOnly?: boole
                       const shown = selected === k
                       const Chevron = shown ? ChevronDown : ChevronRight
                       return (
+                        <>
                         <button type="button" aria-expanded={shown} aria-controls={`adv-${k}`} title={t(shown ? 'advances.schedule.hide' : 'advances.schedule.show')} className="inline-flex min-h-tap items-center gap-1" onClick={() => setSelected(shown ? null : k)}>
                           <Chevron aria-hidden className="size-4 rtl:-scale-x-100" />
                           <bdi dir="ltr" className="whitespace-nowrap">{a.date}</bdi>
                         </button>
+                        {repayKind(a) !== 'salary' && <Badge variant="info" className="ms-2">{t(repayKind(a) === 'cash' ? 'advances.open.cash' : 'advances.open.cashPartial')}</Badge>}
+                        </>
                       )
                     },
                   }}
@@ -81,6 +84,7 @@ export function Advances({ emp, readOnly = false }: { emp: Row; readOnly?: boole
                           cell: (a: Advance) => (
                             <div className="flex flex-wrap justify-end gap-1">
                               <PlanDialog employeeId={emp.id} advance={a} />
+                              {a.id && a.installments_schedule?.length ? <ScheduleDialog employeeId={emp.id} advance={{ ...a, id: a.id }} /> : null}
                               <RepayDialog employeeId={emp.id} advance={a} />
                               {a.source === 'manual' && <DeleteDialog employeeId={emp.id} row={a} kind="advance" />}
                             </div>
@@ -151,7 +155,14 @@ function Schedule({ advance: a }: { advance: Advance }) {
         ),
       }}
       fields={[
-        { header: t('advances.schedule.amount'), numeric: true, cell: (s) => money(s.amount) },
+        ...(a.installments_schedule?.length
+          ? [{ header: t('advances.field.dueDate'), cell: (s: Installment) => <bdi dir="ltr">{a.installments_schedule?.filter((r) => r.date >= s.period_start && r.date <= s.period_end).map((r) => r.date).join(' ') || '—'}</bdi> }]
+          : []),
+        ...(a.installments_schedule?.length
+          ? [{ header: t('advances.schedule.method'), cell: (s: Installment) => a.installments_schedule?.filter((r) => r.date >= s.period_start && r.date <= s.period_end).map((r) => t(r.deduct_from_salary ? 'advances.schedule.fromSalary' : 'advances.schedule.cash')).join(' / ') || '—' }]
+          : []),
+        // A salary period shows what payroll takes (the scheduled amount); a period whose rows are all cash shows their own amount (their planned payroll amount is 0).
+        { header: t('advances.schedule.amount'), numeric: true, cell: (s) => { const own = a.installments_schedule?.filter((r) => r.date >= s.period_start && r.date <= s.period_end); return money(own?.length && own.every((r) => !r.deduct_from_salary) ? sumMoney(own.map((r) => r.amount)) ?? s.amount : s.amount) } },
         { header: t('advances.schedule.deducted'), numeric: true, cell: (s) => money(s.deducted) },
       ]}
       status={{
