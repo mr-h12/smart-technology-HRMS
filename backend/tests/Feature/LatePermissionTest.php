@@ -120,6 +120,15 @@ class LatePermissionTest extends TestCase
         $this->ask(['date' => '2026-11-09'])->assertCreated();
     }
 
+    public function test_the_monthly_limit_counts_within_the_attendance_period(): void
+    {
+        $this->putJson('/api/v1/settings', ['late_permission_max_per_month' => '1'])->assertOk();
+        $this->actingAs($this->manager, 'api');
+        $this->ask(['date' => '2026-11-20', 'to' => '10:00'])->assertCreated();
+        $this->ask(['date' => '2026-11-27', 'to' => '10:00'])->assertCreated();   // the 26th starts a new period for a permanent worker
+        $this->ask(['date' => '2026-11-28', 'to' => '10:00'])->assertStatus(422)->assertJsonPath('error.code', 'late_permission_month_limit');
+    }
+
     public function test_none_in_a_locked_period(): void
     {
         $this->actingAs($this->manager, 'api');

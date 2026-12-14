@@ -4,11 +4,10 @@ RUN PUPPETEER_SKIP_DOWNLOAD=true npm install --prefix /opt/hrms-pdf --omit=dev -
 
 FROM php:8.4-fpm-bookworm
 
-ARG CHROMIUM_VERSION=156.0.8078.79-1~deb12u1
-
+# Chromium is not pinned: Debian deletes each version once the next security update is out, so a pinned build breaks within weeks.
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends libpq-dev libicu-dev libzip-dev libpq5 libicu72 libzip4 git unzip util-linux "chromium=${CHROMIUM_VERSION}"; \
+    apt-get install -y --no-install-recommends libpq-dev libicu-dev libzip-dev libpq5 libicu72 libzip4 git unzip util-linux chromium; \
     docker-php-ext-install -j"$(nproc)" pdo_pgsql bcmath intl zip pcntl; \
     printf "\n\n\n\n" | pecl install redis; \
     docker-php-ext-enable redis; \

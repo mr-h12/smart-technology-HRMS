@@ -131,9 +131,14 @@ export function PayrollPage() {
   const shown = sheet ? (state === 'approved' ? filterLines(sheet.lines, payoutFilter) : sheet.lines) : []
 
   return (
-    <div className="space-y-6">
+    // ponytail: the page is capped at the viewport so the card is the one scroller (both axes) and its sticky head and totals stay in
+    // view; 6rem / 7rem = the navbar (4rem, hardcoded, as in AppLayout) + main's vertical padding (2rem, 3rem from sm).
+    <div className="flex max-h-[calc(100dvh-6rem)] flex-col sm:max-h-[calc(100dvh-7rem)]">
       <PageHeader title={t('nav.payroll')} description={t('payroll.subtitle')} />
-      <Card className="overflow-hidden">
+      <Card tabIndex={0} role="region" aria-label={t('nav.payroll')} className={cn('@container isolate min-h-80 overflow-auto', FOCUS)}>
+        <div className="w-min min-w-full">
+        {/* the blocks above the table stay as wide as the card while it scrolls sideways */}
+        <div className="sticky start-0 w-[100cqi]">
         <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-end">
           <div className="sm:w-56">
             <SelectField name="group" label={t('attendance.groupLabel')} values={{ group }} set={(_, v) => go(v)} errs={{}} options={GROUPS.map((g) => [g, t(`attendance.group.${g}`)])} />
@@ -150,23 +155,26 @@ export function PayrollPage() {
         {sheet?.payout && state === 'approved' && <PayoutTotalsCard payout={sheet.payout} />}
         {sheet && !can('payroll.manage') && <ReviewTotals totals={sheet.totals} lines={sheet.lines.filter((l): l is Line => !l.not_in_sheet)} />}
         {sheet && !sheet.locked && <div className="border-b p-4"><Alert tone="warning">{t('payroll.notLocked')}</Alert></div>}
+        </div>
         {!sheet ? (
           (err ?? periodErr) === undefined && <TableSkeleton rows={8} />
         ) : !sheet.lines.length ? (
           <EmptyState icon={Users} title={t('payroll.empty')} />
         ) : (
           // each cell owns its row line, as the attendance grid: collapsed borders leave a band under a sticky cell. Head and
-          // totals sit on `secondary`, which equals `muted` in light mode and stands out from the card in dark mode.
-          // The scroll padding keeps a focused cell clear of the sticky columns (their widths: the name button's max plus the column's
-          // 1 px edge line, 145 / 241 px; the widest net cell, an override with both icons, about 140 px).
-          <Table scroller="scroll-ps-36.25 sm:scroll-ps-60.25 md:scroll-pe-40" className="border-separate border-spacing-0 [&_td]:border-b [&_th]:border-b [&_th]:tracking-normal [&_th]:normal-case">
-            <TableHeader className="bg-secondary">
+          // totals sit on `secondary`, which equals `muted` in light mode and stands out from the card in dark mode. Their cells
+          // (never the thead, tfoot or tr) are sticky to the card, the only scroller; the table's own wrapper does not scroll.
+          // The scroll margin on the body cells keeps a focused cell clear of the sticky head and totals (80 / 48 px: the head
+          // wraps to 2-3 lines in the payout layout, 65 px measured) and columns (their widths: the name button's max plus the
+          // column's 1 px edge line, 145 / 241 px; the widest net cell, an override with both icons, about 140 px).
+          <Table scroller="overflow-visible" className="border-separate border-spacing-0 [&_td]:border-b [&_th]:border-b [&_th]:tracking-normal [&_th]:normal-case">
+            <TableHeader className="bg-secondary [&_th]:sticky [&_th]:top-0 [&_th]:z-20 [&_th]:bg-secondary">
               <TableRow className="hover:bg-transparent">
-                <TableHead className={cn(PIN_START, 'bg-secondary')}>{t('attendance.employee')}</TableHead>
+                <TableHead className={cn(PIN_START, 'z-30! bg-secondary')}>{t('attendance.employee')}</TableHead>
                 <TableHead>{t('payroll.flags')}</TableHead>
                 {payoutOn && <PayoutHead state={state!} pick={bulk ? { checked: allTicked, toggle: toggleAll } : undefined} />}
                 {slip && <TableHead className="min-w-40 whitespace-normal">{t('payroll.payslip.head')}</TableHead>}
-                {cols.map((col) => <TableHead key={col.join(':')} className={cn('min-w-24 whitespace-normal', !TEXTS.includes(col[1]) && 'text-end', col[1] === 'net' && cn(PIN_END, 'bg-secondary'))}>{colLabel(t, col)}</TableHead>)}
+                {cols.map((col) => <TableHead key={col.join(':')} className={cn('min-w-24 whitespace-normal', !TEXTS.includes(col[1]) && 'text-end', col[1] === 'net' && cn(PIN_END, 'md:z-30! bg-secondary'))}>{colLabel(t, col)}</TableHead>)}
               </TableRow>
             </TableHeader>
             {/* Keyboard (or script) focus, either direction:
@@ -174,11 +182,11 @@ export function PayrollPage() {
                   (Chromium most likely makes it before the focus handlers); this select() selects that value whole, so typing
                   replaces a stored amount whatever order the browser selects in;
                 - the control's cell (its padding holds the focus ring; a message under an input can be wider than the input) is
-                  brought inside the scroll padding, clear of the pinned columns and the box edges, which the browser's own focus
+                  brought inside its scroll margin, clear of the sticky head, totals and pinned columns, which the browser's own focus
                   scroll does not do for a control already inside the box. Instant, so it cannot race that scroll.
                 A mouse or touch press focuses within its own mousedown, so `pressed` lasts that long: the caret goes where HR pressed,
                 and the table does not move under the pointer. */}
-            <TableBody onMouseDown={() => { pressed.current = true; setTimeout(() => { pressed.current = false }) }}
+            <TableBody className="[&_td]:scroll-mt-20 [&_td]:scroll-mb-12 [&_td]:scroll-ms-36.25 sm:[&_td]:scroll-ms-60.25 md:[&_td]:scroll-me-40" onMouseDown={() => { pressed.current = true; setTimeout(() => { pressed.current = false }) }}
               onFocus={(e) => {
                 if (pressed.current) return
                 if (e.target instanceof HTMLInputElement) e.target.select()
@@ -191,18 +199,19 @@ export function PayrollPage() {
                   onOpen={() => setPanel(line.employee)} onOverride={(component) => setOverriding({ id: line.employee.id, component })} />
               ))}
             </TableBody>
-            <tfoot className="bg-secondary font-semibold">
+            <tfoot className="bg-secondary font-semibold [&_td]:sticky [&_td]:bottom-0 [&_td]:z-20 [&_td]:border-t [&_td]:bg-secondary">
               <tr>
-                <TableCell className={cn(PIN_START, 'bg-secondary')}>{t('payroll.total')}</TableCell>
+                <TableCell className={cn(PIN_START, 'z-30! bg-secondary')}>{t('payroll.total')}</TableCell>
                 <TableCell />
                 {payoutOn && <PayoutTotalCells totals={sheet.payout!} state={state!} pick={bulk} />}
                 {slip && <TableCell />}
-                {cols.map(([kind, key]) => <TableCell key={`${kind}:${key}`} className={cn('text-end', key === 'net' && cn(PIN_END, 'bg-secondary'))}>{kind === 'component' && money(sheet.totals[key])}</TableCell>)}
+                {cols.map(([kind, key]) => <TableCell key={`${kind}:${key}`} className={cn('text-end', key === 'net' && cn(PIN_END, 'md:z-30! bg-secondary'))}>{kind === 'component' && money(sheet.totals[key])}</TableCell>)}
               </tr>
             </tfoot>
           </Table>
         )}
-        {sheet && sheet.lines.length > 0 && !shown.length && <p data-testid="payout-no-match" className="p-4 text-sm text-muted-foreground">{t('payroll.payout.noMatch')}</p>}
+        {sheet && sheet.lines.length > 0 && !shown.length && <p data-testid="payout-no-match" className="sticky start-0 w-[100cqi] p-4 text-sm text-muted-foreground">{t('payroll.payout.noMatch')}</p>}
+        </div>
       </Card>
       {panel && path && <DaysPanel employee={panel} path={path} onClose={() => setPanel(undefined)} />}
       {overriding && overridden && path && <OverrideDialog line={overridden} component={overriding.component} path={path} onClose={() => setOverriding(undefined)} />}
