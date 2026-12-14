@@ -27,6 +27,8 @@ const ROWS = [
   row('e1', 'م. كريم فتحي', 'engineer', { residence: R2, site: null }),
 ]
 const team = (rows = ROWS) => () => json(200, { data: { sites: [S1, S2], rows }, meta: { request_id: 'x' } })
+/** HR's page on the first site manager (m1): the candidates and that team. */
+const hrTeam = (rows = ROWS) => ({ 'GET /api/v1/sites/manager-candidates': () => json(200, { data: MANAGERS }), 'GET /api/v1/team-fares': team(rows) })
 const bodyRows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
 
 beforeEach(() => {
@@ -41,8 +43,9 @@ afterEach(() => {
 })
 
 test('lists the team with each source label', async () => {
-  mockFetch({ 'GET /api/v1/team-fares': team() })
-  renderWithAuth(<TeamFaresPage />, LEAD)
+  mockFetch(hrTeam())
+  // without employee.edit a missing residence reads as a badge, not a button
+  renderWithAuth(<TeamFaresPage />, HR.filter((p) => p !== 'employee.edit.all'))
   expect(await screen.findByRole('heading', { level: 1, name: 'مواصلات التيم' })).toBeInTheDocument()
   await screen.findByText('محمود عبد الله')
   for (const label of ['تلقائي', 'معدّل للعامل', 'مفيش مبلغ للسكن ده', 'مستني السكن', 'المهندس بيتحدد له بالاسم', 'السكن مش متسجل', 'حسب اليوم'])
@@ -53,12 +56,12 @@ test('lists the team with each source label', async () => {
   expect(within(bodyRows()[0]).getByText('عامل مثبت')).toBeInTheDocument()
   // below 640 px each row is a card whose lines carry their column names
   for (const label of ['السكن', 'الموقع', 'المواصلات اليومية']) expect(within(bodyRows()[0]).getByText(label)).toBeInTheDocument()
-  expect(urls('/team-fares')).toEqual(['/api/v1/team-fares'])
+  expect(urls('/team-fares')).toEqual(['/api/v1/team-fares?manager_id=m1'])
 })
 
 test('chips count and filter the rows', async () => {
-  mockFetch({ 'GET /api/v1/team-fares': team() })
-  renderWithAuth(<TeamFaresPage />, LEAD)
+  mockFetch(hrTeam())
+  renderWithAuth(<TeamFaresPage />, HR)
   const all = await screen.findByRole('button', { name: 'كل التيم (5)' })
   expect(all).toHaveAttribute('aria-pressed', 'true')
   expect(bodyRows()).toHaveLength(5)
@@ -88,8 +91,8 @@ const withEmployee = (permissions: string[], path = '/') =>
   renderWithAuth(<Routes><Route path="/" element={<TeamFaresPage />} /><Route path="employees/:id" element={<Opened />} /></Routes>, permissions, { path })
 
 test('a name opens the employee with the rows the chip shows, in order, to step through', async () => {
-  mockFetch({ 'GET /api/v1/team-fares': team() })
-  withEmployee(LEAD)
+  mockFetch(hrTeam())
+  withEmployee(HR)
   await user.click(await screen.findByRole('button', { name: 'من غير مبلغ (2)' }))
   await user.click(screen.getByRole('link', { name: /فتحي سالم/ }))
   expect(await screen.findByText(`opened /employees/w4 ${JSON.stringify({ ids: ['w3', 'w4'], pos: 1, total: 2 })}`)).toBeInTheDocument()
@@ -113,26 +116,23 @@ test('the picked site manager and chip live in the URL, so Back from an employee
 })
 
 test('a chip in the URL that is not one of the team sites shows the whole team', async () => {
-  mockFetch({ 'GET /api/v1/team-fares': team() })
-  withEmployee(LEAD, '/?chip=gone')
+  mockFetch(hrTeam())
+  withEmployee(HR, '/?chip=gone')
   expect(await screen.findByRole('button', { name: 'كل التيم (5)' })).toHaveAttribute('aria-pressed', 'true')
   expect(bodyRows()).toHaveLength(5)
 })
 
 test('an empty team says so', async () => {
-  mockFetch({ 'GET /api/v1/team-fares': team([]) })
-  renderWithAuth(<TeamFaresPage />, LEAD)
+  mockFetch(hrTeam([]))
+  renderWithAuth(<TeamFaresPage />, HR)
   expect(await screen.findByText('مفيش عمال في التيم النهارده.')).toBeInTheDocument()
 })
 
-test('a site manager sees the team read-only', async () => {
+test('a site manager gets not found and asks for nothing: HR alone sets fares (owner, 2026-12-15)', async () => {
   mockFetch({ 'GET /api/v1/team-fares': team() })
   renderWithAuth(<TeamFaresPage />, LEAD)
-  await screen.findByText('محمود عبد الله')
-  expect(screen.getByText('مواصلات عمال التيم حسب السكن والموقع.')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /تعديل/ })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'سجّل السكن' })).toBeNull()
-  expect(within(bodyRows()[3]).getByText('السكن مش متسجل')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'الصفحة غير موجودة' })).toBeInTheDocument()
+  expect(urls('/team-fares')).toEqual([])
 })
 
 test('the CEO gets not found', async () => {
@@ -200,7 +200,7 @@ test('with no site managers at all the page says so and asks for no team', async
 
 test('the route renders the page', async () => {
   localStorage.setItem('hrms.auth.token.v1', 't'.repeat(64))
-  mockFetch({ 'GET /api/v1/auth/me': () => json(200, { data: me(LEAD) }), 'GET /api/v1/team-fares': team() })
+  mockFetch({ 'GET /api/v1/auth/me': () => json(200, { data: me(HR) }), ...hrTeam() })
   renderApp('/team-fares')
   expect(await screen.findByRole('heading', { level: 1, name: 'مواصلات التيم' })).toBeInTheDocument()
   await waitFor(() => expect(urls('/team-fares')).toHaveLength(1))

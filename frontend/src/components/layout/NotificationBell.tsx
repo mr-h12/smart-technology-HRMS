@@ -68,9 +68,9 @@ const wageDecided = (key: string, n: WageDecided, ctx: Ctx): View => ({
   lines: [{ key: n.id, text: named(key, n.employee, ctx), detail: ctx.t('notifications.wageDecidedDetail'), to: `/my-wage-proposals?proposal=${n.data.proposal_id}` }],
 })
 
-/** HR's decision on a transport request: it opens that request on the site manager's transport screen. */
+/** HR's decision on a transport request, from before the requests stopped (owner, 2026-12-15): the site manager has no screen to open. */
 const fareDecided = (key: string, n: FareDecided, ctx: Ctx): View => ({
-  lines: [{ key: n.id, text: named(key, n.employee, ctx), detail: ctx.t('notifications.fareDecidedDetail'), to: `/team-fares?request=${n.data.request_id}` }],
+  lines: [{ key: n.id, text: named(key, n.employee, ctx), detail: ctx.t('notifications.fareDecidedDetail'), to: null }],
 })
 
 /** A line about one leave request: `key` names the text, the detail is its kind and dates, and it opens the request. */
@@ -149,7 +149,7 @@ const VIEWS: { [K in Notification['type']]: (n: Extract<Notification, { type: K 
       key: n.id,
       text: named('notifications.fareRequested', n.employee, ctx),
       detail: ctx.lang === 'en' ? n.data.site_name_en || n.data.site_name_ar : n.data.site_name_ar,
-      to: `/fare-requests?request=${n.data.request_id}`,
+      to: '/team-fares',   // the requests stopped (owner, 2026-12-15); HR sets the fare there
     }],
   }),
   payroll_closed: (n, ctx) => payrollLine('notifications.payrollClosed', n, ctx),

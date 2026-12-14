@@ -339,7 +339,7 @@ test('wage notifications carry no amount: an old one with daily_wage never shows
   expect(screen.getByRole('status')).toHaveTextContent('/my-wage-proposals?proposal=p3')
 })
 
-test('transport notifications carry no amount: HR\'s opens the request to decide, the manager\'s opens their request even out of reach', async () => {
+test('old transport notifications carry no amount: HR\'s opens team fares, the manager\'s opens nothing (requests stopped 2026-12-15)', async () => {
   mockFetch({
     'GET /api/v1/notifications': inbox([
       { id: 'f1', type: 'fare_requested', date: '2026-11-20', ref: 'r1', read_at: null, data: { employee_id: 'e1', request_id: 'r1', site_name_ar: 'Site-1', site_name_en: null }, employee: ahmed },
@@ -355,12 +355,12 @@ test('transport notifications carry no amount: HR\'s opens the request to decide
   expect(items.some((i) => i.includes('طلب مواصلات لـ أحمد علي (1042)') && i.includes('Site-1'))).toBe(true)
   expect(items.some((i) => i.includes('اعتُمد طلب مواصلات أحمد علي (1042)'))).toBe(true)
   await user.click(screen.getByRole('menuitem', { name: /رُفض طلب مواصلات/ }))
-  expect(screen.getByRole('status')).toHaveTextContent('/team-fares?request=r3')
+  expect(screen.getByRole('status')).toHaveTextContent(/^\/$/)
   unmount()
   renderWithAuth(<><NotificationBell /><Where /></>, [])
   await user.click(await screen.findByRole('button', { name: /فتح الإشعارات/ }))
   await user.click(await screen.findByRole('menuitem', { name: /طلب مواصلات لـ/ }))
-  expect(screen.getByRole('status')).toHaveTextContent('/fare-requests?request=r1')
+  expect(screen.getByRole('status')).toHaveTextContent('/team-fares')
 })
 
 const reminder = (type: string, data: object, employee: { id: string; code: number; name_ar: string; name_en: string | null } | null = ahmed) => ({

@@ -388,7 +388,7 @@ test('the matrix shows no raw permission key', async () => {
     'attendance.view.all', 'attendance.edit.all', 'attendance.lock.all', 'attendance.record.own', 'attendance_request.request.own', 'attendance_request.decide.all',
     'holiday.manage.all', 'employee_document.view.own', 'employee_document.view.all', 'employee_document.edit.all', 'leave.view.own', 'leave.view.all',
     'leave.request.own', 'leave.request.all', 'leave.decide.all', 'leave.decide_escalated.all', 'leave.adjust.all', 'leave_year_end.manage.all', 'leave_year_end.approve.all', 'system_log.view.all', 'reminder.view.all',
-    'payroll.view.all', 'payroll.manage.all', 'payroll.approve.all', 'payroll.close.all', 'payroll.pay.all', 'fare.manage.all', 'fare.request.own',
+    'payroll.view.all', 'payroll.manage.all', 'payroll.approve.all', 'payroll.close.all', 'payroll.pay.all', 'fare.manage.all',
     'fingerprint_device.manage.all', 'hr_forms.view.all', 'hr_forms.generate.all', 'hr_forms.approve.all', 'hr_forms.approve_leave_request.all', 'hr_signatures.manage.own',
   ].map((key) => {
     const [resource, action, scope] = key.split('.')
