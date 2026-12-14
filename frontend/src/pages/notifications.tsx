@@ -24,14 +24,20 @@ function PendingCards() {
   const cards = PENDING_KINDS.filter(([k]) => data?.[k] !== undefined)
   if (cards.length === 0) return null
   return (
-    <div role="group" aria-label={t('notifications.pending.label')} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {cards.map(([k, to]) => (
-        <Link key={k} to={to} className={cn(FOCUS, 'flex min-h-tap flex-col rounded-xl border bg-card p-4 transition-colors hover:bg-muted/60', data?.[k] === 0 && 'text-muted-foreground')}>
-          <span className="text-xs text-muted-foreground">{t(`notifications.pending.${k}`)}</span>
-          <span className="mt-1 text-lg leading-tight font-semibold">{data?.[k]}</span>
-        </Link>
-      ))}
-    </div>
+    <section aria-labelledby="pending-heading" className="space-y-2">
+      <h2 id="pending-heading" className="text-sm font-medium text-muted-foreground">{t('notifications.pending.label')}</h2>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {cards.map(([k, to]) => {
+          const zero = data?.[k] === 0
+          return (
+            <Link key={k} to={to} className={cn(FOCUS, 'flex min-h-tap flex-col rounded-xl border p-4 transition-colors hover:bg-muted/60', zero ? 'bg-muted/30 text-muted-foreground' : 'bg-card')}>
+              <span className="text-xs text-muted-foreground">{t(`notifications.pending.${k}`)}</span>
+              <span className={cn('mt-1 text-lg leading-tight', zero ? 'font-normal' : 'font-semibold')}>{data?.[k]}</span>
+            </Link>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 
