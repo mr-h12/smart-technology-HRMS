@@ -41,7 +41,7 @@ class AdvanceLedgerTest extends TestCase
 
         $this->assertSame(
             ['0', '33.333333', '33.333333', '33.333334', '0'],
-            [$this->due($e, EmployeeType::Office, '2026-09-01'), $this->due($e, EmployeeType::Office, '2026-10-01'), $this->due($e, EmployeeType::Office, '2026-11-01'), $this->due($e, EmployeeType::Office, '2026-12-01'), $this->due($e, EmployeeType::Office, '2027-01-01')],
+            [$this->due($e, EmployeeType::Office, '2026-09-01'), $this->due($e, EmployeeType::Office, '2026-10-01'), $this->due($e, EmployeeType::Office, '2026-11-01'), $this->due($e, EmployeeType::Office, '2026-12-01'), $this->due($e, EmployeeType::Office, '2026-12-26')],
         );
     }
 
@@ -72,7 +72,7 @@ class AdvanceLedgerTest extends TestCase
         $this->manual($e, '2026-11-20', '90', 3);
 
         $this->assertSame(['30.000000', '30.000000', '30.000000'], [
-            $this->due($e, EmployeeType::Office, '2026-11-01'), $this->due($e, EmployeeType::Office, '2026-12-01'), $this->due($e, EmployeeType::Office, '2027-01-01'),
+            $this->due($e, EmployeeType::Office, '2026-11-01'), $this->due($e, EmployeeType::Office, '2026-12-01'), $this->due($e, EmployeeType::Office, '2026-12-26'),
         ]);
     }
 
@@ -134,7 +134,7 @@ class AdvanceLedgerTest extends TestCase
         $this->repay($a, '2026-11-10', '25');
 
         // Nov: (75 - 25) / 3 = 16.666666, Dec: 33.333334 / 2, Jan the rest; the installments and the repayment sum to 100.
-        $this->assertSame(['25.000000', '16.666666', '16.666667', '16.666667', '0'], $this->dueRun($e, EmployeeType::Office, ['2026-10-01', '2026-11-01', '2026-12-01', '2027-01-01', '2027-02-01']));
+        $this->assertSame(['25.000000', '16.666666', '16.666667', '16.666667', '0'], $this->dueRun($e, EmployeeType::Office, ['2026-10-01', '2026-11-01', '2026-12-01', '2026-12-26', '2027-01-26']));
     }
 
     public function test_two_repayments(): void
@@ -229,7 +229,7 @@ class AdvanceLedgerTest extends TestCase
         $this->manual($e, '2026-10-10', '100', 2);
         $this->override($e, EmployeeType::Office, '2026-11-01', '20');
 
-        $this->assertSame(['50.000000', '50.000000', '30.000000', '0'], $this->dueRun($e, EmployeeType::Office, ['2026-10-01', '2026-11-01', '2026-12-01', '2027-01-01']));
+        $this->assertSame(['50.000000', '50.000000', '30.000000', '0'], $this->dueRun($e, EmployeeType::Office, ['2026-10-01', '2026-11-01', '2026-12-01', '2026-12-26']));
     }
 
     public function test_override_across_two_advances_allocates_oldest_first(): void
