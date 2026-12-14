@@ -510,6 +510,20 @@ test('the viewer closes when a refetch drops its document', async () => {
   await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 
+test('the viewer shows how much of the file has arrived', async () => {
+  let push!: ReadableStreamDefaultController<Uint8Array>
+  const body = new ReadableStream<Uint8Array>({ start: (c) => void (push = c) })
+  const { dialog } = await view({}, () => new Response(body, { headers: { 'Content-Length': '4' } }))
+  const bar = within(dialog).getByRole('progressbar', { name: 'جارٍ التحميل…' })
+  expect(bar).not.toHaveAttribute('aria-valuenow')
+  push.enqueue(new Uint8Array(1))
+  await vi.waitFor(() => expect(bar).toHaveTextContent(/^25\u200e?%\u200e?$/)) // Intl's Arabic percent wraps % in LRM marks
+  expect(bar).toHaveAttribute('aria-valuenow', '25')
+  push.enqueue(new Uint8Array(3))
+  push.close()
+  await vi.waitFor(() => expect(dialog.querySelector('iframe')).not.toBeNull())
+})
+
 test('the viewer says who uploaded the file and when', async () => {
   const { dialog } = await view()
   expect(dialog).toHaveTextContent(/scan\.pdf · رُفع في .*2026.* بواسطة HR/)

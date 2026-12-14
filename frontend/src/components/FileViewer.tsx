@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { intlLocale } from '@/components/form'
 import { Skeleton } from '@/components/ui/misc'
 import { ApiError, apiBlob } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -38,8 +39,9 @@ export function FileViewer({ path, type, name, title, alt, description, onClose 
 
 /** The dialog's body, keyed by `path`, so the object URL lives exactly as long as its file shows. */
 function FileBody({ path, type, name, title, alt }: { path: string; type: string; name: string; title: string; alt: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [url, setUrl] = useState<string>()
+  const [share, setShare] = useState<number>()
   // gone: 404, the file was deleted or replaced (Retry cannot help); network: no answer reached us (fetch's TypeError)
   const [failed, setFailed] = useState<'gone' | 'network' | 'other'>()
   const [tries, setTries] = useState(0)
@@ -48,7 +50,8 @@ function FileBody({ path, type, name, title, alt }: { path: string; type: string
     let made: string | undefined
     let live = true
     setFailed(undefined)
-    apiBlob(path).then(
+    setShare(undefined)
+    apiBlob(path, (s) => live && setShare(s)).then(
       (b) => live && setUrl((made = URL.createObjectURL(new Blob([b], { type })))),
       (e) => live && setFailed(e instanceof ApiError && e.status === 404 ? 'gone' : e instanceof TypeError ? 'network' : 'other'),
     )
@@ -72,7 +75,18 @@ function FileBody({ path, type, name, title, alt }: { path: string; type: string
             )}
           </div>
         ) : !url ? (
-          <Skeleton aria-busy="true" aria-label={t('auth.loading')} className="min-h-64 flex-1" />
+          // the percent only when the server sent the file's size
+          <Skeleton
+            role="progressbar"
+            aria-busy="true"
+            aria-label={t('auth.loading')}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={share === undefined ? undefined : Math.floor(share * 100)}
+            className="grid min-h-64 flex-1 place-items-center text-sm text-muted-foreground"
+          >
+            {share !== undefined && new Intl.NumberFormat(intlLocale(i18n.language), { style: 'percent', maximumFractionDigits: 0, roundingMode: 'trunc' }).format(share)}
+          </Skeleton>
         ) : type.startsWith('image/') ? (
           <img src={url} alt={alt} className="min-h-0 w-full flex-1 object-contain" />
         ) : type === 'application/pdf' && navigator.pdfViewerEnabled ? (
