@@ -59,6 +59,15 @@ final class Offboardings
         return DB::transaction(function () use ($employeeId, $id, $version, $data): array {
             $case = $this->locked($employeeId, $id, $version);
             $case->fill($data);
+            if ($case->eos_amount !== null && trim((string) $case->eos_note) === '') {
+                // HR overrides a computed value only with a reason (CLAUDE.md): an amount other than the suggestion needs its note
+                /** @var numeric-string $amount */
+                $amount = (string) $case->eos_amount;
+                $suggested = $this->summary($case)['eos_suggested'];
+                if ($suggested === null || bccomp(bcround($amount, 2), $suggested, 2) !== 0) {
+                    throw ValidationException::withMessages(['eos_note' => __('offboarding.eos_note_required')]);
+                }
+            }
             if ($case->last_day->lt($case->submitted_on)) {
                 throw ValidationException::withMessages(['last_day' => __('offboarding.last_day_before_submitted')]);
             }
@@ -159,6 +168,12 @@ final class Offboardings
      */
     public static function lastMonthlyWage(string $employeeId, string $lastDay): ?string
     {
+        // a day laborer gets no bonus (docs/calculations.md): an imported pay row may still carry a salary from another type
+        $type = DB::table('employee_type_changes')->where('employee_id', $employeeId)->whereNull('deleted_at')->where('effective_from', '<=', $lastDay)
+            ->orderByDesc('effective_from')->value('type');
+        if ($type === 'day_laborer') {
+            return null;
+        }
         $pay = DB::table('employee_pay_changes')->where('employee_id', $employeeId)->whereNull('deleted_at')->where('effective_from', '<=', $lastDay)
             ->orderByDesc('effective_from')->first(['salary', 'raise']);
         if ($pay === null || $pay->salary === null) {

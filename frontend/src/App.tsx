@@ -14,6 +14,7 @@ const EmployeesPage = page(() => import('@/pages/employees'), 'EmployeesPage')
 const EmployeeRoute = page(() => import('@/pages/employees'), 'EmployeeRoute')
 const LogsPage = page(() => import('@/pages/logs'), 'LogsPage')
 const LeavePage = page(() => import('@/pages/leave'), 'LeavePage')
+const LeaveYearEndPage = page(() => import('@/pages/leave-year-end'), 'LeaveYearEndPage')
 const SettingsPage = page(() => import('@/pages/settings'), 'SettingsPage')
 const AttendanceRequestsPage = page(() => import('@/pages/attendance-requests'), 'AttendanceRequestsPage')
 const SiteDayPage = page(() => import('@/pages/site-day'), 'SiteDayPage')
@@ -54,6 +55,7 @@ export function AppRoutes() {
         <Route path="employees/:id" element={<EmployeeRoute />} />
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="leave" element={<LeavePage />} />
+        <Route path="leave-year-end" element={nav('/leave-year-end', <LeaveYearEndPage />)} />
         <Route path="attendance-requests" element={nav('/attendance-requests', <AttendanceRequestsPage />)} />
         <Route path="site-day" element={<SiteDayPage />} />
         <Route path="site-sign-off" element={nav('/site-sign-off', <SiteSignoffPage />)} />

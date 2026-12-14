@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Read model of live employees with their dated types and shifts, so other modules never query Employees' tables.
  * A row is {id: string, code: int, name_ar: string, name_en: ?string, department: ?string, hire_date: ?string, termination_date: ?string, archived: bool,
- * types: list<{type, effective_from}>, shifts: list<{effective_from, shift_start: ?HH:MM, shift_end: ?HH:MM}>,
+ * types: list<{type, effective_from, first_month_pay: ?full|prorated}>, shifts: list<{effective_from, shift_start: ?HH:MM, shift_end: ?HH:MM}>,
  * pays: list<{effective_from, salary: ?string, raise: string, insured_basic: ?string, daily_wage: ?string}> (as stored: a row may hold another type's fields; callers pick theirs),
  * sites: list<{site_id, effective_from}>, crew: list<{date, site_id: ?string}>}.
  * Every method returning a set of employees leaves archived ones out (owner, 2026-11-11) unless the caller asks with withArchived();
@@ -313,7 +313,7 @@ final class EmployeeRoster
             'termination_date' => $e->termination_date,
             'archived' => Employee::isArchived($e->termination_date),
             'types' => array_values($e->typeChanges->sortBy('effective_from')->map(fn (EmployeeTypeChange $t) => [
-                'type' => (string) $t->type, 'effective_from' => (string) $t->effective_from,
+                'type' => (string) $t->type, 'effective_from' => (string) $t->effective_from, 'first_month_pay' => $t->first_month_pay,
             ])->all()),
             'shifts' => array_values($e->payChanges->sortBy('effective_from')->map(fn (EmployeePayChange $p) => [
                 'effective_from' => (string) $p->effective_from, 'shift_start' => $hhmm($p->shift_start), 'shift_end' => $hhmm($p->shift_end),

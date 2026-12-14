@@ -1,4 +1,31 @@
-import { Activity, Banknote, BellRing, Bus, CalendarCheck, CalendarDays, ChevronDown, ClipboardCheck, Eye, HandCoins, Languages, LogOut, type LucideIcon, Menu, MessageCircle, Moon, PanelLeft, PenLine, ScrollText, Settings, ShieldCheck, Sun, UserCog, UserPlus, Users } from 'lucide-react'
+import {
+  Activity,
+  Banknote,
+  BellRing,
+  Bus,
+  CalendarCheck,
+  CalendarClock,
+  CalendarDays,
+  ChevronDown,
+  ClipboardCheck,
+  Eye,
+  HandCoins,
+  Languages,
+  LogOut,
+  Menu,
+  MessageCircle,
+  Moon,
+  PanelLeft,
+  PenLine,
+  ScrollText,
+  Settings,
+  ShieldCheck,
+  Sun,
+  UserCog,
+  UserPlus,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -28,6 +55,7 @@ export const NAV: { group: string; items: { path: string; key: string; icon: Luc
       { path: '/site-day', key: 'nav.siteDay', icon: ClipboardCheck, abilities: ['attendance.record'] },
       { path: '/site-sign-off', key: 'nav.siteSignoff', icon: PenLine, abilities: ['attendance.record.own'] },
       { path: '/leave', key: 'nav.leave', icon: CalendarDays, abilities: ['leave.view'] },
+      { path: '/leave-year-end', key: 'nav.leaveYearEnd', icon: CalendarClock, abilities: ['leave_year_end.manage', 'leave_year_end.approve'] },
       { path: '/attendance-requests', key: 'nav.attendanceRequests', icon: HandCoins, abilities: ['attendance_request.decide'] },
       { path: '/wage-proposals', key: 'nav.wageProposals', icon: HandCoins, abilities: ['employee.approve_wage'] },
       { path: '/my-wage-proposals', key: 'nav.myWageProposals', icon: HandCoins, abilities: ['employee.propose_laborer', 'employee.propose_wage'] },
