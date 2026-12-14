@@ -48,7 +48,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::table('settings')->whereIn('key', array_keys(self::SETTINGS))->delete();
+        // also the half-punch setting that 2026_12_14_110000's down() puts back, so a full rollback leaves no orphan row
+        DB::table('settings')->whereIn('key', [...array_keys(self::SETTINGS), 'half_punch_deduction_days'])->delete();
         Schema::dropIfExists('missed_punch_decisions');
         BusinessRules::forgetCache();
     }

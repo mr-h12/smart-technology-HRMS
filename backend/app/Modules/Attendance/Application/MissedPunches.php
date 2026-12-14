@@ -20,6 +20,7 @@ use App\Modules\Sites\Domain\LeaveCode;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
 use App\Support\Database\ConcurrencyConflict;
 use App\Support\Money\Decimal;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -99,28 +100,33 @@ final class MissedPunches
         $order = array_keys($rows);
         // locked in employee id order, as AttendanceDays::bulk() locks them, so two requests cannot deadlock
         usort($order, fn (int $a, int $b) => strcmp($rows[$a]['employee_id'], $rows[$b]['employee_id']));
-        DB::transaction(function () use ($date, $rows, $order, $employees, $settings): void {
-            PeriodGuard::assertOpen(Period::containing(EmployeeType::Office, $date));
-            if ($this->isOffDay($date, $settings)) {
-                throw new ConcurrencyConflict(array_map(fn (int $i) => "rows.{$i}", array_keys($rows)));
-            }
-            $absent = null;
-            foreach ($order as $i) {
-                $r = $rows[$i];
-                $e = $employees[$r['employee_id']] ?? null;
-                $day = AttendanceDay::where(['employee_id' => $r['employee_id'], 'date' => $date])->lockForUpdate()->first();
-                $decision = MissedPunchDecision::where(['employee_id' => $r['employee_id'], 'date' => $date])->lockForUpdate()->first();
-                $item = $e === null ? null : self::item($e, $date, $day, $decision, $settings);
-                if ($e === null || $item === null || $item['day_version'] !== $r['version']) {
-                    throw new ConcurrencyConflict(["rows.{$i}"]);
+        try {
+            DB::transaction(function () use ($date, $rows, $order, $employees, $settings): void {
+                PeriodGuard::assertOpen(Period::containing(EmployeeType::Office, $date));
+                if ($this->isOffDay($date, $settings)) {
+                    throw new ConcurrencyConflict(array_map(fn (int $i) => "rows.{$i}", array_keys($rows)));
                 }
-                if ($r['choice'] === 'absent') {
-                    $absent ??= Site::where(['kind' => 'leave', 'leave_code' => LeaveCode::Absent->value, 'active' => true])->value('id')
-                        ?? throw AttendanceRefused::because(AttendanceRefusal::LeaveTypeMissing, ['code' => LeaveCode::Absent->value]);
+                $absent = null;
+                foreach ($order as $i) {
+                    $r = $rows[$i];
+                    $e = $employees[$r['employee_id']] ?? null;
+                    $day = AttendanceDay::where(['employee_id' => $r['employee_id'], 'date' => $date])->lockForUpdate()->first();
+                    $decision = MissedPunchDecision::where(['employee_id' => $r['employee_id'], 'date' => $date])->lockForUpdate()->first();
+                    $item = $e === null ? null : self::item($e, $date, $day, $decision, $settings);
+                    if ($e === null || $item === null || $item['day_version'] !== $r['version']) {
+                        throw new ConcurrencyConflict(["rows.{$i}"]);
+                    }
+                    if ($r['choice'] === 'absent') {
+                        $absent ??= Site::where(['kind' => 'leave', 'leave_code' => LeaveCode::Absent->value, 'active' => true])->value('id')
+                            ?? throw AttendanceRefused::because(AttendanceRefusal::LeaveTypeMissing, ['code' => LeaveCode::Absent->value]);
+                    }
+                    $this->apply($e, $date, $item, $r, $decision, $absent === null ? null : (string) $absent, $settings);
                 }
-                $this->apply($e, $date, $item, $r, $decision, $absent === null ? null : (string) $absent, $settings);
-            }
-        });
+            });
+        } catch (UniqueConstraintViolationException) {
+            // a "no punch" row has no attendance day to lock: two requests deciding it at once both insert, and the loser is a stale write
+            throw new ConcurrencyConflict(array_map(fn (int $i) => "rows.{$i}", array_keys($rows)));
+        }
     }
 
     /**
