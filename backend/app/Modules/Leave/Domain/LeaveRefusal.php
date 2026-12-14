@@ -25,6 +25,7 @@ enum LeaveRefusal: string
     case CashoutNoDays = 'leave_cashout_no_days';
     case CashoutNoDayValue = 'leave_cashout_no_day_value';
     case CashoutOwnRequest = 'leave_cashout_own_request';
+    case DaysOverBalance = 'leave_year_days_over_balance';
 
     public function status(): int
     {

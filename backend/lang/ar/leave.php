@@ -20,5 +20,6 @@ return [
         'leave_cashout_no_days' => 'لا رصيد متبقٍ يُصرف لهذا الموظف.',
         'leave_cashout_no_day_value' => 'لم تُحدَّد قيمة يوم الإجازة لنوع هذا الموظف في قواعد العمل.',
         'leave_cashout_own_request' => 'لا يعتمد مقدم طلب الصرف النقدي طلبه بنفسه.',
+        'leave_year_days_over_balance' => 'عدد الأيام أكبر من الرصيد المتبقي (:max).',
     ],
 ];

@@ -20,5 +20,6 @@ return [
         'leave_cashout_no_days' => 'This employee has no remaining balance to pay out.',
         'leave_cashout_no_day_value' => 'The leave day value for this employee\'s type is not set in the business rules.',
         'leave_cashout_own_request' => 'The person who asked for a cash-out cannot approve it.',
+        'leave_year_days_over_balance' => 'The days are more than the remaining balance (:max).',
     ],
 ];

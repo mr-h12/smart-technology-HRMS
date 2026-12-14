@@ -18,7 +18,7 @@ class LeaveYearDecision extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'year' => 'integer', 'days' => 'integer', 'service_years' => 'integer', 'version' => 'integer',
+        'year' => 'integer', 'days' => 'integer', 'balance_days' => 'integer', 'service_years' => 'integer', 'version' => 'integer',
         'day_value' => Precision::CAST_MONEY, 'amount' => Precision::CAST_MONEY, 'decided_at' => 'datetime',
     ];
 }

@@ -107,8 +107,8 @@ final class LeaveYearEnds
                 'entitlement' => $b['entitlement'] ?? null, 'carried_in' => $b['carried_in'] ?? 0, 'used' => $b['used'] ?? 0, 'remaining' => $b['remaining'] ?? null,
                 'service_years' => $service, 'cashout_eligible' => $service !== null && $service >= $minYears,
                 'decision' => $d === null ? null : self::decision($d),
-                // the balance moved since HR chose (a day edited after): HR chooses again to move the new figure
-                'stale' => $d !== null && $d->choice !== YearEndChoice::None->value && $d->days !== LeaveYearEnd::days($b['remaining'] ?? null),
+                // the balance moved since HR chose (a day edited after): HR chooses again against the new figure
+                'stale' => $d !== null && $d->choice !== YearEndChoice::None->value && ($d->balance_days ?? $d->days) !== LeaveYearEnd::days($b['remaining'] ?? null),
             ];
         }, $balances);
 
@@ -116,11 +116,12 @@ final class LeaveYearEnds
     }
 
     /**
-     * HR's choices, all or none in one transaction. A choice on an approved cash-out is refused; a new choice replaces a pending or
-     * refused cash-out. A cash-out needs the full years, a remaining balance and a day value for the employee's type, and notifies
+     * HR's choices, all or none in one transaction. A carry or a cash-out moves the days HR typed (1 up to the remaining balance) or,
+     * with none typed, the whole balance; the rest lapses. A choice on an approved cash-out is refused; a new choice replaces a pending
+     * or refused cash-out. A cash-out needs the full years, a remaining balance and a day value for the employee's type, and notifies
      * every holder of leave_year_end.approve.all but HR.
      *
-     * @param  list<array{employee_id: string, choice: string, version: ?int}>  $items
+     * @param  list<array{employee_id: string, choice: string, days: ?int, version: ?int}>  $items
      * @return list<array<string, mixed>> the decisions written
      */
     public function decide(int $year, array $items, Authenticatable $by): array
@@ -135,7 +136,7 @@ final class LeaveYearEnds
                 $this->assertOpen($year);
                 $written = [];
                 foreach ($items as $item) {
-                    $written[] = $this->decideOne($year, $item['employee_id'], YearEndChoice::from($item['choice']), $item['version'], $rules, $byId);
+                    $written[] = $this->decideOne($year, $item['employee_id'], YearEndChoice::from($item['choice']), $item['days'], $item['version'], $rules, $byId);
                 }
 
                 return $written;
@@ -227,7 +228,7 @@ final class LeaveYearEnds
      * @param  array<string, string>  $rules
      * @return array<string, mixed> the decision
      */
-    private function decideOne(int $year, string $employeeId, YearEndChoice $choice, ?int $version, array $rules, string $byId): array
+    private function decideOne(int $year, string $employeeId, YearEndChoice $choice, ?int $asked, ?int $version, array $rules, string $byId): array
     {
         $read = $this->balances->forEmployee($employeeId, $year);
         if ($read['balance'] === null) {
@@ -240,10 +241,15 @@ final class LeaveYearEnds
         if ($row?->cashout_status === CashoutStatus::Approved->value) {
             throw new LeaveRefused(LeaveRefusal::DecisionLocked);
         }
-        $days = $choice === YearEndChoice::None ? 0 : LeaveYearEnd::days($read['balance']['remaining']);
+        $balance = LeaveYearEnd::days($read['balance']['remaining']);
+        $days = $choice === YearEndChoice::None ? 0 : LeaveYearEnd::moved($asked, $balance);
+        if ($days === null) {
+            throw new LeaveRefused(LeaveRefusal::DaysOverBalance, ['max' => (string) $balance]);
+        }
         $service = LeaveYearEnd::serviceYears($read['hire_date'], $year);
         $values = [
-            'choice' => $choice->value, 'days' => $days, 'service_years' => $service, 'employee_type' => $read['type'],
+            'choice' => $choice->value, 'days' => $days, 'balance_days' => $choice === YearEndChoice::None ? null : $balance,
+            'service_years' => $service, 'employee_type' => $read['type'],
             'cashout_status' => null, 'day_value' => null, 'amount' => null, 'payroll_period_start' => null,
             'requested_by' => $byId, 'decided_by' => null, 'decided_at' => null, 'decision_reason' => null,
         ];
@@ -359,7 +365,7 @@ final class LeaveYearEnds
     private static function decision(LeaveYearDecision $d): array
     {
         return [
-            'id' => (string) $d->getKey(), 'employee_id' => (string) $d->employee_id, 'year' => $d->year, 'choice' => $d->choice, 'days' => $d->days,
+            'id' => (string) $d->getKey(), 'employee_id' => (string) $d->employee_id, 'year' => $d->year, 'choice' => $d->choice, 'days' => $d->days, 'balance_days' => $d->balance_days,
             'service_years' => $d->service_years, 'cashout_status' => $d->cashout_status, 'day_value' => $d->day_value, 'amount' => $d->amount,
             'payroll_period_start' => $d->payroll_period_start, 'requested_by' => (string) $d->requested_by, 'decided_by' => $d->decided_by,
             'decided_at' => $d->decided_at?->toJSON(), 'decision_reason' => $d->decision_reason, 'version' => $d->version,

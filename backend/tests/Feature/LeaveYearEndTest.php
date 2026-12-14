@@ -116,6 +116,55 @@ class LeaveYearEndTest extends TestCase
         $this->balance($none, 2028)->assertJsonPath('data.balance.carried_in', 0)->assertJsonPath('data.balance.remaining', 21);
     }
 
+    /** One choice with the days HR typed (owner, 2026-12-14). */
+    private function decideDays(int $year, string $employeeId, string $choice, ?int $days): TestResponse
+    {
+        $version = DB::table('leave_year_decisions')->where(['employee_id' => $employeeId, 'year' => $year])->whereNull('deleted_at')->value('version');
+
+        return $this->putJson(self::BASE."/{$year}/decisions", ['decisions' => [['employee_id' => $employeeId, 'choice' => $choice, 'days' => $days, 'version' => $version]]]);
+    }
+
+    public function test_hr_carries_a_chosen_number_of_days_and_the_rest_lapses(): void
+    {
+        $e = $this->employee('office', '2020-01-01');
+        $this->annualDay($e, '2027-03-02');
+        $this->decideDays(2027, $e, 'carry', 7)->assertOk()
+            ->assertJsonPath('data.decisions.0.days', 7)->assertJsonPath('data.decisions.0.balance_days', 20);
+        $this->assertFalse($this->row($e)['stale']);
+        $this->balance($e, 2028)->assertJsonPath('data.balance.carried_in', 7)->assertJsonPath('data.balance.remaining', 28);   // 21 + 7; 13 lapsed
+
+        // the whole balance is the most; with no number typed the whole balance moves, as before
+        $this->decideDays(2027, $e, 'carry', 21)->assertStatus(422)->assertJsonPath('error.code', 'leave_year_days_over_balance');
+        $this->assertSame(7, DB::table('leave_year_decisions')->where('employee_id', $e)->value('days'));
+        $this->decideDays(2027, $e, 'carry', 20)->assertOk()->assertJsonPath('data.decisions.0.days', 20);
+        $this->decideDays(2027, $e, 'carry', null)->assertOk()->assertJsonPath('data.decisions.0.days', 20);
+    }
+
+    public function test_days_are_refused_with_dont_carry_and_must_be_at_least_one(): void
+    {
+        $e = $this->employee('office', '2020-01-01');
+        $this->decideDays(2027, $e, 'none', 3)->assertStatus(422)->assertJsonPath('error.details.0.field', 'decisions.0.days');
+        $this->decideDays(2027, $e, 'carry', 0)->assertStatus(422)->assertJsonPath('error.details.0.field', 'decisions.0.days');
+        $this->assertSame(0, DB::table('leave_year_decisions')->count());
+    }
+
+    public function test_hr_pays_out_a_chosen_number_of_days(): void
+    {
+        $e = $this->employee('office', '2020-01-01');
+        $this->decideDays(2027, $e, 'cashout', 5)->assertOk()->assertJsonPath('data.decisions.0.cashout_status', 'pending')
+            ->assertJsonPath('data.decisions.0.days', 5)->assertJsonPath('data.decisions.0.amount', '1502.500000');   // 5 × 300.5
+    }
+
+    public function test_a_partial_carry_is_flagged_when_the_balance_changes_after(): void
+    {
+        $e = $this->employee('office', '2020-01-01');
+        $this->decideDays(2027, $e, 'carry', 7)->assertOk();
+        $this->annualDay($e, '2027-03-02');   // 21 → 20: the 7 still fit, but HR chose against 21
+        $row = $this->row($e);
+        $this->assertTrue($row['stale']);
+        $this->assertSame(7, $row['decision']['days']);
+    }
+
     public function test_a_cash_out_needs_three_full_years_on_december_31(): void
     {
         $two = $this->employee('office', '2025-01-01');

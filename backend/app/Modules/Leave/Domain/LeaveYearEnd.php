@@ -21,10 +21,19 @@ final class LeaveYearEnd
         return $hired > $end ? 0 : $hired->diff($end)->y;
     }
 
-    /** The days a carry or a cash-out moves: the remaining balance, never below 0 (an unknown entitlement moves none). */
+    /** The remaining balance a carry or a cash-out may move, never below 0 (an unknown entitlement moves none). */
     public static function days(?int $remaining): int
     {
         return max(0, $remaining ?? 0);
+    }
+
+    /**
+     * The days a carry or a cash-out moves: the number HR typed, or the whole balance when HR typed none (owner, 2026-12-14). Null when
+     * HR asked for more than the balance holds; the days left over lapse.
+     */
+    public static function moved(?int $asked, int $balance): ?int
+    {
+        return $asked === null ? $balance : ($asked <= $balance ? $asked : null);
     }
 
     /**

@@ -45,6 +45,34 @@ test('a single choice sends the employee, the choice and the version', async () 
   expect(body(put)).toEqual({ decisions: [{ employee_id: 'e1', choice: 'carry', version: null }] })
 })
 
+test('HR lowers the days a carry moves, from 1 to the remaining balance, and saves them on their own', async () => {
+  const put = vi.fn(() => json(200, { data: { decisions: [] } }))
+  const carried = row({ decision: { id: 'd1', choice: 'carry', days: 20, balance_days: 20, cashout_status: null, amount: null, payroll_period_start: null, decision_reason: null, version: 1 } })
+  mockFetch(routes([carried], status(), { 'PUT /api/v1/leave/year-end/2027/decisions': put }))
+  render(HR)
+  const days = await screen.findByRole('textbox', { name: /عدد أيام 101/ })
+  expect(days).toHaveValue('20')
+  expect(screen.getByText('من 20')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'حفظ' })).toBeNull()   // nothing changed yet
+
+  await user.clear(days)
+  await user.type(days, '21')
+  expect(screen.getByRole('button', { name: 'حفظ' })).toBeDisabled()   // above the balance
+  await user.clear(days)
+  await user.type(days, '٧')   // Arabic digits read as 7
+  await user.click(screen.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put)).toEqual({ decisions: [{ employee_id: 'e1', choice: 'carry', version: 1, days: 7 }] })
+})
+
+test('a row with no choice or with «عدم ترحيل» has no days field', async () => {
+  const none = row({ id: 'e2', code: 102, decision: { id: 'd2', choice: 'none', days: 0, balance_days: null, cashout_status: null, amount: null, payroll_period_start: null, decision_reason: null, version: 1 } })
+  mockFetch(routes([row(), none]))
+  render(HR)
+  await screen.findByRole('combobox', { name: /قرار 102/ })
+  expect(screen.queryByRole('textbox', { name: /عدد أيام/ })).toBeNull()
+})
+
 test('cash-out is offered only with the full years of service', async () => {
   mockFetch(routes([row({ id: 'e2', code: 102, service_years: 2, cashout_eligible: false })]))
   render(HR)
@@ -55,7 +83,7 @@ test('cash-out is offered only with the full years of service', async () => {
 
 test('a bulk cash-out sends only the ticked rows that may cash out', async () => {
   const put = vi.fn(() => json(200, { data: { decisions: [] } }))
-  const rows = [row(), row({ id: 'e2', code: 102, service_years: 1, cashout_eligible: false }), row({ id: 'e3', code: 103, decision: { id: 'd3', choice: 'none', days: 0, cashout_status: null, amount: null, payroll_period_start: null, decision_reason: null, version: 2 } })]
+  const rows = [row(), row({ id: 'e2', code: 102, service_years: 1, cashout_eligible: false }), row({ id: 'e3', code: 103, decision: { id: 'd3', choice: 'none', days: 0, balance_days: null, cashout_status: null, amount: null, payroll_period_start: null, decision_reason: null, version: 2 } })]
   mockFetch(routes(rows, status(), { 'PUT /api/v1/leave/year-end/2027/decisions': put }))
   render(HR)
   for (const code of [101, 102, 103]) await user.click(await screen.findByRole('checkbox', { name: new RegExp(`تحديد ${code}`) }))
@@ -82,7 +110,7 @@ test('a closed year is read-only and HR reopens it with a reason', async () => {
 
 test('the CEO sees the waiting cash-outs and approves one; they make no choices', async () => {
   const approve = vi.fn(() => json(200, { data: {} }))
-  const pending = row({ decision: { id: 'd1', choice: 'cashout', days: 20, cashout_status: 'pending', amount: '6010.000000', payroll_period_start: null, decision_reason: null, version: 1 } })
+  const pending = row({ decision: { id: 'd1', choice: 'cashout', days: 20, balance_days: 20, cashout_status: 'pending', amount: '6010.000000', payroll_period_start: null, decision_reason: null, version: 1 } })
   mockFetch(routes([pending], status({ pending_cashouts: 1 }), { 'POST /api/v1/leave/year-end/decisions/d1/approve': approve }))
   render(CEO)
   const tr = (await screen.findByText(/موظف-1/)).closest('tr')!
@@ -98,7 +126,7 @@ test('the CEO sees the waiting cash-outs and approves one; they make no choices'
 
 test('the CEO refuses a cash-out with a reason', async () => {
   const refuse = vi.fn(() => json(200, { data: {} }))
-  const pending = row({ decision: { id: 'd1', choice: 'cashout', days: 20, cashout_status: 'pending', amount: '6010.000000', payroll_period_start: null, decision_reason: null, version: 3 } })
+  const pending = row({ decision: { id: 'd1', choice: 'cashout', days: 20, balance_days: 20, cashout_status: 'pending', amount: '6010.000000', payroll_period_start: null, decision_reason: null, version: 3 } })
   mockFetch(routes([pending], status(), { 'POST /api/v1/leave/year-end/decisions/d1/refuse': refuse }))
   render(CEO)
   await user.click(await screen.findByRole('button', { name: 'رفض' }))

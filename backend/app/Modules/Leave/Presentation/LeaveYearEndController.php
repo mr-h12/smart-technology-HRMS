@@ -48,8 +48,13 @@ final class LeaveYearEndController
             'decisions.*.employee_id' => ['required', 'uuid', 'distinct'],
             'decisions.*.choice' => ['required', Rule::enum(YearEndChoice::class)],
             'decisions.*.version' => ['present', 'nullable', 'integer', 'min:1'],
+            // the days to carry or pay out; none = the whole remaining balance (owner, 2026-12-14)
+            'decisions.*.days' => ['sometimes', 'nullable', 'integer', 'between:1,366', 'prohibited_if:decisions.*.choice,none'],
         ]);
-        $items = array_map(fn (array $d) => ['employee_id' => (string) $d['employee_id'], 'choice' => (string) $d['choice'], 'version' => isset($d['version']) ? (int) $d['version'] : null], $v['decisions']);
+        $items = array_map(fn (array $d) => [
+            'employee_id' => (string) $d['employee_id'], 'choice' => (string) $d['choice'],
+            'days' => isset($d['days']) ? (int) $d['days'] : null, 'version' => isset($d['version']) ? (int) $d['version'] : null,
+        ], $v['decisions']);
 
         return ApiEnvelope::single($request, ['decisions' => $this->yearEnds->decide(self::year($year), array_values($items), self::user($request))]);
     }

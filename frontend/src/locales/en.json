@@ -2039,6 +2039,9 @@
     "serviceYears": "Years of service on 31/12",
     "choiceLabel": "Choice",
     "choiceFor": "Choice for {{name}}",
+    "days": "Days",
+    "daysFor": "Days for {{name}}",
+    "daysOf": "of {{max}}",
     "choice": {
       "undecided": "Not chosen",
       "carry": "Carry over",

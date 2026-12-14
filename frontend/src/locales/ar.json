@@ -2090,6 +2090,9 @@
     "serviceYears": "سنوات الخدمة في 31/12",
     "choiceLabel": "القرار",
     "choiceFor": "قرار {{name}}",
+    "days": "عدد الأيام",
+    "daysFor": "عدد أيام {{name}}",
+    "daysOf": "من {{max}}",
     "choice": {
       "undecided": "لم يُحدَّد",
       "carry": "ترحيل",

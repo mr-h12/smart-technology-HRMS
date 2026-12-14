@@ -12,7 +12,7 @@ import { TableSkeleton } from '@/components/layout/PageSkeleton'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Textarea } from '@/components/ui/input'
+import { Input, Textarea } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useDebounced } from '@/hooks/useDebounced'
 import { useAuth } from '@/lib/auth'
@@ -27,7 +27,7 @@ const CASHOUT = { pending: 'warning', approved: 'success', refused: 'danger' } a
 
 /** `GET /leave/year-end/{year}`: the year's close and the rules the screen applies. */
 export type YearStatus = { year: number; first_year: number; min_years: number; closed: boolean; version: number | null; reopen_reason: string | null; pending_cashouts: number }
-export type Decision = { id: string; choice: Choice; days: number; cashout_status: keyof typeof CASHOUT | null; amount: string | null; payroll_period_start: string | null; decision_reason: string | null; version: number }
+export type Decision = { id: string; choice: Choice; days: number; balance_days: number | null; cashout_status: keyof typeof CASHOUT | null; amount: string | null; payroll_period_start: string | null; decision_reason: string | null; version: number }
 /** A row of `GET /leave/year-end/{year}/employees`: every figure is the server's (docs/calculations.md §7, "Year end"). */
 export type YearEndRow = {
   id: string
@@ -46,8 +46,9 @@ export type YearEndRow = {
 
 /**
  * `/leave-year-end` «رصيد آخر السنة»: HR chooses per employee, one by one or for the ticked rows, to carry the year's remaining balance
- * into the next, let it lapse, or ask to pay it out (3+ full years on Dec 31); the CEO approves or refuses each cash-out. HR closes the
- * year and reopens it with a reason. Nothing before the first year (2027) is decidable.
+ * into the next, let it lapse, or ask to pay it out (3+ full years on Dec 31); the CEO approves or refuses each cash-out. A choice moves
+ * the whole balance; HR then lowers a row's days, and the rest lapses (owner, 2026-12-14). HR closes the year and reopens it with a
+ * reason. Nothing before the first year (2027) is decidable.
  */
 export function LeaveYearEndPage() {
   const { t } = useTranslation()
@@ -130,9 +131,11 @@ function Rows({ year, rows, status, loading, listErr, manage, approve, write }: 
   const editable = manage && !status.closed
   // an approved cash-out is final; every other row can be chosen again
   const open = (r: YearEndRow) => editable && r.decision?.cashout_status !== 'approved'
-  const decide = async (choice: Choice, targets: YearEndRow[]) => {
-    const ok = await write(`${year}/decisions`, { decisions: targets.map((r) => ({ employee_id: r.id, choice, version: r.decision?.version ?? null })) }, 'yearEnd.saved')
+  // no days: the whole remaining balance moves (the bulk buttons, and a new choice on one row)
+  const decide = async (choice: Choice, targets: YearEndRow[], days?: number) => {
+    const ok = await write(`${year}/decisions`, { decisions: targets.map((r) => ({ employee_id: r.id, choice, version: r.decision?.version ?? null, ...(days && { days }) })) }, 'yearEnd.saved')
     if (ok) setTicked([])
+    return ok
   }
   const picked = rows.filter((r) => ticked.includes(r.id) && open(r))
   // a bulk cash-out sends only the eligible rows; the others stay as they are
@@ -190,6 +193,10 @@ function Rows({ year, rows, status, loading, listErr, manage, approve, write }: 
                   ) : (
                     t(`yearEnd.choice.${d?.choice ?? 'undecided'}`)
                   )}
+                  {open(r) && d && d.choice !== 'none' && r.remaining !== null && r.remaining > 0 && (
+                    <DaysField key={`${d.id}-${d.version}`} name={name} days={d.days} max={r.remaining} save={(days) => decide(d.choice, [r], days)} />
+                  )}
+                  {!open(r) && d && d.choice !== 'none' && <span className="block text-xs text-muted-foreground">{t('yearEnd.days')}: {d.days}</span>}
                   {r.stale && <span className="block text-xs text-muted-foreground">{t('yearEnd.stale', { days: d?.days })}</span>}
                 </TableCell>
                 <TableCell>
@@ -217,6 +224,31 @@ function Rows({ year, rows, status, loading, listErr, manage, approve, write }: 
           submit={(reason) => write(`decisions/${refusing.decision!.id}/refuse`, { version: refusing.decision!.version, reason }, 'yearEnd.refused')} />
       )}
     </>
+  )
+}
+
+/** The days a carry or a cash-out moves, 1 up to the remaining balance; saved on its own button (owner, 2026-12-14). */
+function DaysField({ name, days, max, save }: { name: string; days: number; max: number; save: (days: number) => Promise<boolean> }) {
+  const { t } = useTranslation()
+  const [value, setValue] = useState(String(days))
+  const [busy, setBusy] = useState(false)
+  const n = Number(value)
+  const valid = Number.isInteger(n) && n >= 1 && n <= max
+  const go = async () => {
+    setBusy(true)
+    await save(n)
+    setBusy(false)
+  }
+  return (
+    <div className="mt-2 flex items-center gap-2 text-xs">
+      <label className="flex items-center gap-1.5">
+        {t('yearEnd.days')}
+        <Input type="text" inputMode="numeric" aria-label={t('yearEnd.daysFor', { name })} aria-invalid={!valid}
+          className="h-8 w-16" value={value} disabled={busy} onChange={(e) => setValue(e.target.value)} />
+      </label>
+      <span className="text-muted-foreground">{t('yearEnd.daysOf', { max })}</span>
+      {n !== days && <Button type="button" size="sm" disabled={busy || !valid} onClick={() => void go()}>{t('common.save')}</Button>}
+    </div>
   )
 }
 
