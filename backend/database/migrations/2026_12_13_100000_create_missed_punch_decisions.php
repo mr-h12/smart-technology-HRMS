@@ -13,7 +13,8 @@ use Illuminate\Support\Str;
 // fractions of a day the «نسي البصمة» choice deducts (calculations §1).
 return new class extends Migration
 {
-    private const SETTINGS = ['missed_punch_deduction_days' => '0.5', 'half_punch_deduction_days' => '0.25'];
+    /** One fraction of a day for every «نسي البصمة», 0 until HR sets it (owner, 2026-12-14). */
+    private const SETTINGS = ['missed_punch_deduction_days' => '0'];
 
     public function up(): void
     {

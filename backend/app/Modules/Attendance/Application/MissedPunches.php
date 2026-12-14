@@ -39,9 +39,6 @@ final class MissedPunches
     /** A technical cap like AttendanceDays::BULK_MAX_ROWS. */
     public const MAX_ROWS = 500;
 
-    /** The setting each kind's «نسي البصمة» deducts, in days. */
-    private const DEDUCTION_SETTING = ['none' => 'missed_punch_deduction_days', 'half' => 'half_punch_deduction_days'];
-
     public function __construct(
         private readonly EmployeeRoster $roster,
         private readonly AttendanceDays $writes,
@@ -49,7 +46,7 @@ final class MissedPunches
     ) {}
 
     /**
-     * @return array{date: string, is_off_day: bool, period: array{start: string, end: string, is_locked: bool}, deductions: array{none: string, half: string}, rows: list<Item>}
+     * @return array{date: string, is_off_day: bool, period: array{start: string, end: string, is_locked: bool}, deduction_days: string, rows: list<Item>}
      *
      * @throws AttendanceRefused for a future date
      */
@@ -80,7 +77,8 @@ final class MissedPunches
             'date' => $date,
             'is_off_day' => $off,
             'period' => ['start' => $period->start, 'end' => $period->end, 'is_locked' => $locked],
-            'deductions' => ['none' => $settings['missed_punch_deduction_days'], 'half' => $settings['half_punch_deduction_days']],
+            // «نسي البصمة» deducts one fraction of a day for everyone, no punch or half a punch alike (owner, 2026-12-14)
+            'deduction_days' => $settings['missed_punch_deduction_days'],
             'rows' => $rows,
         ];
     }
@@ -178,7 +176,7 @@ final class MissedPunches
             'punch_in' => $item['in_time'] === null ? null : $item['in_time'].':00',
             'punch_out' => $item['out_time'] === null ? null : $item['out_time'].':00',
             'choice' => $r['choice'],
-            'deduction_days' => $r['choice'] === 'forgot' ? Decimal::of($settings[self::DEDUCTION_SETTING[$item['kind']]], 'deduction_days') : '0',
+            'deduction_days' => $r['choice'] === 'forgot' ? Decimal::of($settings['missed_punch_deduction_days'], 'deduction_days') : '0',
             'note' => $note === '' ? null : $note,
             'day_version' => $version,
         ]);

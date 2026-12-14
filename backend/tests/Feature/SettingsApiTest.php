@@ -16,7 +16,7 @@ class SettingsApiTest extends TestCase
     {
         $this->signIn('hr');
         $this->getJson('/api/v1/settings')->assertOk()
-            ->assertJsonCount(36, 'data')
+            ->assertJsonCount(35, 'data')
             ->assertJsonPath('data.early_leave_hr_signs_office', '1')
             ->assertJsonPath('data.month_days', '30')
             ->assertJsonPath('data.day_hours', '8')
@@ -38,8 +38,7 @@ class SettingsApiTest extends TestCase
             ->assertJsonPath('data.leave_casual_days', '6')
             ->assertJsonPath('data.sick_leave_pay_percent', '100')
             ->assertJsonPath('data.company_insurance_number', '2836522')
-            ->assertJsonPath('data.missed_punch_deduction_days', '0.5')
-            ->assertJsonPath('data.half_punch_deduction_days', '0.25');
+            ->assertJsonPath('data.missed_punch_deduction_days', '0');
     }
 
     public function test_put_saves_changed_rules_exactly_and_audits_each(): void

@@ -12,7 +12,6 @@ return [
         'tower_transport_divisor' => ['regex' => ':attribute must be a number greater than 0 (up to 6 decimal places).'],
         'night_shift_window_minutes' => ['regex' => ':attribute must be a whole number from 0 to 720.'],
         'missed_punch_deduction_days' => ['regex' => ':attribute must be a number from 0 to 1 (up to 6 decimal places).'],
-        'half_punch_deduction_days' => ['regex' => ':attribute must be a number from 0 to 1 (up to 6 decimal places).'],
     ],
     'attributes' => [
         'name_ar' => 'Arabic name',
@@ -76,8 +75,7 @@ return [
         'overtime_multiplier' => 'Overtime multiplier',
         'tower_transport_divisor' => 'Borg El Arab transport divisor',
         'night_shift_window_minutes' => 'Night shift window (minutes)',
-        'missed_punch_deduction_days' => 'Forgot-to-punch deduction, no punch (days)',
-        'half_punch_deduction_days' => 'Forgot-to-punch deduction, half punch (days)',
+        'missed_punch_deduction_days' => 'Forgot-to-punch deduction (days)',
         'lateness_multiplier_office' => 'Lateness multiplier: office staff',
         'lateness_multiplier_engineer' => 'Lateness multiplier: engineers',
         'lateness_multiplier_permanent_worker' => 'Lateness multiplier: permanent workers',

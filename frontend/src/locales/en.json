@@ -541,8 +541,7 @@
     "early_leave_permission_max_minutes": "Early-leave permission maximum, in minutes (blank = no limit)",
     "early_leave_permission_max_per_month": "Early-leave permissions a month, at most (blank = no limit)",
     "early_leave_hr_signs_office": "HR signs office staff's early-leave permissions for them (off: the signature line stays blank for a pen after printing)",
-    "missed_punch_deduction_days": "Forgot-to-punch deduction, no punch (days)",
-    "half_punch_deduction_days": "Forgot-to-punch deduction, half punch (days)"
+    "missed_punch_deduction_days": "Forgot-to-punch deduction (days)"
   },
   "weekday": {
     "saturday": "Saturday",
@@ -979,7 +978,7 @@
       "title": "No punch",
       "desc": "Office staff with no punch or half a punch on the day. Choose for each: absent, mission or forgot to punch. A choice can change until the month locks.",
       "date": "Date",
-      "deductions": "Forgot to punch deducts {{none}} day for no punch and {{half}} day for half a punch (from Settings).",
+      "deductions": "Forgot to punch deducts {{days}} day for everyone chosen, no punch or half a punch (from Settings).",
       "offDay": "This day is a weekly off or an official holiday, so there is no list.",
       "locked": "The month is locked, so this day's choices cannot change.",
       "empty": "Nobody on the list: everyone punched or has their day recorded.",

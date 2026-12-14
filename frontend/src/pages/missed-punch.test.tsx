@@ -17,7 +17,7 @@ const HR = ['attendance.view.all', 'attendance.edit.all']
 const DATE = '2026-10-04'
 const emp = (n: number) => ({ id: `0193a000-0000-7000-8000-00000000010${n}`, code: n, name_ar: `Office-${n}`, name_en: `Office-${n}` })
 const list: MissedList = {
-  date: DATE, is_off_day: false, period: { start: '2026-10-01', end: '2026-10-31', is_locked: false }, deductions: { none: '0.5', half: '0.25' },
+  date: DATE, is_off_day: false, period: { start: '2026-10-01', end: '2026-10-31', is_locked: false }, deduction_days: '0.5',
   rows: [
     { employee: emp(1), kind: 'none', in_time: null, out_time: null, shift: { start: '09:00', end: '17:00' }, day_version: null, decision: null },
     { employee: emp(2), kind: 'half', in_time: '10:05', out_time: null, shift: { start: '09:00', end: '17:00' }, day_version: 1, decision: null },
@@ -41,7 +41,7 @@ test('HR sees no punch and half punch rows with the punch, the deduction setting
   expect(within(table).getAllByText('نصف بصمة')).toHaveLength(2)
   expect(within(table).getByText('حضور 10:05 بلا انصراف')).toBeInTheDocument()
   expect(within(table).getByText('انصراف 17:10 بلا حضور')).toBeInTheDocument()
-  expect(screen.getByText('نسي البصمة يخصم 0.5 يوم لمن لم يبصم و0.25 يوم لنصف البصمة (من الإعدادات).')).toBeInTheDocument()
+  expect(screen.getByText('نسي البصمة يخصم 0.5 يوم لكل من يُختار له، لم يبصم أو نصف بصمة (من الإعدادات).')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'نسي البصمة: Office-3' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('button', { name: 'غياب: Office-3' })).toHaveAttribute('aria-pressed', 'false')
 })

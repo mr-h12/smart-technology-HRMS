@@ -56,7 +56,6 @@ final class SettingController
         'tower_transport_divisor' => self::POSITIVE_DECIMAL,
         'night_shift_window_minutes' => self::NIGHT_WINDOW,
         'missed_punch_deduction_days' => self::DAY_FRACTION,
-        'half_punch_deduction_days' => self::DAY_FRACTION,
         'office_shift_start' => self::TIME,
         'office_shift_end' => self::TIME,
         'worker_shift_start' => self::TIME,

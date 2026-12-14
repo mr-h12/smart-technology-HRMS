@@ -166,7 +166,6 @@ return [
         'tower_transport_divisor' => ['regex' => 'يجب أن يكون :attribute رقماً أكبر من صفر (حتى 6 أرقام عشرية).'],
         'night_shift_window_minutes' => ['regex' => 'يجب أن تكون :attribute عدداً صحيحاً من 0 إلى 720.'],
         'missed_punch_deduction_days' => ['regex' => 'يجب أن يكون :attribute رقماً من 0 إلى 1 (حتى 6 أرقام عشرية).'],
-        'half_punch_deduction_days' => ['regex' => 'يجب أن يكون :attribute رقماً من 0 إلى 1 (حتى 6 أرقام عشرية).'],
     ],
     // Field labels; equal to the frontend's ar.json wording.
     'attributes' => [
@@ -231,8 +230,7 @@ return [
         'overtime_multiplier' => 'معامل الوقت الإضافي',
         'tower_transport_divisor' => 'قاسم بدل انتقالات البرج',
         'night_shift_window_minutes' => 'نافذة الوردية الليلية (دقائق)',
-        'missed_punch_deduction_days' => 'خصم نسي البصمة بلا بصمة (أيام)',
-        'half_punch_deduction_days' => 'خصم نسي البصمة لنصف بصمة (أيام)',
+        'missed_punch_deduction_days' => 'خصم نسي البصمة (أيام)',
         'lateness_multiplier_office' => 'معامل التأخير: موظفو الشركة',
         'lateness_multiplier_engineer' => 'معامل التأخير: المهندسون',
         'lateness_multiplier_permanent_worker' => 'معامل التأخير: العمال المثبتون',

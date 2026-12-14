@@ -56,7 +56,7 @@ class MissedPunchReviewTest extends TestCase
         $data = $this->list()->assertOk()->json('data');
 
         $this->assertSame([false, false], [$data['is_off_day'], $data['period']['is_locked']]);
-        $this->assertSame(['none' => '0.5', 'half' => '0.25'], $data['deductions']);
+        $this->assertSame('0', $data['deduction_days']);   // one setting for everyone, 0 until HR sets it
         $this->assertSame([[$none, 'none', null, null, null], [$half, 'half', '10:05', null, 1], [$outOnly, 'half', null, '17:10', 1]],
             array_map(fn (array $r) => [$r['employee']['id'], $r['kind'], $r['in_time'], $r['out_time'], $r['day_version']], $data['rows']));
         $this->assertSame(['start' => '09:00', 'end' => '17:00'], $data['rows'][0]['shift']);
@@ -109,8 +109,9 @@ class MissedPunchReviewTest extends TestCase
         $id = $this->employee('office');
         $this->punch($id, '10:00', null);
         $this->signIn('hr');
+        app(BusinessRules::class)->update(['missed_punch_deduction_days' => '0.5']);
 
-        $this->decide([['employee_id' => $id, 'choice' => 'forgot', 'version' => 1]])->assertOk()->assertJsonPath('data.rows.0.decision.deduction_days', '0.250000');
+        $this->decide([['employee_id' => $id, 'choice' => 'forgot', 'version' => 1]])->assertOk()->assertJsonPath('data.rows.0.decision.deduction_days', '0.500000');
         $this->assertSame(['10:00:00', '17:00:00'], [$this->day($id)->in_time, $this->day($id)->out_time]);
 
         $this->decide([['employee_id' => $id, 'choice' => 'mission', 'version' => 2]])->assertOk()->assertJsonPath('data.rows.0.decision.deduction_days', '0.000000');
@@ -152,15 +153,16 @@ class MissedPunchReviewTest extends TestCase
         [$none, $half, $absent] = [$this->employee('office'), $this->employee('office'), $this->employee('office')];
         $this->punch($half, '09:00', null);
         $this->signIn('hr');
+        app(BusinessRules::class)->update(['missed_punch_deduction_days' => '0.5']);
         $this->decide([
             ['employee_id' => $none, 'choice' => 'forgot', 'version' => null],
             ['employee_id' => $half, 'choice' => 'forgot', 'version' => 1],
             ['employee_id' => $absent, 'choice' => 'absent', 'version' => null],
         ])->assertOk();
 
-        // salary 9,000: day rate 300; no punch 0.5 × 300 = 150, half punch 0.25 × 300 = 75, absent 1 × 300
+        // salary 9,000: day rate 300; one fraction for everyone (owner, 2026-12-14): no punch and half punch 0.5 × 300 = 150, absent 1 × 300
         $this->assertSame('150.000000', $this->officeLine($none)['absence']);
-        $this->assertSame('75.000000', $this->officeLine($half)['absence']);
+        $this->assertSame('150.000000', $this->officeLine($half)['absence']);
         $this->assertSame('300.000000', $this->officeLine($absent)['absence']);
         $this->assertContains('missed_punch', $this->sheetLine($none)['flags']);
 
@@ -224,18 +226,29 @@ class MissedPunchReviewTest extends TestCase
         $this->decide([['employee_id' => $id, 'choice' => 'absent']])->assertUnprocessable();   // the version HR saw is required, null included
     }
 
-    public function test_the_two_deductions_are_seeded_settings_hr_edits_from_zero_to_one(): void
+    public function test_one_deduction_setting_seeded_zero_that_hr_edits_from_zero_to_one(): void
     {
-        $this->assertSame(['0.5', '0.25'], [app(BusinessRules::class)->all()['missed_punch_deduction_days'], app(BusinessRules::class)->all()['half_punch_deduction_days']]);
+        $rules = app(BusinessRules::class)->all();
+        $this->assertSame('0', $rules['missed_punch_deduction_days']);
+        $this->assertArrayNotHasKey('half_punch_deduction_days', $rules);
         $this->signIn('hr');
 
-        $this->putJson('/api/v1/settings', ['missed_punch_deduction_days' => '1', 'half_punch_deduction_days' => '0'])->assertOk()
-            ->assertJsonPath('data.missed_punch_deduction_days', '1')->assertJsonPath('data.half_punch_deduction_days', '0');
+        $this->putJson('/api/v1/settings', ['missed_punch_deduction_days' => '0.75'])->assertOk()->assertJsonPath('data.missed_punch_deduction_days', '0.75');
         foreach (['1.5', '-0.5', 'abc', '', '0.1234567'] as $bad) {
-            $this->putJson('/api/v1/settings', ['half_punch_deduction_days' => $bad])->assertUnprocessable();
+            $this->putJson('/api/v1/settings', ['missed_punch_deduction_days' => $bad])->assertUnprocessable();
         }
+        $this->putJson('/api/v1/settings', ['half_punch_deduction_days' => '0.5'])->assertOk();   // no such setting any more: ignored, as any unknown key
+        $this->assertFalse(DB::table('settings')->where('key', 'half_punch_deduction_days')->exists());
         $this->signIn('manager');
-        $this->putJson('/api/v1/settings', ['half_punch_deduction_days' => '0.5'])->assertForbidden();
+        $this->putJson('/api/v1/settings', ['missed_punch_deduction_days' => '0.5'])->assertForbidden();
+    }
+
+    public function test_until_hr_sets_the_fraction_forgot_deducts_nothing(): void
+    {
+        $id = $this->employee('office');
+        $this->signIn('hr');
+        $this->decide([['employee_id' => $id, 'choice' => 'forgot', 'version' => null]])->assertOk()->assertJsonPath('data.rows.0.decision.deduction_days', '0.000000');
+        $this->assertSame('0.000000', $this->officeLine($id)['absence']);
     }
 
     /** A day the fingerprint wrote (the device pull and the file both write through here). */

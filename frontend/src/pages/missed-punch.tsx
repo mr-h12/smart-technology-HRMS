@@ -28,7 +28,7 @@ export type MissedRow = {
   day_version: number | null
   decision: { choice: Choice; note: string | null; deduction_days: string } | null
 }
-export type MissedList = { date: string; is_off_day: boolean; period: { start: string; end: string; is_locked: boolean }; deductions: { none: string; half: string }; rows: MissedRow[] }
+export type MissedList = { date: string; is_off_day: boolean; period: { start: string; end: string; is_locked: boolean }; deduction_days: string; rows: MissedRow[] }
 
 /** A decimal string as typed: trailing zeros dropped ('0.250000' → '0.25'), never parsed into a float. */
 const days = (d: string) => (d.includes('.') ? d.replace(/0+$/, '').replace(/\.$/, '') : d)
@@ -67,7 +67,7 @@ export function MissedPunchTab({ date, onDate }: { date: string; onDate: (d: str
     return next
   })
   const label = (c: Choice, r?: MissedRow) =>
-    c === 'forgot' && r ? t('attendance.missed.forgotDays', { days: days(r.decision?.choice === 'forgot' ? r.decision.deduction_days : data!.deductions[r.kind]) }) : t(`attendance.missed.choice.${c}`)
+    c === 'forgot' && r ? t('attendance.missed.forgotDays', { days: days(r.decision?.choice === 'forgot' ? r.decision.deduction_days : data!.deduction_days) }) : t(`attendance.missed.choice.${c}`)
   const punch = (r: MissedRow) =>
     r.kind === 'none' ? '—' : r.in_time ? t('attendance.missed.inOnly', { time: r.in_time }) : t('attendance.missed.outOnly', { time: r.out_time })
   const chosen = rows.filter((r) => ticked.has(r.employee.id))
@@ -87,7 +87,7 @@ export function MissedPunchTab({ date, onDate }: { date: string; onDate: (d: str
         </div>
       </div>
       {data && !data.is_off_day && !locked && (
-        <p className="text-sm text-muted-foreground">{t('attendance.missed.deductions', { none: days(data.deductions.none), half: days(data.deductions.half) })}</p>
+        <p className="text-sm text-muted-foreground">{t('attendance.missed.deductions', { days: days(data.deduction_days) })}</p>
       )}
       <ErrorBanner err={err ?? actErr} shown={[]} />
       {loading ? (
@@ -133,7 +133,7 @@ export function MissedPunchTab({ date, onDate }: { date: string; onDate: (d: str
                         checked={ticked.has(r.employee.id)} onChange={(e) => toggle(r.employee.id, e.target.checked)} />
                     </TableCell>
                   )}
-                  <TableCell className="tabular-nums">{r.employee.code}</TableCell>
+                  <TableCell>{r.employee.code}</TableCell>
                   <TableCell className="font-medium">{name(r)}</TableCell>
                   <TableCell>
                     <div className="flex flex-col gap-1">
