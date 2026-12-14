@@ -197,7 +197,7 @@ final class HrLeaveRequestFormTest extends TestCase
         $this->assertSame(2, substr_count($one, 'الخميس الموافق <span class="date">05 / 11 / 2026م</span>'));
     }
 
-    public function test_each_typed_value_is_in_a_bdi_and_an_empty_department_and_method_print_dots(): void
+    public function test_each_typed_value_is_in_a_bdi_and_an_empty_department_and_method_print_no_dots(): void
     {
         $this->signIn('hr');
         $filled = $this->html($this->generate($this->submit($this->employee('office', '2020-01-01', ['department' => 'Test department']), 'annual')));
@@ -208,8 +208,9 @@ final class HrLeaveRequestFormTest extends TestCase
 
         $request = $this->submit($this->employee('office', '2020-01-01', ['department' => null]), 'annual');
         $empty = $this->html($this->generate($request, fields: ['job_title' => 'Synthetic QA']));
+        // owner 2026-12-14: the system fills these rows, so a blank one prints its label alone, with no dots
         foreach (['القسم/', 'طريقة التبليغ/'] as $label) {
-            $this->assertMatchesRegularExpression('#'.$label.'</span><span class="[^"]*\bdl\b[^"]*"[^>]*>\.{25}</span></span></p>#u', $empty);
+            $this->assertStringContainsString('<span class="w">'.$label.'</span></span></p>', $empty);
         }
         $this->assertSame(6, substr_count($empty, '<bdi>'), 'name, job title, reason, balance days and year, serial');
     }
