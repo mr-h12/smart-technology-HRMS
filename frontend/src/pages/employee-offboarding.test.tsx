@@ -39,7 +39,7 @@ test('the clearance stays closed while custody is held, and the bonus suggestion
   expect(screen.queryByRole('button', { name: 'شهادة إخلاء طرف' })).toBeNull()
 })
 
-test('cash custody shows its amount in the summary', async () => {
+test('the summary lists the custody still held', async () => {
   mockFetch({ [PATH]: () => json(200, { data: { case: CASE, summary: summary(2) } }) })
   renderWithAuth(<Offboarding emp={emp} />, ['offboarding.view.all', 'offboarding.manage.all'])
   expect(await screen.findByText('لابتوب 0، خط فودافون')).toBeInTheDocument()
