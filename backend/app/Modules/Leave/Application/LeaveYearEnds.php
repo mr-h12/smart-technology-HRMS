@@ -151,6 +151,11 @@ final class LeaveYearEnds
     {
         return DB::transaction(function () use ($id, $version, $by): array {
             $d = $this->pending($id, $version, $by);
+            $read = $this->balances->forEmployee((string) $d->employee_id, $d->year);
+            if (($d->balance_days ?? $d->days) !== LeaveYearEnd::days($read['balance']['remaining'] ?? null)) {
+                // the balance changed since HR chose (leave taken after a December choice): approving would pay days already used, so HR chooses again
+                throw new ConcurrencyConflict;
+            }
             $type = EmployeeType::from((string) $d->employee_type);
             $period = self::firstPeriodOf($type, $d->year + 1);
             PayrollGuard::assertOpen($period);

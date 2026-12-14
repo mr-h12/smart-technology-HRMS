@@ -208,6 +208,16 @@ class LeaveYearEndTest extends TestCase
         $this->decide(2027, [$e => 'carry'])->assertStatus(409)->assertJsonPath('error.code', 'leave_decision_locked');
     }
 
+    public function test_a_cash_out_is_not_approved_once_the_balance_changed(): void
+    {
+        $e = $this->employee('office', '2020-01-01');
+        $id = $this->decide(2027, [$e => 'cashout'])->assertOk()->json('data.decisions.0.id');
+        $this->annualDay($e, '2027-12-15');   // leave taken after HR's choice: one of the 21 days is gone
+        $this->actingAs($this->ceo, 'api');
+        $this->postJson(self::BASE."/decisions/{$id}/approve", ['version' => 1])->assertStatus(409);
+        $this->assertSame('pending', DB::table('leave_year_decisions')->where('id', $id)->value('cashout_status'));
+    }
+
     public function test_an_engineers_cash_out_goes_to_the_period_starting_january_26(): void
     {
         $e = $this->employee('engineer', '2020-01-01');
