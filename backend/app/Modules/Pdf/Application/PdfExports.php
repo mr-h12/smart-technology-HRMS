@@ -12,6 +12,7 @@ use App\Modules\Identity\Domain\Rbac\AuthorizationRefused;
 use App\Modules\Identity\Domain\Rbac\Scope;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
+use App\Modules\Pdf\Application\Types\EarlyLeaveLetterPdf;
 use App\Modules\Pdf\Application\Types\EarlyLeavePermissionPdf;
 use App\Modules\Pdf\Application\Types\ExperienceCertificatePdf;
 use App\Modules\Pdf\Application\Types\LatePermissionPdf;
@@ -47,6 +48,7 @@ final class PdfExports
             PdfType::Payslip => PayslipPdf::class,
             PdfType::LatePermission => LatePermissionPdf::class,
             PdfType::EarlyLeavePermission => EarlyLeavePermissionPdf::class,
+            PdfType::EarlyLeaveLetter => EarlyLeaveLetterPdf::class,
         });
     }
 

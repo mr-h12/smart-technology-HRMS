@@ -133,3 +133,15 @@ test('an unsigned early-leave permission offers «إضافة توقيع»; a sig
   expect(screen.queryByRole('button', { name: 'إضافة توقيع' })).toBeNull()
   expect(screen.getByText(/إذن انصراف ·/)).toHaveTextContent('· موقّع')
 })
+
+test('an early-leave permission prints both papers, «نموذج إذن الانصراف» and «طلب انصراف باكراً»; a late one only its own', () => {
+  const early = { id: 'e1', status: 'pending' as const, minutes: 90, amount: null, in_time: '14:30:00', out_time: '16:00:00', version: 1 }
+  const papers = ['hr_forms.view.own', 'hr_forms.generate.own']
+  const person = (r: SiteDayRow) => <ul><PersonRow r={r} draft={stored} siteId="s1" date="2026-11-10" leave={{}} sites={[]} set={() => {}} removable={false} onRemoved={() => {}} onChanged={() => {}} locked={false} onOpenDay={() => {}} nightWindow={240} /></ul>
+  const { unmount } = renderWithAuth(person(withEarly(early)), ['attendance.record.own', ...papers])
+  expect(screen.getByRole('button', { name: 'نموذج إذن الانصراف' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'طلب انصراف باكراً' })).toBeInTheDocument()
+  unmount()
+  renderWithAuth(person(row({ ...early, id: 'l1' })), ['attendance.record.own', ...papers])
+  expect(screen.queryByRole('button', { name: 'طلب انصراف باكراً' })).toBeNull()
+})

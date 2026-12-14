@@ -14,6 +14,7 @@ enum PdfType: string
     case Payslip = 'payslip';
     case LatePermission = 'late_permission';
     case EarlyLeavePermission = 'early_leave_permission';
+    case EarlyLeaveLetter = 'early_leave_letter';   // 'early_leave_request' is the November form's value, kept unserved
 
     /** Null when the type is never signed. */
     public function approvePermission(): ?string
@@ -21,15 +22,15 @@ enum PdfType: string
         return match ($this) {
             self::ExperienceCertificate => 'hr_forms.approve',
             self::LeaveRequest => 'hr_forms.approve_leave_request',
-            self::AdvanceRequest, self::OvertimeRequest, self::Payslip, self::LatePermission, self::EarlyLeavePermission => null,
+            self::AdvanceRequest, self::OvertimeRequest, self::Payslip, self::LatePermission, self::EarlyLeavePermission, self::EarlyLeaveLetter => null,
         };
     }
 
     /** Whether a caller holding the route's hr_forms permission at own scope only may use the type (on employees in reach). */
     public function ownScope(): bool
     {
-        // the site manager prints their own late permission's copy, as the advance (owner 2026-12-04, answer 3أ)
-        return $this === self::AdvanceRequest || $this === self::LatePermission || $this === self::EarlyLeavePermission;
+        // the site manager prints their own late permission's copy, as the advance (owner 2026-12-04, answer 3أ), and both early-leave papers
+        return $this === self::AdvanceRequest || $this === self::LatePermission || $this === self::EarlyLeavePermission || $this === self::EarlyLeaveLetter;
     }
 
     /** The layout new rows of this type are made with. */

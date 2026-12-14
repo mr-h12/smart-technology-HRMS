@@ -32,6 +32,7 @@ const SPEC: Record<Exclude<PdfType, 'payslip'>, [string, boolean, number][]> = {
   overtime_request: [['job_title', true, 160], ['reason', true, 300]],
   late_permission: [['job_title', true, 120]],
   early_leave_permission: [['job_title', true, 120]],
+  early_leave_letter: [['job_title', true, 120]],
 }
 
 test.each(Object.keys(SPEC) as (keyof typeof SPEC)[])('%s with no PDF yet shows the empty line and the form with its fields', async (type) => {
@@ -273,7 +274,7 @@ test('a pending no-pay copy does not block Generate for a caller who sees pay', 
 test('canUsePdf opens only the advance and the late permission to own-scope callers; the panel hides without view and drops the form without generate', async () => {
   const can = (a: string) => canDo(MANAGER, a)
   for (const action of ['view', 'generate'] as const) {
-    expect((Object.keys(PDF_TYPES) as PdfType[]).filter((type) => canUsePdf(can, action, type))).toEqual(['advance_request', 'late_permission', 'early_leave_permission'])
+    expect((Object.keys(PDF_TYPES) as PdfType[]).filter((type) => canUsePdf(can, action, type))).toEqual(['advance_request', 'late_permission', 'early_leave_permission', 'early_leave_letter'])
   }
   mockFetch({ [LIST]: answer([]) })
   const hidden = renderWithAuth(<PdfPanel type="leave_request" subject="leave-1" />, MANAGER)

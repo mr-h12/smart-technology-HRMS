@@ -192,12 +192,12 @@ function RequestPicker({ type, employee, value, onChange }: { type: Kind; employ
     )
     : can('attendance.edit') && <Link to={`/employees/${employee}?tab=attendance`} className={cn('inline-flex min-h-tap items-center rounded text-sm font-medium text-primary hover:underline', FOCUS)}>{t('hrForms.recordOnSiteDay')}</Link>
   // the same requests the leave and attendance-request pages open a form for: every status
-  const query = new URLSearchParams({ employee_id: employee, per_page: '100', ...(!leave && { type: type === 'advance_request' ? 'advance' : type === 'late_permission' ? 'late' : type === 'early_leave_permission' ? 'early' : 'overtime', status: 'all' }) })
+  const query = new URLSearchParams({ employee_id: employee, per_page: '100', ...(!leave && { type: type === 'advance_request' ? 'advance' : type === 'late_permission' ? 'late' : type === 'early_leave_permission' || type === 'early_leave_letter' ? 'early' : 'overtime', status: 'all' }) })
   const { rows, err, loading } = useList(`${leave ? '/leave/requests' : '/attendance/requests'}?${query}`)
   const dates = (s: string) => `\u2066${s}\u2069`
   const label = (r: Row) => leave
     ? `${t(`attendance.leaveName.${r.kind}`)} · ${dates(r.from_date)} – ${dates(r.to_date)} · ${t('leave.request.days', { count: r.days })} · ${t(`leave.status.${r.status}`)}`
-    : `${dates(r.date)} · ${type === 'advance_request' ? money(r.amount) : type === 'late_permission' || type === 'early_leave_permission' ? `${dates(`${String(r.in_time).slice(0, 5)}–${String(r.out_time).slice(0, 5)}`)}` : t('attendanceRequests.minutes', { count: r.minutes ?? 0 })} · ${t(type === 'advance_request' && r.status === 'approved' ? 'attendanceRequests.paid' : `attendanceRequests.status.${r.status}`)}`
+    : `${dates(r.date)} · ${type === 'advance_request' ? money(r.amount) : type === 'late_permission' || type === 'early_leave_permission' || type === 'early_leave_letter' ? `${dates(`${String(r.in_time).slice(0, 5)}–${String(r.out_time).slice(0, 5)}`)}` : t('attendanceRequests.minutes', { count: r.minutes ?? 0 })} · ${t(type === 'advance_request' && r.status === 'approved' ? 'attendanceRequests.paid' : `attendanceRequests.status.${r.status}`)}`
   return (
     <>
       <ErrorBanner err={err} shown={[]} />
