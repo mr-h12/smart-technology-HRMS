@@ -202,7 +202,9 @@
     "imageAlt": "{{kind}}: {{name}}",
     "open": "Open",
     "download": "Download",
-    "loadFailed": "The file could not be loaded."
+    "loadFailed": "The file could not be loaded.",
+    "loadGone": "This file was deleted or replaced by a newer version.",
+    "loadNetwork": "The connection dropped. Check the internet and try again."
   },
   "enum": {
     "type": {
