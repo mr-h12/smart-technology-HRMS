@@ -2078,8 +2078,7 @@
       "handedOn": "Handed over on",
       "returnedOn": "Returned on",
       "returnNote": "Return note (condition)",
-      "note": "Note",
-      "amount": "Amount"
+      "note": "Note"
     },
     "hand": {
       "title": "Hand over an item",
@@ -2105,8 +2104,7 @@
     },
     "error": {
       "description": "Enter the item's description.",
-      "lineNumber": "Enter the line number.",
-      "amount": "Enter the amount in pounds, with at most two decimals."
+      "lineNumber": "Enter the line number."
     }
   },
   "custodyKinds": {

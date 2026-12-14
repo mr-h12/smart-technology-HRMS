@@ -12,8 +12,8 @@ import { useApi, useSave } from '@/lib/query'
 import { CUSTODY_KINDS_PATH, type CustodyKind } from './employee-custody'
 import { ListCard } from './sites'
 
-/** Two built-in kinds keep their own fields (the line number, the cash amount); their codes never change. */
-const BUILT_IN = ['mobile_line', 'mobile_phone', 'laptop', 'tool', 'vehicle', 'money', 'document', 'other']
+/** The built-in kinds; their codes never change, and a mobile line keeps its number field. No cash custody (owner 2026-12-14). */
+const BUILT_IN = ['mobile_line', 'mobile_phone', 'laptop', 'tool', 'vehicle', 'document', 'other']
 
 function KindDialog({ kind, ...dialog }: { kind?: CustodyKind } & Partial<Controlled>) {
   const { t } = useTranslation()

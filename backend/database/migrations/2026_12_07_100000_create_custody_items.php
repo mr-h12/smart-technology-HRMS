@@ -33,7 +33,7 @@ return new class extends Migration
             $t->standardAudit();
             $t->index(['employee_id', 'returned_on']);
         });
-        DB::statement("alter table custody_items add constraint custody_items_kind_check check (kind in ('mobile_line','mobile_phone','laptop','tool','vehicle','money','document','other'))");
+        DB::statement("alter table custody_items add constraint custody_items_kind_check check (kind in ('mobile_line','mobile_phone','laptop','tool','vehicle','document','other'))");
         DB::statement("alter table custody_items add constraint custody_items_line_number_check check (kind <> 'mobile_line' or identifier is not null)");
         DB::statement('alter table custody_items add constraint custody_items_returned_after_handed check (returned_on is null or returned_on >= handed_on)');
 

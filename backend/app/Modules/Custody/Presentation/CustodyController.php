@@ -22,7 +22,7 @@ final class CustodyController
 
     public function store(Request $request, string $employee): JsonResponse
     {
-        /** @var array{kind: string, description: string, identifier?: string|null, amount?: string|null, handed_on: string, note?: string|null} $data */
+        /** @var array{kind: string, description: string, identifier?: string|null, handed_on: string, note?: string|null} $data */
         $data = $request->validate([...self::rules(true), 'identifier' => ['nullable', 'string', 'max:100', 'required_if:kind,mobile_line']]);
 
         return ApiEnvelope::single($request, $this->register->hand($employee, $data), 201);
@@ -71,7 +71,6 @@ final class CustodyController
 
         return [
             'kind' => [$need, 'string', 'max:40'],
-            'amount' => ['sometimes', 'nullable', 'decimal:0,2', 'gt:0', 'max:9999999'],
             'description' => [$need, 'string', 'max:255'],
             'handed_on' => [$need, 'date_format:Y-m-d', 'before_or_equal:'.now('Africa/Cairo')->toDateString()],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],

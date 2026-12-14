@@ -40,7 +40,7 @@ final class EndOfServicePdf implements PdfDocument
         $hire = substr((string) Employee::query()->withTrashed()->whereKey($employeeId)->value('hire_date'), 0, 10);
         $service = EndOfServiceBonus::service($hire, $lastDay);
         $wage = Offboardings::lastMonthlyWage($employeeId, $lastDay);
-        $suggested = $wage === null ? null : EndOfServiceBonus::suggest($service['years'], $service['extra_days'], $wage);
+        $suggested = $wage === null ? null : EndOfServiceBonus::suggest($service['years'], $wage);
         /** @var numeric-string $amount */
         $amount = (string) $case->eos_amount;
 
@@ -81,8 +81,7 @@ final class EndOfServicePdf implements PdfDocument
             'wageMonth' => substr(ArabicFormDate::format($snapshot['last_day'])['date'], 3),
             'wage' => $snapshot['last_wage'] === null ? null : bcround($snapshot['last_wage'], 2),
             'calc' => $snapshot['suggested'] && $snapshot['last_wage'] !== null
-                ? ((int) ($s['extra_days'] ?? 0) > 0 ? '('.$s['years'].' + '.$s['extra_days'].' ÷ 365)' : (string) $s['years'])
-                    .' × '.bcround(bcdiv($snapshot['last_wage'], '2', 6), 2).' = '.bcround($snapshot['amount'], 2) : null,
+                ? $s['years'].' × '.bcround(bcdiv($snapshot['last_wage'], '2', 6), 2).' = '.bcround($snapshot['amount'], 2) : null,
             'amount' => bcround($snapshot['amount'], 2),
         ]];
     }
