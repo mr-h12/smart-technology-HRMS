@@ -339,7 +339,7 @@ final class AttendanceGrid
 
     /**
      * Each day of $p under the type the employee had that day, computed in that type's own period, so a day laborer's day
-     * keeps its half-month's lock and weekly off, and an office day its calendar month's.
+     * keeps its half-month's lock and weekly off, and an office day its own type's period.
      *
      * @param  list<array<string, mixed>>  $employees  EmployeeRoster rows
      * @return array<string, array<string, array<string, mixed>>> employee id → date → day
