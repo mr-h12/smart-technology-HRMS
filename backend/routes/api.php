@@ -165,7 +165,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/', 'index')->middleware(['permission:message.view', 'employee.scope']);
         Route::post('/', 'store')->middleware(['permission:message.send', 'employee.scope']);
     });
-    // A group send names its employees; message.send is `.all` only, so no scope check per employee.
+    // A group send names its employees: MessageController::group() refuses message.send below `all` scope.
     Route::post('messages/group', [MessageController::class, 'group'])->middleware('permission:message.send');
 
     // The probation review (Release 3 item 6): HR's decision at the end of the 90-day probation.

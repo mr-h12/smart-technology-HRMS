@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Messages\Presentation;
 
+use App\Modules\Identity\Domain\Rbac\AuthorizationRefused;
+use App\Modules\Identity\Presentation\RequestScope;
 use App\Modules\Messages\Application\EmployeeMessages;
 use App\Modules\Messages\Domain\MessageKind;
 use App\Support\Http\ApiEnvelope;
@@ -30,6 +32,10 @@ final class MessageController
 
     public function group(Request $request): JsonResponse
     {
+        // roles are data: a group send names any employees, so a holder below `all` scope (a site manager) is refused
+        if (RequestScope::ownerId($request) !== null) {
+            throw AuthorizationRefused::of('message.send');
+        }
         $data = $request->validate([
             ...self::rules(),
             'employee_ids' => ['required', 'array', 'min:1', 'max:'.EmployeeMessages::MAX_GROUP],

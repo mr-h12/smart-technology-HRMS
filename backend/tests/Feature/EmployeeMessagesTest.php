@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Identity\Infrastructure\Eloquent\Permission;
+use App\Modules\Identity\Infrastructure\Eloquent\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\AttendanceFixtures;
@@ -59,6 +61,14 @@ final class EmployeeMessagesTest extends TestCase
         $this->postJson($this->path(), ['kind' => 'alert', 'body' => 'تنبيه'])->assertForbidden();
         $this->postJson('/api/v1/messages/group', ['kind' => 'alert', 'body' => 'تنبيه', 'employee_ids' => [$this->emp]])->assertForbidden();
         $this->actingAs($this->managerOf($this->workSite()), 'api')->getJson($this->path())->assertForbidden();
+    }
+
+    public function test_a_group_send_below_all_scope_is_refused_even_when_a_role_holds_it(): void
+    {
+        Role::where('slug', 'manager')->sole()->permissions()->attach(Permission::firstOrCreate(['resource' => 'message', 'action' => 'send', 'scope' => 'own'])->getKey());
+        $this->actingAs($this->managerOf($this->workSite()), 'api');
+        $this->postJson('/api/v1/messages/group', ['kind' => 'alert', 'body' => 'تنبيه', 'employee_ids' => [$this->emp]])->assertForbidden();
+        $this->assertSame(0, DB::table('employee_messages')->count());
     }
 
     private function path(): string
