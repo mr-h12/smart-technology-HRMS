@@ -2,7 +2,7 @@ import { FileText, Package } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DataList } from '@/components/common/DataList'
 import { EmptyState } from '@/components/common/EmptyState'
-import { cairoToday, ErrorBanner, Field, FormDialog, localName, type Row, SelectField, TextField, useMoney } from '@/components/form'
+import { cairoToday, ErrorBanner, Field, FormDialog, localName, type Row, SelectField, TextField } from '@/components/form'
 import { canUsePdf, PdfPanel } from '@/components/PdfPanel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,14 +13,14 @@ import { Skeleton } from '@/components/ui/misc'
 import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
 
-/** A custody kind from HR's list in Settings; `mobile_line` and `money` are the built-in codes with their own fields. */
+/** A custody kind from HR's list in Settings; `mobile_line` is the built-in code with its own field (the line number). */
 export type CustodyKind = { id: string; code: string; name_ar: string; name_en: string | null; active: boolean; version: number }
 export const CUSTODY_KINDS_PATH = '/custody-kinds'
 
 /** A custody item as `GET /employees/{id}/custody` returns it; `returned_on` null while the employee still holds it. */
 export type CustodyItem = {
   id: string; kind: string; kind_name_ar: string | null; kind_name_en: string | null; description: string; identifier: string | null
-  amount: string | null; handed_on: string; returned_on: string | null; return_note: string | null; note: string | null; version: number
+  handed_on: string; returned_on: string | null; return_note: string | null; note: string | null; version: number
 }
 
 const pathOf = (emp: string) => `/employees/${emp}/custody`
@@ -33,7 +33,6 @@ const pathOf = (emp: string) => `/employees/${emp}/custody`
 export function Custody({ emp, archived }: { emp: Row; archived: boolean }) {
   const { t, i18n } = useTranslation()
   const { can } = useAuth()
-  const money = useMoney()
   const manage = can('custody.manage')
   const { data, err, ready } = useApi<{ items: CustodyItem[] }>(pathOf(emp.id), { fresh: true })
   const held = data?.items.filter((i) => i.returned_on === null).length ?? 0
@@ -56,7 +55,7 @@ export function Custody({ emp, archived }: { emp: Row; archived: boolean }) {
               label={t('custody.title')}
               rows={data.items}
               rowKey={(i) => i.id}
-              title={{ header: t('custody.field.description'), cell: (i) => <span>{i.description}{i.identifier && <> · <bdi dir="ltr">{i.identifier}</bdi></>}{i.amount !== null && <> · <bdi>{money(i.amount)}</bdi></>}</span> }}
+              title={{ header: t('custody.field.description'), cell: (i) => <span>{i.description}{i.identifier && <> · <bdi dir="ltr">{i.identifier}</bdi></>}</span> }}
               fields={[
                 { header: t('custody.field.kind'), cell: (i) => localName({ name_ar: i.kind_name_ar ?? i.kind, name_en: i.kind_name_en }, i18n.language) },
                 { header: t('custody.field.handedOn'), cell: (i) => <bdi dir="ltr">{i.handed_on}</bdi> },
@@ -104,23 +103,21 @@ function ItemFields({ ns, f, current }: { ns: string; f: { values: Row; set: (k:
       <SelectField name="kind" label={t('custody.field.kind')} options={options} {...f} />
       <TextField name="description" ns={ns} label={t('custody.field.description')} maxLength={255} {...f} />
       <TextField name="identifier" ns={ns} dir="ltr" label={t(f.values.kind === 'mobile_line' ? 'custody.field.lineNumber' : 'custody.field.identifier')} maxLength={100} {...f} />
-      {f.values.kind === 'money' && <TextField name="amount" ns={ns} dir="ltr" inputMode="decimal" label={t('custody.field.amount')} {...f} />}
       <TextField name="handed_on" ns={ns} type="date" label={t('custody.field.handedOn')} {...f} />
       <TextField name="note" ns={ns} label={t('custody.field.note')} {...f} />
     </>
   )
 }
 
-const SHOWN = ['kind', 'description', 'identifier', 'amount', 'handed_on', 'note']
+const SHOWN = ['kind', 'description', 'identifier', 'handed_on', 'note']
 const clean = (f: Row) => ({
-  kind: f.kind, description: f.description.trim(), identifier: f.identifier.trim() || null, amount: f.kind === 'money' ? f.amount.trim() || null : null,
+  kind: f.kind, description: f.description.trim(), identifier: f.identifier.trim() || null,
   handed_on: f.handed_on, note: f.note.trim() || null,
 })
 
 const validate = (t: (k: string) => string) => (f: Row) => ({
   ...(f.description.trim() ? {} : { description: t('custody.error.description') }),
   ...(f.kind === 'mobile_line' && !f.identifier.trim() ? { identifier: t('custody.error.lineNumber') } : {}),
-  ...(f.kind === 'money' && !/^\d+(\.\d{1,2})?$/.test(f.amount.trim()) ? { amount: t('custody.error.amount') } : {}),
 })
 
 function HandDialog({ emp }: { emp: string }) {
@@ -130,7 +127,7 @@ function HandDialog({ emp }: { emp: string }) {
     <FormDialog
       title={t('custody.hand.title')}
       trigger={<Button type="button" variant="outline">{t('custody.hand.open')}</Button>}
-      init={{ kind: 'mobile_line', description: '', identifier: '', amount: '', handed_on: cairoToday(), note: '' }}
+      init={{ kind: 'mobile_line', description: '', identifier: '', handed_on: cairoToday(), note: '' }}
       validate={validate(t)}
       submit={(f) => write('', 'POST', clean(f))}
       shown={SHOWN}
@@ -147,7 +144,7 @@ function EditDialog({ emp, item }: { emp: string; item: CustodyItem }) {
     <FormDialog
       title={t('custody.edit.title')}
       trigger={<Button type="button" variant="ghost" size="sm">{t('custody.edit.open')}</Button>}
-      init={{ kind: item.kind, description: item.description, identifier: item.identifier ?? '', amount: item.amount === null ? '' : String(Number(item.amount)), handed_on: item.handed_on, note: item.note ?? '' }}
+      init={{ kind: item.kind, description: item.description, identifier: item.identifier ?? '', handed_on: item.handed_on, note: item.note ?? '' }}
       reloadKey={item.version}
       validate={validate(t)}
       submit={(f) => write(`/${item.id}`, 'PUT', { ...clean(f), version: item.version })}

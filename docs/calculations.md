@@ -301,7 +301,7 @@ Day cost comes from the engineer (section 2), permanent worker (section 3) or da
   - The insured basic is the one on the pay row in force on the last day of the period that the employee holds the type. Incentives = the period's salary (before the not-employed deduction) − the insured basic.
 - A salary change splits the period at its effective date; each part uses its own day rate.
 - A type change starts on the first day of a period of the new type. ⚠️ (R32) When that day does not start a period of the old type (engineers or permanent workers ↔ office or day laborers; office → day laborer on the 16th), the old type's last period ends the day before, and its remaining days are not employed (first bullet). This is the default until the owner answers.
-- End-of-service bonus suggestion = **0.5** month × (full years + days after the last full year ÷ 365) × last total wage (basic + incentives), no intermediate rounding (owner 2026-12-09: part years by days). HR edits it. ⚠️ The client's form drops the extra months; HR confirms the rule and the wage base (HR questions sheet rows 3, 4, 8; client question 15).
+- End-of-service bonus suggestion = **0.5** month × **full years of service** × last total wage, no intermediate rounding. A part year earns nothing (HR answer 4 and owner, 2026-12-13; it replaces the part-years-by-days rule of 2026-12-09), as on the client's form. The last total wage is the last month's salary before deductions: insured basic + incentives for an insured employee, the whole salary for an uninsured one, never the net (owner 2026-12-13). Permanent (monthly) staff only; a day laborer gets no bonus (HR answer 6). HR edits the figure.
 - Clearance is allowed only when the employee has no open custody items.
 
 ## 11. Reminders

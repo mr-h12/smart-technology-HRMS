@@ -7,8 +7,9 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
- * Custody kinds become a list HR keeps in Settings (owner 2026-12-09, س5): the eight built-in kinds are seeded, an item names its kind
- * by code, and a kind in use is stopped rather than deleted. Cash custody «عهدة مالية» carries its amount (owner 2026-12-09, س4).
+ * Custody kinds become a list HR keeps in Settings (owner 2026-12-09, س5): the seven built-in kinds are seeded, an item names its kind
+ * by code, and a kind in use is stopped rather than deleted. Custody is things only (a line, a phone, a laptop…): there is no cash
+ * custody and no amount (owner 2026-12-14).
  */
 return new class extends Migration
 {
@@ -18,7 +19,6 @@ return new class extends Migration
         'laptop' => ['لابتوب', 'Laptop'],
         'tool' => ['عدة وأدوات', 'Tools'],
         'vehicle' => ['سيارة', 'Vehicle'],
-        'money' => ['عهدة مالية', 'Cash custody'],
         'document' => ['مستند', 'Document'],
         'other' => ['أخرى', 'Other'],
     ];
@@ -43,19 +43,15 @@ return new class extends Migration
         Schema::table('custody_items', function (Blueprint $t): void {
             $t->string('kind', 40)->change();
             $t->foreign('kind')->references('code')->on('custody_kinds');
-            $t->money('amount', nullable: true);
         });
-        DB::statement("alter table custody_items add constraint custody_items_amount_check check ((kind = 'money') = (amount is not null) and (amount is null or amount > 0))");
     }
 
     public function down(): void
     {
-        DB::statement('alter table custody_items drop constraint custody_items_amount_check');
         Schema::table('custody_items', function (Blueprint $t): void {
             $t->dropForeign(['kind']);
-            $t->dropColumn('amount');
         });
-        DB::statement("alter table custody_items add constraint custody_items_kind_check check (kind in ('mobile_line','mobile_phone','laptop','tool','vehicle','money','document','other'))");
+        DB::statement("alter table custody_items add constraint custody_items_kind_check check (kind in ('mobile_line','mobile_phone','laptop','tool','vehicle','document','other'))");
         Schema::dropIfExists('custody_kinds');
     }
 };

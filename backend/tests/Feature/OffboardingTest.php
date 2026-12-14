@@ -33,15 +33,15 @@ final class OffboardingTest extends TestCase
             'national_id' => '29001010101010', 'salary' => '11000']);
     }
 
-    public function test_hr_opens_one_case_and_the_summary_suggests_half_a_month_per_year_part_years_by_days(): void
+    public function test_hr_opens_one_case_and_the_summary_suggests_half_a_month_per_full_year_only(): void
     {
         $case = $this->open('resignation', '2026-10-01', '2026-10-13');
         $this->postJson($this->path(), ['kind' => 'termination', 'submitted_on' => '2026-10-01', 'last_day' => '2026-10-13'])->assertStatus(409);
         $this->postJson($this->path(), ['kind' => 'retired', 'submitted_on' => '2026-10-01', 'last_day' => '2026-10-13'])->assertStatus(422);
 
         $data = $this->getJson($this->path())->assertOk()->json('data');
-        $this->assertSame(['years' => 1, 'months' => 5, 'days' => 13, 'extra_days' => 166], $data['summary']['service']);
-        $this->assertSame('8001.37', $data['summary']['eos_suggested']);   // 5500 + 5500 × 166 ÷ 365 = 8001.369863, to the piastre (2026-05-01 → 2026-10-13)
+        $this->assertSame(['years' => 1, 'months' => 5, 'days' => 13], $data['summary']['service']);
+        $this->assertSame('5500.00', $data['summary']['eos_suggested']);   // 1 full year × 11000 ÷ 2; the 5 months and 13 days earn nothing (2026-05-01 → 2026-10-13)
         $this->assertSame([], $data['summary']['custody_held']);
 
         $this->putJson($this->path($case['id']), ['last_day' => '2026-09-01', 'version' => 1])->assertStatus(422);
@@ -113,7 +113,7 @@ final class OffboardingTest extends TestCase
         $this->issue('clearance', $case['id'], ['job_title' => 'مهندسة'])->assertNotFound();   // not cleared yet
         $this->issue('end_of_service_bonus', $case['id'], ['job_title' => 'مهندسة'])->assertNotFound();   // no figure yet
         $this->postJson($this->path($case['id']).'/clearance', ['cleared_on' => '2026-10-13', 'version' => 1])->assertOk();
-        $this->putJson($this->path($case['id']), ['eos_amount' => '8001.37', 'version' => 2])->assertOk();
+        $this->putJson($this->path($case['id']), ['eos_amount' => '5500', 'version' => 2])->assertOk();
 
         $html = $this->render($this->export('clearance', $case['id'], ['job_title' => 'مهندسة']));
         foreach (['شهادة إخلاء طرف', 'قد أنهت فترة عملها لدينا', 'قسم المشتريات', 'مدير الشركة', '<bdi>13 / 10 / 2026</bdi>', '<bdi>13/10/2026</bdi>م'] as $phrase) {
@@ -122,7 +122,7 @@ final class OffboardingTest extends TestCase
 
         $html = $this->render($this->export('end_of_service_bonus', $case['id'], ['job_title' => 'مهندسة']));
         foreach (['مكافأة نهاية الخدمة', 'عملت في الشركة مدة سنة و5 شهور و13 يوم', '<bdi>01/05/2025</bdi>م', '<bdi>11000.00</bdi> ج',
-            '<bdi>(1 + 166 ÷ 365) × 5500.00 = 8001.37</bdi>', 'للموظفة المذكورة هي <bdi>8001.37</bdi>'] as $phrase) {
+            '<bdi>1 × 5500.00 = 5500.00</bdi>', 'للموظفة المذكورة هي <bdi>5500.00</bdi>'] as $phrase) {
             $this->assertStringContainsString($phrase, $html);
         }
 
