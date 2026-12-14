@@ -89,7 +89,16 @@ final class OffboardingTest extends TestCase
         $this->assertSame('2026-10-13', substr((string) $row->termination_date, 0, 10));
         $this->assertSame('استقالة — ظروف عائلية', $row->termination_reason);
         // the case is still worked on after the employee left
-        $this->putJson($this->path($case['id']), ['eos_amount' => '5000', 'version' => 1])->assertOk();
+        $this->putJson($this->path($case['id']), ['eos_amount' => '5000', 'version' => 1])->assertStatus(422)->assertJsonPath('error.details.0.field', 'eos_note');
+        $this->putJson($this->path($case['id']), ['eos_amount' => '5000', 'eos_note' => 'اتفاق مع الإدارة', 'version' => 1])->assertOk();
+    }
+
+    public function test_a_day_laborer_gets_no_suggested_bonus(): void
+    {
+        $this->emp = $this->employee('day_laborer', '2020-05-01', ['daily_wage' => '400']);
+        DB::table('employee_pay_changes')->where('employee_id', $this->emp)->update(['salary' => '11000']);   // a stray imported salary
+        $this->open('resignation', '2026-10-01', '2026-10-13');
+        $this->getJson($this->path())->assertOk()->assertJsonPath('data.summary.last_wage', null)->assertJsonPath('data.summary.eos_suggested', null);
     }
 
     public function test_the_ceo_reads_and_a_site_manager_does_not(): void
@@ -127,7 +136,7 @@ final class OffboardingTest extends TestCase
         }
 
         // an edited figure prints alone, without the working
-        $this->putJson($this->path($case['id']), ['eos_amount' => '6000', 'version' => 3])->assertOk();
+        $this->putJson($this->path($case['id']), ['eos_amount' => '6000', 'eos_note' => 'تقدير الإدارة', 'version' => 3])->assertOk();
         $html = $this->render($this->export('end_of_service_bonus', $case['id'], ['job_title' => 'مهندسة']));
         $this->assertStringNotContainsString('× نصف شهر', $html);
         $this->assertStringContainsString('<bdi>6000.00</bdi>', $html);
