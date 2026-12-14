@@ -58,7 +58,8 @@
     "reminders": "Upcoming dates",
     "leaveYearEnd": "Year-end balance",
     "candidates": "Candidates",
-    "messages": "Group messages"
+    "messages": "Group messages",
+    "siteCost": "Site labor cost"
   },
   "toggle": {
     "language": "Language",
@@ -387,7 +388,8 @@
       "reminder": "Reminders",
       "fare": "Transport",
       "fingerprint_device": "Fingerprint device",
-      "leave_year_end": "Year-end leave balance"
+      "leave_year_end": "Year-end leave balance",
+      "site_cost": "Site labor cost"
     },
     "action": {
       "view": "View",
@@ -2468,6 +2470,33 @@
       "open": "Open WhatsApp",
       "nameInBroadcast": "The text has {{token}}: a broadcast list sends one text to all, so open the chats one by one for each name.",
       "skipped": "Not logged for (no number or left): {{names}}"
+    }
+  },
+  "siteCost": {
+    "title": "Site labor cost",
+    "subtitle": "Labor cost per site, from closed or approved payroll only, as the Excel «ملخص المواقع» sheet.",
+    "modeLabel": "View",
+    "mode": {
+      "month": "Whole month",
+      "period": "Group period"
+    },
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "export": "Export Excel",
+    "leftOut": "Periods not closed yet, left out of the report:",
+    "leftOutItem": "{{group}}: {{start}} to {{end}}",
+    "empty": "No site cost in this period.",
+    "nothingClosed": "No period of this choice is closed yet.",
+    "col": {
+      "site": "Site",
+      "days": "Days",
+      "people": "People",
+      "cost": "Cost"
+    },
+    "total": "Total",
+    "kind": {
+      "unrecorded": "Unrecorded days",
+      "unallocated": "Not allocated to a site"
     }
   }
 }
