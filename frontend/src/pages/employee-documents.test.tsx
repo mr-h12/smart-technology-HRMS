@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { json, mockFetch, renderWithAuth } from '@/test-utils'
@@ -472,6 +473,55 @@ test('a failed fetch shows Retry', async () => {
   await user.click(within(dialog).getByRole('button', { name: 'إعادة المحاولة' }))
   await vi.waitFor(() => expect(dialog.querySelector('iframe')).not.toBeNull())
   expect(get).toHaveBeenCalledTimes(2)
+})
+
+test('a 404 says the file was deleted or replaced and offers Close, not Retry', async () => {
+  const { user, dialog } = await view({}, () => json(404, { error: { code: 'not_found', message: 'x' } }))
+  expect(await within(dialog).findByText('حُذف هذا الملف أو استُبدل بنسخة أحدث.')).toBeInTheDocument()
+  expect(within(dialog).queryByRole('button', { name: 'إعادة المحاولة' })).toBeNull()
+  await user.click(within(dialog).getAllByRole('button', { name: 'إغلاق' })[0])
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+test('a dropped connection says so and offers Retry', async () => {
+  const { user, dialog, get } = await view({}, () => {
+    throw new TypeError('Failed to fetch')
+  })
+  expect(await within(dialog).findByText('انقطع الاتصال. يُرجى التحقق من الإنترنت ثم إعادة المحاولة.')).toBeInTheDocument()
+  get.mockImplementation(html)
+  await user.click(within(dialog).getByRole('button', { name: 'إعادة المحاولة' }))
+  await vi.waitFor(() => expect(dialog.querySelector('iframe')).not.toBeNull())
+})
+
+test('the viewer closes when a refetch drops its document', async () => {
+  vi.stubGlobal('URL', class extends URL { static createObjectURL = () => 'blob:doc-1'; static revokeObjectURL = () => {} })
+  mockFetch({ [FILE]: html })
+  let drop = () => {}
+  function Refetching() {
+    const [documents, setDocuments] = useState<object[]>([d1])
+    drop = () => setDocuments([])
+    return <Documents emp={{ id: 'e1', documents }} />
+  }
+  const user = userEvent.setup()
+  renderWithAuth(<Refetching />, VIEW, { router: false })
+  await user.click(screen.getByRole('button', { name: 'صحيفة الحالة الجنائية' }))
+  await screen.findByRole('dialog', { name: 'صحيفة الحالة الجنائية' })
+  act(() => drop())
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+test('the viewer shows how much of the file has arrived', async () => {
+  let push!: ReadableStreamDefaultController<Uint8Array>
+  const body = new ReadableStream<Uint8Array>({ start: (c) => void (push = c) })
+  const { dialog } = await view({}, () => new Response(body, { headers: { 'Content-Length': '4' } }))
+  const bar = within(dialog).getByRole('progressbar', { name: 'جارٍ التحميل…' })
+  expect(bar).not.toHaveAttribute('aria-valuenow')
+  push.enqueue(new Uint8Array(1))
+  await vi.waitFor(() => expect(bar).toHaveTextContent(/^25\u200e?%\u200e?$/)) // Intl's Arabic percent wraps % in LRM marks
+  expect(bar).toHaveAttribute('aria-valuenow', '25')
+  push.enqueue(new Uint8Array(3))
+  push.close()
+  await vi.waitFor(() => expect(dialog.querySelector('iframe')).not.toBeNull())
 })
 
 test('the viewer says who uploaded the file and when', async () => {
