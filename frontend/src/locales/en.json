@@ -1178,7 +1178,7 @@
     },
     "fareDecidedDetail": "Open the request for the approved amount or the reason",
     "advanceCashDue": {
-      "line": "Cash advance installment due: <name/> — EGP {{amount}} on {{date}}",
+      "line": "Cash advance installment due: <name/> — EGP <amount/> on <date/>",
       "unknown": "A cash advance installment is due for an employee",
       "detail": "Collected in cash, not deducted from salary"
     },

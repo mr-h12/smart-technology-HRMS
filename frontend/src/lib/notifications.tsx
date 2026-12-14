@@ -186,7 +186,7 @@ export const VIEWS: { [K in Notification['type']]: (n: Extract<Notification, { t
     lines: [{
       key: n.id,
       text: n.employee
-        ? <Trans i18nKey="notifications.advanceCashDue.line" values={{ amount: new Intl.NumberFormat(intlLocale(ctx.lang), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n.data.amount)), date: n.data.due_date }} components={{ name: <bdi>{localName(n.employee, ctx.lang)}</bdi> }} />
+        ? <Trans i18nKey="notifications.advanceCashDue.line" components={{ name: <bdi>{localName(n.employee, ctx.lang)}</bdi>, amount: <bdi dir="ltr" className="whitespace-nowrap">{new Intl.NumberFormat(intlLocale(ctx.lang), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n.data.amount))}</bdi>, date: <bdi dir="ltr" className="whitespace-nowrap">{n.data.due_date}</bdi> }} />
         : ctx.t('notifications.advanceCashDue.unknown'),
       detail: ctx.t('notifications.advanceCashDue.detail'),
       to: n.employee && `/employees/${n.employee.id}?tab=advances`,
