@@ -14,8 +14,8 @@
 <x-pdf.line label="القسم/" :value="$snapshot['department']" />
 <p class="body"><bdi>{{ $snapshot['body'] }}</bdi></p>
 <x-pdf.line label="الاسم/" :value="$snapshot['name_ar']" />
-<x-pdf.line label="التوقيع/" />
-<x-pdf.line label="توقيع مدير القسم/" />
-<x-pdf.line label="الموارد البشرية/" />
-<x-pdf.line label="مدير الشركة/" />
+<x-pdf.line label="التوقيع/" hand />
+<x-pdf.line label="توقيع مدير القسم/" hand />
+<x-pdf.line label="الموارد البشرية/" hand />
+<x-pdf.line label="مدير الشركة/" hand />
 @endsection
