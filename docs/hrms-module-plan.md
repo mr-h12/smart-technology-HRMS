@@ -296,7 +296,7 @@ Builds Q4 (item 12). Spec and API: `docs/superpowers/specs/2026-11-12-site-manag
 ### Site workbook: owner decisions of 2026-11-12
 Item 10, approved by the owner after a grilling round and four sample files. Rules: `docs/calculations.md` §14 (W1–W17); spec and API: `docs/superpowers/specs/2026-11-12-site-workbook-design.md`.
 - **HR downloads and uploads:** a second download and upload beside the per-type template, which stays unchanged. No new site manager permission and no change to the site manager's write window; every row is HR's write (source `imported`).
-- **One site and a range per file:** at most 31 days, the current half-month by default, one sheet per day.
+- **One site and a range per file:** at most 31 days, the attendance month holding today (26th → 25th) by default, one sheet per day.
 - **The file comes out empty:** no roster, nothing prefilled; the site manager fills every row.
 - **Columns:** الاسم · الحالة · حضور · ص/م · انصراف · ص/م · سلفة · ملاحظات · الرقم القومي · الموبايل · محل الإقامة · الأجر المقترح (the two ص/م columns, owner 2026-11-14: times typed in 12-hour form, a blank ص/م being ص for the arrival and م for the departure; `docs/calculations.md` W8). No ID, type or site column: the file is the site, and «حاضر» means present there.
 - **People are chosen by name, never by ID:** the name cell is a dropdown of `name (type) · Employee ID`, this site's own people first, then every other day laborer, permanent worker and engineer, each group sorted by name. Office staff of other sites or of none are not listed. The ID in the text only tells equal names apart and lets the import find the person.
