@@ -11,6 +11,7 @@ use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
+use App\Modules\Leave\Application\LeaveYearEnds;
 use App\Modules\Payroll\Domain\Component;
 use App\Modules\Payroll\Domain\DayInput;
 use App\Modules\Payroll\Domain\DayLaborerEngine;
@@ -45,7 +46,7 @@ final class PayrollSheet
 
     public const FIELDS = [...self::AMOUNTS, ...self::COUNTS, 'deduction_reason', 'note'];
 
-    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs, private readonly AdvanceLedger $advances, private readonly BusinessRules $rules, private readonly PayrollPayouts $payouts, private readonly AttendanceSignoffs $signoffs) {}
+    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs, private readonly AdvanceLedger $advances, private readonly BusinessRules $rules, private readonly PayrollPayouts $payouts, private readonly AttendanceSignoffs $signoffs, private readonly LeaveYearEnds $yearEnds) {}
 
     /**
      * A line per employee employed as the group's type on some day of the period (leavers archived since included), by code, the
@@ -309,13 +310,15 @@ final class PayrollSheet
         $inputs = $this->inputs->forPeriod($p, $employees, $settings);
         $rates = $this->inputs->rates($p->group, $settings);
         $advances = $this->advances->dueForPeriod($p, $employees);
+        // approved leave cash-outs land on the type's first period of the next year (calculations §7, "Year end"); day laborers have none
+        $cashouts = $p->group->isMonthly() ? $this->yearEnds->approvedCashouts($p->group, $p->start, array_map('strval', $ids)) : [];
 
         $lines = [];
         foreach ($employees as $e) {
             $id = (string) $e['id'];
             $in = $inputs[$id];
             $entry = $entries->get($id);
-            $values = [...self::engineEntry($entry), 'advances' => $advances[$id], 'insured_basic' => $in['insured_basic']];
+            $values = [...self::engineEntry($entry), 'advances' => $advances[$id], 'insured_basic' => $in['insured_basic'], 'first_month_pay' => $in['first_month_pay'], 'leave_cashout' => $cashouts[$id] ?? null];
             $computed = match ($p->group) {
                 EmployeeType::Office => OfficeEngine::compute($in['days'], $rates, $values),
                 EmployeeType::Engineer, EmployeeType::PermanentWorker => MonthlyFieldEngine::compute($p->group, $in['days'], $rates, $values),

@@ -40,7 +40,11 @@ type ReminderProbationEnd = Base & { type: 'reminder_probation_end'; data: Remin
 type ReminderDocumentExpiry = Base & { type: 'reminder_document_expiry'; data: ReminderData & { document_id: string; kind: string }; employee: Named }
 // the payroll period's close and CEO decision (HR and CEO); a period only, never an amount. reason: the refusal's, cut at 500
 type PayrollNotice = Base & { type: 'payroll_closed' | 'payroll_approved' | 'payroll_refused'; data: { group: string; period_start: string; number: number; reason?: string } }
-type Notification = AttendanceSigned | PayrollNotice | AttendanceRequestCreated | AttendanceRequestDecided | MissingDays | LeaveAnniversary | LeaveRequested | LeaveEscalated | LeaveDecided | LeaveCancelled | WageProposed | WageDecided | FareRequested | FareDecided | PastEdit
+// a leave cash-out HR asked for (the CEO) and the CEO's decision on it (HR); ids and the year only, never an amount (owner, 2026-12-13)
+type CashoutData = { employee_id: string; decision_id: string; year: number }
+type LeaveCashoutRequested = Base & { type: 'leave_cashout_requested'; data: CashoutData; employee: Named }
+type LeaveCashoutDecided = Base & { type: 'leave_cashout_decided'; data: CashoutData & { status: 'approved' | 'refused' }; employee: Named }
+type Notification = LeaveCashoutRequested | LeaveCashoutDecided | AttendanceSigned | PayrollNotice | AttendanceRequestCreated | AttendanceRequestDecided | MissingDays | LeaveAnniversary | LeaveRequested | LeaveEscalated | LeaveDecided | LeaveCancelled | WageProposed | WageDecided | FareRequested | FareDecided | PastEdit
   | ReminderContractEnd | ReminderProbationEnd | ReminderDocumentExpiry
 
 /** One clickable line: what it says, the muted line under it, and where it opens (null: it only marks the notification read). */
@@ -77,6 +81,11 @@ const requestLine = (key: string, n: LeaveRequested | LeaveEscalated | LeaveDeci
     detail: ctx.t('notifications.leaveRequested.detail', { kind: ctx.t(`attendance.leaveName.${n.data.kind}`), from: n.data.from_date, to: n.data.to_date }),
     to: `/leave?request=${n.data.request_id}`,
   }],
+})
+
+/** A leave cash-out line: it opens the year-end screen of its year. */
+const cashoutLine = (key: string, n: LeaveCashoutRequested | LeaveCashoutDecided, ctx: Ctx): View => ({
+  lines: [{ key: n.id, text: named(key, n.employee, ctx), detail: ctx.t('notifications.leaveCashoutDetail', { year: n.data.year }), to: `/leave-year-end?year=${n.data.year}` }],
 })
 
 /** A date reminder: who, the date (and the document's kind), and it opens where HR acts on it (reminderPath). */
@@ -183,6 +192,8 @@ const VIEWS: { [K in Notification['type']]: (n: Extract<Notification, { type: K 
       to: `/attendance?${new URLSearchParams({ group: n.data.group, period: n.data.period_start, tab: 'grid' })}`,
     }],
   }),
+  leave_cashout_requested: (n, ctx) => cashoutLine('notifications.leaveCashoutRequested', n, ctx),
+  leave_cashout_decided: (n, ctx) => cashoutLine(n.data.status === 'approved' ? 'notifications.leaveCashoutApproved' : 'notifications.leaveCashoutRefused', n, ctx),
   reminder_contract_end: (n, ctx) => reminderLine('notifications.reminderContractEnd', n, ctx),
   reminder_probation_end: (n, ctx) => reminderLine('notifications.reminderProbationEnd', n, ctx),
   reminder_document_expiry: (n, ctx) => reminderLine('notifications.reminderDocumentExpiry', n, ctx),
