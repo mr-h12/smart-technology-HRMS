@@ -6,12 +6,15 @@ use App\Modules\Attendance\Presentation\AttendanceRequestController;
 use App\Modules\Attendance\Presentation\AttendanceSignoffController;
 use App\Modules\Attendance\Presentation\FingerprintDeviceController;
 use App\Modules\Attendance\Presentation\HolidayController;
+use App\Modules\Attendance\Presentation\MissedPunchController;
 use App\Modules\Attendance\Presentation\SiteDayController;
 use App\Modules\Attendance\Presentation\SiteDayCrewController;
 use App\Modules\Attendance\Presentation\TimePermissionController;
 use App\Modules\Audit\Presentation\AuditLogController;
 use App\Modules\Audit\Presentation\ErrorLogController;
 use App\Modules\Audit\Presentation\RequestLogController;
+use App\Modules\Custody\Presentation\CustodyController;
+use App\Modules\Custody\Presentation\CustodyKindController;
 use App\Modules\Employees\Presentation\EmployeeController;
 use App\Modules\Employees\Presentation\EmployeeDocumentController;
 use App\Modules\Employees\Presentation\WageProposalController;
@@ -20,7 +23,12 @@ use App\Modules\Identity\Presentation\RoleController;
 use App\Modules\Identity\Presentation\UserController;
 use App\Modules\Leave\Presentation\LeaveBalanceController;
 use App\Modules\Leave\Presentation\LeaveRequestController;
+use App\Modules\Leave\Presentation\LeaveYearEndController;
+use App\Modules\Messages\Presentation\MessageController;
 use App\Modules\Notifications\Presentation\NotificationController;
+use App\Modules\Offboarding\Presentation\OffboardingController;
+use App\Modules\Onboarding\Presentation\CandidateController;
+use App\Modules\Onboarding\Presentation\ProbationController;
 use App\Modules\Payroll\Presentation\AdvanceController;
 use App\Modules\Payroll\Presentation\PayrollController;
 use App\Modules\Pdf\Presentation\PayslipController;
@@ -32,6 +40,8 @@ use App\Modules\Sites\Presentation\FareController;
 use App\Modules\Sites\Presentation\FareRequestController;
 use App\Modules\Sites\Presentation\ResidenceController;
 use App\Modules\Sites\Presentation\SiteController;
+use App\Modules\Warnings\Presentation\WarningController;
+use App\Modules\Warnings\Presentation\WarningTemplateController;
 use App\Support\Http\ApiEnvelope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -116,6 +126,75 @@ Route::middleware('auth')->group(function (): void {
         Route::patch('{employee}/documents/{document}', [EmployeeDocumentController::class, 'update'])->middleware(['permission:employee_document.edit', 'employee.scope'])->whereUuid('document');
         Route::get('{employee}/documents/{document}/file', [EmployeeDocumentController::class, 'file'])->middleware(['permission:employee_document.view', 'employee.scope'])->whereUuid('document');
         Route::delete('{employee}/documents/{document}', [EmployeeDocumentController::class, 'destroy'])->middleware(['permission:employee_document.edit', 'employee.scope'])->whereUuid('document');
+    });
+
+    // HR's list of custody kinds, kept from Settings (owner 2026-12-09).
+    Route::prefix('custody-kinds')->controller(CustodyKindController::class)->whereUuid('kind')->group(function (): void {
+        Route::get('/', 'index')->middleware('permission:custody.view');
+        Route::post('/', 'store')->middleware('permission:custody.manage');
+        Route::patch('{kind}', 'update')->middleware('permission:custody.manage');
+    });
+
+    // The custody register (عهدة, Release 3 item 5): a return and its correction are allowed after the employee left.
+    Route::prefix('employees/{employee}/custody')->controller(CustodyController::class)->whereUuid(['employee', 'item'])->group(function (): void {
+        Route::get('/', 'index')->middleware(['permission:custody.view', 'employee.scope']);
+        Route::post('/', 'store')->middleware(['permission:custody.manage', 'employee.scope']);
+        Route::put('{item}', 'update')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
+        Route::post('{item}/return', 'giveBack')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
+        Route::delete('{item}/return', 'undoReturn')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
+        Route::delete('{item}', 'destroy')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
+    });
+
+    // HR's ready-made violation texts for warnings, kept from Settings (owner 2026-12-09).
+    Route::prefix('warning-templates')->controller(WarningTemplateController::class)->whereUuid('template')->group(function (): void {
+        Route::get('/', 'index')->middleware('permission:warning.view');
+        Route::post('/', 'store')->middleware('permission:warning.manage');
+        Route::patch('{template}', 'update')->middleware('permission:warning.manage');
+    });
+
+    // Candidates «المرشحين» (owner 2026-12-09): the offers HR makes before the person is an employee.
+    Route::prefix('candidates')->controller(CandidateController::class)->whereUuid('candidate')->group(function (): void {
+        Route::get('/', 'index')->middleware('permission:candidate.view');
+        Route::get('{candidate}', 'show')->middleware('permission:candidate.view');
+        Route::post('/', 'store')->middleware('permission:candidate.manage');
+        Route::patch('{candidate}', 'update')->middleware('permission:candidate.manage');
+        Route::post('{candidate}/hired', 'hired')->middleware(['permission:candidate.manage', 'permission:employee.create']);
+        Route::delete('{candidate}', 'destroy')->middleware('permission:candidate.manage');
+    });
+
+    // The HR communication center (Release 3 item 3): messages logged on the employee file, opened in WhatsApp through wa.me.
+    Route::prefix('employees/{employee}/messages')->controller(MessageController::class)->whereUuid('employee')->group(function (): void {
+        Route::get('/', 'index')->middleware(['permission:message.view', 'employee.scope']);
+        Route::post('/', 'store')->middleware(['permission:message.send', 'employee.scope']);
+    });
+    // A group send names its employees: MessageController::group() refuses message.send below `all` scope.
+    Route::post('messages/group', [MessageController::class, 'group'])->middleware('permission:message.send');
+
+    // The probation review (Release 3 item 6): HR's decision at the end of the 90-day probation.
+    Route::prefix('employees/{employee}/probation')->controller(ProbationController::class)->whereUuid(['employee', 'review'])->group(function (): void {
+        Route::get('/', 'show')->middleware(['permission:probation.view', 'employee.scope']);
+        Route::post('/', 'store')->middleware(['permission:probation.decide', 'employee.scope']);
+        Route::put('{review}', 'update')->middleware(['permission:probation.decide', 'employee.scope:archived_ok']);
+        Route::delete('{review}', 'destroy')->middleware(['permission:probation.decide', 'employee.scope:archived_ok']);
+    });
+
+    // Offboarding (إنهاء الخدمة, Release 3 item 4): one case per employee; HR settles it after the employee left too.
+    Route::prefix('employees/{employee}/offboarding')->controller(OffboardingController::class)->whereUuid(['employee', 'case'])->group(function (): void {
+        Route::get('/', 'show')->middleware(['permission:offboarding.view', 'employee.scope']);
+        Route::post('/', 'store')->middleware(['permission:offboarding.manage', 'employee.scope:archived_ok']);
+        Route::put('{case}', 'update')->middleware(['permission:offboarding.manage', 'employee.scope:archived_ok']);
+        Route::post('{case}/clearance', 'clear')->middleware(['permission:offboarding.manage', 'employee.scope:archived_ok']);
+        Route::delete('{case}/clearance', 'unclear')->middleware(['permission:offboarding.manage', 'employee.scope:archived_ok']);
+        Route::post('{case}/terminate', 'terminate')->middleware(['permission:offboarding.manage', 'employee.scope:archived_ok']);
+        Route::delete('{case}', 'destroy')->middleware(['permission:offboarding.manage', 'employee.scope:archived_ok']);
+    });
+
+    // Warnings (إنذار, Release 3 item 2): none is given to an employee who left.
+    Route::prefix('employees/{employee}/warnings')->controller(WarningController::class)->whereUuid(['employee', 'warning'])->group(function (): void {
+        Route::get('/', 'index')->middleware(['permission:warning.view', 'employee.scope']);
+        Route::post('/', 'store')->middleware(['permission:warning.manage', 'employee.scope']);
+        Route::put('{warning}', 'update')->middleware(['permission:warning.manage', 'employee.scope']);
+        Route::delete('{warning}', 'destroy')->middleware(['permission:warning.manage', 'employee.scope:archived_ok']);
     });
 
     Route::prefix('sites')->controller(SiteController::class)->group(function (): void {
@@ -211,6 +290,9 @@ Route::middleware('auth')->group(function (): void {
         Route::get('settings', 'settings')->middleware('permission:fingerprint_device.manage');
         Route::put('settings', 'updateSettings')->middleware('permission:fingerprint_device.manage');
     });
+    // the daily «لم يبصم» list (F5): read with attendance.view, decided with attendance.edit, both at all scope only (the controller checks)
+    Route::get('attendance/missed-punches', [MissedPunchController::class, 'index'])->middleware('permission:attendance.view');
+    Route::post('attendance/missed-punches', [MissedPunchController::class, 'store'])->middleware(['permission:attendance.view', 'permission:attendance.edit']);
     Route::prefix('attendance/locks')->controller(AttendanceLockController::class)->group(function (): void {
         Route::post('/', 'store')->middleware('permission:attendance.lock');
         Route::post('reopen', 'reopen')->middleware('permission:attendance.lock');
@@ -316,6 +398,17 @@ Route::middleware('auth')->group(function (): void {
         Route::post('{id}/cancel', 'cancel')->middleware('permission:leave.view')->whereUuid('id');
         // Deciding also needs the permission the request's status asks for (pending: leave.decide, escalated: leave.decide_escalated); LeaveRequests checks it.
         Route::post('{id}/{action}', 'decide')->middleware('permission:leave.view')->whereUuid('id')->whereIn('action', ['approve', 'refuse', 'escalate']);
+    });
+
+    // Leave year end «رصيد آخر السنة»: HR chooses and closes (leave_year_end.manage), the CEO decides cash-outs (leave_year_end.approve); site managers get 403.
+    Route::prefix('leave/year-end')->controller(LeaveYearEndController::class)->group(function (): void {
+        Route::get('{year}', 'status')->middleware('permission:leave_year_end.manage,leave_year_end.approve')->where('year', '[0-9]{4}');
+        Route::get('{year}/employees', 'employees')->middleware('permission:leave_year_end.manage,leave_year_end.approve')->where('year', '[0-9]{4}');
+        Route::put('{year}/decisions', 'decide')->middleware('permission:leave_year_end.manage')->where('year', '[0-9]{4}');
+        Route::post('{year}/close', 'close')->middleware('permission:leave_year_end.manage')->where('year', '[0-9]{4}');
+        Route::post('{year}/reopen', 'reopen')->middleware('permission:leave_year_end.manage')->where('year', '[0-9]{4}');
+        Route::post('decisions/{id}/approve', 'approve')->middleware('permission:leave_year_end.approve')->whereUuid('id');
+        Route::post('decisions/{id}/refuse', 'refuse')->middleware('permission:leave_year_end.approve')->whereUuid('id');
     });
 
     // Date reminders: HR's upcoming and overdue contract ends, probation ends and document expiries.

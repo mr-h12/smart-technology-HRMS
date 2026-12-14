@@ -14,6 +14,7 @@ const EmployeesPage = page(() => import('@/pages/employees'), 'EmployeesPage')
 const EmployeeRoute = page(() => import('@/pages/employees'), 'EmployeeRoute')
 const LogsPage = page(() => import('@/pages/logs'), 'LogsPage')
 const LeavePage = page(() => import('@/pages/leave'), 'LeavePage')
+const LeaveYearEndPage = page(() => import('@/pages/leave-year-end'), 'LeaveYearEndPage')
 const SettingsPage = page(() => import('@/pages/settings'), 'SettingsPage')
 const AttendanceRequestsPage = page(() => import('@/pages/attendance-requests'), 'AttendanceRequestsPage')
 const SiteDayPage = page(() => import('@/pages/site-day'), 'SiteDayPage')
@@ -25,6 +26,8 @@ const FareRequestsPage = page(() => import('@/pages/fare-requests'), 'FareReques
 const PayrollPage = page(() => import('@/pages/payroll'), 'PayrollPage')
 const OpenAdvancesPage = page(() => import('@/pages/open-advances'), 'OpenAdvancesPage')
 const RemindersPage = page(() => import('@/pages/reminders'), 'RemindersPage')
+const CandidatesPage = page(() => import('@/pages/candidates'), 'CandidatesPage')
+const MessagesPage = page(() => import('@/pages/messages'), 'MessagesPage')
 const IssuedFormsPage = page(() => import('@/pages/hr-forms'), 'IssuedFormsPage')
 const SignaturePage = page(() => import('@/pages/hr-forms'), 'SignaturePage')
 const NotificationsPage = page(() => import('@/pages/notifications'), 'NotificationsPage')
@@ -53,6 +56,7 @@ export function AppRoutes() {
         <Route path="employees/:id" element={<EmployeeRoute />} />
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="leave" element={<LeavePage />} />
+        <Route path="leave-year-end" element={nav('/leave-year-end', <LeaveYearEndPage />)} />
         <Route path="attendance-requests" element={nav('/attendance-requests', <AttendanceRequestsPage />)} />
         <Route path="site-day" element={<SiteDayPage />} />
         <Route path="site-sign-off" element={nav('/site-sign-off', <SiteSignoffPage />)} />
@@ -66,6 +70,8 @@ export function AppRoutes() {
         <Route path="advances" element={nav('/advances', <OpenAdvancesPage />)} />
         <Route path="reminders" element={nav('/reminders', <RemindersPage />)} />
         <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="candidates" element={nav('/candidates', <CandidatesPage />)} />
+        <Route path="messages" element={nav('/messages', <MessagesPage />)} />
         <Route path="settings" element={nav('/settings', <SettingsPage />)} />
         {/* old links, kept for one release */}
         <Route path="sites" element={<Navigate to="/settings?tab=sites" replace />} />

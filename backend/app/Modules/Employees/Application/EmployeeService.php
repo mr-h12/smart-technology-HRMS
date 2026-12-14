@@ -205,7 +205,7 @@ final class EmployeeService
     public function update(string $id, array $data): array
     {
         self::fingerprintNameRace(fn () => DB::transaction(function () use ($id, $data): void {
-            $employee = Employee::findOrFail($id);
+            $employee = Employee::lockForUpdate()->findOrFail($id);   // a custody hand-over in flight settles first (CustodyRegister::hand)
             $archived = Employee::isArchived($employee->termination_date);
             $employee->fill($data);
             if ($archived && array_diff(array_keys($employee->getDirty()), ['termination_date', 'termination_reason']) !== []) {
@@ -335,21 +335,31 @@ final class EmployeeService
     }
 
     /**
-     * @param  array{type: string, effective_from: string}  $data
+     * A type change starts on the new type's period start; the old type's last period ends the day before (spec 2026-11-09, open
+     * point default). One exception (owner, 2026-12-13, F2; calculations §10): a day laborer becomes a permanent worker on any date,
+     * and HR then picks the first monthly period's pay, `full` or `prorated`, stored on the row (and so audited). Elsewhere it is null.
+     *
+     * @param  array{type: string, effective_from: string, first_month_pay?: string|null}  $data
      * @return array<string, mixed>
      */
     public function addTypeChange(string $id, array $data): array
     {
         $employee = Employee::findOrFail($id);
         $this->assertFreeDate($employee->typeChanges(), $data['effective_from']);
-        // The new type's period start; the old type's last period ends the day before (spec 2026-11-09, open point default).
         $new = EmployeeType::from($data['type']);
-        if (Period::containing($new, $data['effective_from'])->start !== $data['effective_from']) {
+        $old = EffectiveDated::at($employee->typeChanges->map(fn ($t) => $this->row($t))->all(), $data['effective_from'])['type'] ?? null;
+        $midPeriod = Period::containing($new, $data['effective_from'])->start !== $data['effective_from'];
+        $laborerToWorker = $old === EmployeeType::DayLaborer->value && $new === EmployeeType::PermanentWorker;
+        if ($midPeriod && ! $laborerToWorker) {
             throw ValidationException::withMessages(['effective_from' => __('errors.type_change_not_period_start')]);
         }
-        DB::transaction(function () use ($employee, $data, $new): void {
-            $this->assertUnlocked($employee, $data['effective_from'], new: $new);
-            $employee->typeChanges()->create($data);
+        if ($midPeriod && blank($data['first_month_pay'] ?? null)) {
+            throw ValidationException::withMessages(['first_month_pay' => __('errors.first_month_pay_required')]);
+        }
+        $row = ['type' => $new->value, 'effective_from' => $data['effective_from'], 'first_month_pay' => $midPeriod ? $data['first_month_pay'] : null];
+        DB::transaction(function () use ($employee, $row, $new): void {
+            $this->assertUnlocked($employee, $row['effective_from'], new: $new);
+            $employee->typeChanges()->create($row);
         });
 
         return $this->show($id);

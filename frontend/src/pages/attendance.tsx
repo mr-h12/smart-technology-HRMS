@@ -1,4 +1,4 @@
-import { CalendarCheck, FileSpreadsheet, ListChecks, Lock, LockOpen, Users } from 'lucide-react'
+import { CalendarCheck, FileSpreadsheet, Fingerprint, ListChecks, Lock, LockOpen, Users } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -29,13 +29,14 @@ import { DaySheet } from './attendance-sheet'
 import { SiteWorkbookTab } from './attendance-site-workbook'
 import { DeviceLink } from './fingerprint-device'
 import { FingerprintImportTab } from './fingerprint-import'
+import { MissedPunchTab } from './missed-punch'
 import { NotFoundPage } from './pages'
 
 const GROUPS = ['office', 'engineer', 'permanent_worker', 'day_laborer']
 /** The every-type view of the grid and the sheet (owner, 2026-11-08): engineers' 26th→25th window, no lock (locking is per group). */
 const ALL = 'all'
 const PER_PAGE = 50
-const TABS = ['sheet', 'grid', 'import'] // import only with attendance.edit
+const TABS = ['sheet', 'grid', 'import', 'missed'] // import only with attendance.edit; missed (the «لم يبصم» list, F5) only with attendance.view.all
 
 /** The groups a site manager signs (AttendanceSignoffs::GROUPS). */
 const SIGNED_GROUPS = ['engineer', 'permanent_worker', 'day_laborer']
@@ -75,7 +76,8 @@ export function AttendancePage() {
   const { t, i18n } = useTranslation()
   const [params, setParams] = useSearchParams()
   const { can } = useAuth()
-  const tab = TABS.find((x) => x === params.get('tab') && (x !== 'import' || can('attendance.edit'))) ?? TABS[0]
+  const missedTab = can('attendance.view.all') // office attendance is HR's: the server refuses own scope
+  const tab = TABS.find((x) => x === params.get('tab') && (x !== 'import' || can('attendance.edit')) && (x !== 'missed' || missedTab)) ?? TABS[0]
   const groups = tab === 'import' ? GROUPS : [ALL, ...GROUPS]
   const group = groups.find((g) => g === params.get('group')) ?? 'engineer'
   const all = group === ALL
@@ -106,7 +108,7 @@ export function AttendancePage() {
   // the sheet keeps the last period while the next date's loads, so the header does not blink inside one period; a kept period
   // of another group, or one not holding the date, is not current: the header shows loading and offers no arrows or lock until the real one arrives;
   // the site workbook has no group, so no period (nor its header line or lock)
-  const { data: kept, err } = useApi<Period>(allowed && !bySite ? `/attendance/period?${new URLSearchParams(tab === 'sheet' ? { group: periodGroup, date } : { group: periodGroup, ...(chosen && { period_start: chosen }), ...(withArchived && { with_archived: '1' }) })}` : null, { keep: tab === 'sheet' })
+  const { data: kept, err } = useApi<Period>(allowed && !bySite && tab !== 'missed' ? `/attendance/period?${new URLSearchParams(tab === 'sheet' ? { group: periodGroup, date } : { group: periodGroup, ...(chosen && { period_start: chosen }), ...(withArchived && { with_archived: '1' }) })}` : null, { keep: tab === 'sheet' })
   const period = tab !== 'sheet' || (kept && kept.group === periodGroup && kept.start <= date && date <= kept.end) ? kept : undefined
   const start = chosen ?? period?.start // the grid follows the URL as soon as an arrow moves it
   const move = (to: string) => set(tab === 'sheet' ? { date: to } : { period: to })
@@ -184,6 +186,11 @@ export function AttendancePage() {
           <TabsTrigger value="grid">
             <CalendarCheck className="size-4" aria-hidden /> {t('attendance.tab.grid')}
           </TabsTrigger>
+          {missedTab && (
+            <TabsTrigger value="missed">
+              <Fingerprint className="size-4" aria-hidden /> {t('attendance.tab.missed')}
+            </TabsTrigger>
+          )}
           {can('attendance.edit') && (
             <TabsTrigger value="import">
               {/* the full label does not fit beside the other two on a phone */}
@@ -216,6 +223,11 @@ export function AttendancePage() {
                 <TabsContent value="fingerprint" className="space-y-4"><DeviceLink /><FingerprintImportTab /></TabsContent>
               </Tabs>
             ) : perType}
+          </TabsContent>
+        )}
+        {missedTab && (
+          <TabsContent value="missed">
+            <MissedPunchTab date={date} onDate={(d) => set({ date: d })} />
           </TabsContent>
         )}
       </Tabs>

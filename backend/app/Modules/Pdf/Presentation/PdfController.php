@@ -60,7 +60,7 @@ final class PdfController
             'type' => ['required', Rule::enum(PdfType::class)->except([PdfType::Payslip])],
             'subject_id' => ['required', 'uuid'],
             'idempotency_key' => ['required', 'uuid'],
-            'fields' => ['required', 'array'],
+            'fields' => ['present', 'array'], // {} for a form whose every value comes from its subject (the mobile-line receipt)
         ], [], ['type' => __('validation.attributes.kind')]);
         $type = PdfType::from($data['type']);
         $fields = $request->validate(Arr::prependKeysWith(PdfExports::document($type)->rules(), 'fields.'), [

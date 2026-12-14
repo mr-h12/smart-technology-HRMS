@@ -57,7 +57,10 @@
     "attendanceRequests": "Attendance requests",
     "fareRequests": "Transport requests",
     "advances": "Open advances",
-    "reminders": "Upcoming dates"
+    "reminders": "Upcoming dates",
+    "leaveYearEnd": "Year-end balance",
+    "candidates": "Candidates",
+    "messages": "Group messages"
   },
   "toggle": {
     "language": "Language",
@@ -112,7 +115,12 @@
       "site": "Site",
       "leave": "Leave",
       "attendance": "Attendance",
-      "advances": "Advances"
+      "advances": "Advances",
+      "custody": "Custody",
+      "warnings": "Warnings",
+      "offboarding": "Offboarding",
+      "onboarding": "Onboarding",
+      "messages": "Messages"
     },
     "subtitle": "Every employee and worker, of every type.",
     "stat": {
@@ -138,7 +146,8 @@
     },
     "openItems": {
       "leave_request": "Leave request {{from}} – {{to}} ({{status}})",
-      "wage_proposal": "Proposed daily wage awaiting a decision"
+      "wage_proposal": "Proposed daily wage awaiting a decision",
+      "custody": "Custody not returned: {{description}}"
     },
     "reactivate": {
       "button": "Reactivate",
@@ -163,7 +172,13 @@
   "change": {
     "add": "Add change",
     "effective_from": "Effective from",
-    "sameType": "Select a type different from the one in effect on that date."
+    "sameType": "Select a type different from the one in effect on that date.",
+    "firstMonthPay": "First month's pay",
+    "firstMonthPayHint": "The days before the change are paid at the daily wage in the day-laborer half-month; they are not absence and are not deducted.",
+    "firstMonthPayOption": {
+      "full": "Full monthly salary",
+      "prorated": "Prorated: the days from the change to the period end"
+    }
   },
   "history": {
     "types": "Type history",
@@ -206,7 +221,8 @@
     "download": "Download",
     "loadFailed": "The file could not be loaded.",
     "loadGone": "This file was deleted or replaced by a newer version.",
-    "loadNetwork": "The connection dropped. Check the internet and try again."
+    "loadNetwork": "The connection dropped. Check the internet and try again.",
+    "periodStart": "The sheet's period start"
   },
   "enum": {
     "type": {
@@ -232,7 +248,8 @@
       "insurance_form_6": "Social insurance form No. 6",
       "photos": "Photos",
       "military_status": "Military service status",
-      "other": "Other"
+      "other": "Other",
+      "attendance_signoff": "Signed attendance sheet"
     },
     "leave_code": {
       "friday": "Friday",
@@ -371,7 +388,8 @@
       "hr_signatures": "HR form signatures",
       "reminder": "Reminders",
       "fare": "Transport",
-      "fingerprint_device": "Fingerprint device"
+      "fingerprint_device": "Fingerprint device",
+      "leave_year_end": "Year-end leave balance"
     },
     "action": {
       "view": "View",
@@ -468,7 +486,9 @@
       "leaveTypes": "Leave types",
       "fares": "Transport fares",
       "rules": "Business rules",
-      "holidays": "Official holidays"
+      "holidays": "Official holidays",
+      "custodyKinds": "Custody kinds",
+      "warningTemplates": "Warning texts"
     },
     "subtitle": "Manage sites, residences, leave types, transport fares and business rules.",
     "desc": {
@@ -476,7 +496,9 @@
       "residences": "Areas employees travel from to reach a site.",
       "leaveTypes": "Days recorded instead of a work site, such as Fridays, official holidays and absences.",
       "rules": "The numbers payroll, lateness and leave calculations rely on.",
-      "holidays": "Days recorded automatically as an official holiday for everyone."
+      "holidays": "Days recorded automatically as an official holiday for everyone.",
+      "custodyKinds": "The kinds offered when handing over custody. A kind in use is stopped, never deleted.",
+      "warningTemplates": "Ready-made violations with their text. Picking one fills the warning, and the text stays editable."
     }
   },
   "status": {
@@ -508,7 +530,8 @@
       "leave": "Leave",
       "reminders": "Reminders",
       "company": "Company",
-      "overtimeApproval": "Overtime the site manager records: needs HR approval"
+      "overtimeApproval": "Overtime the site manager records: needs HR approval",
+      "missedPunch": "Forgot-to-punch deduction (office staff)"
     },
     "month_days": "Days per month",
     "day_hours": "Hours per day",
@@ -543,7 +566,12 @@
     "late_permission_max_per_month": "Late permissions a month, at most (blank = no limit)",
     "early_leave_permission_max_minutes": "Early-leave permission maximum, in minutes (blank = no limit)",
     "early_leave_permission_max_per_month": "Early-leave permissions a month, at most (blank = no limit)",
-    "early_leave_hr_signs_office": "HR signs office staff's early-leave permissions for them (off: the signature line stays blank for a pen after printing)"
+    "early_leave_hr_signs_office": "HR signs office staff's early-leave permissions for them (off: the signature line stays blank for a pen after printing)",
+    "leave_cashout_min_years": "Full years of service for a cash-out",
+    "leave_cashout_day_value_office": "Leave day value for cash-out — office",
+    "leave_cashout_day_value_engineer": "Leave day value for cash-out — engineers",
+    "leave_cashout_day_value_permanent_worker": "Leave day value for cash-out — permanent workers",
+    "missed_punch_deduction_days": "Forgot-to-punch deduction (days)"
   },
   "weekday": {
     "saturday": "Saturday",
@@ -644,7 +672,8 @@
       "grid": "Period grid",
       "sheet": "Day sheet",
       "import": "Import from Excel",
-      "importShort": "Import"
+      "importShort": "Import",
+      "missed": "No punch"
     },
     "day": {
       "title": "{{date}} — {{name}}",
@@ -974,6 +1003,39 @@
         "commKeySet": "Saved; type a new one to change it",
         "saved": "Settings saved."
       }
+    },
+    "missed": {
+      "title": "No punch",
+      "desc": "Office staff with no punch or half a punch on the day. Choose for each: absent, mission or forgot to punch. A choice can change until the month locks.",
+      "date": "Date",
+      "deductions": "Forgot to punch deducts {{days}} day for everyone chosen, no punch or half a punch (from Settings).",
+      "offDay": "This day is a weekly off or an official holiday, so there is no list.",
+      "locked": "The month is locked, so this day's choices cannot change.",
+      "empty": "Nobody on the list: everyone punched or has their day recorded.",
+      "table": "No punch on {{date}}",
+      "code": "Code",
+      "punch": "Punch",
+      "kind": {
+        "none": "No punch",
+        "half": "Half punch"
+      },
+      "inOnly": "In {{time}}, no out",
+      "outOnly": "Out {{time}}, no in",
+      "decision": "Decision",
+      "undecided": "Not decided",
+      "note": "Note",
+      "noteFor": "Note for {{name}}",
+      "choice": {
+        "absent": "Absent",
+        "mission": "Mission",
+        "forgot": "Forgot to punch"
+      },
+      "choiceFor": "{{choice}}: {{name}}",
+      "forgotDays": "Forgot to punch ({{days}} day deducted)",
+      "select": "Select {{name}}",
+      "selectAll": "Select all",
+      "bulk": "For the selected ({{count}}):",
+      "saved": "Choice saved."
     }
   },
   "holiday": {
@@ -1196,7 +1258,20 @@
     },
     "reminderDate": "On {{date}}",
     "reminderDocument": "{{kind}}, on {{date}}",
-    "signed": "{{name}} signed the period's attendance ({{count}})"
+    "signed": "{{name}} signed the period's attendance ({{count}})",
+    "leaveCashoutRequested": {
+      "line": "Leave cash-out waiting for your approval: <name/> (<code/>)",
+      "unknown": "Leave cash-out waiting for your approval"
+    },
+    "leaveCashoutApproved": {
+      "line": "Leave cash-out approved: <name/> (<code/>)",
+      "unknown": "Leave cash-out approved"
+    },
+    "leaveCashoutRefused": {
+      "line": "Leave cash-out refused: <name/> (<code/>)",
+      "unknown": "Leave cash-out refused"
+    },
+    "leaveCashoutDetail": "Year-end balance {{year}}"
   },
   "time": {
     "am": "AM",
@@ -1414,7 +1489,8 @@
         "submit": "Escalate request",
         "done": "Request escalated to the CEO."
       }
-    }
+    },
+    "carriedIn": "Carried over"
   },
   "teamFare": {
     "title": "Team transport",
@@ -1531,7 +1607,8 @@
       "insurance_company": "Social insurance (company share)",
       "insured_basic": "Insured basic",
       "incentives": "Incentives",
-      "net": "Net pay"
+      "net": "Net pay",
+      "leave_cashout": "Leave cash-out"
     },
     "field": {
       "lateness_exemption_minutes": "Lateness exemption (minutes)",
@@ -1550,7 +1627,8 @@
       "negative_net": "Negative net",
       "leave_to_check": "Leave to check",
       "leave_on_holiday": "Leave on an official holiday",
-      "inputs_changed": "Inputs changed"
+      "inputs_changed": "Inputs changed",
+      "missed_punch": "Forgot-to-punch deduction"
     },
     "override": {
       "title": "Override: {{label}} - {{name}}",
@@ -1758,7 +1836,15 @@
     "issueArchived": "Former (archived) employees only",
     "noRequests": "No recorded requests for this employee",
     "newRequest": "Record a new request",
-    "recordOnSiteDay": "Record it in Attendance"
+    "recordOnSiteDay": "Record it in Attendance",
+    "earlyLeaveLetter": "Early-leave request letter",
+    "mobileLineReceipt": "Mobile-line receipt",
+    "warning": "Warning form",
+    "resignation": "Resignation",
+    "clearance": "Clearance certificate",
+    "endOfServiceBonus": "End-of-service bonus",
+    "jobOffer": "Job offer letter",
+    "replyBy": "Reply by"
   },
   "attendanceRequests": {
     "paperDateOptional": "Paper decision date (optional)",
@@ -2068,5 +2154,368 @@
   },
   "signaturePad": {
     "clear": "Clear"
+  },
+  "yearEnd": {
+    "title": "Year-end balance",
+    "description": "Leave balance of {{year}}: carry into {{next}}, don't carry, or cash out.",
+    "close": "Close the year",
+    "closed": "The year is closed.",
+    "isClosed": "The year-end balance of {{year}} is closed; choices stay as they are until it is reopened.",
+    "reopen": {
+      "open": "Reopen the year",
+      "title": "Reopen the year-end balance of {{year}}",
+      "yes": "Reopen"
+    },
+    "reopened": "The year is reopened.",
+    "pending": "Cash-outs waiting for the CEO: {{count}}",
+    "pendingOnly": "Waiting cash-outs only",
+    "bulk": "Choice for the ticked rows",
+    "ticked": "Ticked: {{count}}",
+    "tick": "Tick",
+    "tickRow": "Tick {{name}}",
+    "carriedIn": "Carried in",
+    "serviceYears": "Years of service on 31/12",
+    "choiceLabel": "Choice",
+    "choiceFor": "Choice for {{name}}",
+    "days": "Days",
+    "daysFor": "Days for {{name}}",
+    "daysOf": "of {{max}}",
+    "choice": {
+      "undecided": "Not chosen",
+      "carry": "Carry over",
+      "none": "Don't carry",
+      "cashout": "Cash out"
+    },
+    "cashout": "Cash-out",
+    "status": {
+      "pending": "Waiting for the CEO",
+      "approved": "Approved",
+      "refused": "Refused"
+    },
+    "stale": "The balance changed after the choice ({{days}} days). Choose again.",
+    "saved": "Choice saved.",
+    "approve": "Approve",
+    "approved": "Cash-out approved.",
+    "refuse": {
+      "open": "Refuse",
+      "title": "Refuse the cash-out of {{name}}",
+      "yes": "Refuse it"
+    },
+    "refused": "Cash-out refused.",
+    "reason": "Reason"
+  },
+  "custody": {
+    "title": "Custody",
+    "empty": "No custody recorded for this employee",
+    "heldCount": "Holds {{count}} item(s) not returned yet",
+    "allBack": "Every item is back",
+    "held": "Held",
+    "returnedOn": "Returned on",
+    "field": {
+      "kind": "Kind",
+      "description": "Description",
+      "identifier": "Number or serial",
+      "lineNumber": "Line number",
+      "handedOn": "Handed over on",
+      "returnedOn": "Returned on",
+      "returnNote": "Return note (condition)",
+      "note": "Note"
+    },
+    "hand": {
+      "title": "Hand over an item",
+      "open": "Hand over an item"
+    },
+    "edit": {
+      "title": "Edit the item",
+      "open": "Edit"
+    },
+    "return": {
+      "title": "Record the return",
+      "open": "Record return"
+    },
+    "undo": {
+      "title": "Undo the return",
+      "open": "Undo return",
+      "description": "The item counts as held again."
+    },
+    "remove": {
+      "title": "Remove the item",
+      "open": "Remove",
+      "description": "For a wrong entry only. The audit log keeps it."
+    },
+    "error": {
+      "description": "Enter the item's description.",
+      "lineNumber": "Enter the line number."
+    }
+  },
+  "custodyKinds": {
+    "add": "Add a kind",
+    "edit": "Edit",
+    "nameAr": "Arabic name",
+    "nameEn": "English name",
+    "builtIn": "(built-in)",
+    "active": "Active",
+    "inactive": "Stopped",
+    "stop": "Stop",
+    "start": "Restart",
+    "stopped": "Kind «{{name}}» stopped",
+    "started": "Kind «{{name}}» restarted",
+    "error": {
+      "nameAr": "Enter the kind name."
+    }
+  },
+  "warnings": {
+    "title": "Warnings",
+    "empty": "No warnings for this employee",
+    "field": {
+      "issuedOn": "Warning date",
+      "body": "Warning text (the violation and what the employee must do)",
+      "template": "Violation"
+    },
+    "give": {
+      "title": "New warning",
+      "open": "New warning"
+    },
+    "edit": {
+      "title": "Edit the warning",
+      "open": "Edit"
+    },
+    "remove": {
+      "title": "Remove the warning",
+      "open": "Remove",
+      "description": "For a wrong entry only. The audit log keeps it."
+    },
+    "error": {
+      "body": "Enter the warning text (at least 10 characters)."
+    },
+    "bodyHint": "This text prints as written on the warning form.",
+    "freeText": "Free text"
+  },
+  "warningTemplates": {
+    "add": "Add a text",
+    "edit": "Edit",
+    "title": "Violation",
+    "body": "Warning text",
+    "stopped": "Text «{{name}}» stopped",
+    "started": "Text «{{name}}» restarted",
+    "error": {
+      "title": "Enter the violation name."
+    },
+    "active": "Active",
+    "inactive": "Stopped",
+    "stop": "Stop",
+    "start": "Restart"
+  },
+  "offboarding": {
+    "title": "Offboarding",
+    "empty": "No offboarding case for this employee",
+    "settle": "To settle",
+    "kind": {
+      "resignation": "Resignation",
+      "termination": "Ended by the company",
+      "contract_end": "Contract end"
+    },
+    "field": {
+      "kind": "Reason",
+      "submittedOn": "Submitted on",
+      "lastDay": "Last day",
+      "reason": "Notes",
+      "service": "Service",
+      "lastWage": "Last total wage",
+      "eosSuggested": "Suggested bonus",
+      "eosAmount": "End-of-service bonus",
+      "eosNote": "Bonus note",
+      "clearedOn": "Clearance date"
+    },
+    "serviceAnd": ", ",
+    "serviceNone": "Less than a day",
+    "serviceYears_one": "1 year",
+    "serviceYears_other": "{{count}} years",
+    "serviceMonths_one": "1 month",
+    "serviceMonths_other": "{{count}} months",
+    "serviceDays_one": "1 day",
+    "serviceDays_other": "{{count}} days",
+    "custodyBack": "All custody returned",
+    "custodyHeld_one": "1 custody item held",
+    "custodyHeld_other": "{{count}} custody items held",
+    "noOpenItems": "No open requests or advance balance",
+    "openItem": {
+      "leave_request": "Open leave request",
+      "advance_balance": "Advance balance left",
+      "wage_proposal": "Pending wage proposal"
+    },
+    "clearedOn": "Cleared on",
+    "notCleared": "Not cleared yet",
+    "open": {
+      "title": "Open an offboarding case",
+      "open": "Open offboarding case"
+    },
+    "edit": {
+      "title": "Edit the offboarding case",
+      "open": "Edit"
+    },
+    "bonus": {
+      "title": "End-of-service bonus",
+      "open": "End-of-service bonus",
+      "suggested": "Suggested: half a month per year of service, part years by days, on the last total wage = {{amount}}",
+      "noSuggestion": "No suggestion: no monthly wage or hire date."
+    },
+    "clear": {
+      "title": "Clearance",
+      "open": "Clear",
+      "description": "All custody is back. Record the clearance date."
+    },
+    "unclear": {
+      "title": "Undo clearance",
+      "open": "Undo clearance",
+      "description": "The case goes back to not cleared."
+    },
+    "terminate": {
+      "title": "Save the termination date",
+      "open": "Save termination date",
+      "description": "Saves {{date}} as the employee's termination date; they are archived after it and their account is deactivated. Refused while open requests or an advance balance remain."
+    },
+    "remove": {
+      "title": "Remove the offboarding case",
+      "open": "Remove case",
+      "description": "The case is removed; the audit log keeps it."
+    },
+    "error": {
+      "lastDay": "The last day is before the submission date.",
+      "amount": "Enter a valid amount with at most two decimals."
+    }
+  },
+  "onboarding": {
+    "title": "Onboarding",
+    "probation": "Probation",
+    "pending": "Not decided yet",
+    "until": "until",
+    "decidedOn": "Decided on",
+    "field": {
+      "hireDate": "Hire date",
+      "endsOn": "Probation ends",
+      "outcome": "Decision",
+      "decidedOn": "Decision date",
+      "extendedTo": "Extend probation to",
+      "note": "Review notes"
+    },
+    "outcome": {
+      "confirmed": "Confirmed",
+      "extended": "Probation extended",
+      "ended": "Employment ended"
+    },
+    "decide": {
+      "title": "Probation review",
+      "open": "Record the probation decision"
+    },
+    "edit": {
+      "title": "Edit the probation decision",
+      "open": "Edit decision"
+    },
+    "remove": {
+      "title": "Remove the probation decision",
+      "open": "Remove decision",
+      "description": "The decision is removed; the audit log keeps it."
+    },
+    "error": {
+      "extendedTo": "Choose the extension end after the decision date."
+    },
+    "offboardingOpened": "An offboarding case was opened with the decision date as the last day."
+  },
+  "candidates": {
+    "page": "Candidates",
+    "description": "Job offers before the candidate is an employee: the job offer letter prints from the candidate, and «Hire» opens a new employee file filled from it.",
+    "all": "All statuses",
+    "add": "Add a candidate",
+    "edit": "Edit the offer",
+    "hire": "Hire",
+    "openEmployee": "Employee file",
+    "offerHint": "Everything comes from the offer recorded for the candidate.",
+    "marked": "«{{name}}»: {{status}}",
+    "linkFailed": "The employee was added but could not be linked to the candidate. Refresh the candidates page.",
+    "field": {
+      "name": "Name",
+      "gender": "Gender",
+      "phone": "Mobile",
+      "address": "Address",
+      "job": "Job",
+      "salary": "Monthly salary",
+      "startDate": "Start date",
+      "replyBy": "Reply by",
+      "status": "Status",
+      "note": "Notes"
+    },
+    "status": {
+      "offered": "Offered",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "hired": "Hired"
+    },
+    "mark": {
+      "offered": "Back to «Offered»",
+      "accepted": "Accepted the offer",
+      "declined": "Declined the offer"
+    },
+    "error": {
+      "name": "Enter the candidate name.",
+      "job": "Enter the job.",
+      "salary": "Enter a salary above zero (two decimals at most).",
+      "date": "Pick the date.",
+      "replyBy": "The reply deadline must be on or before the start date."
+    },
+    "list": "Offers",
+    "listHint": "Open offers first. A hired candidate's offer stays as it was, for the record."
+  },
+  "hrMessages": {
+    "title": "Messages",
+    "empty": "No messages sent to this employee",
+    "kind": {
+      "congratulation": "Congratulation",
+      "condolence": "Condolence",
+      "alert": "Alert",
+      "warning": "Warning",
+      "general": "General"
+    },
+    "starter": {
+      "congratulation": "مبروك يا {الاسم}، خالص التهاني من إدارة سمارت تكنولوجي.",
+      "condolence": "البقاء لله يا {الاسم}، خالص التعازي من إدارة سمارت تكنولوجي.",
+      "alert": "تنبيه إلى {الاسم}: ",
+      "warning": "إنذار إلى {الاسم}: ",
+      "general": ""
+    },
+    "field": {
+      "kind": "Kind",
+      "body": "Text",
+      "sentAt": "Sent at",
+      "to": "To"
+    },
+    "nameHint": "Write {{token}} to put the employee's name.",
+    "noPhone": "This employee has no mobile number; add it to their record first.",
+    "noPhoneShort": "No number",
+    "send": {
+      "title": "WhatsApp message",
+      "open": "New message",
+      "submit": "Log and open WhatsApp"
+    },
+    "error": {
+      "body": "Write the message text."
+    },
+    "group": {
+      "title": "Group messages",
+      "hint": "Pick employees, then write the message. It is logged on each file; then open each chat and press send, or copy the numbers and the text into a WhatsApp broadcast list.",
+      "site": "Site",
+      "allSites": "All sites",
+      "pickAll": "Pick everyone with a number ({{count}})",
+      "compose_one": "Message 1 employee",
+      "compose_other": "Message {{count}} employees",
+      "submit": "Log the messages",
+      "logged_one": "1 message logged",
+      "logged_other": "{{count}} messages logged",
+      "copyNumbers": "Copy numbers",
+      "copyText": "Copy text",
+      "open": "Open WhatsApp",
+      "nameInBroadcast": "The text has {{token}}: a broadcast list sends one text to all, so open the chats one by one for each name.",
+      "skipped": "Not logged for (no number or left): {{names}}"
+    }
   }
 }

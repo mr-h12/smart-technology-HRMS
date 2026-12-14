@@ -1,4 +1,4 @@
-import { Bus, CalendarDays, CalendarOff, House, MapPin, SlidersHorizontal } from 'lucide-react'
+import { Bus, CalendarDays, CalendarOff, House, MapPin, Package, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -11,20 +11,23 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
+import { CustodyKindsTab } from './custody-kinds'
 import { HolidaysTab } from './holidays'
 import { FaresTab, LeaveTypesTab, ResidencesTab, SitesTab } from './sites'
+import { WarningTemplatesTab } from './warning-templates'
 
 const GROUPS: [string, string[]][] = [
   ['time', ['month_days', 'day_hours', 'overtime_multiplier', 'tower_transport_divisor', 'night_shift_window_minutes']],
   ['overtimeApproval', ['overtime_needs_approval_engineer', 'overtime_needs_approval_permanent_worker', 'overtime_needs_approval_day_laborer']],
   ['lateness', ['lateness_multiplier_office', 'lateness_multiplier_engineer', 'lateness_multiplier_permanent_worker', 'lateness_multiplier_day_laborer', 'office_grace_minutes', 'late_permission_max_minutes', 'late_permission_max_per_month', 'early_leave_permission_max_minutes', 'early_leave_permission_max_per_month', 'early_leave_hr_signs_office']],
+  ['missedPunch', ['missed_punch_deduction_days']],
   ['schedule', ['office_shift_start', 'office_shift_end', 'worker_shift_start', 'worker_shift_end', 'manager_yesterday_until', 'weekly_off_office', 'weekly_off_field']],
-  ['leave', ['leave_days_under_one_year', 'leave_days_one_year_plus', 'leave_casual_days', 'sick_leave_pay_percent']],
+  ['leave', ['leave_days_under_one_year', 'leave_days_one_year_plus', 'leave_casual_days', 'sick_leave_pay_percent', 'leave_cashout_min_years', 'leave_cashout_day_value_office', 'leave_cashout_day_value_engineer', 'leave_cashout_day_value_permanent_worker']],
   ['reminders', ['reminder_days_contract_end', 'reminder_days_probation_end', 'reminder_days_document_expiry', 'probation_days']],
   ['company', ['company_insurance_number']],
 ]
 const KEYS = GROUPS.flatMap(([, keys]) => keys)
-const INTEGER = ['month_days', 'night_shift_window_minutes', 'office_grace_minutes', 'leave_days_under_one_year', 'leave_days_one_year_plus', 'leave_casual_days', 'sick_leave_pay_percent', 'company_insurance_number', 'late_permission_max_minutes', 'late_permission_max_per_month', 'early_leave_permission_max_minutes', 'early_leave_permission_max_per_month', 'reminder_days_contract_end', 'reminder_days_probation_end', 'reminder_days_document_expiry', 'probation_days']
+const INTEGER = ['month_days', 'night_shift_window_minutes', 'office_grace_minutes', 'leave_days_under_one_year', 'leave_days_one_year_plus', 'leave_casual_days', 'sick_leave_pay_percent', 'leave_cashout_min_years', 'company_insurance_number', 'late_permission_max_minutes', 'late_permission_max_per_month', 'early_leave_permission_max_minutes', 'early_leave_permission_max_per_month', 'reminder_days_contract_end', 'reminder_days_probation_end', 'reminder_days_document_expiry', 'probation_days']
 const DAYS = ['saturday', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday']
 
 /** The business-rule settings: loads them fresh (never from the cache), then shows the form, which stays open if a later refetch fails. */
@@ -133,6 +136,8 @@ const TABS = [
   { value: 'leave-types', key: 'settings.tab.leaveTypes', icon: CalendarOff, ability: 'site.view.all', Body: LeaveTypesTab },
   { value: 'fares', key: 'settings.tab.fares', icon: Bus, ability: 'site.view.all', Body: FaresTab },
   { value: 'holidays', key: 'settings.tab.holidays', icon: CalendarDays, ability: 'attendance.view', Body: HolidaysTab },
+  { value: 'custody-kinds', key: 'settings.tab.custodyKinds', icon: Package, ability: 'custody.view.all', Body: CustodyKindsTab },
+  { value: 'warning-templates', key: 'settings.tab.warningTemplates', icon: TriangleAlert, ability: 'warning.view.all', Body: WarningTemplatesTab },
   { value: 'rules', key: 'settings.tab.rules', icon: SlidersHorizontal, ability: 'setting.view', Body: RulesTab },
 ]
 /** One page of tabs synced to `?tab=`; a missing, unknown or hidden tab shows the first visible one. */

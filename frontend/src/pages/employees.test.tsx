@@ -513,6 +513,43 @@ test('pay dialog shapes its fields by the type in force on the chosen date', asy
   expect(screen.getByLabelText('الأجر اليومي')).toBeInTheDocument()
 })
 
+test('a day laborer becoming a permanent worker off the 26th asks for the first month pay and sends it', async () => {
+  const post = vi.fn(() => json(201, { data: {} }))
+  mockFetch({ 'GET /api/v1/residences': residences, 'POST /api/v1/employees/e1/type-changes': post,
+    'GET /api/v1/employees/e1': () => json(200, { data: { id: 'e1', name_ar: 'أحمد', current_type: 'day_laborer', type_changes: history, pay_changes: [], documents: [] } }) })
+  renderWithAuth(<EmployeeDetailRoute id="e1" tab="history" />, ALL, { router: false })
+  await user.click((await screen.findAllByRole('button', { name: 'إضافة تغيير' }))[0])
+  await user.type(screen.getByLabelText('ساري اعتبارًا من'), '2026-12-26')
+  await user.selectOptions(screen.getByLabelText('نوع الموظف'), 'permanent_worker')
+  // the 26th starts a permanent-worker period: nothing to choose
+  expect(screen.queryByLabelText('أجر الشهر الأول')).toBeNull()
+  await user.clear(screen.getByLabelText('ساري اعتبارًا من'))
+  await user.type(screen.getByLabelText('ساري اعتبارًا من'), '2026-12-20')
+  expect(screen.getByText('الأيام قبل التغيير تُصرف باليومية في نصف الشهر، ولا تُحسب غيابًا ولا تُخصم.')).toBeInTheDocument()
+  await user.selectOptions(screen.getByLabelText('أجر الشهر الأول'), 'prorated')
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+  expect(JSON.parse((post.mock.calls[0] as unknown as [string, RequestInit])[1].body as string))
+    .toEqual({ effective_from: '2026-12-20', type: 'permanent_worker', first_month_pay: 'prorated' })
+})
+
+test('other type changes never ask for the first month pay', async () => {
+  openEmp(history)
+  await user.click((await screen.findAllByRole('button', { name: 'إضافة تغيير' }))[0])
+  await user.type(screen.getByLabelText('ساري اعتبارًا من'), '2026-12-20')
+  await user.selectOptions(screen.getByLabelText('نوع الموظف'), 'engineer')
+  expect(screen.queryByLabelText('أجر الشهر الأول')).toBeNull()
+  await user.clear(screen.getByLabelText('ساري اعتبارًا من'))
+  await user.type(screen.getByLabelText('ساري اعتبارًا من'), '2026-01-20')   // office in force then
+  await user.selectOptions(screen.getByLabelText('نوع الموظف'), 'permanent_worker')
+  expect(screen.queryByLabelText('أجر الشهر الأول')).toBeNull()
+})
+
+test('the type history shows the first month pay HR chose', async () => {
+  openEmp([...history, { id: 't3', effective_from: '2026-12-20', type: 'permanent_worker', first_month_pay: 'full' }])
+  expect(await screen.findByText(/المرتب الشهري كاملًا/)).toBeInTheDocument()
+})
+
 test('pay dialog opens with the current pay', async () => {
   const post = vi.fn(() => json(201, { data: {} }))
   const current_pay = { id: 'p1', effective_from: '2026-01-01', salary: '9000.000000', raise: '500.000000', insured_basic: '5000.000000', daily_wage: null, shift_start: '10:00:00', shift_end: '18:00:00' }
@@ -1177,4 +1214,21 @@ test('a site manager opens an engineer with no Leave tab: balances are HR\'s (ow
   unmount()
   renderWithAuth(<EmployeeDetailRoute id="e1" tab="leave" />, ['employee.view.all', 'leave.view.all'], { router: false })
   expect(await screen.findByRole('tab', { name: 'الإجازات' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('«تعيين» opens the form filled from the candidate and links the new employee to it', async () => {
+  const create = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { id: 'e9' } }))
+  const hired = vi.fn((_url: string, _init?: RequestInit) => json(200, { data: { id: 'c1', status: 'hired' } }))
+  mockFetch({ 'GET /api/v1/residences': residences, 'POST /api/v1/employees': create, 'POST /api/v1/candidates/c1/hired': hired })
+  const candidate = { id: 'c1', name_ar: 'منى مرشحة', gender: 'female', phone: '01001234567', address: 'سموحة', salary: '9250.500000', start_date: '2027-01-01', version: 2 }
+  renderWithAuth(
+    <MemoryRouter initialEntries={[{ pathname: '/employees/new', state: { candidate } }]}><Routes><Route path="employees/new" element={<EmployeeFormPage />} /></Routes></MemoryRouter>,
+    [...ALL, 'candidate.manage.all'], { router: false },
+  )
+  const user = userEvent.setup()
+  expect(screen.getByLabelText('الاسم بالعربية')).toHaveValue('منى مرشحة')
+  await user.click(screen.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(hired).toHaveBeenCalled())
+  expect(JSON.parse(String(create.mock.calls[0]?.[1]?.body))).toMatchObject({ name_ar: 'منى مرشحة', gender: 'female', phone: '01001234567', address: 'سموحة', hire_date: '2027-01-01', salary: '9250.5' })
+  expect(JSON.parse(String(hired.mock.calls[0]?.[1]?.body))).toEqual({ employee_id: 'e9', version: 2 })
 })

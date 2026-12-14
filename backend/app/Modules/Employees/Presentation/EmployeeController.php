@@ -84,6 +84,7 @@ final class EmployeeController
         $data = $request->validate([
             'type' => ['required', Rule::enum(EmployeeType::class)],
             'effective_from' => ['required', 'date_format:Y-m-d'],
+            'first_month_pay' => ['nullable', Rule::in(['full', 'prorated'])],
         ]);
 
         return ApiEnvelope::single($request, $this->employees->addTypeChange($employee, $data), 201);
