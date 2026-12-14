@@ -6,6 +6,7 @@ use App\Modules\Attendance\Presentation\AttendanceRequestController;
 use App\Modules\Attendance\Presentation\AttendanceSignoffController;
 use App\Modules\Attendance\Presentation\FingerprintDeviceController;
 use App\Modules\Attendance\Presentation\HolidayController;
+use App\Modules\Attendance\Presentation\MissedPunchController;
 use App\Modules\Attendance\Presentation\SiteDayController;
 use App\Modules\Attendance\Presentation\SiteDayCrewController;
 use App\Modules\Attendance\Presentation\TimePermissionController;
@@ -212,6 +213,9 @@ Route::middleware('auth')->group(function (): void {
         Route::get('settings', 'settings')->middleware('permission:fingerprint_device.manage');
         Route::put('settings', 'updateSettings')->middleware('permission:fingerprint_device.manage');
     });
+    // the daily «لم يبصم» list (F5): read with attendance.view, decided with attendance.edit, both at all scope only (the controller checks)
+    Route::get('attendance/missed-punches', [MissedPunchController::class, 'index'])->middleware('permission:attendance.view');
+    Route::post('attendance/missed-punches', [MissedPunchController::class, 'store'])->middleware(['permission:attendance.view', 'permission:attendance.edit']);
     Route::prefix('attendance/locks')->controller(AttendanceLockController::class)->group(function (): void {
         Route::post('/', 'store')->middleware('permission:attendance.lock');
         Route::post('reopen', 'reopen')->middleware('permission:attendance.lock');
@@ -257,6 +261,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('employees/{employee}', 'show')->middleware('permission:payroll.view');
         Route::post('employees/{employee}/advances', 'add')->middleware('permission:payroll.manage');
         Route::put('employees/{employee}/plan', 'plan')->middleware('permission:payroll.manage');
+        Route::put('employees/{employee}/advances/{advance}/installments', 'installments')->middleware('permission:payroll.manage');
         Route::post('employees/{employee}/repayments', 'repay')->middleware('permission:payroll.manage');
         Route::delete('employees/{employee}/advances/{advance}', 'deleteAdvance')->middleware('permission:payroll.manage');
         Route::delete('employees/{employee}/repayments/{repayment}', 'deleteRepayment')->middleware('permission:payroll.manage');

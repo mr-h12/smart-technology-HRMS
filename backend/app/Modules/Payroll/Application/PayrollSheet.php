@@ -318,7 +318,7 @@ final class PayrollSheet
             $id = (string) $e['id'];
             $in = $inputs[$id];
             $entry = $entries->get($id);
-            $values = [...self::engineEntry($entry), 'advances' => $advances[$id], 'insured_basic' => $in['insured_basic'], 'leave_cashout' => $cashouts[$id] ?? null];
+            $values = [...self::engineEntry($entry), 'advances' => $advances[$id], 'insured_basic' => $in['insured_basic'], 'first_month_pay' => $in['first_month_pay'], 'leave_cashout' => $cashouts[$id] ?? null];
             $computed = match ($p->group) {
                 EmployeeType::Office => OfficeEngine::compute($in['days'], $rates, $values),
                 EmployeeType::Engineer, EmployeeType::PermanentWorker => MonthlyFieldEngine::compute($p->group, $in['days'], $rates, $values),

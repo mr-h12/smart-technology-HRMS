@@ -77,6 +77,19 @@ test('renders a row per line and a totals row, with the columns of the type, the
   expect(screen.getByText(/لم يُقفل حضور هذه الفترة بعد/)).toBeInTheDocument()
 })
 
+test('the card is the only scroller: the table does not scroll itself, and the head and totals cells are sticky', async () => {
+  mockFetch(routes)
+  open(CEO)
+  const tbl = await table()
+  const card = screen.getByRole('region', { name: 'المرتبات' })
+  expect(card).toHaveClass('overflow-auto')
+  expect(card).toHaveAttribute('tabindex', '0')
+  expect(tbl.parentElement).toHaveClass('overflow-visible')
+  expect(tbl.parentElement).not.toHaveClass('overflow-x-auto')
+  expect(tbl.querySelector('thead')).toHaveClass('[&_th]:sticky', '[&_th]:top-0')
+  expect(tbl.querySelector('tfoot')).toHaveClass('[&_td]:sticky', '[&_td]:bottom-0')
+})
+
 test('the advances cell comes from the ledger: no input for office, an override button like any computed cell', async () => {
   const officeLine = line(1, { bonus: c('0.000000'), advances: c('150.000000'), net: c('8850.000000') })
   mockFetch({ ...routes, 'GET /api/v1/payroll/office/2026-10-01': () => json(200, { data: { lines: [officeLine], totals: { bonus: '0.000000', advances: '150.000000', net: '8850.000000' }, locked: false, payroll: openStatus } }) })

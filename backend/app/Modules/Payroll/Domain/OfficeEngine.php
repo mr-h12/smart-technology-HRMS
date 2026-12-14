@@ -6,7 +6,7 @@ namespace App\Modules\Payroll\Domain;
 
 use App\Modules\Attendance\Domain\DayRules;
 
-/** An office employee's line for one calendar month: calculations §1, lateness §0a, leave pay §7, §10. */
+/** An office employee's line for one attendance period (calendar month until Nov 2026, then 26th → 25th): calculations §1, lateness §0a, leave pay §7, §10. */
 final class OfficeEngine
 {
     /**
@@ -33,6 +33,8 @@ final class OfficeEngine
 
         ['salary' => $salary, 'not_employed' => $notEmployed] = MonthlyBase::salary($days, $r);
         ['absence' => $absence, 'unpaid' => $unpaid, 'sick_cut' => $sickCut] = MonthlyBase::leave($days, $r);
+        // «نسي البصمة» (F5): a fraction of the day's rate, counted in the absence as an absence fraction (§1)
+        $absence = Money::add($absence, Money::sum('0', ...array_map(fn (DayInput $d) => self::missedPunch($d, $r), $days)));
         // HR's period totals carry no date, so they are paid at the period's salary (each day's salary over the month).
         $overtime = Money::div(Money::mul(Money::mul((string) ($entry['ot_minutes'] ?? 0), $salary), $r->overtime), $minuteDivisor);
         $travel = Money::div(Money::mul((string) ($entry['travel_days'] ?? 0), $salary), $r->monthDays);                       // a day rate per travel day
@@ -81,8 +83,26 @@ final class OfficeEngine
         $lateness = Money::div(Money::mul(Money::mul((string) $late, $wage), $r->multiplier), $minuteDivisor);
         $pay = $d->state === 'not_employed'
             ? '0'
-            : Money::sub(Money::div($wage, $r->monthDays), Money::sum(...array_values(MonthlyBase::leave([$d], $r))));
+            : Money::sub(Money::div($wage, $r->monthDays), Money::sum(self::missedPunch($d, $r), ...array_values(MonthlyBase::leave([$d], $r))));
+        $flags = MonthlyBase::dayFlags($d);
+        if ($d->state === 'work' && $d->missedPunchDays !== null) {
+            $flags[] = 'missed_punch';
+        }
 
-        return [$late, $lateness, new DayLine($d->date, $d->siteId, [Component::Lateness->value => Money::round6($lateness)], Money::round6($pay), MonthlyBase::dayFlags($d))];
+        return [$late, $lateness, new DayLine($d->date, $d->siteId, [Component::Lateness->value => Money::round6($lateness)], Money::round6($pay), $flags)];
+    }
+
+    /**
+     * The «نسي البصمة» deduction of a worked day (F5, calculations §1): its fraction of a day × the day's rate (salary ÷ monthDays).
+     *
+     * @return numeric-string unrounded
+     */
+    private static function missedPunch(DayInput $d, Rates $r): string
+    {
+        if ($d->state !== 'work' || $d->missedPunchDays === null) {
+            return '0';
+        }
+
+        return Money::mul($d->missedPunchDays, Money::div($d->wage ?? '0', $r->monthDays));
     }
 }

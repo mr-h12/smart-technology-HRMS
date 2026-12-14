@@ -64,36 +64,28 @@ final class HrFormViewsTest extends TestCase
         $this->assertStringNotContainsString('showsPay', $source);
     }
 
-    public function test_an_empty_field_prints_its_dots_and_no_bdi(): void
+    /** Owner 2026-12-14: a row the system fills carries no dots, filled or blank; only a row written by hand keeps its leader. */
+    public function test_a_system_field_prints_its_value_alone_and_no_dots_even_when_blank(): void
     {
-        $html = Blade::render('<x-pdf.field :at="148.32" label="القسم/" value="" :dots="25" />');
-
-        $this->assertStringContainsString(str_repeat('.', 25), $html);
-        $this->assertStringNotContainsString(str_repeat('.', 26), $html);
-        $this->assertStringNotContainsString('<bdi', $html);
-        $this->assertStringNotContainsString('fill', $html);
+        $this->assertSame('<p class="slot v" style="--at: 148.32pt"><span><span class="w">القسم/</span></span></p>',
+            Blade::render('<x-pdf.field :at="148.32" label="القسم/" value="" />'));
+        $this->assertSame('<p class="slot v" style="--at: 148.32pt"><span><span class="w">القسم/</span> <bdi>اختبار</bdi></span></p>',
+            Blade::render('<x-pdf.field :at="148.32" label="القسم/" value="اختبار" />'));
     }
 
-    public function test_a_filled_field_prints_the_value_then_a_leader_whose_first_five_periods_are_one_nowrap_unit(): void
-    {
-        $html = Blade::render('<x-pdf.field :at="148.32" label="القسم/" value="اختبار" :dots="25" />');
-
-        $this->assertMatchesRegularExpression('#<bdi>اختبار</bdi></span><span class="fill">&\#8203;<span>\.{5}</span>\.+</span></p>#u', $html);
-    }
-
-    public function test_an_empty_line_prints_the_label_and_the_leader_and_no_bdi(): void
+    public function test_a_line_the_system_fills_prints_its_value_alone_and_no_dots_even_when_blank(): void
     {
         foreach (['', 'value=""', ':value="null"'] as $value) {
-            $html = Blade::render('<x-pdf.line label="القسم/" '.$value.' />');
-            $this->assertMatchesRegularExpression('#^<p class="line"><span>القسم/</span><span class="fill">&\#8203;<span>\.{5}</span>\.+</span></p>$#u', $html, $value);
+            $this->assertSame('<p class="line"><span>القسم/</span></p>', Blade::render('<x-pdf.line label="القسم/" '.$value.' />'), $value);
         }
+        $this->assertSame('<p class="line"><span>القسم/ <bdi>اختبار</bdi></span></p>', Blade::render('<x-pdf.line label="القسم/" value="اختبار" />'));
     }
 
-    public function test_a_filled_line_prints_the_value_in_a_bdi_then_a_leader_whose_first_five_periods_are_one_nowrap_unit(): void
+    public function test_a_hand_written_line_keeps_its_leader(): void
     {
-        $html = Blade::render('<x-pdf.line label="القسم/" value="اختبار" />');
+        $html = Blade::render('<x-pdf.line label="توقيع المالية/" hand />');
 
-        $this->assertMatchesRegularExpression('#^<p class="line"><span>القسم/ <bdi>اختبار</bdi></span><span class="fill">&\#8203;<span>\.{5}</span>\.+</span></p>$#u', $html);
+        $this->assertMatchesRegularExpression('#^<p class="line"><span>توقيع المالية/</span><span class="fill">&\#8203;<span>\.{5}</span>\.+</span></p>$#u', $html);
     }
 
     public function test_a_sign_line_prints_its_date_run_at_the_left(): void
