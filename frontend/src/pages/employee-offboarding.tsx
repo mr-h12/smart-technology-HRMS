@@ -62,7 +62,7 @@ export function Offboarding({ emp }: { emp: Row }) {
               <Item label={t('offboarding.field.lastDay')}><bdi dir="ltr">{c.last_day}</bdi></Item>
               <Item label={t('offboarding.field.reason')}>{c.reason ?? '—'}</Item>
               <Item label={t('offboarding.field.service')}>
-                {s.service ? t('offboarding.serviceLength', s.service) : '—'}
+                {s.service ? serviceLength(t, s.service) : '—'}
                 {s.hire_date && <> · <bdi dir="ltr">{s.hire_date}</bdi></>}
               </Item>
               <Item label={t('offboarding.field.lastWage')}><bdi dir="ltr">{money(s.last_wage)}</bdi></Item>
@@ -227,6 +227,13 @@ function Confirm({ emp, c, kind }: { emp: string; c: OffboardingCase; kind: 'unc
       {() => null}
     </FormDialog>
   )
+}
+
+/** «سنة واحدة وشهران»: only the parts that are not zero, each in its Arabic number form (owner 2026-12-14). */
+export function serviceLength(t: (key: string, o?: Record<string, unknown>) => string, s: { years: number; months: number; days: number }): string {
+  const parts = ([['serviceYears', s.years], ['serviceMonths', s.months], ['serviceDays', s.days]] as const)
+    .filter(([, n]) => n > 0).map(([key, n]) => t(`offboarding.${key}`, { count: n }))
+  return parts.length ? parts.join(t('offboarding.serviceAnd')) : t('offboarding.serviceNone')
 }
 
 const FORM_TITLE: Record<'resignation_letter' | 'clearance' | 'end_of_service_bonus', string> = {
