@@ -347,6 +347,8 @@ Route::middleware('auth')->group(function (): void {
     // Auth only: each account sees and marks only its own rows (the inbox filters by user).
     Route::prefix('notifications')->controller(NotificationController::class)->group(function (): void {
         Route::get('/', 'index');
+        Route::get('pending-counts', 'pending');
+        Route::post('read-all', 'readAll');
         Route::patch('{notification}/read', 'read')->whereUuid('notification');
     });
 

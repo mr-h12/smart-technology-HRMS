@@ -28,12 +28,13 @@ final class ApiEnvelope
     /**
      * @param  list<array<string, mixed>>  $data
      * @param  array{page: int, per_page: int, total: int, total_pages: int, has_next_page: bool, has_previous_page: bool}  $pagination
+     * @param  array<string, mixed>  $meta  more meta keys beside pagination (e.g. the inbox's unread_count)
      */
-    public static function collection(Request $request, array $data, array $pagination): JsonResponse
+    public static function collection(Request $request, array $data, array $pagination, array $meta = []): JsonResponse
     {
         return new JsonResponse([
             'data' => $data,
-            'meta' => ['pagination' => $pagination, 'request_id' => self::requestId($request)],
+            'meta' => [...$meta, 'pagination' => $pagination, 'request_id' => self::requestId($request)],
         ]);
     }
 
