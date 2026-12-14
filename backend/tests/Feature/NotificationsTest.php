@@ -183,4 +183,22 @@ class NotificationsTest extends TestCase
         $this->travel(1)->hours();
         $this->patchJson("/api/v1/notifications/{$mine}/read")->assertOk()->assertJsonPath('data.read_at', $first);
     }
+
+    public function test_the_inbox_lists_only_known_types_and_pages(): void
+    {
+        $a = $this->makeUser('manager');
+        $notifier = app(Notifier::class);
+        $notifier->notifyOnce($a->id, 'fingerprint_device_down', '2026-10-20', ['failures' => 3]);
+        foreach (['2026-10-18', '2026-10-19', '2026-10-20'] as $d) {
+            $notifier->notifyOnce($a->id, 'attendance_missing_days', $d, ['date' => $d]);
+        }
+
+        $this->actingAs($a, 'api');
+        $p1 = $this->getJson('/api/v1/notifications?per_page=2')->assertOk();
+        $this->assertSame(['2026-10-20', '2026-10-19'], array_column($p1->json('data'), 'date'));
+        $this->assertSame(3, $p1->json('meta.pagination.total'));   // the unknown type is not counted
+        $p2 = $this->getJson('/api/v1/notifications?per_page=2&page=2')->assertOk();
+        $this->assertSame(['2026-10-18'], array_column($p2->json('data'), 'date'));
+        $this->assertFalse($p2->json('meta.pagination.has_next_page'));
+    }
 }

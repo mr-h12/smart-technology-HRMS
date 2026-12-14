@@ -1,0 +1,18 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from 'vitest'
+import i18n from '@/i18n'
+import { VIEWS, view, type Notification } from '@/lib/notifications'
+
+// the backend lists only these types; a type on one side only is shown nowhere or never sent
+test('the types the server lists are exactly the types VIEWS can show', () => {
+  const php = readFileSync('../backend/app/Modules/Notifications/Domain/NotificationTypes.php', 'utf8')
+  const known = [...php.slice(php.indexOf('KNOWN')).matchAll(/'([a-z_]+)'/g)].map((m) => m[1])
+  expect([...known].sort()).toEqual(Object.keys(VIEWS).sort())
+})
+
+test('view resolves a known type to its lines and target', () => {
+  const n: Notification = { id: 'a1', type: 'leave_anniversary', date: '2026-11-04', ref: 'e1', read_at: null, data: { employee_id: 'e1', hire_date: '2025-11-04' }, employee: { id: 'e1', code: 1042, name_ar: 'أحمد علي', name_en: null } }
+  const { lines } = view(n, { t: i18n.t, lang: 'ar' })
+  expect(lines).toHaveLength(1)
+  expect(lines[0]?.to).toBe('/employees/e1?tab=leave&year=2026')
+})

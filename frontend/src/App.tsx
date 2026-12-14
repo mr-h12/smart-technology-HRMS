@@ -27,6 +27,7 @@ const OpenAdvancesPage = page(() => import('@/pages/open-advances'), 'OpenAdvanc
 const RemindersPage = page(() => import('@/pages/reminders'), 'RemindersPage')
 const IssuedFormsPage = page(() => import('@/pages/hr-forms'), 'IssuedFormsPage')
 const SignaturePage = page(() => import('@/pages/hr-forms'), 'SignaturePage')
+const NotificationsPage = page(() => import('@/pages/notifications'), 'NotificationsPage')
 const NotFoundPage = page(() => import('@/pages/pages'), 'NotFoundPage')
 
 function Home() {
@@ -64,6 +65,7 @@ export function AppRoutes() {
         <Route path="payroll" element={nav('/payroll', <PayrollPage />)} />
         <Route path="advances" element={nav('/advances', <OpenAdvancesPage />)} />
         <Route path="reminders" element={nav('/reminders', <RemindersPage />)} />
+        <Route path="notifications" element={<NotificationsPage />} />
         <Route path="settings" element={nav('/settings', <SettingsPage />)} />
         {/* old links, kept for one release */}
         <Route path="sites" element={<Navigate to="/settings?tab=sites" replace />} />

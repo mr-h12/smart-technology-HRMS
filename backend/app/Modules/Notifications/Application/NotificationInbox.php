@@ -8,13 +8,14 @@ use App\Modules\Employees\Application\EmployeeReach;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Identity\Application\Rbac\AuthorizeAction;
 use App\Modules\Identity\Domain\Rbac\Scope;
+use App\Modules\Notifications\Domain\NotificationTypes;
 use App\Modules\Notifications\Infrastructure\Eloquent\Notification;
 use App\Support\Http\Paginates;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * The signed-in user's own notifications; another user's id is a 404, never a 403. A row whose data names an employee carries
+ * The signed-in user's own notifications; another user's id is a 404, never a 403. Only the known types are listed. A row whose data names an employee carries
  * that employee's code and names, read now (the stored data holds ids only, §9), when the reader may view that employee today:
  * employee.view at `all`, or `own` with the employee in reach; else `employee` is null.
  */
@@ -27,7 +28,7 @@ final class NotificationInbox
     /** @return array{data: list<array<string, mixed>>, pagination: array{page: int, per_page: int, total: int, total_pages: int, has_next_page: bool, has_previous_page: bool}} */
     public function list(Authenticatable $reader, int $perPage): array
     {
-        $page = $this->page(Notification::where('user_id', $reader->getAuthIdentifier())->orderByDesc('date')->orderByDesc('id'), $perPage);
+        $page = $this->page(Notification::where('user_id', $reader->getAuthIdentifier())->whereIn('type', NotificationTypes::KNOWN)->orderByDesc('date')->orderByDesc('id'), $perPage);
 
         return [...$page, 'data' => $this->named($page['data'], $reader)];
     }

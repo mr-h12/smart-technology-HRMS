@@ -40,8 +40,10 @@
     "group": {
       "hr": "Human resources",
       "settings": "Settings",
+      "notifications": "Notifications",
       "admin": "System administration"
     },
+    "notifications": "Notifications",
     "settings": "Settings",
     "attendance": "Attendance",
     "siteDay": "Site attendance",
@@ -1059,6 +1061,11 @@
   },
   "notifications": {
     "title": "Notifications",
+    "pageTitle": "Notifications",
+    "viewAll": "View all",
+    "date": "Date",
+    "read": "Read",
+    "new": "New",
     "open": "Open notifications ({{count}} unread)",
     "empty": "No notifications.",
     "loadFailed": "Couldn't load notifications.",
