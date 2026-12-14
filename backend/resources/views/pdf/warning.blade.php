@@ -16,6 +16,6 @@
 <x-pdf.line label="الاسم/" :value="$snapshot['name_ar']" />
 <x-pdf.line label="التوقيع/" hand />
 <x-pdf.line label="توقيع مدير القسم/" hand />
-<x-pdf.line label="الموارد البشرية/" hand />
-<x-pdf.line label="مدير الشركة/" hand />
+<x-pdf.line label="الموارد البشرية/" hand :stamp="$stamps['hr'] ?? null" />
+<x-pdf.line label="مدير الشركة/" hand :stamp="$stamps['ceo'] ?? null" />
 @endsection

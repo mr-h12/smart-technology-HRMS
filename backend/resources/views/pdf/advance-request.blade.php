@@ -31,11 +31,11 @@
     <x-pdf.choice :circle="[13, 13]" :gap="6" :marked="$snapshot['previous_advance'] === false">لا</x-pdf.choice>
 </p>
 <x-pdf.line label="ملاحظات/" :value="$snapshot['finance_remarks']" />
-<x-pdf.line label="توقيع المالية/" hand />
+<x-pdf.line label="توقيع المالية/" hand :stamp="$stamps['hr'] ?? null" />
 <h2>مدير الشركة</h2>
 <p class="choices">
     <x-pdf.choice :circle="[13, 13]" :gap="6">موافق</x-pdf.choice>
     <x-pdf.choice :circle="[13, 13]" :gap="6">غير موافق</x-pdf.choice>
 </p>
-<x-pdf.sign-line label="التوقيع/" />
+<x-pdf.sign-line label="التوقيع/" :stamp="$stamps['ceo'] ?? null" />
 @endsection

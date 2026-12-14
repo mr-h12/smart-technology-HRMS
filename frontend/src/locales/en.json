@@ -413,7 +413,9 @@
       "propose_wage": "Propose wage",
       "approve": "Approve",
       "close": "Close period",
-      "pay": "Pay"
+      "pay": "Pay",
+      "sign_hr": "Sign the HR line",
+      "sign_ceo": "Sign the CEO line"
     }
   },
   "audit": {
@@ -1746,7 +1748,6 @@
     "failed": "PDF generation failed",
     "download": "Download PDF",
     "retry": "Retry",
-    "approve": "Approve",
     "signature": "My signature",
     "viewAsBlocked": "Signature preview and upload are unavailable in View as.",
     "signatureFile": "Signature file (PNG or JPG, up to 2 MB)",
@@ -1777,7 +1778,7 @@
     "stage": "Stage",
     "allStages": "All stages",
     "allStatuses": "All statuses",
-    "awaitingMine": "Awaiting my approval",
+    "awaitingMine": "Awaiting my signature",
     "serialNumber": "Serial",
     "issuedAt": "Issued at",
     "none": "No issued forms",
@@ -1807,7 +1808,17 @@
     "uploadSignature": "Or upload an image of your signature",
     "chooseFile": "Choose file",
     "noFileChosen": "No file chosen",
-    "signatureReplaceNote": "A new signature is used only on papers you sign after it; papers signed before keep their signature."
+    "signatureReplaceNote": "A new signature is used only on papers you sign after it; papers signed before keep their signature.",
+    "sign": {
+      "hr": "Sign as HR",
+      "ceo": "Sign as company manager"
+    },
+    "signedLines": "Signed ({{lines}})",
+    "line": {
+      "hr": "HR",
+      "ceo": "company manager"
+    },
+    "lineJoin": ", "
   },
   "attendanceRequests": {
     "paperDateOptional": "Paper decision date (optional)",

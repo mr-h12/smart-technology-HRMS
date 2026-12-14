@@ -43,7 +43,7 @@ final class PayslipPermissionsTest extends TestCase
     public function test_payslip_type_is_never_own_scope(): void
     {
         $this->assertFalse(PdfType::Payslip->ownScope());
-        $this->assertNull(PdfType::Payslip->approvePermission());
+        $this->assertSame([], PdfType::Payslip->signLines());
         $this->assertSame('payslip-7-unsigned.pdf', PdfType::Payslip->fileName(7, 'unsigned'));
     }
 

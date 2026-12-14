@@ -91,7 +91,7 @@ test('the filters and page come from the URL; a filter change writes the URL and
   await table()
   expect(urls(list)[0]).toContain('page=2&per_page=20&stage=signed')
   expect(screen.getByRole('combobox', { name: 'المرحلة' })).toHaveValue('signed')
-  await user.click(screen.getByRole('checkbox', { name: 'بانتظار اعتمادي' }))
+  await user.click(screen.getByRole('checkbox', { name: 'بانتظار توقيعي' }))
   await waitFor(() => expect(url().get('awaiting_approval')).toBe('1'))
   expect(url().get('stage')).toBe('signed')
   expect(url().get('page')).toBeNull()
@@ -111,24 +111,24 @@ test('the menu link to this page while it is open starts it again from a clean U
   await waitFor(() => expect(urls(list).at(-1)).not.toContain('type='))
 })
 
-test('«بانتظار اعتمادي» asks for the rows awaiting the caller', async () => {
+test('«بانتظار توقيعي» asks for the rows awaiting the caller', async () => {
   const user = userEvent.setup()
   const list = answer([row()])
   mockFetch({ [LIST]: list })
-  renderWithAuth(<IssuedFormsPage />, ['hr_forms.view.all', 'hr_forms.approve.all'])
+  renderWithAuth(<IssuedFormsPage />, ['hr_forms.view.all', 'hr_forms.sign_ceo.all'])
   await table()
   expect(urls(list)[0]).not.toContain('awaiting_approval')
-  await user.click(screen.getByRole('checkbox', { name: 'بانتظار اعتمادي' }))
+  await user.click(screen.getByRole('checkbox', { name: 'بانتظار توقيعي' }))
   await waitFor(() => expect(urls(list).at(-1)).toContain('awaiting_approval=1'))
 })
 
-test('Approve on a row that allows it posts to its route and the list is asked again', async () => {
+test('a sign button on a row that allows it posts to its route and the list is asked again', async () => {
   const user = userEvent.setup()
-  const list = answer([row({ actions: ['download', 'approve'] })])
+  const list = answer([row({ actions: ['download', 'sign_ceo'] })])
   const approve = vi.fn(() => json(202, { data: row({ id: 's1', stage: 'signed', status: 'pending', actions: [] }) }))
-  mockFetch({ [LIST]: list, 'POST /api/v1/hr-form-exports/r1/approve': approve })
-  renderWithAuth(<IssuedFormsPage />, ['hr_forms.view.all', 'hr_forms.approve.all'])
-  await user.click(within(await table()).getByRole('button', { name: 'اعتماد' }))
+  mockFetch({ [LIST]: list, 'POST /api/v1/hr-form-exports/r1/sign': approve })
+  renderWithAuth(<IssuedFormsPage />, ['hr_forms.view.all', 'hr_forms.sign_ceo.all'])
+  await user.click(within(await table()).getByRole('button', { name: 'توقيع مدير الشركة' }))
   expect(approve).toHaveBeenCalledOnce()
   await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(1))
 })

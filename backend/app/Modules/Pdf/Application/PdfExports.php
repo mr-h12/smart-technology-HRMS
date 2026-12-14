@@ -122,48 +122,110 @@ final class PdfExports
         });
     }
 
-    /** Signs the unsigned row with the caller's stored signature; approving it again answers the signed row. */
-    public function approve(string $id, Authenticatable $approver): stdClass
+    /**
+     * Signs the caller's line (`hr` or `ceo`) of a paper with their stored signature (design 2026-12-14-system-signing). $id is the
+     * unsigned copy or its signed row. The first signature makes the signed row; a later one merges into it and queues it to render
+     * again. Signing a line the caller already signed answers the signed row.
+     */
+    public function sign(string $id, string $line, Authenticatable $actor): stdClass
     {
-        return DB::transaction(function () use ($id, $approver): stdClass {
-            $approverId = (string) $approver->getAuthIdentifier();
-            $source = $this->find($id, lock: true);
-            $stampLine = $this->approval($source, $approver, lock: true);
-            $existing = DB::table('hr_form_exports')->where('unsigned_export_id', $id)->first();
-            if ($existing !== null) {
-                return $existing;
+        return DB::transaction(function () use ($id, $line, $actor): stdClass {
+            $actorId = (string) $actor->getAuthIdentifier();
+            [$source, $signed] = $this->pair($this->find($id, lock: true), lock: true);
+            $stamps = $signed === null ? [] : self::stamps($signed);
+            $this->signGate($source, $line, $actor, lock: true);
+            if (isset($stamps[$line])) {
+                if ($stamps[$line]['signer_id'] === $actorId) {
+                    return $signed;
+                }
+
+                throw new ConcurrencyConflict;
             }
-            $signature = DB::table('hr_signature_images')->where('owner_id', $approverId)->whereNull('deleted_at')
+            $signature = DB::table('hr_signature_images')->where('owner_id', $actorId)->whereNull('deleted_at')
                 ->orderByDesc('version')->first(['id', 'version']);
             if ($signature === null) {
                 throw ValidationException::withMessages(['signature' => __('errors.certificate_signature_required')]);
             }
-            $snapshot = $source->snapshot;
-            if ($stampLine !== null) {
-                $snapshot = json_encode([
-                    ...json_decode((string) $snapshot, true, flags: JSON_THROW_ON_ERROR),
-                    'stamp_line' => $stampLine, 'decider_id' => $approverId, 'signature_version' => (int) $signature->version,
-                ], JSON_THROW_ON_ERROR);
-            }
-            $impersonator = self::impersonator();
-            $signedId = (string) Str::uuid7();
             $now = now();
-            DB::table('hr_form_exports')->insert([
-                'id' => $signedId, 'form_type' => $source->form_type, 'serial_number' => $source->serial_number,
-                'stage' => 'signed', 'status' => 'pending', 'employee_id' => $source->employee_id,
-                'requested_by' => $approverId, 'idempotency_key' => (string) Str::uuid7(),
-                'template_version' => $source->template_version, 'snapshot' => $snapshot,
-                'storage_path' => "hr-forms/{$signedId}.pdf", 'unsigned_export_id' => $id,
-                'approved_by' => $approverId, 'approved_at' => $now, 'signature_image_id' => $signature->id,
-                'impersonator_id' => $impersonator, 'created_by' => $impersonator ?? $approverId,
-                'updated_by' => $impersonator ?? $approverId, 'created_at' => $now, 'updated_at' => $now,
-            ]);
-            AuditLog::record('APPROVED', 'hr_form_exports', $signedId, null, [
-                'unsigned_export_id' => $id, 'serial_number' => $source->serial_number,
+            $stamps[$line] = [
+                'signer_id' => $actorId, 'signature_image_id' => (string) $signature->id,
+                'signature_version' => (int) $signature->version, 'signed_at' => $now->toIso8601String(),
+            ];
+            $impersonator = self::impersonator();
+            $by = $impersonator ?? $actorId;
+            if ($signed === null) {
+                $signedId = (string) Str::uuid7();
+                DB::table('hr_form_exports')->insert([
+                    'id' => $signedId, 'form_type' => $source->form_type, 'serial_number' => $source->serial_number,
+                    'stage' => 'signed', 'status' => 'pending', 'employee_id' => $source->employee_id,
+                    'requested_by' => $actorId, 'idempotency_key' => (string) Str::uuid7(),
+                    'template_version' => $source->template_version, 'snapshot' => self::withStamps($source->snapshot, $stamps),
+                    'storage_path' => "hr-forms/{$signedId}.pdf", 'unsigned_export_id' => $source->id,
+                    'approved_by' => $actorId, 'approved_at' => $now, 'signature_image_id' => $signature->id,
+                    'payroll_period_id' => $source->payroll_period_id ?? null,
+                    'impersonator_id' => $impersonator, 'created_by' => $by, 'updated_by' => $by, 'created_at' => $now, 'updated_at' => $now,
+                ]);
+            } else {
+                // The same signed copy, drawn again with every line signed so far (owner 2026-12-14); its older file stays on disk.
+                $signedId = (string) $signed->id;
+                DB::table('hr_form_exports')->where('id', $signedId)->update([
+                    'snapshot' => self::withStamps($signed->snapshot, $stamps), 'status' => 'pending', 'failure_code' => null,
+                    'sha256' => null, 'size_bytes' => null, 'storage_path' => "hr-forms/{$signedId}-".count($stamps).'.pdf',
+                    'updated_by' => $by, 'updated_at' => $now,
+                ]);
+            }
+            AuditLog::record('SIGNED', 'hr_form_exports', $signedId, null, [
+                'unsigned_export_id' => $source->id, 'serial_number' => $source->serial_number, 'line' => $line,
+                'signature_version' => (int) $signature->version,
             ]);
 
             return $this->find($signedId);
         });
+    }
+
+    /**
+     * The unsigned copy and its signed row (or null), from either of them.
+     *
+     * @return array{0: stdClass, 1: stdClass|null}
+     */
+    private function pair(stdClass $row, bool $lock): array
+    {
+        if ($row->stage === 'signed') {
+            return [$this->find((string) $row->unsigned_export_id, $lock), $row];
+        }
+
+        return [$row, DB::table('hr_form_exports')->where('unsigned_export_id', $row->id)->whereNull('deleted_at')
+            ->when($lock, fn ($query) => $query->lockForUpdate())->first()];
+    }
+
+    /**
+     * The signed lines of a signed row. A row signed by the old «اعتماد» has no `stamps`: its one image stood on the certificate's
+     * CEO line, or on the leave's stamp line (`company_manager` is the CEO's).
+     *
+     * @return array<string, array{signer_id: string, signature_image_id: string, signature_version: int, signed_at: string}>
+     */
+    public static function stamps(stdClass $signed): array
+    {
+        $snapshot = json_decode((string) $signed->snapshot, true, flags: JSON_THROW_ON_ERROR);
+        if (isset($snapshot['stamps'])) {
+            return $snapshot['stamps'];
+        }
+        if ($signed->stage !== 'signed' || $signed->signature_image_id === null) {
+            return [];
+        }
+        $line = $signed->form_type === PdfType::LeaveRequest->value && ($snapshot['stamp_line'] ?? null) === 'hr' ? 'hr' : 'ceo';
+        $version = $snapshot['signature_version'] ?? DB::table('hr_signature_images')->where('id', $signed->signature_image_id)->value('version');
+
+        return [$line => [
+            'signer_id' => (string) $signed->approved_by, 'signature_image_id' => (string) $signed->signature_image_id,
+            'signature_version' => (int) $version, 'signed_at' => (string) $signed->approved_at,
+        ]];
+    }
+
+    /** @param  array<string, mixed>  $stamps */
+    private static function withStamps(string $snapshot, array $stamps): string
+    {
+        return json_encode([...json_decode($snapshot, true, flags: JSON_THROW_ON_ERROR), 'stamps' => $stamps], JSON_THROW_ON_ERROR);
     }
 
     /** Failed rows only, rendered again on the same row. A RETRIED audit row records who asked; GENERATED follows the render. */
@@ -211,18 +273,27 @@ final class PdfExports
             $query->when($filters[$column] ?? null, fn (Builder $q, string $value) => $q->where($column, $value));
         }
         if (! empty($filters['awaiting_approval'])) {
-            // The rows whose actions() include approve: approval()'s gates, with each type's signer rule as SQL.
+            // The rows whose actions() include a sign action: a line of the paper the caller may sign that nobody signed, on the unsigned
+            // copy while it has no signed row, else on the signed row; signGate()'s state gates, and each paper's own rule, as SQL.
             $query->where(function (Builder $q) use ($actor): void {
                 $q->whereRaw('false');
-                foreach (self::served(fn (PdfType $type) => ($permission = $type->approvePermission()) !== null && $this->holdsAll($actor, $permission)) as $type) {
-                    $q->orWhere(fn (Builder $q) => self::document(PdfType::from($type))
-                        ->signable($q->where('form_type', $type)->where('template_version', PdfType::from($type)->templateVersion()), $actor));
+                foreach (PdfType::cases() as $type) {
+                    if (! in_array($type->value, self::served(), true)) {
+                        continue;
+                    }
+                    foreach ($type->signLines() as $line) {
+                        if (! $this->holdsAll($actor, PdfType::signPermission($line))) {
+                            continue;
+                        }
+                        $q->orWhere(fn (Builder $q) => $q->where('form_type', $type->value)->where(fn (Builder $q) => $q
+                            ->where(fn (Builder $q) => self::document($type)->signable(self::openCopy($q->where('stage', 'unsigned'), 'hr_form_exports'))
+                                ->whereNotExists(fn (Builder $q) => $q->selectRaw('1')->from('hr_form_exports as twin')->whereColumn('twin.unsigned_export_id', 'hr_form_exports.id')))
+                            ->orWhere(fn (Builder $q) => $q->where('stage', 'signed')->whereRaw(self::UNSTAMPED, [$line, $line])
+                                ->whereExists(fn (Builder $q) => self::document($type)->signable(self::openCopy($q->selectRaw('1')->from('hr_form_exports as source'), 'source')
+                                    ->whereColumn('source.id', 'hr_form_exports.unsigned_export_id'))))));
+                    }
                 }
-            })
-                ->where('stage', 'unsigned')->where('status', 'ready')
-                ->whereNotExists(fn (Builder $q) => $q->selectRaw('1')->from('hr_form_exports as successor')
-                    ->where(fn (Builder $q) => $q->whereColumn('successor.unsigned_export_id', 'hr_form_exports.id')
-                        ->orWhereColumn('successor.regenerated_from_id', 'hr_form_exports.id')));
+            });
         }
         $search = (string) ($filters['q'] ?? '');
         if ($search !== '') {
@@ -254,12 +325,16 @@ final class PdfExports
     public function actions(stdClass $row, Authenticatable $actor): array
     {
         $actions = $row->status === 'ready' ? ['download'] : [];
-        $permission = PdfType::from((string) $row->form_type)->approvePermission();
-        // ponytail: up to three queries per signable row (successors, the leave request); a page holds at most 100 rows
-        if ($row->stage === 'unsigned' && $row->status === 'ready' && $permission !== null && $this->holdsAll($actor, $permission)
-            && self::passes(fn () => $this->approval($row, $actor, lock: false))
-            && ! DB::table('hr_form_exports')->where('unsigned_export_id', $row->id)->exists()) {
-            $actions[] = 'approve';
+        $lines = PdfType::from((string) $row->form_type)->signLines();
+        // ponytail: a few queries per signable row (its pair, the leave request); a page holds at most 100 rows
+        if ($lines !== [] && ! $row->deleted_at && ($row->stage === 'signed' || ! DB::table('hr_form_exports')->where('unsigned_export_id', $row->id)->exists())) {
+            [$source, $signed] = $row->stage === 'signed' ? [DB::table('hr_form_exports')->where('id', $row->unsigned_export_id)->first(), $row] : [$row, null];
+            $stamps = $signed === null ? [] : self::stamps($signed);
+            foreach ($lines as $line) {
+                if ($source !== null && ! isset($stamps[$line]) && self::passes(fn () => $this->signGate($source, $line, $actor, lock: false))) {
+                    $actions[] = "sign_{$line}";
+                }
+            }
         }
         if ($row->status === 'failed' && self::passes(fn () => $this->retryable($row, $actor))) {
             $actions[] = 'retry';
@@ -290,42 +365,62 @@ final class PdfExports
         return $this->holdsAll($actor, 'employee.view');
     }
 
-    /** Approve's refusals in order: 404 not visible, 409 never signed, 403 no permission, 409 state or old layout, then the type's signer rule. */
-    private function approval(stdClass $row, Authenticatable $actor, bool $lock): ?string
-    {
-        $type = PdfType::from((string) $row->form_type);
-        $permission = $type->approvePermission();
-        if (! $this->shows($row, $actor, $permission === null ? null : $this->ownerOf($actor, $permission))) {
-            throw new ModelNotFoundException;
-        }
-        if ($permission === null) {
-            throw new ConcurrencyConflict;
-        }
-        if (! $this->authorize->decide($actor, $permission)->granted()) {
-            throw AuthorizationRefused::of($permission);
-        }
-        if ($row->stage !== 'unsigned' || $row->status !== 'ready' || ! self::currentLayout($row)
-            || DB::table('hr_form_exports')->where('regenerated_from_id', $row->id)->exists()) {
-            throw new ConcurrencyConflict;
-        }
+    /** A signed row's line is not signed yet: not in `stamps`, nor the one image of a row the old «اعتماد» signed (see stamps()). Bindings: the line ×2. */
+    private const UNSTAMPED = "(hr_form_exports.snapshot->'stamps'->?) is null and not (hr_form_exports.snapshot->'stamps' is null and hr_form_exports.signature_image_id is not null and (case when hr_form_exports.form_type = 'leave_request' and hr_form_exports.snapshot->>'stamp_line' = 'hr' then 'hr' else 'ceo' end) = ?)";
 
-        return self::document($type)->approval($row, $actor, $lock);
+    /** signGate()'s state gates on the unsigned copy $alias as SQL: ready, of the current layout, with no newer copy. */
+    private static function openCopy(Builder $q, string $alias): Builder
+    {
+        $q->where("{$alias}.status", 'ready')->where("{$alias}.stage", 'unsigned')->whereNull("{$alias}.deleted_at")
+            ->whereNotExists(fn (Builder $r) => $r->selectRaw('1')->from('hr_form_exports as newer')->whereColumn('newer.regenerated_from_id', "{$alias}.id"));
+        $q->where(function (Builder $q) use ($alias): void {
+            foreach (PdfType::cases() as $type) {
+                $q->orWhere(fn (Builder $q) => $q->where("{$alias}.form_type", $type->value)->where("{$alias}.template_version", $type->templateVersion()));
+            }
+        });
+
+        return $q;
     }
 
-    /** Retry's refusals in order: 403 no permission (generate for an unsigned row, the type's approve for a signed one), 404 not visible, 409 state, another approver or old layout. */
+    /** Sign's refusals in order: 422 a line the paper lacks, 404 not visible, 403 the line's permission, 409 the copy's state, old layout or a newer copy, then the paper's own rule. */
+    private function signGate(stdClass $source, string $line, Authenticatable $actor, bool $lock): void
+    {
+        $type = PdfType::from((string) $source->form_type);
+        if (! in_array($line, $type->signLines(), true)) {
+            throw ValidationException::withMessages(['line' => __('errors.pdf_line_missing')]);
+        }
+        if (! $this->shows($source, $actor, null)) {
+            throw new ModelNotFoundException;
+        }
+        $permission = PdfType::signPermission($line);
+        if (! $this->holdsAll($actor, $permission)) {
+            throw AuthorizationRefused::of($permission);
+        }
+        if ($source->stage !== 'unsigned' || $source->status !== 'ready' || ! self::currentLayout($source)
+            || DB::table('hr_form_exports')->where('regenerated_from_id', $source->id)->exists()) {
+            throw new ConcurrencyConflict;
+        }
+        self::document($type)->signRule($source, $lock);
+    }
+
+    /** Retry's refusals in order: 403 no permission (generate for an unsigned row, a sign permission of its lines for a signed one), 404 not visible, 409 state or old layout. */
     private function retryable(stdClass $row, Authenticatable $actor): void
     {
-        $permission = $row->stage === 'signed'
-            ? (PdfType::from((string) $row->form_type)->approvePermission() ?? throw new ConcurrencyConflict)
-            : 'hr_forms.generate';
+        if ($row->stage === 'signed') {
+            // any signer of the paper's lines may render its signed copy again
+            $held = array_values(array_filter(array_map(PdfType::signPermission(...), PdfType::from((string) $row->form_type)->signLines()),
+                fn (string $p) => $this->holdsAll($actor, $p)));
+            $permission = $held[0] ?? throw AuthorizationRefused::of(PdfType::signPermission(PdfType::from((string) $row->form_type)->signLines()[0] ?? 'hr'));
+        } else {
+            $permission = 'hr_forms.generate';
+        }
         if (! $this->authorize->decide($actor, $permission)->granted()) {
             throw AuthorizationRefused::of($permission);
         }
         if (! $this->shows($row, $actor, $this->ownerOf($actor, $permission))) {
             throw new ModelNotFoundException;
         }
-        if ($row->status !== 'failed' || ($row->stage === 'signed' && $row->approved_by !== (string) $actor->getAuthIdentifier())
-            || ! self::currentLayout($row)) {
+        if ($row->status !== 'failed' || ! self::currentLayout($row)) {
             throw new ConcurrencyConflict;
         }
     }

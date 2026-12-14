@@ -8,8 +8,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { SignaturePad } from '@/components/signature-pad'
 import { ErrorBanner, Field, localName, selectCls, useCairoTime, useMoney, type Row } from '@/components/form'
-import { NoPayBadge, PDF_TYPES, PdfPanel, PdfRowActions, STATUS, ViewAsBadge, type PdfExport, type PdfType } from '@/components/PdfPanel'
-import { Badge } from '@/components/ui/badge'
+import { NoPayBadge, PDF_TYPES, PdfPanel, PdfRowActions, StageBadge, STATUS, ViewAsBadge, type PdfExport, type PdfType } from '@/components/PdfPanel'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -110,7 +109,7 @@ function IssuedForms() {
             },
             // the table shows the stage and the issue time from 1280 px only (with the stage at 1024 a long English row
             // scrolls), so a narrower table keeps room for the buttons; cards show both
-            { header: t('hrForms.stage'), tableFrom: 'xl', cell: (r) => (r.stage === 'signed' ? <Badge variant="success">{t('hrForms.signed')}</Badge> : <span className="text-muted-foreground">{t('hrForms.unsigned')}</span>) },
+            { header: t('hrForms.stage'), tableFrom: 'xl', cell: (r) => <StageBadge row={r} /> },
             // between words, and only from 640 to 767 px, where the English table had no room for it on one line
             { header: t('common.status'), cell: (r) => <StatusBadge variant={STATUS[r.status]} label={t(`hrForms.${r.status}`)} className="wrap-normal sm:max-md:whitespace-normal" /> },
             // the date and the time may sit on two lines, but neither splits (an AM/PM mark alone on a line misreads)

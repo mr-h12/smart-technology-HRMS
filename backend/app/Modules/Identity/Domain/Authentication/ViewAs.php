@@ -19,7 +19,7 @@ final readonly class ViewAs
      * `resource.action` refused while viewing, whatever the target's role holds: no accounts, passwords, role grants or second view-as,
      * and nothing that uses or stamps the target's stored signature (form approvals included).
      */
-    private const BLOCKED = ['user.manage', 'role.manage', 'hr_signatures.manage', 'hr_forms.approve', 'hr_forms.approve_leave_request', self::ABILITY];
+    private const BLOCKED = ['user.manage', 'role.manage', 'hr_signatures.manage', 'hr_forms.approve', 'hr_forms.approve_leave_request', 'hr_forms.sign_hr', 'hr_forms.sign_ceo', self::ABILITY];
 
     public function __construct(public string $byId, public string $byName, public DateTimeImmutable $expiresAt) {}
 
