@@ -1065,6 +1065,13 @@
     "allTypes": "All types",
     "type": "Type",
     "markAllRead": "Mark all as read",
+    "pending": {
+      "label": "Requests awaiting your decision",
+      "leave": "Leave",
+      "wage_proposals": "Proposed daily wages",
+      "fare_requests": "Transport requests",
+      "attendance_requests": "Attendance requests"
+    },
     "types": {
       "attendance_missing_days": "Missing attendance days",
       "attendance_past_edit": "Edit to a past day",

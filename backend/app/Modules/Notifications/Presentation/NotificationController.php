@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Notifications\Presentation;
 
 use App\Modules\Notifications\Application\NotificationInbox;
+use App\Modules\Notifications\Application\PendingCounts;
 use App\Modules\Notifications\Domain\NotificationTypes;
 use App\Support\Http\ApiEnvelope;
 use Illuminate\Auth\AuthenticationException;
@@ -16,7 +17,7 @@ use Illuminate\Validation\Rule;
 /** Auth only, no permission: every account reads and marks only its own rows. */
 final class NotificationController
 {
-    public function __construct(private readonly NotificationInbox $inbox) {}
+    public function __construct(private readonly NotificationInbox $inbox, private readonly PendingCounts $pending) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -28,6 +29,12 @@ final class NotificationController
         $page = $this->inbox->list(self::reader($request), (int) ($data['per_page'] ?? 20), (bool) ($data['unread'] ?? false), $data['type'] ?? null);
 
         return ApiEnvelope::collection($request, $page['data'], $page['pagination'], ['unread_count' => $page['unread_count']]);
+    }
+
+    /** Live counts of the requests waiting on this account's decision; a kind it cannot decide is absent, not 0. */
+    public function pending(Request $request): JsonResponse
+    {
+        return ApiEnvelope::single($request, $this->pending->for(self::reader($request)));
     }
 
     public function readAll(Request $request): JsonResponse

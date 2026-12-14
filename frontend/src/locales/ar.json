@@ -1088,6 +1088,13 @@
     "allTypes": "كل الأنواع",
     "type": "النوع",
     "markAllRead": "تعليم الكل كمقروء",
+    "pending": {
+      "label": "طلبات بانتظار قرارك",
+      "leave": "الإجازات",
+      "wage_proposals": "الأجور المقترحة",
+      "fare_requests": "طلبات المواصلات",
+      "attendance_requests": "طلبات الحضور"
+    },
     "types": {
       "attendance_missing_days": "أيام حضور غير مسجلة",
       "attendance_past_edit": "تعديل على يوم سابق",

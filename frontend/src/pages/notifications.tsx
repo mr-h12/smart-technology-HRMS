@@ -1,7 +1,7 @@
 import { Bell } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { DataList } from '@/components/common/DataList'
 import { FilterSelect } from '@/components/common/Filters'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -10,10 +10,30 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { KNOWN_TYPES, type Notification, useOpenNotification, view } from '@/lib/notifications'
-import { useList, useSave } from '@/lib/query'
+import { useApi, useList, useSave } from '@/lib/query'
 import { cn, FOCUS } from '@/lib/utils'
 
 const PAGE = 20
+/** Each request kind the server may count, and the screen that decides it (no pending filter in those URLs). */
+const PENDING_KINDS = [['leave', '/leave'], ['wage_proposals', '/wage-proposals'], ['fare_requests', '/fare-requests'], ['attendance_requests', '/attendance-requests']] as const
+
+/** `GET /notifications/pending-counts`: only the kinds the account decides come back; none, no strip. A zero stays, muted. */
+function PendingCards() {
+  const { t } = useTranslation()
+  const { data } = useApi<Record<string, number>>('/notifications/pending-counts', { fresh: true })
+  const cards = PENDING_KINDS.filter(([k]) => data?.[k] !== undefined)
+  if (cards.length === 0) return null
+  return (
+    <div role="group" aria-label={t('notifications.pending.label')} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {cards.map(([k, to]) => (
+        <Link key={k} to={to} className={cn(FOCUS, 'flex min-h-tap flex-col rounded-xl border bg-card p-4 transition-colors hover:bg-muted/60', data?.[k] === 0 && 'text-muted-foreground')}>
+          <span className="text-xs text-muted-foreground">{t(`notifications.pending.${k}`)}</span>
+          <span className="mt-1 text-lg leading-tight font-semibold">{data?.[k]}</span>
+        </Link>
+      ))}
+    </div>
+  )
+}
 
 /** «التنبيهات»: every notification of the signed-in user, newest first; a line marks it read and opens what it is about. */
 export function NotificationsPage() {
@@ -39,6 +59,7 @@ export function NotificationsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t('notifications.pageTitle')} />
+      <PendingCards />
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b p-4">
           <FilterSelect value={type} onChange={(v) => filter({ type: v })} label={t('notifications.type')} allLabel={t('notifications.allTypes')} options={KNOWN_TYPES.map((k) => [k, t(`notifications.types.${k}`)])} />
