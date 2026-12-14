@@ -3,7 +3,8 @@
 
 {{-- The company's «طلب أنصراف باكراً» (docs/templates/طلب أنصراف باكرا.docx) for the one-day early-leave permission (owner 2026-12-09):
      the paper's address, subject and closing, with its request worded for the permission's day and window. The employee's signature
-     drawn for them replaces the dots of «التوقيع/»; HR and the CEO sign by hand. --}}
+     drawn for them replaces the dots of «التوقيع/»; HR and the CEO sign by hand. The lines the system fills (name, job title,
+     department, manager) carry no dots even when blank (owner 2026-12-14); only the hand-signed lines keep them. --}}
 @section('css')
     .to { margin: 8pt 0 10pt; }
     .body { margin: 0 0 10pt; line-height: 1.9; text-align: justify; }
@@ -15,9 +16,9 @@
 @endsection
 
 @section('document')
-<x-pdf.line :label="$feminine ? 'مقدمة إلى سيادتكم/' : 'مقدم إلى سيادتكم/'" :value="$snapshot['name_ar']" :dots-after-value="false" />
-<x-pdf.line label="الوظيفة/" :value="$snapshot['job_title']" :dots-after-value="false" />
-<x-pdf.line label="قسم/" :value="$snapshot['department']" />
+<x-pdf.line :label="$feminine ? 'مقدمة إلى سيادتكم/' : 'مقدم إلى سيادتكم/'" :value="$snapshot['name_ar']" :dots="false" />
+<x-pdf.line label="الوظيفة/" :value="$snapshot['job_title']" :dots="false" />
+<x-pdf.line label="قسم/" :value="$snapshot['department']" :dots="false" />
 <p class="to">إلى مدير شركة سمارت تكنولوجي للأنظمة المتكاملة وقسم الموارد البشرية</p>
 <p class="body">تحية طيبة وبعد،،،</p>
 <p class="subject">الموضوع</p>
@@ -25,13 +26,13 @@
 <p class="body">وتفضلوا سيادتكم بقبول فائق الاحترام والتقدير.</p>
 <p class="body">تحريراً في <bdi>{{ $written }}</bdi></p>
 <div class="lines">
-<x-pdf.line :label="$feminine ? 'مقدمة لسيادتكم/' : 'مقدم لسيادتكم/'" :value="$snapshot['name_ar']" :dots-after-value="false" />
+<x-pdf.line :label="$feminine ? 'مقدمة لسيادتكم/' : 'مقدم لسيادتكم/'" :value="$snapshot['name_ar']" :dots="false" />
 @if ($employeeSignature)
 <p class="employee-sign"><span>التوقيع/</span><img src="{{ $employeeSignature }}" alt="التوقيع"></p>
 @else
 <x-pdf.line label="التوقيع/" />
 @endif
-<x-pdf.line label="المدير المسئول/" :value="$snapshot['manager']" :dots-after-value="false" />
+<x-pdf.line label="المدير المسئول/" :value="$snapshot['manager']" :dots="false" />
 <x-pdf.line label="توقيع الموارد البشرية/" />
 </div>
 <p class="ceo">توقيع مدير الشركة</p>

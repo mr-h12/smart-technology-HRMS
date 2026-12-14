@@ -97,6 +97,23 @@ final class HrEarlyLeavePermissionFormTest extends TestCase
         $this->getJson("/api/v1/hr-form-exports?type=early_leave_permission&subject_id={$id}")->assertOk()->assertJsonCount(0, 'data');
     }
 
+    public function test_the_request_papers_system_filled_lines_carry_no_dots_even_when_blank(): void
+    {
+        DB::table('employees')->where('id', $this->worker)->update(['department' => null]);
+        $id = $this->actingAs($this->manager, 'api')->postJson('/api/v1/attendance/early-leave-permissions', [
+            'employee_id' => $this->worker, 'date' => self::DATE, 'from' => '14:30', 'to' => '16:00', 'reason' => 'ظرف عائلي', 'site_id' => $this->site,
+        ])->assertCreated()->json('data.id');
+        $html = $this->render($this->generate($id, 'early_leave_letter')->assertAccepted()->json('data.id'));
+
+        // owner, 2026-12-14: name, job title, department and manager are the system's, so no dots; a blank department stays blank
+        $this->assertStringContainsString('<span>قسم/</span></p>', $html);
+        $this->assertStringContainsString('<bdi>سارة مثال للاختبار</bdi></span></p>', $html);
+        $this->assertStringContainsString('<bdi>مدير موقع للاختبار</bdi></span></p>', $html);
+        // the lines signed by hand keep theirs
+        $this->assertStringContainsString('التوقيع/</span><span class="fill">', $html);
+        $this->assertStringContainsString('توقيع الموارد البشرية/</span><span class="fill">', $html);
+    }
+
     public function test_a_late_permission_is_not_an_early_leave_one(): void
     {
         $late = $this->postJson('/api/v1/attendance/late-permissions', [
