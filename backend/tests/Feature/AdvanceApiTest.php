@@ -153,6 +153,36 @@ class AdvanceApiTest extends TestCase
         $this->deleteJson("{$url}/advances/{$a}", ['reason' => 'x', 'version' => 1])->assertStatus(422)->assertJsonPath('error.code', 'advance_has_repayments');
     }
 
+    public function test_a_due_date_stores_equal_installments_one_per_period_and_refuses_one_before_the_advance(): void
+    {
+        $e = $this->employee('engineer');
+        $url = self::BASE."/employees/{$e}";
+
+        $this->postJson("{$url}/advances", ['date' => '2026-11-20', 'amount' => '3000', 'installments' => 3, 'due_date' => '2026-11-15'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'due_date_before_advance');
+        $r = $this->postJson("{$url}/advances", ['date' => '2026-11-20', 'amount' => '100', 'installments' => 3, 'due_date' => '2027-01-26'])->assertCreated();
+        $this->assertSame(
+            [['date' => '2027-01-26', 'amount' => '33.330000', 'deduct_from_salary' => true], ['date' => '2027-02-26', 'amount' => '33.330000', 'deduct_from_salary' => true], ['date' => '2027-03-26', 'amount' => '33.340000', 'deduct_from_salary' => true]],
+            $r->json('data.advances.0.installments_schedule'),
+        );
+        $r->assertJsonPath('data.advances.0.due_date', '2027-01-26');
+
+        // a later due date rewrites the rows; a count change alone keeps the first date
+        $id = $r->json('data.advances.0.id');
+        $this->putJson("{$url}/plan", ['advance_id' => $id, 'installments' => 2, 'version' => 1])->assertOk()->assertJsonPath('data.advances.0.installments_schedule.1.date', '2027-02-26');
+    }
+
+    public function test_an_installment_in_a_closed_period_is_refused(): void
+    {
+        $e = $this->employee('office');
+        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        app(PayrollClose::class)->close($p, null);
+
+        $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => '2026-10-02', 'amount' => '90', 'installments' => 1, 'due_date' => '2026-10-20'])
+            ->assertStatus(423)->assertJsonPath('error.code', 'payroll_period_closed');
+    }
+
     public function test_a_frozen_period_is_423_with_the_period_in_details(): void
     {
         $e = $this->employee('office');
@@ -180,7 +210,7 @@ class AdvanceApiTest extends TestCase
             ->assertJsonPath('data.0.balance', '30.000000')
             ->assertJsonPath('data.0.next_installment', ['period_group' => 'office', 'period_start' => '2026-12-01', 'period_end' => '2026-12-25', 'amount' => '30.000000'])
             ->json('data');
-        $this->assertSame(['employee', 'balance', 'next_installment'], array_keys($rows[0]));
+        $this->assertSame(['employee', 'balance', 'next_installment', 'cash_repayment'], array_keys($rows[0]));
 
         $this->getJson(self::BASE.'/open?q=Office-2')->assertOk()->assertJsonPath('meta.pagination.total', 1)->assertJsonPath('data.0.employee.id', $two);
         $this->getJson(self::BASE.'/open?per_page=1&page=2')->assertOk()->assertJsonPath('data.0.employee.id', $two)->assertJsonPath('meta.pagination.has_next_page', false);
@@ -199,7 +229,7 @@ class AdvanceApiTest extends TestCase
         $this->putDay($employeeId, $date, ['site_id' => $this->site, 'in_time' => '08:00', 'out_time' => '17:00', 'advance_amount' => $amount, 'version' => null])->assertOk();
     }
 
-    /** @return list<array{string, string, array<string, mixed>}> the two reads, then the five writes */
+    /** @return list<array{string, string, array<string, mixed>}> the two reads, then the six writes */
     private function routes(string $employeeId, string $advance): array
     {
         $url = self::BASE."/employees/{$employeeId}";
@@ -212,6 +242,7 @@ class AdvanceApiTest extends TestCase
             ['POST', "{$url}/repayments", ['advance_id' => $advance, 'date' => '2026-11-01', 'amount' => '1']],
             ['DELETE', "{$url}/advances/{$advance}", ['reason' => 'x', 'version' => 1]],
             ['DELETE', "{$url}/repayments/{$advance}", ['reason' => 'x', 'version' => 1]],
+            ['PUT', "{$url}/advances/{$advance}/installments", ['version' => 1, 'installments' => [['due_date' => '2026-11-01', 'amount' => '100']]]],
         ];
     }
 

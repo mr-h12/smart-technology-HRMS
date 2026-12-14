@@ -82,6 +82,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 ### Release 2 — end of Month 2: Payroll
 1. **Fingerprint import** (office) → late minutes with grace, exemptions.
    - **Status (2026-12-05):** Built and merged. FP-0 to FP-3 merged (#65, #67, #83, #84); FP-4 to FP-6 (the preview and confirm API, the «ملف البصمة» tab under the attendance import, and the check against the client's October file) merged 2026-12-04 in #109, with #110 (the live link to the ZKTeco fingerprint device) and #108 (the database alone normalises fingerprint names). Spec `docs/superpowers/specs/2026-11-17-fingerprint-import-design.md`. The `attendance_days.source` column grows to `varchar(20)` for `fingerprint`. F2, F3 and F5 were answered by the owner on 2026-12-05 (calendar month; no monthly file, the live link is enough; HR decides 2026-10-08); F4 stays open with the client, and F7 (is the deploy server on the office network) with the owner.
+   - **Status (2026-12-13), F5 «لم يبصم»:** built on branch `feature/missed-punch-review`: the «لم يبصم» tab on `/attendance` (attendance view at all scope to read, view and edit at all scope to decide; a site manager is refused), HR's per-row and bulk choice of absent, mission or forgot to punch, one setting `missed_punch_deduction_days` for everyone (seeded 0 until HR sets it; owner, 2026-12-14), and the forgot-to-punch deduction in the office payroll (`docs/calculations.md` §1). Table `missed_punch_decisions`, audited.
 2. **Payroll engines** for the 3 types, reproducing the Excel formulas (section 2.3 / 3.2–3.3 / 4.2 of the analysis doc).
    - The configurable multipliers above.
    - Known Excel bugs fixed in the engine (e.g., raises included in net), and an **Excel-difference report** (employee, amount, reason) the client signs off: one Arabic document for October 2026, generated from the regression test (owner, 2026-11-09).
@@ -111,6 +112,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
    - job offer
    - إذن تأخير (late permission)
    - طلب انصراف باكراً (early-leave request)
+     - **Owner 2026-12-09:** a one-day permission like the late one (never a standing change of hours), no deduction, the site manager asks and HR approves or refuses (built in PR #136). The company's «طلب انصراف باكراً» paper is a second PDF of that permission (`early_leave_letter`, beside «إذن انصراف»), its request worded for the day and window; the site manager prints both for their own employees.
    - طلب إجازة (leave request)
    - استقالة (resignation)
    - إنذار (warning)
@@ -299,7 +301,7 @@ Builds Q4 (item 12). Spec and API: `docs/superpowers/specs/2026-11-12-site-manag
 ### Site workbook: owner decisions of 2026-11-12
 Item 10, approved by the owner after a grilling round and four sample files. Rules: `docs/calculations.md` §14 (W1–W17); spec and API: `docs/superpowers/specs/2026-11-12-site-workbook-design.md`.
 - **HR downloads and uploads:** a second download and upload beside the per-type template, which stays unchanged. No new site manager permission and no change to the site manager's write window; every row is HR's write (source `imported`).
-- **One site and a range per file:** at most 31 days, the current half-month by default, one sheet per day.
+- **One site and a range per file:** at most 31 days, the attendance month holding today (26th → 25th) by default, one sheet per day.
 - **The file comes out empty:** no roster, nothing prefilled; the site manager fills every row.
 - **Columns:** الاسم · الحالة · حضور · ص/م · انصراف · ص/م · سلفة · ملاحظات · الرقم القومي · الموبايل · محل الإقامة · الأجر المقترح (the two ص/م columns, owner 2026-11-14: times typed in 12-hour form, a blank ص/م being ص for the arrival and م for the departure; `docs/calculations.md` W8). No ID, type or site column: the file is the site, and «حاضر» means present there.
 - **People are chosen by name, never by ID:** the name cell is a dropdown of `name (type) · Employee ID`, this site's own people first, then every other day laborer, permanent worker and engineer, each group sorted by name. Office staff of other sites or of none are not listed. The ID in the text only tells equal names apart and lets the import find the person.

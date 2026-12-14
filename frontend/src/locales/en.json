@@ -163,7 +163,13 @@
   "change": {
     "add": "Add change",
     "effective_from": "Effective from",
-    "sameType": "Select a type different from the one in effect on that date."
+    "sameType": "Select a type different from the one in effect on that date.",
+    "firstMonthPay": "First month's pay",
+    "firstMonthPayHint": "The days before the change are paid at the daily wage in the day-laborer half-month; they are not absence and are not deducted.",
+    "firstMonthPayOption": {
+      "full": "Full monthly salary",
+      "prorated": "Prorated: the days from the change to the period end"
+    }
   },
   "history": {
     "types": "Type history",
@@ -510,7 +516,8 @@
       "leave": "Leave",
       "reminders": "Reminders",
       "company": "Company",
-      "overtimeApproval": "Overtime the site manager records: needs HR approval"
+      "overtimeApproval": "Overtime the site manager records: needs HR approval",
+      "missedPunch": "Forgot-to-punch deduction (office staff)"
     },
     "month_days": "Days per month",
     "day_hours": "Hours per day",
@@ -545,7 +552,8 @@
     "late_permission_max_per_month": "Late permissions a month, at most (blank = no limit)",
     "early_leave_permission_max_minutes": "Early-leave permission maximum, in minutes (blank = no limit)",
     "early_leave_permission_max_per_month": "Early-leave permissions a month, at most (blank = no limit)",
-    "early_leave_hr_signs_office": "HR signs office staff's early-leave permissions for them (off: the signature line stays blank for a pen after printing)"
+    "early_leave_hr_signs_office": "HR signs office staff's early-leave permissions for them (off: the signature line stays blank for a pen after printing)",
+    "missed_punch_deduction_days": "Forgot-to-punch deduction (days)"
   },
   "weekday": {
     "saturday": "Saturday",
@@ -646,7 +654,8 @@
       "grid": "Period grid",
       "sheet": "Day sheet",
       "import": "Import from Excel",
-      "importShort": "Import"
+      "importShort": "Import",
+      "missed": "No punch"
     },
     "day": {
       "title": "{{date}} — {{name}}",
@@ -976,6 +985,39 @@
         "commKeySet": "Saved; type a new one to change it",
         "saved": "Settings saved."
       }
+    },
+    "missed": {
+      "title": "No punch",
+      "desc": "Office staff with no punch or half a punch on the day. Choose for each: absent, mission or forgot to punch. A choice can change until the month locks.",
+      "date": "Date",
+      "deductions": "Forgot to punch deducts {{days}} day for everyone chosen, no punch or half a punch (from Settings).",
+      "offDay": "This day is a weekly off or an official holiday, so there is no list.",
+      "locked": "The month is locked, so this day's choices cannot change.",
+      "empty": "Nobody on the list: everyone punched or has their day recorded.",
+      "table": "No punch on {{date}}",
+      "code": "Code",
+      "punch": "Punch",
+      "kind": {
+        "none": "No punch",
+        "half": "Half punch"
+      },
+      "inOnly": "In {{time}}, no out",
+      "outOnly": "Out {{time}}, no in",
+      "decision": "Decision",
+      "undecided": "Not decided",
+      "note": "Note",
+      "noteFor": "Note for {{name}}",
+      "choice": {
+        "absent": "Absent",
+        "mission": "Mission",
+        "forgot": "Forgot to punch"
+      },
+      "choiceFor": "{{choice}}: {{name}}",
+      "forgotDays": "Forgot to punch ({{days}} day deducted)",
+      "select": "Select {{name}}",
+      "selectAll": "Select all",
+      "bulk": "For the selected ({{count}}):",
+      "saved": "Choice saved."
     }
   },
   "holiday": {
@@ -1506,7 +1548,8 @@
       "negative_net": "Negative net",
       "leave_to_check": "Leave to check",
       "leave_on_holiday": "Leave on an official holiday",
-      "inputs_changed": "Inputs changed"
+      "inputs_changed": "Inputs changed",
+      "missed_punch": "Forgot-to-punch deduction"
     },
     "override": {
       "title": "Override: {{label}} - {{name}}",
@@ -1715,6 +1758,7 @@
     "noRequests": "No recorded requests for this employee",
     "newRequest": "Record a new request",
     "recordOnSiteDay": "Record it in Attendance",
+    "earlyLeaveLetter": "Early-leave request letter",
     "mobileLineReceipt": "Mobile-line receipt"
   },
   "attendanceRequests": {
@@ -1866,7 +1910,10 @@
       "search": "Search by ID or name",
       "employee": "Employee",
       "next": "Next installment",
-      "nextOf": "{{amount}} · {{from}} to {{to}}"
+      "nextOf": "{{amount}} · {{from}} to {{to}}",
+      "cash": "Cash repayment",
+      "cashNext": "Next installment: {{date}}",
+      "cashPartial": "Partly cash repayment"
     },
     "title": "Advances",
     "asOf": "Balance as of {{date}}",
@@ -1888,6 +1935,9 @@
       "title": "Installments of the advance",
       "show": "Show installments",
       "hide": "Hide installments",
+      "method": "Repayment method",
+      "fromSalary": "From salary",
+      "cash": "Cash",
       "n": "No.",
       "range": "{{from}} – {{to}}",
       "period": "Period",
@@ -1911,6 +1961,18 @@
       "count": "Number of installments",
       "preview": "Installments after saving"
     },
+    "scheduleEdit": {
+      "open": "Edit installments",
+      "title": "Edit installments",
+      "description": "Set each installment's date and amount. The installments must add up to the advance amount.",
+      "date": "Date of installment {{n}}",
+      "amount": "Amount of installment {{n}}",
+      "add": "Add installment",
+      "remove": "Remove installment {{n}}",
+      "total": "Total",
+      "fromSalary": "Installment {{n}} from salary",
+      "mismatch": "The installments must add up to {{amount}} before you can save."
+    },
     "repay": {
       "open": "Record repayment",
       "title": "Record repayment",
@@ -1924,6 +1986,10 @@
       "reasonRequired": "Enter the reason for deleting."
     },
     "field": {
+      "dueDate": "Due date",
+      "deduct": "Deduct from salary",
+      "deductOffHint": "The installments of this advance are repaid in cash and not deducted from payroll.",
+      "deductMixed": "Some installments are deducted from salary and some repaid in cash. Ticking this applies to all open installments.",
       "date": "Date",
       "amount": "Amount",
       "note": "Note"
@@ -1937,6 +2003,7 @@
       "repayment_exceeds_balance": "The repayment is more than the balance.",
       "employee_not_employed": "The employee was not employed on this date.",
       "advance_has_repayments": "Delete the repayments of this advance first.",
+      "due_date_before_advance": "The due date cannot be before the advance date.",
       "date_out_of_range": "The date cannot be before the advance or in the future.",
       "advances_override_exceeds_balance": "The manual Advances amount on the payroll sheet cannot be more than the employee owes by the end of that period. Revert or lower it first.",
       "amount_required": "Enter the amount."

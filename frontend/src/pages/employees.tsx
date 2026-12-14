@@ -951,7 +951,10 @@ function History({ emp, readOnly }: { emp: Row; readOnly: boolean }) {
             {emp.type_changes.map((c: Row) => (
               <TableRow key={c.id}>
                 <TableCell>{c.effective_from}</TableCell>
-                <TableCell>{t(`enum.type.${c.type}`)}</TableCell>
+                <TableCell>
+                  {t(`enum.type.${c.type}`)}
+                  {c.first_month_pay && <span className="text-muted-foreground"> · {t(`change.firstMonthPayOption.${c.first_month_pay}`)}</span>}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -1029,7 +1032,9 @@ function ChangeDialog({ kind, emp }: { kind: 'type' | 'pay'; emp: Row }) {
     set(k, v)
   }, errs }
   const inForce = typeOn(emp, form.effective_from ?? '')
-  const shown = ['effective_from', ...(kind === 'type' ? ['type'] : payFields(inForce))]
+  // A day laborer becomes a permanent worker on any date; off the 26th (a permanent-worker period start) HR picks the first month's pay (F2).
+  const firstMonthPay = kind === 'type' && inForce === 'day_laborer' && form.type === 'permanent_worker' && !!form.effective_from && !form.effective_from.endsWith('-26')
+  const shown = ['effective_from', ...(kind === 'type' ? ['type', ...(firstMonthPay ? ['first_month_pay'] : [])] : payFields(inForce))]
 
   async function submit(e: React.MouseEvent<HTMLElement>) {
     if (stopAtMissingPeriod(e.currentTarget)) return
@@ -1056,7 +1061,15 @@ function ChangeDialog({ kind, emp }: { kind: 'type' | 'pay'; emp: Row }) {
           <ErrorBanner err={err} shown={shown} />
           <TextField name="effective_from" label={t('change.effective_from')} type="date" {...f} />
           {kind === 'type' ? (
-            <SelectField name="type" label={t('employee.type')} blank options={TYPES.map((v) => [v, t(`enum.type.${v}`)])} {...f} />
+            <>
+              <SelectField name="type" label={t('employee.type')} blank options={TYPES.map((v) => [v, t(`enum.type.${v}`)])} {...f} />
+              {firstMonthPay && (
+                <>
+                  <SelectField name="first_month_pay" label={t('change.firstMonthPay')} blank options={['full', 'prorated'].map((v) => [v, t(`change.firstMonthPayOption.${v}`)])} {...f} />
+                  <p className="text-sm text-muted-foreground">{t('change.firstMonthPayHint')}</p>
+                </>
+              )}
+            </>
           ) : (
             <PayFields type={inForce} {...f} />
           )}
