@@ -358,7 +358,7 @@ final class LeaveYearEnds
         }
     }
 
-    /** The type's first payroll period that starts in $year: office Jan 1, engineers and permanent workers Jan 26. */
+    /** The type's first payroll period that starts in $year: Jan 26 for every monthly type (office runs 26th → 25th since Dec 2026). */
     private static function firstPeriodOf(EmployeeType $type, int $year): Period
     {
         $period = Period::containing($type, sprintf('%04d-01-01', $year));

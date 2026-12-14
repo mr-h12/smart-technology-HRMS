@@ -192,14 +192,14 @@ class LeaveYearEndTest extends TestCase
         $this->actingAs($this->ceo, 'api');
         $this->decide(2027, [$e => 'none'])->assertForbidden();   // the CEO decides cash-outs, not choices
         $this->postJson(self::BASE."/decisions/{$id}/approve", ['version' => 1])->assertOk()
-            ->assertJsonPath('data.cashout_status', 'approved')->assertJsonPath('data.payroll_period_start', '2028-01-01')->assertJsonPath('data.decided_by', $this->ceo->id);
+            ->assertJsonPath('data.cashout_status', 'approved')->assertJsonPath('data.payroll_period_start', '2028-01-26')->assertJsonPath('data.decided_by', $this->ceo->id);
         $this->assertSame($this->hr->id, Notification::where('type', 'leave_cashout_decided')->sole()->user_id);
 
-        $this->cairo('2028-02-05 12:00');
+        $this->cairo('2028-02-27 12:00');   // office runs 26th → 25th since Dec 2026: the first period starting in 2028 is Jan 26
         $this->actingAs($this->hr, 'api');
-        $line = $this->getJson("/api/v1/payroll/office/2028-01-01/employees/{$e}")->assertOk()->json('data');
+        $line = $this->getJson("/api/v1/payroll/office/2028-01-26/employees/{$e}")->assertOk()->json('data');
         $this->assertSame('6010.000000', $line['components']['leave_cashout']['final']);   // 20 × 300.5
-        $without = $this->getJson("/api/v1/payroll/office/2027-12-01/employees/{$e}")->assertOk()->json('data');
+        $without = $this->getJson("/api/v1/payroll/office/2027-12-26/employees/{$e}")->assertOk()->json('data');
         $this->assertSame('0.000000', $without['components']['leave_cashout']['final']);
         $this->assertSame('6010.000000', bcsub($line['components']['net']['final'], $without['components']['net']['final'], 6));   // the same salary, plus the cash-out
 
