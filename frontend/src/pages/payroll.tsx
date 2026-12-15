@@ -26,6 +26,7 @@ import { advancesTab } from '@/lib/advances'
 import { cn, FOCUS } from '@/lib/utils'
 import { BulkDialog, owes, PayoutCells, PayoutFilter, type PayoutFilterValue, PayoutHead, type PayoutWrite, PayoutTotalCells, PayoutTotalsCard, type Payout, type PayoutTotals, filterLines } from './payroll-payout'
 import { PayrollAll } from './payroll-all'
+import { AttendancePrint } from './payroll-attendance-print'
 import { PayslipActions, PayslipRowAction, payslipsOn, usePayslips } from './payroll-payslips'
 import { PayrollActions, PayrollBanner, type PayrollStatus, ReviewTotals, staleToast, type Unsigned, UnsignedWarning } from './payroll-close'
 
@@ -470,6 +471,7 @@ function OverrideDialog({ line, component, path, onClose }: { line: Line; compon
 function DaysPanel({ employee, path, onClose }: { employee: Row; path: string; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const money = useMoney()
+  const { can } = useAuth()
   const lang = i18n.language
   const { data: line, err } = useApi<Line & { days: Day[] }>(`${path}/employees/${employee.id}`)
   const { data: sites = [] } = useApi<Row[]>(SITES)
@@ -487,6 +489,7 @@ function DaysPanel({ employee, path, onClose }: { employee: Row; path: string; o
       <SheetContent side="right" aria-describedby={undefined}>
         <SheetHeader>
           <SheetTitle>{t('payroll.daysOf', { name: localName(employee, lang) })}</SheetTitle>
+          {can('hr_forms.generate.all') && can('payroll.view') && <AttendancePrint path={path} employeeId={String(employee.id)} name={localName(employee, lang)} />}
         </SheetHeader>
         <div className="grid flex-1 content-start gap-4 overflow-y-auto overscroll-contain p-5">
           <ErrorBanner err={err} shown={[]} />

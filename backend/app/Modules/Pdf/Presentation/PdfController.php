@@ -57,7 +57,7 @@ final class PdfController
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'type' => ['required', Rule::enum(PdfType::class)->except([PdfType::Payslip])],
+            'type' => ['required', Rule::enum(PdfType::class)->except([PdfType::Payslip, PdfType::AttendanceSheet])],
             'subject_id' => ['required', 'uuid'],
             'idempotency_key' => ['required', 'uuid'],
             'fields' => ['present', 'array'], // {} for a form whose every value comes from its subject (the mobile-line receipt)

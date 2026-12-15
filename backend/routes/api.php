@@ -31,6 +31,7 @@ use App\Modules\Onboarding\Presentation\CandidateController;
 use App\Modules\Onboarding\Presentation\ProbationController;
 use App\Modules\Payroll\Presentation\AdvanceController;
 use App\Modules\Payroll\Presentation\PayrollController;
+use App\Modules\Pdf\Presentation\AttendanceSheetController;
 use App\Modules\Pdf\Presentation\PayslipController;
 use App\Modules\Pdf\Presentation\PdfController;
 use App\Modules\Pdf\Presentation\SignatureController;
@@ -332,6 +333,10 @@ Route::middleware('auth')->group(function (): void {
         Route::post('bundle', 'bundle')->middleware(['permission:hr_forms.view', 'permission:payroll.view']);
         Route::get('bundle/download', 'download')->middleware(['permission:hr_forms.view', 'permission:payroll.view']);
     });
+
+    // One employee's attendance sheet (E1, #170): any group and any period state, so no approved period; the payslip's two permissions, no scope.
+    Route::post('payroll/{group}/{period_start}/employees/{employee}/attendance-pdf', [AttendanceSheetController::class, 'store'])
+        ->whereUuid('employee')->middleware(['permission:hr_forms.generate', 'permission:payroll.view']);
 
     // Payroll's permissions, no `.own` scope: site managers get 403 on every route (spec 2026-11-28, "API").
     Route::prefix('advances')->controller(AdvanceController::class)->whereUuid(['employee', 'advance', 'repayment'])->group(function (): void {

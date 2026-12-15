@@ -12,6 +12,7 @@ use App\Modules\Identity\Domain\Rbac\AuthorizationRefused;
 use App\Modules\Identity\Domain\Rbac\Scope;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
+use App\Modules\Pdf\Application\Types\AttendanceSheetPdf;
 use App\Modules\Pdf\Application\Types\ClearancePdf;
 use App\Modules\Pdf\Application\Types\EarlyLeaveLetterPdf;
 use App\Modules\Pdf\Application\Types\EarlyLeavePermissionPdf;
@@ -61,6 +62,7 @@ final class PdfExports
             PdfType::Clearance => ClearancePdf::class,
             PdfType::EndOfService => EndOfServicePdf::class,
             PdfType::JobOffer => JobOfferPdf::class,
+            PdfType::AttendanceSheet => AttendanceSheetPdf::class,
         });
     }
 

@@ -728,3 +728,23 @@ test('«الكل» shows a table per period with its status, the grand total, an
   await user.selectOptions(await screen.findByRole('combobox', { name: 'الموقع' }), 's1')
   await waitFor(() => expect(calls().at(-1)).toBe('/api/v1/payroll/summary?month=2026-10&site_id=s1'))
 })
+
+test('the days panel prints the attendance only for who may generate HR forms, and posts to the employee\'s attendance-pdf path', async () => {
+  const queued = vi.fn(() => json(202, { data: { id: 'x1', type: 'attendance_sheet', status: 'pending', file_name: 'attendance-sheet-1-unsigned.pdf' } }))
+  mockFetch({ ...routes, [`POST ${BASE}/employees/e1/attendance-pdf`]: queued, 'GET /api/v1/hr-form-exports/x1': () => json(200, { data: { id: 'x1', status: 'pending' } }) })
+  open(CEO)
+  await table()
+  await user.click(screen.getByRole('button', { name: 'أيام Engineer-1' }))
+  await within(await screen.findByRole('dialog')).findByRole('list', { name: 'أيام الفترة' })
+  expect(within(screen.getByRole('dialog')).queryByRole('button', { name: /طباعة/ })).toBeNull()
+  await user.keyboard('{Escape}')
+
+  open([...HR, 'hr_forms.generate.all'])
+  await user.click((await screen.findAllByRole('button', { name: 'أيام Engineer-1' })).at(-1)!)
+  const print = await within(await screen.findByRole('dialog')).findByRole('button', { name: 'طباعة حضور Engineer-1 في الفترة' })
+  await user.click(print)
+
+  await waitFor(() => expect(queued).toHaveBeenCalledTimes(1))
+  expect(sent(queued as never)).toEqual({ idempotency_key: expect.stringMatching(/^[0-9a-f-]{36}$/) })
+  expect(await screen.findByRole('button', { name: 'طباعة حضور Engineer-1 في الفترة' })).toBeDisabled()
+})
