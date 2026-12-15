@@ -164,7 +164,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 3. **Training (lite)**: courses, enrolment, completion.
 4. **Assets**: extends the custody register with categories and statuses.
 5. **Reports + CEO dashboard**: headcount, attendance, leave, payroll, turnover, **site labor cost** (from ملخص المواقع), Excel/PDF export.
-   - **Site labor cost: built** (branch `feature/site-labor-cost`, 2026-12-15): page «ملخص المواقع» (`/site-cost`, `site_cost.view.all`: HR, CEO, developer), API `/api/v1/site-cost` and Excel export (summary + sites × people). PDF export: next PR. CEO dashboard: not built.
+   - **Site labor cost: built** (branch `feature/site-labor-cost`, 2026-12-15): page «ملخص المواقع» (`/site-cost`, `site_cost.view.all`: HR, CEO, developer), API `/api/v1/site-cost` and Excel export (summary + sites × people). PDF export (summary + people per site, `pdf` queue): branch `feature/site-labor-cost-pdf`, 2026-12-15. CEO dashboard: not built.
 6. **API documentation** for the future CRM integration.
 7. **UAT, final Excel-parity sign-off, handover** (last 2 weeks).
 

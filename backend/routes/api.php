@@ -302,6 +302,9 @@ Route::middleware('auth')->group(function (): void {
     // «ملخص المواقع»: read from frozen payroll snapshots only (design 2026-12-15); HR, the CEO and the developer.
     Route::get('site-cost', [SiteCostController::class, 'show'])->middleware('permission:site_cost.view');
     Route::get('site-cost/export', [SiteCostController::class, 'export'])->middleware('permission:site_cost.view');
+    Route::get('site-cost/pdf', [SiteCostController::class, 'pdfState'])->middleware('permission:site_cost.view');
+    Route::post('site-cost/pdf', [SiteCostController::class, 'pdfRequest'])->middleware('permission:site_cost.view');
+    Route::get('site-cost/pdf/download', [SiteCostController::class, 'pdfDownload'])->middleware('permission:site_cost.view');
     // No `.own` scope: payroll is HR's and the CEO's (design 2026-11-09), so site managers get 403. The controller checks the period.
     Route::get('payroll/summary', [PayrollController::class, 'summary'])->middleware('permission:payroll.view');
     Route::prefix('payroll/{group}/{period_start}')->controller(PayrollController::class)->whereUuid(['employee', 'override', 'payment'])->group(function (): void {

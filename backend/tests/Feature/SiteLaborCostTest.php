@@ -7,8 +7,13 @@ use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Domain\Money;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollSnapshot;
+use App\Modules\Pdf\Domain\Contracts\PdfRendererInterface;
+use App\Modules\Reports\Application\RenderSiteCostPdf;
+use App\Modules\Reports\Application\SiteLaborCostPdf;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use OpenSpout\Reader\XLSX\Reader;
 use Tests\PayoutFixtures;
@@ -183,5 +188,92 @@ class SiteLaborCostTest extends TestCase
         $this->actingAs($this->managerOf($this->workSite()), 'api');
         $this->getJson('/api/v1/site-cost?month=2026-11')->assertForbidden();
         $this->get('/api/v1/site-cost/export?month=2026-11')->assertForbidden();
+    }
+
+    /** An approved laborer half with one person at one site; returns the query string of its scope. */
+    private function pdfScope(string $cost = '330'): string
+    {
+        $p = Period::startingAt(EmployeeType::DayLaborer, '2026-11-01');
+        $this->frozen($p, 'approved', [$this->line((string) Str::uuid7(), 7, [['2026-11-01', 'work', $this->workSite('العامرية'), null, $cost]])]);
+
+        return "group=day_laborer&period_start={$p->start}";
+    }
+
+    public function test_the_pdf_is_queued_once_then_ready_and_downloaded(): void
+    {
+        Queue::fake();
+        Storage::fake('local');
+        $q = $this->pdfScope();
+
+        $this->getJson("/api/v1/site-cost/pdf?{$q}")->assertOk()->assertJsonPath('data.status', 'none');
+        $this->postJson("/api/v1/site-cost/pdf?{$q}")->assertStatus(202)->assertJsonPath('data.status', 'pending');
+        $this->postJson("/api/v1/site-cost/pdf?{$q}")->assertStatus(202);   // a second click adds no job
+        Queue::assertPushed(RenderSiteCostPdf::class, 1);
+        $this->getJson("/api/v1/site-cost/pdf?{$q}")->assertJsonPath('data.status', 'pending');
+        $this->get("/api/v1/site-cost/pdf/download?{$q}")->assertNotFound();
+
+        $job = Queue::pushed(RenderSiteCostPdf::class)->first();
+        $html = null;
+        $renderer = $this->createMock(PdfRendererInterface::class);
+        $renderer->expects($this->once())->method('pdf')->willReturnCallback(function (string $h) use (&$html) {
+            $html = $h;
+
+            return '%PDF-1.7 fake';
+        });
+        $job->handle($renderer, app(SiteLaborCostPdf::class));
+
+        // Arabic, the summary and each row's people, and no signature line
+        $this->assertStringContainsString('ملخص المواقع', $html);
+        $this->assertStringContainsString('عمال اليومية — من 2026-11-01 إلى 2026-11-15', $html);
+        $this->assertStringContainsString('العامرية', $html);
+        $this->assertStringContainsString('موظف 7', $html);
+        $this->assertStringContainsString('330.00', $html);
+        $this->assertStringNotContainsString('توقيع', $html);
+        $this->getJson("/api/v1/site-cost/pdf?{$q}")->assertJsonPath('data.status', 'ready');
+        $this->postJson("/api/v1/site-cost/pdf?{$q}")->assertOk()->assertJsonPath('data.status', 'ready');
+        $res = $this->get("/api/v1/site-cost/pdf/download?{$q}")->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertSame('attachment; filename=site-cost-day_laborer-2026-11-01.pdf', $res->headers->get('content-disposition'));
+    }
+
+    public function test_changed_figures_make_a_new_pdf_and_the_old_file_is_never_answered(): void
+    {
+        Queue::fake();
+        Storage::fake('local');
+        $q = $this->pdfScope();
+        $this->postJson("/api/v1/site-cost/pdf?{$q}")->assertStatus(202);
+        $renderer = $this->createStub(PdfRendererInterface::class);
+        $renderer->method('pdf')->willReturn('%PDF-1.7 fake');
+        Queue::pushed(RenderSiteCostPdf::class)->first()->handle($renderer, app(SiteLaborCostPdf::class));
+        $this->getJson("/api/v1/site-cost/pdf?{$q}")->assertJsonPath('data.status', 'ready');
+
+        // the period is re-closed with other figures
+        PayrollSnapshot::whereNull('stale_at')->update(['data' => ['lines' => [$this->line((string) Str::uuid7(), 7, [['2026-11-01', 'work', Site::where('kind', 'work')->value('id'), null, '400']])]]]);
+
+        $this->getJson("/api/v1/site-cost/pdf?{$q}")->assertJsonPath('data.status', 'none');
+        $this->get("/api/v1/site-cost/pdf/download?{$q}")->assertNotFound();
+        $this->postJson("/api/v1/site-cost/pdf?{$q}")->assertStatus(202);
+        Queue::assertPushed(RenderSiteCostPdf::class, 2);
+    }
+
+    public function test_a_failed_render_reads_failed_until_asked_again_and_a_scope_with_no_cost_is_422(): void
+    {
+        Queue::fake();
+        Storage::fake('local');
+        $q = $this->pdfScope();
+        $this->postJson("/api/v1/site-cost/pdf?{$q}")->assertStatus(202);
+        $job = Queue::pushed(RenderSiteCostPdf::class)->first();
+        $job->failed(null);
+        $this->getJson("/api/v1/site-cost/pdf?{$q}")->assertJsonPath('data.status', 'failed');
+        $this->postJson("/api/v1/site-cost/pdf?{$q}")->assertStatus(202)->assertJsonPath('data.status', 'pending');
+
+        $this->postJson('/api/v1/site-cost/pdf?month=2027-03')->assertStatus(422)->assertJsonPath('error.details.0.field', 'scope');
+    }
+
+    public function test_the_pdf_routes_need_site_cost_view(): void
+    {
+        $this->actingAs($this->managerOf($this->workSite()), 'api');
+        $this->getJson('/api/v1/site-cost/pdf?month=2026-11')->assertForbidden();
+        $this->postJson('/api/v1/site-cost/pdf?month=2026-11')->assertForbidden();
+        $this->get('/api/v1/site-cost/pdf/download?month=2026-11')->assertForbidden();
     }
 }
