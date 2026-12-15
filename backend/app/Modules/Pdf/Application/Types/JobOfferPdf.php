@@ -9,6 +9,7 @@ use App\Support\Localization\ArabicFormDate;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use stdClass;
 
 /**
@@ -31,6 +32,10 @@ final class JobOfferPdf implements PdfDocument
     public function snapshot(string $subjectId, array $fields, ?string $scope, bool $showsPay): array
     {
         $c = DB::table('candidates')->where('id', $subjectId)->whereNull('deleted_at')->lockForUpdate()->first() ?? throw new ModelNotFoundException;
+        // the offer prints only once it is made (recruitment, owner 2026-12-15): before it there is no salary or date to print
+        if (! in_array($c->status, ['offered', 'accepted', 'hired'], true)) {
+            throw ValidationException::withMessages(['subject_id' => __('onboarding.offer_not_made')]);
+        }
 
         return [$c->employee_id === null ? null : (string) $c->employee_id, [
             'candidate_id' => $subjectId,

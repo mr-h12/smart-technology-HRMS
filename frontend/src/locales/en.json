@@ -58,7 +58,7 @@
     "advances": "Open advances",
     "reminders": "Upcoming dates",
     "leaveYearEnd": "Year-end balance",
-    "candidates": "Candidates",
+    "candidates": "Recruitment",
     "messages": "Group messages",
     "siteCost": "Site labor cost",
     "dashboard": "CEO dashboard"
@@ -2384,11 +2384,11 @@
     "offboardingOpened": "An offboarding case was opened with the decision date as the last day."
   },
   "candidates": {
-    "page": "Candidates",
-    "description": "Job offers before the candidate is an employee: the job offer letter prints from the candidate, and «Hire» opens a new employee file filled from it.",
+    "page": "Recruitment",
+    "description": "The jobs to fill and their candidates: from applying to the interview, the offer and the hire. The job offer letter prints from the offer, and «Hire» opens a new employee filled from the candidate.",
     "all": "All statuses",
     "add": "Add a candidate",
-    "edit": "Edit the offer",
+    "edit": "Edit the candidate",
     "hire": "Hire",
     "openEmployee": "Employee file",
     "offerHint": "Everything comes from the offer recorded for the candidate.",
@@ -2404,28 +2404,48 @@
       "startDate": "Start date",
       "replyBy": "Reply by",
       "status": "Status",
-      "note": "Notes"
+      "note": "Notes",
+      "reason": "Reason"
     },
     "status": {
+      "applied": "Applied",
+      "interview": "Interview",
       "offered": "Offered",
       "accepted": "Accepted",
-      "declined": "Declined",
-      "hired": "Hired"
+      "hired": "Hired",
+      "rejected": "Rejected",
+      "declined": "Declined"
     },
     "mark": {
-      "offered": "Back to «Offered»",
+      "applied": "Back to applied",
+      "interview": "Move to interview",
+      "offered": "Make the offer",
       "accepted": "Accepted the offer",
-      "declined": "Declined the offer"
+      "rejected": "Reject the candidate",
+      "declined": "The candidate declined"
     },
     "error": {
       "name": "Enter the candidate name.",
-      "job": "Enter the job.",
+      "job": "Choose the job.",
       "salary": "Enter a salary above zero (two decimals at most).",
       "date": "Pick the date.",
-      "replyBy": "The reply deadline must be on or before the start date."
+      "replyBy": "The reply deadline must be on or before the start date.",
+      "reason": "Type the reason."
     },
-    "list": "Offers",
-    "listHint": "Open offers first. A hired candidate's offer stays as it was, for the record."
+    "list": "Candidates",
+    "listHint": "Those still in the stages first, then the hired and the closed. A hired candidate is kept as it was.",
+    "tabLabel": "View",
+    "tab": {
+      "candidates": "Candidates",
+      "jobs": "Jobs"
+    },
+    "allJobs": "All jobs",
+    "details": "Interviews and CV",
+    "cv": "CV",
+    "noCv": "No CV uploaded.",
+    "uploadCv": "Upload CV",
+    "replaceCv": "Replace CV",
+    "cvSaved": "The CV was saved."
   },
   "hrMessages": {
     "title": "Messages",
@@ -2509,6 +2529,56 @@
     "pdfRetry": "Build the PDF again",
     "pdfBuilding": "Building the PDF…",
     "pdfFailed": "Building the PDF failed. Try again."
+  },
+  "jobs": {
+    "list": "Jobs",
+    "listHint": "Open jobs first. HR closes a job when it is done.",
+    "add": "Add a job",
+    "edit": "Edit the job",
+    "close": "Close the job",
+    "reopen": "Reopen the job",
+    "delete": "Delete the job",
+    "showCandidates": "Show candidates",
+    "noSite": "No site",
+    "hiredOf": "{{hired}} of {{openings}} hired",
+    "field": {
+      "title": "Title",
+      "type": "Employee type",
+      "site": "Site",
+      "openings": "Openings",
+      "hired": "Hired",
+      "active": "In the stages",
+      "status": "Status"
+    },
+    "status": {
+      "open": "Open",
+      "closed": "Closed"
+    },
+    "error": {
+      "title": "Type the job title.",
+      "openings": "Type a number from 1 to 999."
+    }
+  },
+  "interviews": {
+    "title": "Interviews",
+    "add": "Add an interview",
+    "edit": "Edit the interview",
+    "delete": "Delete the interview",
+    "empty": "No interviews recorded.",
+    "field": {
+      "at": "When",
+      "interviewer": "Interviewer",
+      "result": "Result"
+    },
+    "result": {
+      "pending": "Pending",
+      "passed": "Passed",
+      "failed": "Failed"
+    },
+    "error": {
+      "at": "Choose the date and time.",
+      "interviewer": "Type the interviewer's name."
+    }
   },
   "dashboard": {
     "title": "CEO dashboard",
