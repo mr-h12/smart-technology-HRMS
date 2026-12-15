@@ -308,6 +308,7 @@ Route::middleware('auth')->group(function (): void {
     });
 
     // No `.own` scope: payroll is HR's and the CEO's (design 2026-11-09), so site managers get 403. The controller checks the period.
+    Route::get('payroll/summary', [PayrollController::class, 'summary'])->middleware('permission:payroll.view');
     Route::prefix('payroll/{group}/{period_start}')->controller(PayrollController::class)->whereUuid(['employee', 'override', 'payment'])->group(function (): void {
         Route::get('/', 'sheet')->middleware('permission:payroll.view');
         Route::get('employees/{employee}', 'employee')->middleware('permission:payroll.view');

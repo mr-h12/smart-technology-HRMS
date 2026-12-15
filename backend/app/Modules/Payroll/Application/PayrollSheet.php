@@ -52,14 +52,24 @@ final class PayrollSheet
      * A line per employee employed as the group's type on some day of the period (leavers archived since included), by code, the
      * column totals of the final values, and whether the period's attendance is locked (until then the days may still change).
      *
+     * $onlyIds narrows the sheet to those employees (the site filter's employees): the lines, the column totals and the payout block then come from
+     * those lines only, open or from the snapshot alike. An employee at several sites is on each site's sheet with the whole line.
+     *
+     * @param  list<string>|null  $onlyIds
      * @return array{lines: list<array<string, mixed>>, totals: array<string, string>, locked: bool, payroll: array<string, mixed>, payout: array<string, mixed>}
      */
-    public function sheet(Period $p): array
+    public function sheet(Period $p, ?array $onlyIds = null): array
     {
         [$payroll, $stored] = $this->status($p);
         $sheet = $stored === null ? $this->compute($p) : self::rekeyed($stored);
+        if ($onlyIds !== null) {
+            $keep = array_flip($onlyIds);
+            $order = array_keys($sheet['totals']);
+            $sheet['lines'] = array_values(array_filter($sheet['lines'], fn (array $l) => isset($keep[(string) $l['employee']['id']])));
+            $sheet['totals'] = self::totalsOf($sheet['lines'], $order);
+        }
 
-        $served = $this->payouts->serve($p, $payroll['state'], array_map(fn (array $l) => array_diff_key($l, ['days' => true]), $sheet['lines']));
+        $served = $this->payouts->serve($p, $payroll['state'], array_map(fn (array $l) => array_diff_key($l, ['days' => true]), $sheet['lines']), $onlyIds !== null);
 
         return [
             'lines' => $served['lines'],
@@ -83,20 +93,33 @@ final class PayrollSheet
     {
         $settings = $this->rules->all();
         $lines = $this->lines($p, $this->roster->withArchived()->allOfType($p->group, $p->start, $p->end), $settings);
-        $totals = [];
+
+        return [
+            'lines' => $lines,
+            'totals' => self::totalsOf($lines, []),
+            'settings' => $settings,
+            'rates' => get_object_vars($this->inputs->rates($p->group, $settings)),
+            'component_order' => array_keys($lines[0]['components'] ?? []),
+        ];
+    }
+
+    /**
+     * The column totals of the lines' final values; $order seeds the columns (so no line still has them, at zero).
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @param  list<string>  $order
+     * @return array<string, string>
+     */
+    private static function totalsOf(array $lines, array $order): array
+    {
+        $totals = array_fill_keys($order, '0');
         foreach ($lines as $line) {
             foreach ($line['components'] as $c => $v) {
                 $totals[$c] = Money::add($totals[$c] ?? '0', $v['final']);
             }
         }
 
-        return [
-            'lines' => $lines,
-            'totals' => array_map(Money::round6(...), $totals),
-            'settings' => $settings,
-            'rates' => get_object_vars($this->inputs->rates($p->group, $settings)),
-            'component_order' => array_keys($lines[0]['components'] ?? []),
-        ];
+        return array_map(Money::round6(...), $totals);
     }
 
     /**

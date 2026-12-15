@@ -684,3 +684,47 @@ test('HR does not see approve or refuse, nor the CEO totals card', async () => {
   expect(screen.queryByRole('button', { name: 'رفض' })).toBeNull()
   expect(screen.queryByTestId('payroll-review')).toBeNull()
 })
+
+test('the site filter sets and clears ?site=, and the sheet request carries site_id', async () => {
+  const filtered = { ...sheet, lines: [lines[0]], totals: { ...sheet.totals, net: '9000.000000' } }
+  mockFetch({ ...routes, [`GET ${BASE}`]: (url) => json(200, { data: url.includes('site_id=s1') ? filtered : sheet }) })
+  open(HR, '/payroll?group=engineer')
+  await table()
+  const sheetCalls = () => vi.mocked(fetch).mock.calls.map(([u]) => String(u)).filter((u) => u.startsWith(BASE) && !u.includes('/employees'))
+  expect(sheetCalls().every((u) => !u.includes('site_id'))).toBe(true)
+
+  const select = await screen.findByRole('combobox', { name: 'الموقع' })
+  await user.selectOptions(select, 's1')
+  await waitFor(() => expect(sheetCalls().at(-1)).toBe(`${BASE}?site_id=s1`))
+  await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3)) // header, 1 line, totals
+  expect(select).toHaveValue('s1')
+
+  await user.selectOptions(select, '')
+  await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(4))
+  expect(select).toHaveValue('')
+})
+
+test('«الكل» shows a table per period with its status, the grand total, and keeps month and site in the request', async () => {
+  const summary = {
+    month: '2026-10',
+    periods: [
+      { group: 'engineer', period_start: '2026-09-26', period_end: '2026-10-25', lines, totals: sheet.totals, locked: true, payroll: openStatus, payout: { paid: '0.000000' } },
+      { group: 'day_laborer', period_start: '2026-10-01', period_end: '2026-10-15', lines: [], totals: {}, locked: true, payroll: { ...openStatus, state: 'approved' }, payout: { paid: '0.000000' } },
+    ],
+    totals: { net: '8500.000000', paid: '0.000000' },
+  }
+  mockFetch({ ...routes, 'GET /api/v1/payroll/summary': () => json(200, { data: summary }) })
+  open(HR, '/payroll?group=all&month=2026-10')
+  expect(await screen.findByTestId('payroll-all-engineer-2026-09-26')).toBeInTheDocument()
+  expect(screen.getByTestId('payroll-all-day_laborer-2026-10-01')).toBeInTheDocument()
+  expect(within(screen.getByTestId('payroll-all-engineer-2026-09-26')).getByText('Engineer-1')).toBeInTheDocument()
+  expect(within(screen.getByTestId('payroll-all-engineer-2026-09-26')).getByText('مفتوحة')).toBeInTheDocument()
+  const head = within(screen.getByTestId('payroll-all-engineer-2026-09-26')).getAllByRole('columnheader').map((h) => h.textContent)
+  expect(head.slice(0, 2)).toEqual(['الموظف', 'صافي المرتب'])
+  expect(screen.getByTestId('payroll-grand-total')).toHaveTextContent('8,500.00')
+  const calls = () => vi.mocked(fetch).mock.calls.map(([u]) => String(u)).filter((u) => u.includes('/payroll/summary'))
+  expect(calls().at(-1)).toBe('/api/v1/payroll/summary?month=2026-10')
+
+  await user.selectOptions(await screen.findByRole('combobox', { name: 'الموقع' }), 's1')
+  await waitFor(() => expect(calls().at(-1)).toBe('/api/v1/payroll/summary?month=2026-10&site_id=s1'))
+})

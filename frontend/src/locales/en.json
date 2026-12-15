@@ -1570,6 +1570,11 @@
     "subtitle": "Each employee's pay for the period, computed from attendance, with HR's inputs and overrides.",
     "notLocked": "Attendance for this period is not locked yet, so these numbers are a preview and may still change.",
     "empty": "No employees of this group in the period.",
+    "emptySite": "No employees worked at this site in the period.",
+    "all": {
+      "month": "Month",
+      "grandTotal": "Grand total of all groups"
+    },
     "flags": "Flags",
     "total": "Total",
     "cellLabel": "{{label}} - {{name}}",
