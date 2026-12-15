@@ -147,6 +147,19 @@ final class AttendanceSheetPdfTest extends TestCase
         $this->print('engineer', '2026-09-26', $id, $key)->assertStatus(409);
     }
 
+    public function test_each_print_stands_alone_whatever_the_period(): void
+    {
+        $id = $this->engineerWithDays();
+        $this->signIn('hr');
+        $october = (string) $this->print('engineer', self::ENGINEER_PERIOD, $id)->assertStatus(202)->json('data.id');
+        $september = (string) $this->print('engineer', '2026-09-26', $id)->assertStatus(202)->json('data.id');
+        $octoberAgain = (string) $this->print('engineer', self::ENGINEER_PERIOD, $id)->assertStatus(202)->json('data.id');
+
+        foreach ([$october, $september, $octoberAgain] as $export) {
+            $this->assertNull(DB::table('hr_form_exports')->where('id', $export)->value('regenerated_from_id'));
+        }
+    }
+
     public function test_the_employee_must_belong_to_the_group_and_period(): void
     {
         $engineer = $this->engineerWithDays();

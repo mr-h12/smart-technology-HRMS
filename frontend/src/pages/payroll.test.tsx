@@ -739,7 +739,7 @@ test('the days panel prints the attendance only for who may generate HR forms, a
   expect(within(screen.getByRole('dialog')).queryByRole('button', { name: /طباعة/ })).toBeNull()
   await user.keyboard('{Escape}')
 
-  open([...HR, 'hr_forms.generate.all'])
+  open([...HR, 'hr_forms.generate.all', 'hr_forms.view.all'])
   await user.click((await screen.findAllByRole('button', { name: 'أيام Engineer-1' })).at(-1)!)
   const print = await within(await screen.findByRole('dialog')).findByRole('button', { name: 'طباعة حضور Engineer-1 في الفترة' })
   await user.click(print)
@@ -747,4 +747,52 @@ test('the days panel prints the attendance only for who may generate HR forms, a
   await waitFor(() => expect(queued).toHaveBeenCalledTimes(1))
   expect(sent(queued as never)).toEqual({ idempotency_key: expect.stringMatching(/^[0-9a-f-]{36}$/) })
   expect(await screen.findByRole('button', { name: 'طباعة حضور Engineer-1 في الفترة' })).toBeDisabled()
+})
+
+async function openPrint(extra: Record<string, (url: string, init?: RequestInit) => Response>, perms = [...HR, 'hr_forms.generate.all', 'hr_forms.view.all']) {
+  mockFetch({ ...routes, ...extra })
+  open(perms)
+  await user.click((await screen.findAllByRole('button', { name: 'أيام Engineer-1' })).at(-1)!)
+  return within(await screen.findByRole('dialog'))
+}
+const printName = 'طباعة حضور Engineer-1 في الفترة'
+const keysOf = (f: unknown) => vi.mocked(f as never as () => void).mock.calls.map((c) => JSON.parse(((c as unknown as [string, RequestInit])[1]).body as string).idempotency_key)
+
+test('a failing status read stops the wait, shows the error and frees the print button', async () => {
+  const queued = vi.fn(() => json(202, { data: { id: 'x1', type: 'attendance_sheet', status: 'pending', file_name: 'a.pdf' } }))
+  const dialog = await openPrint({ [`POST ${BASE}/employees/e1/attendance-pdf`]: queued, 'GET /api/v1/hr-form-exports/x1': () => json(500, { error: { code: 'boom', message: 'boom' } }) })
+  await user.click(await dialog.findByRole('button', { name: printName }))
+  expect(await dialog.findByRole('alert')).toBeInTheDocument()
+  await waitFor(() => expect(dialog.getByRole('button', { name: printName })).toBeEnabled())
+})
+
+test('a retry after a lost answer reuses the key', async () => {
+  let n = 0
+  const post = vi.fn(() => {
+    n += 1
+    if (n === 1) throw new TypeError('network')
+    return json(202, { data: { id: 'x1', type: 'attendance_sheet', status: 'pending', file_name: 'a.pdf' } })
+  })
+  const dialog = await openPrint({ [`POST ${BASE}/employees/e1/attendance-pdf`]: post, 'GET /api/v1/hr-form-exports/x1': () => json(200, { data: { id: 'x1', status: 'pending' } }) })
+  await user.click(await dialog.findByRole('button', { name: printName }))   // network failure
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+  await user.click(await dialog.findByRole('button', { name: printName }))   // retry: same key
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+  expect(keysOf(post)[1]).toBe(keysOf(post)[0])
+})
+
+test('after a 4xx refusal the next print takes a new key', async () => {
+  const post = vi.fn(() => json(422, { error: { code: 'nope', message: 'nope' } }))
+  const dialog = await openPrint({ [`POST ${BASE}/employees/e1/attendance-pdf`]: post })
+  await user.click(await dialog.findByRole('button', { name: printName }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+  await user.click(await dialog.findByRole('button', { name: printName }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+  expect(keysOf(post)[1]).not.toBe(keysOf(post)[0])
+})
+
+test('no print button without hr_forms.view', async () => {
+  const dialog = await openPrint({}, [...HR, 'hr_forms.generate.all'])
+  await dialog.findByRole('list', { name: 'أيام الفترة' })
+  expect(dialog.queryByRole('button', { name: /طباعة/ })).toBeNull()
 })

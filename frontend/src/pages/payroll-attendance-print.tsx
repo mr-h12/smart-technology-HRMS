@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ErrorBanner } from '@/components/form'
 import { downloadFile, type PdfExport } from '@/components/PdfPanel'
 import { Button } from '@/components/ui/button'
+import { ApiError } from '@/lib/api'
 import { useApi, useSave } from '@/lib/query'
 
 /** The days panel's «طباعة» (E1, #170): queues the employee's attendance PDF for the period, waits for the render and downloads it. */
@@ -13,7 +14,7 @@ export function AttendancePrint({ path, employeeId, name }: { path: string; empl
   const key = useRef<string>(undefined)
   const [id, setId] = useState<string>()
   const [error, setError] = useState<unknown>()
-  const { data: row, reload } = useApi<PdfExport>(id ? `/hr-form-exports/${id}` : null, { fresh: true })
+  const { data: row, err: statusErr, reload } = useApi<PdfExport>(id ? `/hr-form-exports/${id}` : null, { fresh: true })
   const waiting = !!id && (!row || row.status === 'pending')
 
   useEffect(() => {
@@ -21,6 +22,11 @@ export function AttendancePrint({ path, employeeId, name }: { path: string; empl
     const timer = window.setInterval(reload, 2000)
     return () => window.clearInterval(timer)
   }, [waiting, reload])
+  useEffect(() => {
+    if (!statusErr) return
+    setId(undefined)   // the status read failed: stop polling and free the button
+    setError(statusErr)
+  }, [statusErr])
   useEffect(() => {
     if (!id || !row || row.id !== id || row.status === 'pending') return
     setId(undefined)
@@ -36,7 +42,7 @@ export function AttendancePrint({ path, employeeId, name }: { path: string; empl
       const made = await save<PdfExport>(`${path}/employees/${employeeId}/attendance-pdf`, { body: { idempotency_key: key.current } }, ['/hr-form-exports'])
       setId(made.id)
     } catch (e) {
-      key.current = undefined
+      if (e instanceof ApiError && e.status < 500) key.current = undefined   // else the server may have made the export: a retry must find it
       setError(e)
     }
   }

@@ -489,7 +489,7 @@ function DaysPanel({ employee, path, onClose }: { employee: Row; path: string; o
       <SheetContent side="right" aria-describedby={undefined}>
         <SheetHeader>
           <SheetTitle>{t('payroll.daysOf', { name: localName(employee, lang) })}</SheetTitle>
-          {can('hr_forms.generate.all') && can('payroll.view') && <AttendancePrint path={path} employeeId={String(employee.id)} name={localName(employee, lang)} />}
+          {can('hr_forms.generate.all') && can('hr_forms.view.all') && can('payroll.view') && <AttendancePrint path={path} employeeId={String(employee.id)} name={localName(employee, lang)} />}
         </SheetHeader>
         <div className="grid flex-1 content-start gap-4 overflow-y-auto overscroll-contain p-5">
           <ErrorBanner err={err} shown={[]} />
