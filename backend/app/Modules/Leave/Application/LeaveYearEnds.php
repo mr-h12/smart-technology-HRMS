@@ -30,7 +30,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * The leave year end «رصيد آخر السنة» (owner, 2026-12-13; calculations §7, "Year end"): per monthly employee HR carries the year's
  * remaining balance into the next year, lets it lapse, or asks to pay it out (3+ full years of service on Dec 31); the CEO approves
- * the cash-out, which then adds to the employee's first payroll period starting in the next year. HR closes the year, and reopens it
+ * the cash-out, which then adds to the employee's first payroll period starting in the next year, and (company decision 2026-12-09)
+ * the carry, which counts in the next year once approved; `cashout_status` holds either approval. HR closes the year, and reopens it
  * with a reason. Every write is audited through the models.
  */
 final class LeaveYearEnds
@@ -156,10 +157,13 @@ final class LeaveYearEnds
                 // the balance changed since HR chose (leave taken after a December choice): approving would pay days already used, so HR chooses again
                 throw new ConcurrencyConflict;
             }
-            $type = EmployeeType::from((string) $d->employee_type);
-            $period = self::firstPeriodOf($type, $d->year + 1);
-            PayrollGuard::assertOpen($period);
-            $d->fill(['cashout_status' => CashoutStatus::Approved->value, 'payroll_period_start' => $period->start, 'decided_by' => $by->getAuthIdentifier(), 'decided_at' => now(), 'version' => $d->version + 1])->save();
+            $start = null;
+            if ($d->choice === YearEndChoice::Cashout->value) {
+                $period = self::firstPeriodOf(EmployeeType::from((string) $d->employee_type), $d->year + 1);
+                PayrollGuard::assertOpen($period);
+                $start = $period->start;
+            }
+            $d->fill(['cashout_status' => CashoutStatus::Approved->value, 'payroll_period_start' => $start, 'decided_by' => $by->getAuthIdentifier(), 'decided_at' => now(), 'version' => $d->version + 1])->save();
             $this->notifyDecided($d);
 
             return self::decision($d);
@@ -271,6 +275,10 @@ final class LeaveYearEnds
             }
             $values = [...$values, 'cashout_status' => CashoutStatus::Pending->value, 'day_value' => $dayValue, 'amount' => LeaveYearEnd::cashoutAmount($days, $dayValue)];
         }
+        if ($choice === YearEndChoice::Carry && $days > 0) {
+            // the leave decision of 2026-12-09: HR proposes a carry and the CEO approves it, as a cash-out
+            $values['cashout_status'] = CashoutStatus::Pending->value;
+        }
 
         if ($row === null) {
             $row = LeaveYearDecision::create([...$values, 'employee_id' => $employeeId, 'year' => $year, 'version' => 1]);
@@ -282,7 +290,7 @@ final class LeaveYearEnds
             $row->version = $row->version + 1;
             $row->save();
         }
-        if ($choice === YearEndChoice::Cashout) {
+        if ($values['cashout_status'] === CashoutStatus::Pending->value) {
             foreach (array_diff($this->holders->userIds('leave_year_end.approve.all'), [$byId]) as $userId) {
                 $this->notifier->notifyOnce($userId, 'leave_cashout_requested', now('Africa/Cairo')->toDateString(), $this->notice($row), (string) $row->getKey());
             }
@@ -291,7 +299,7 @@ final class LeaveYearEnds
         return self::decision($row);
     }
 
-    /** The pending cash-out locked for the CEO's decision; HR never decides their own request (owner, 2026-12-13). */
+    /** The pending cash-out or carry locked for the CEO's decision; HR never decides their own request (owner, 2026-12-13). */
     private function pending(string $id, int $version, Authenticatable $by): LeaveYearDecision
     {
         $d = LeaveYearDecision::whereKey($id)->lockForUpdate()->first() ?? throw new ModelNotFoundException;
@@ -310,10 +318,10 @@ final class LeaveYearEnds
         $this->notifier->notifyOnce((string) $d->requested_by, 'leave_cashout_decided', now('Africa/Cairo')->toDateString(), [...$this->notice($d), 'status' => $d->cashout_status], (string) $d->getKey());
     }
 
-    /** @return array{employee_id: string, decision_id: string, year: int} ids and the year only, never an amount (§9) */
+    /** @return array{employee_id: string, decision_id: string, year: int, choice: string} ids, the year and the choice only, never an amount (§9) */
     private function notice(LeaveYearDecision $d): array
     {
-        return ['employee_id' => (string) $d->employee_id, 'decision_id' => (string) $d->getKey(), 'year' => $d->year];
+        return ['employee_id' => (string) $d->employee_id, 'decision_id' => (string) $d->getKey(), 'year' => $d->year, 'choice' => (string) $d->choice];
     }
 
     /** @param  callable(?LeaveYearClose): array<string, mixed>  $values */

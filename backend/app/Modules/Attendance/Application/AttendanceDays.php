@@ -174,7 +174,7 @@ final class AttendanceDays
                     $conflicts[$i] = "rows.{$i}";
                 } catch (AttendanceRefused $e) {
                     // A locked period or a future date refuses the whole request, so it names no row.
-                    $named = in_array($e->reason, [AttendanceRefusal::EmployeeNotActive, AttendanceRefusal::SiteNotInReach, AttendanceRefusal::LeaveNeedsRequest], true);
+                    $named = in_array($e->reason, [AttendanceRefusal::EmployeeNotActive, AttendanceRefusal::SiteNotInReach, AttendanceRefusal::LeaveNeedsRequest, AttendanceRefusal::SickNeedsRequest], true);
                     $detail = ['field' => "rows.{$i}", 'code' => $e->reason->value, 'message' => __('attendance.refusal.'.$e->reason->value, $e->params)];
                     throw AttendanceRefused::because($e->reason, $e->params, $named ? [$detail] : []);
                 } catch (UniqueConstraintViolationException) {
@@ -343,6 +343,12 @@ final class AttendanceDays
         if ($leaveDay && $live !== null && ! $sameCode && $live->source !== 'derived' && ! $replace) {
             // The day changed to another leave type after HR read the approval preview.
             throw new ConcurrencyConflict;
+        }
+        if (! $leaveDay && $site?->leave_code === LeaveCode::Sick->value && ! $sameCode
+            && (int) substr($date, 0, 4) >= (int) ($settings ?? $this->rules->all())['leave_decision_first_year']) {
+            // The company's leave decision (2026-12-09): a sick day needs its medical document, which only a sick leave request holds
+            // (owner, 2026-12-16), for every writer; a day already stored as sick can be resubmitted.
+            throw AttendanceRefused::because(AttendanceRefusal::SickNeedsRequest);
         }
         if ($ownerId !== null) {
             $this->assertInReach($employee, $type, $date, $site?->kind === SiteKind::Work->value ? (string) $site->id : null, $ownerId);

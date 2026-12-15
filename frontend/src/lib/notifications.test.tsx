@@ -29,3 +29,12 @@ test('the cash-installment date and amount are left-to-right isolates inside the
   const ltr = [...container.querySelectorAll('bdi[dir="ltr"]')].map((b) => b.textContent)
   expect(ltr).toEqual(['500.00', '2026-12-15'])
 })
+
+test('a year-end request names a carry-over or a cash-out by its choice; an older notice without one is a cash-out', () => {
+  const emp = { id: 'e1', code: 7, name_ar: 'أحمد علي', name_en: null }
+  const text = (n: Notification) => render(<>{view(n, { t: i18n.t, lang: 'ar' }).lines[0]?.text}</>).container.textContent
+  const base = { id: 'y1', date: '2027-12-20', ref: 'd1', read_at: null, employee: emp }
+  expect(text({ ...base, type: 'leave_cashout_requested', data: { employee_id: 'e1', decision_id: 'd1', year: 2027, choice: 'carry' } })).toBe('طلب ترحيل رصيد إجازات ينتظر اعتمادك: أحمد علي (7)')
+  expect(text({ ...base, type: 'leave_cashout_decided', data: { employee_id: 'e1', decision_id: 'd1', year: 2027, choice: 'carry', status: 'refused' } })).toBe('رُفض ترحيل رصيد الإجازات: أحمد علي (7)')
+  expect(text({ ...base, type: 'leave_cashout_requested', data: { employee_id: 'e1', decision_id: 'd1', year: 2027 } })).toBe('طلب صرف نقدي للإجازات ينتظر اعتمادك: أحمد علي (7)')
+})

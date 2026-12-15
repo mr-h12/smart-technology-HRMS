@@ -19,6 +19,8 @@ enum AttendanceRefusal: string
     case TooManyRows = 'too_many_rows';
     case SiteNotInReach = 'site_not_in_reach';
     case LeaveNeedsRequest = 'leave_needs_request';
+    // the company's leave decision (2026-12-09): a sick day goes through a sick leave request, which holds the medical document
+    case SickNeedsRequest = 'sick_needs_request';
     case LeaveDaysBlocked = 'leave_days_blocked';
     case OutsideManagerWindow = 'outside_manager_window';
     case HrDay = 'hr_day';
@@ -56,7 +58,7 @@ enum AttendanceRefusal: string
             self::PeriodAlreadyLocked, self::LeaveDaysBlocked, self::PreviewStale, self::AdvanceHasRepayments, self::LatePermissionExists, self::EarlyLeavePermissionExists => 409,
             self::PeriodLocked => 423,
             self::FutureDate, self::EmployeeNotActive, self::MissingDaysUnconfirmed, self::PeriodNotLocked, self::LeaveTypeMissing,
-            self::TemplateMismatch, self::UnreadableFile, self::TooManyRows, self::SiteNotInReach, self::LeaveNeedsRequest,
+            self::TemplateMismatch, self::UnreadableFile, self::TooManyRows, self::SiteNotInReach, self::LeaveNeedsRequest, self::SickNeedsRequest,
             self::OutsideManagerWindow, self::HrDay, self::OpenEarlierDay, self::OpenDays, self::ClearNotAllowed, self::SiteNotForManager,
             self::ArrivalRequired, self::DepartureOnly, self::CrewOnOtherSite, self::CrewHasDay, self::CrewMovedHasDay, self::NotFingerprintFile,
             self::SignedPeriod, self::SignoffTooEarly, self::SignoffIncomplete,

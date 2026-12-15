@@ -660,3 +660,46 @@ test('a site manager\'s preview has the counted days only: no balance after and 
   expect(screen.queryByText(/الرصيد/)).toBeNull()
   expect(screen.queryByText(/^(يوم واحد|يومان|[0-9]+ (أيام|يومًا|يوم)) بدون أجر$/)).toBeNull()
 })
+
+// the company's leave decision of 2026-12-09
+test('an annual request on short notice says it files as casual', async () => {
+  mockFetch({ [PREVIEW]: preview({ kind: 'casual', converted: true, unpaid: 0 }) })
+  open()
+  dates('2027-01-12', '2027-01-13')
+  expect(await screen.findByText(/فهيتسجل إجازة عارضة/)).toBeInTheDocument()
+})
+
+test('a sick request takes a medical document, uploaded with the new version right after filing', async () => {
+  const post = vi.fn(() => json(201, { data: { id: 'r1', status: 'pending', version: 1 } }))
+  const doc = vi.fn(() => json(200, { data: { id: 'r1', version: 2 } }))
+  mockFetch({ [PREVIEW]: preview({ kind: 'sick', converted: false, unpaid: 0 }), 'POST /api/v1/leave/requests': post, 'POST /api/v1/leave/requests/r1/document': doc })
+  open()
+  expect(screen.queryByLabelText('المستند الطبي')).toBeNull()
+  await user.selectOptions(screen.getByLabelText('نوع الإجازة'), 'sick')
+  dates('2027-01-11', '2027-01-12')
+  const file = new File(['%PDF-1.4'], 'Medical-1.pdf', { type: 'application/pdf' })
+  await user.upload(screen.getByLabelText('المستند الطبي'), file)
+  await screen.findByText(/4 أيام محسوبة/)
+  await user.click(screen.getByRole('button', { name: 'إرسال الطلب' }))
+  await waitFor(() => expect(doc).toHaveBeenCalled())
+  const body = (doc.mock.calls[0] as unknown as [string, RequestInit])[1].body as FormData
+  expect([(body.get('file') as File).name, body.get('version')]).toEqual(['Medical-1.pdf', '1'])
+})
+
+test('a sick request without its document cannot be approved until it is uploaded', async () => {
+  const upload = vi.fn(() => json(200, { data: shown({ kind: 'sick', needs_document: false, document: { name: 'Medical-1.pdf', mime: 'application/pdf', size_bytes: 8, uploaded_by: 'u1', uploaded_at: '2027-01-10T10:00:00Z' } }) }))
+  mockFetch({ [SHOW]: () => json(200, { data: shown({ kind: 'sick', needs_document: true, document: null }) }), 'POST /api/v1/leave/requests/r1/document': upload })
+  decide([...HR, 'leave.request.all'])
+  expect(await screen.findByText('الإجازة المرضية ما تتعتمدش قبل رفع المستند الطبي.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'موافقة' })).toBeDisabled()
+  expect(term('المستند الطبي')).toHaveTextContent('لم يُرفع بعد')
+  await user.upload(screen.getByLabelText('رفع المستند'), new File(['%PDF-1.4'], 'Medical-1.pdf', { type: 'application/pdf' }))
+  await waitFor(() => expect(upload).toHaveBeenCalled())
+  expect(((upload.mock.calls[0] as unknown as [string, RequestInit])[1].body as FormData).get('version')).toBe('3')
+})
+
+test('a request the short-notice rule filed as casual names the kind asked for', async () => {
+  mockFetch({ [SHOW]: () => json(200, { data: shown({ kind: 'casual', requested_kind: 'annual' }) }) })
+  decide(HR)
+  expect(await screen.findByText('إجازة عارضة (طُلبت إجازة اعتيادية)')).toBeInTheDocument()
+})

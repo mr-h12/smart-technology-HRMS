@@ -578,7 +578,11 @@
     "leave_cashout_day_value_office": "Leave day value for cash-out — office",
     "leave_cashout_day_value_engineer": "Leave day value for cash-out — engineers",
     "leave_cashout_day_value_permanent_worker": "Leave day value for cash-out — permanent workers",
-    "missed_punch_deduction_days": "Forgot-to-punch deduction (days)"
+    "missed_punch_deduction_days": "Forgot-to-punch deduction (days)",
+    "leave_days_under_one_year_2027": "Leave days under 1 year of service (from 2027)",
+    "leave_days_one_year_plus_2027": "Leave days from 1 year of service (from 2027)",
+    "leave_days_casual_2027": "Casual leave days (from 2027)",
+    "leave_annual_notice_days": "Fewest days before annual leave starts (else it files as casual)"
   },
   "weekday": {
     "saturday": "Saturday",
@@ -1287,7 +1291,19 @@
       "line": "Your performance review of <name/> (<code/>) was returned",
       "unknown": "A performance review of yours was returned"
     },
-    "performanceDetail": "Open the performance reviews"
+    "performanceDetail": "Open the performance reviews",
+    "leaveCarryRequested": {
+      "line": "A leave carry-over awaits your approval: <name/> (<code/>)",
+      "unknown": "A leave carry-over awaits your approval"
+    },
+    "leaveCarryApproved": {
+      "line": "Leave carry-over approved: <name/> (<code/>)",
+      "unknown": "Leave carry-over approved"
+    },
+    "leaveCarryRefused": {
+      "line": "Leave carry-over refused: <name/> (<code/>)",
+      "unknown": "Leave carry-over refused"
+    }
   },
   "time": {
     "am": "AM",
@@ -1458,7 +1474,9 @@
       "excluded": "(weekly days off and official holidays are not counted)",
       "after": ", balance after: <n/>",
       "unpaid_one": "{{count}} day unpaid",
-      "unpaid_other": "{{count}} days unpaid"
+      "unpaid_other": "{{count}} days unpaid",
+      "converted": "The request is under the notice period before it starts, so it files as casual leave (2027 leave decision).",
+      "convertedFrom": "{{kind}} (asked as {{asked}})"
     },
     "decide": {
       "title": "Leave request details",
@@ -1506,7 +1524,17 @@
         "done": "Request escalated to the CEO."
       }
     },
-    "carriedIn": "Carried over"
+    "carriedIn": "Carried over",
+    "document": {
+      "label": "Medical document",
+      "hint": "A PDF or a picture. A sick leave is not approved without it.",
+      "none": "Not uploaded yet",
+      "upload": "Upload document",
+      "replace": "Replace document",
+      "saved": "Medical document uploaded",
+      "failed": "The request was filed, but the upload failed: {{error}}. Upload it from the request.",
+      "needed": "A sick leave cannot be approved before its medical document is uploaded."
+    }
   },
   "teamFare": {
     "title": "Team transport",
@@ -2176,7 +2204,8 @@
       "yes": "Refuse it"
     },
     "refused": "Cash-out refused.",
-    "reason": "Reason"
+    "reason": "Reason",
+    "approval": "CEO approval"
   },
   "custody": {
     "title": "Custody",

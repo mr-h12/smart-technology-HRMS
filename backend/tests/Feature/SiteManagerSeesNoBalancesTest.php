@@ -51,7 +51,7 @@ class SiteManagerSeesNoBalancesTest extends TestCase
 
         $this->actingAs($this->manager, 'api');
         $mine = $this->preview()->assertOk()->json('data');
-        $this->assertSame(['dates', 'days'], array_keys($mine));
+        $this->assertSame(['dates', 'days', 'kind', 'converted'], array_keys($mine));
         $this->assertSame($hr['days'], $mine['days']);
     }
 

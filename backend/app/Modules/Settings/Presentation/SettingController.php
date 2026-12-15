@@ -66,6 +66,11 @@ final class SettingController
         'leave_days_under_one_year' => self::INTEGER,
         'leave_days_one_year_plus' => self::INTEGER,
         'leave_casual_days' => self::INTEGER,
+        // from leave_decision_first_year (2027; a migration-only setting, as leave_carry_first_year)
+        'leave_days_under_one_year_2027' => self::INTEGER,
+        'leave_days_one_year_plus_2027' => self::INTEGER,
+        'leave_days_casual_2027' => self::INTEGER,
+        'leave_annual_notice_days' => self::INTEGER,
         'sick_leave_pay_percent' => self::PERCENT,
         'reminder_days_contract_end' => self::INTEGER,
         'reminder_days_probation_end' => self::INTEGER,

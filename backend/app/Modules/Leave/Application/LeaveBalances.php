@@ -6,6 +6,7 @@ namespace App\Modules\Leave\Application;
 
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
+use App\Modules\Leave\Domain\CashoutStatus;
 use App\Modules\Leave\Domain\LeaveBalance;
 use App\Modules\Leave\Domain\NoLeaveBalance;
 use App\Modules\Leave\Domain\YearEndChoice;
@@ -147,10 +148,13 @@ final class LeaveBalances
      */
     private function balance(?string $hireDate, int $year, ?LeaveYearAdjustment $adjustment, array $counts, array $rules, int $carriedIn): array
     {
+        // The company's leave decision (2026-12-09) sets its own days from its first year; earlier years keep the old settings.
+        $decision = $year >= (int) $rules['leave_decision_first_year'];
+        $suffix = $decision ? '_2027' : '';
         $entitlement = $adjustment->entitlement
-            ?? LeaveBalance::entitlement($hireDate, $year, (int) $rules['leave_days_under_one_year'], (int) $rules['leave_days_one_year_plus']);
+            ?? LeaveBalance::entitlement($hireDate, $year, (int) $rules['leave_days_under_one_year'.$suffix], (int) $rules['leave_days_one_year_plus'.$suffix]);
 
-        return LeaveBalance::compute($entitlement, (int) $rules['leave_casual_days'], $adjustment->opening_used ?? 0, $adjustment->opening_casual_used ?? 0, $counts, $carriedIn);
+        return LeaveBalance::compute($entitlement, (int) $rules[$decision ? 'leave_days_casual_2027' : 'leave_casual_days'], $adjustment->opening_used ?? 0, $adjustment->opening_casual_used ?? 0, $counts, $carriedIn);
     }
 
     /**
@@ -166,7 +170,8 @@ final class LeaveBalances
             return [];
         }
 
-        return LeaveYearDecision::whereIn('employee_id', $ids)->where(['year' => $year - 1, 'choice' => YearEndChoice::Carry->value])
+        // a carry counts once the CEO approved it (leave decision 2026-12-09: HR proposes, the CEO approves)
+        return LeaveYearDecision::whereIn('employee_id', $ids)->where(['year' => $year - 1, 'choice' => YearEndChoice::Carry->value, 'cashout_status' => CashoutStatus::Approved->value])
             ->pluck('days', 'employee_id')->map(fn (mixed $d) => (int) $d)->all();
     }
 

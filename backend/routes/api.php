@@ -446,6 +446,9 @@ Route::middleware('auth')->group(function (): void {
         Route::get('preview', 'preview')->middleware('permission:leave.request');
         Route::post('/', 'store')->middleware('permission:leave.request');
         Route::get('{id}', 'show')->middleware('permission:leave.view')->whereUuid('id');
+        // The sick request's medical document: a site manager (own) on a request they filed, HR (.all) on any; a manager reads only their own upload.
+        Route::post('{id}/document', 'uploadDocument')->middleware('permission:leave.request')->whereUuid('id');
+        Route::get('{id}/document', 'document')->middleware('permission:leave.view')->whereUuid('id');
         // The requester or leave.request.all while undecided, leave.decide.all once approved; LeaveRequests checks it.
         Route::post('{id}/cancel', 'cancel')->middleware('permission:leave.view')->whereUuid('id');
         // Deciding also needs the permission the request's status asks for (pending: leave.decide, escalated: leave.decide_escalated); LeaveRequests checks it.

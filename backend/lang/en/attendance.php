@@ -16,6 +16,7 @@ return [
         'not_fingerprint_file' => 'The file is not the fingerprint device\'s export: no sheet starts with its header row (Date, ID Number, Name, IN, OUT).',
         'site_not_in_reach' => 'This site is not one of your sites, or it is not the worker\'s home site on this date.',
         'leave_needs_request' => 'Annual, casual and unpaid leave need a leave request.',
+        'sick_needs_request' => 'A sick day is recorded through a sick leave request that holds the medical document.',
         'outside_manager_window' => 'You can record today, and yesterday until :until; after that, only the departure of an open day.',
         'hr_day' => 'HR recorded or approved this day; only HR can change it.',
         'open_earlier_day' => 'The departure on :date is missing; enter it first.',
