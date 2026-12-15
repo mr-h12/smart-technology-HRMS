@@ -12,6 +12,7 @@ use App\Modules\Identity\Domain\Rbac\AuthorizationRefused;
 use App\Modules\Identity\Domain\Rbac\Scope;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
+use App\Modules\Pdf\Application\Types\AttendanceSheetPdf;
 use App\Modules\Pdf\Application\Types\ClearancePdf;
 use App\Modules\Pdf\Application\Types\EarlyLeaveLetterPdf;
 use App\Modules\Pdf\Application\Types\EarlyLeavePermissionPdf;
@@ -61,6 +62,7 @@ final class PdfExports
             PdfType::Clearance => ClearancePdf::class,
             PdfType::EndOfService => EndOfServicePdf::class,
             PdfType::JobOffer => JobOfferPdf::class,
+            PdfType::AttendanceSheet => AttendanceSheetPdf::class,
         });
     }
 
@@ -111,7 +113,8 @@ final class PdfExports
             [$employeeId, $snapshot] = self::document($type)->snapshot($subjectId, $fields, $scope, $showsPay);
             $previous = $unsigned()->whereRaw("coalesce(snapshot->>'shows_pay', 'true') = ?", [($snapshot['shows_pay'] ?? true) === false ? 'false' : 'true'])
                 ->orderByDesc('serial_number')->value('id');
-            $row = $this->storeUnsigned($type, $employeeId, $actorId, $key, $snapshot, $previous === null ? null : (string) $previous);
+            // An attendance print stands alone: it is never the successor of another period's sheet.
+            $row = $this->storeUnsigned($type, $employeeId, $actorId, $key, $snapshot, $previous === null || $type === PdfType::AttendanceSheet ? null : (string) $previous);
             // The fields only: the snapshot carries the salary.
             AuditLog::record('CREATED', 'hr_form_exports', (string) $row->id, null, [
                 'form_type' => $type->value, 'serial_number' => $row->serial_number, 'stage' => 'unsigned',
