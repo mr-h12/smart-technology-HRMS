@@ -420,7 +420,7 @@ test('«توقيعي» shows the saved signature with its version, and an upload
   const store = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { signature: { version: 3, created_at: '2026-12-14T10:00:00Z' } } }))
   mockFetch({
     'GET /api/v1/me/hr-signature': () => json(200, { data: { signature: { version: 2, created_at: '2026-12-01T09:30:00Z' } } }),
-    'GET /api/v1/me/hr-signature/file': () => new Response(new Blob(['png'], { type: 'image/png' }), { status: 200 }),
+    'GET /api/v1/me/hr-signature/file': () => new Response('png', { status: 200, headers: { 'Content-Type': 'image/png' } }), // a string body: jsdom's Blob has no stream() under Node 22
     'POST /api/v1/me/hr-signature': store,
   })
   const { container } = renderWithAuth(<SignaturePage />, SIGN)

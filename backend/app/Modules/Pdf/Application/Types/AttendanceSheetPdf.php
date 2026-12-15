@@ -12,9 +12,7 @@ use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Settings\Application\BusinessRules;
 use App\Modules\Sites\Domain\LeaveCode;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
-use App\Support\Database\ConcurrencyConflict;
 use App\Support\Localization\ArabicFormDate;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -108,14 +106,11 @@ final class AttendanceSheetPdf implements PdfDocument
         return ['pdf.attendance-sheet', ['title' => self::TITLE, 'dayTypes' => self::DAY_TYPES]];
     }
 
-    /** Never signed. */
-    public function approval(stdClass $export, Authenticatable $actor, bool $lock): ?string
-    {
-        throw new ConcurrencyConflict;
-    }
+    /** Never signed: the type has no sign line (PdfType::signLines), so the sign gate refuses before this. */
+    public function signRule(stdClass $export, bool $lock): void {}
 
     /** Never signed. */
-    public function signable(Builder $exports, Authenticatable $actor): Builder
+    public function signable(Builder $exports): Builder
     {
         return $exports->whereRaw('false');
     }
