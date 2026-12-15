@@ -2579,7 +2579,11 @@
     "kind": {
       "unrecorded": "أيام غير مسجلة",
       "unallocated": "غير موزع على موقع"
-    }
+    },
+    "pdf": "تصدير PDF",
+    "pdfRetry": "إعادة تجهيز الـ PDF",
+    "pdfBuilding": "جاري تجهيز الـ PDF…",
+    "pdfFailed": "تجهيز الـ PDF فشل. جرّب تاني."
   },
   "dashboard": {
     "title": "لوحة المدير العام",
