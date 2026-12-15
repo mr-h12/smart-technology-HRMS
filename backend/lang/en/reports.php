@@ -21,4 +21,7 @@ return [
         'group' => ['engineer' => 'Engineers', 'permanent_worker' => 'Permanent workers', 'day_laborer' => 'Day laborers'],
         'state' => ['open' => 'open', 'closed' => 'closed', 'approved' => 'approved'],
     ],
+    'dashboard' => [
+        'future_month' => 'A month that has not started cannot be shown.',
+    ],
 ];

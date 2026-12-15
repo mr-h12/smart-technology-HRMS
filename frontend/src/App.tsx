@@ -30,6 +30,7 @@ const CandidatesPage = page(() => import('@/pages/candidates'), 'CandidatesPage'
 const MessagesPage = page(() => import('@/pages/messages'), 'MessagesPage')
 const IssuedFormsPage = page(() => import('@/pages/hr-forms'), 'IssuedFormsPage')
 const SignaturePage = page(() => import('@/pages/hr-forms'), 'SignaturePage')
+const DashboardPage = page(() => import('@/pages/dashboard'), 'DashboardPage')
 const NotificationsPage = page(() => import('@/pages/notifications'), 'NotificationsPage')
 const NotFoundPage = page(() => import('@/pages/pages'), 'NotFoundPage')
 
@@ -68,6 +69,7 @@ export function AppRoutes() {
         {/* fare requests stopped (owner, 2026-12-15): an old notification's link lands on HR's team fares */}
         <Route path="fare-requests" element={<Navigate to="/team-fares" replace />} />
         <Route path="payroll" element={nav('/payroll', <PayrollPage />)} />
+        <Route path="dashboard" element={nav('/dashboard', <DashboardPage />)} />
         <Route path="site-cost" element={nav('/site-cost', <SiteCostPage />)} />
         <Route path="advances" element={nav('/advances', <OpenAdvancesPage />)} />
         <Route path="reminders" element={nav('/reminders', <RemindersPage />)} />
