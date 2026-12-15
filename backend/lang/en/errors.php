@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 return [
-    'certificate_signature_required' => 'Upload your signature before approving the experience certificate.',
+    'certificate_signature_required' => 'Upload or draw your signature in «My signature» before signing the paper.',
+    'pdf_line_missing' => 'This paper has no such line.',
     'certificate_employee_data' => 'Complete the employee details required for the experience certificate.',
     'leave_form_value_too_long' => ':attribute is longer than the leave form can print (:max characters at most). Shorten it in the record, then generate the form.',
     'leave_form_note_too_long' => 'The request\'s note is longer than the leave form can print (:max characters at most). A filed request\'s note cannot be changed, so this request\'s form cannot be generated.',

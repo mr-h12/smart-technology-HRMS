@@ -35,4 +35,5 @@
 <x-pdf.line label="التوقيع:" hand />
 <x-pdf.line label="التاريخ:" hand />
 <p class="hr">قسم الموارد البشرية — <bdi>Smart Technology</bdi></p>
+@if ($stamps['hr'] ?? null)<img class="stamp-under" src="{{ $stamps['hr'] }}" alt="قسم الموارد البشرية">@endif
 @endsection

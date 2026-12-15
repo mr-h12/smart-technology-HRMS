@@ -1,4 +1,4 @@
-import { ChevronDown, Download, Eye } from 'lucide-react'
+import { ChevronDown, Download, Eye, PenLine } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -15,6 +15,8 @@ import { cn, FOCUS } from '@/lib/utils'
 
 export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request' | 'late_permission' | 'early_leave_permission' | 'early_leave_letter' | 'mobile_line_receipt' | 'warning' | 'resignation_letter' | 'clearance' | 'end_of_service_bonus' | 'job_offer_letter' | 'payslip' | 'attendance_sheet'
 
+export type SignLine = 'hr' | 'ceo'
+
 /** One generated PDF as the API answers it ("The row" of the Step 1 spec); `actions` is computed for the caller. */
 export type PdfExport = {
   id: string
@@ -25,7 +27,9 @@ export type PdfExport = {
   employee_id: string | null
   created_at: string
   file_name: string
-  actions: ('download' | 'approve' | 'retry')[]
+  actions: ('download' | 'sign_hr' | 'sign_ceo' | 'retry')[]
+  /** The lines signed so far on a signed row (design 2026-12-14-system-signing). */
+  signed_lines?: SignLine[]
   shows_pay?: boolean | null
   employee?: { id: string; code: number; name_ar: string; name_en: string | null } | null
   impersonator_id?: string | null
@@ -185,7 +189,7 @@ function PdfRow({ row, onChanged }: { row: PdfExport; onChanged: () => void }) {
     <li className="grid gap-2 rounded-lg border p-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         <span className="font-semibold">{t('hrForms.serial', { serial: row.serial_number })}</span>
-        {row.stage === 'signed' ? <Badge variant="success">{t('hrForms.signed')}</Badge> : <span className="text-muted-foreground">{t('hrForms.unsigned')}</span>}
+        <StageBadge row={row} />
         <StatusBadge variant={STATUS[row.status]} label={t(`hrForms.${row.status}`)} />
         <NoPayBadge row={row} />
         <ViewAsBadge row={row} />
@@ -193,6 +197,18 @@ function PdfRow({ row, onChanged }: { row: PdfExport; onChanged: () => void }) {
       </p>
       <PdfRowActions row={row} onChanged={onChanged} />
     </li>
+  )
+}
+
+/** «موقّعة (الموارد البشرية، مدير الشركة)» on a signed copy, naming the lines signed so far; «بدون توقيع» on an unsigned one. */
+export function StageBadge({ row }: { row: PdfExport }) {
+  const { t } = useTranslation()
+  if (row.stage !== 'signed') return <span className="text-muted-foreground">{t('hrForms.unsigned')}</span>
+  const lines = row.signed_lines ?? []
+  return (
+    <Badge variant="success">
+      {lines.length ? t('hrForms.signedLines', { lines: lines.map((l) => t(`hrForms.line.${l}`)).join(t('hrForms.lineJoin')) }) : t('hrForms.signed')}
+    </Badge>
   )
 }
 
@@ -209,7 +225,7 @@ export function ViewAsBadge({ row }: { row: PdfExport }) {
   return row.impersonator_id ? <Badge variant="warning">{t('hrForms.approvedViaViewAs')}</Badge> : null
 }
 
-/** View, Download, Approve and Retry for one row, each only when the row's `actions` allows it; a refusal shows inline under them. `className` styles the row of buttons. */
+/** View, Download, the caller's sign buttons and Retry for one row, each only when the row's `actions` allows it; a refusal shows inline under them. `className` styles the row of buttons. */
 export function PdfRowActions({ row, onChanged, className }: { row: PdfExport; onChanged: () => void; className?: string }) {
   const { t } = useTranslation()
   const save = useSave()
@@ -242,7 +258,14 @@ export function PdfRowActions({ row, onChanged, className }: { row: PdfExport; o
             <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => download(row.id, row.file_name), false)}><Download aria-hidden />{t('hrForms.download')}</Button>
           </>
         )}
-        {has('approve') && <Button type="button" disabled={busy} onClick={() => void run(() => save(`${path}/approve`))}>{t('hrForms.approve')}</Button>}
+        {(['hr', 'ceo'] as const).map((line) =>
+          has(`sign_${line}`) ? (
+            <Button key={line} type="button" disabled={busy} onClick={() => void run(() => save(`${path}/sign`, { body: { line } }))}>
+              <PenLine aria-hidden />
+              {t(`hrForms.sign.${line}`)}
+            </Button>
+          ) : null,
+        )}
         {has('retry') && <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => save(`${path}/retry`))}>{t('hrForms.retry')}</Button>}
       </div>
       {/* no width of its own from 640 px: a refusal wraps under the buttons instead of widening a table column */}

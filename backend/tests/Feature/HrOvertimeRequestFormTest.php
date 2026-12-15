@@ -86,7 +86,9 @@ final class HrOvertimeRequestFormTest extends TestCase
         $this->signIn('ceo');
         $this->generate($id)->assertForbidden();
         $this->assertReadable($id, $export);
-        $this->postJson("/api/v1/hr-form-exports/{$export}/approve")->assertConflict();
+        $this->postJson("/api/v1/hr-form-exports/{$export}/sign", ['line' => 'hr'])->assertForbidden();
+        // the developer's copy superseded this one: only the newest copy is signed
+        $this->postJson("/api/v1/hr-form-exports/{$export}/sign", ['line' => 'ceo'])->assertConflict();
         $this->assertDatabaseMissing('hr_form_exports', ['form_type' => 'overtime_request', 'stage' => 'signed']);
 
         $this->actingAs($this->managerOf($this->site), 'api');

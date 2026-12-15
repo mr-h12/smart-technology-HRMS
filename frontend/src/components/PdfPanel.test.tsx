@@ -94,23 +94,32 @@ test('a ready row with download shows View and Download only, and Download saves
   click.mockRestore()
 })
 
-test('Approve shows when the row allows it and posts to the row approve route', async () => {
+test('each sign button shows when the row allows it and posts its line to the row sign route', async () => {
   const user = userEvent.setup()
-  const approve = vi.fn(() => json(202, { data: row({ id: 'signed-1', stage: 'signed', status: 'pending', actions: [] }) }))
-  mockFetch({ [LIST]: answer([row({ id: 'r1', actions: ['download', 'approve'] })]), 'POST /api/v1/hr-form-exports/r1/approve': approve })
-  renderWithAuth(<PdfPanel type="leave_request" subject="leave-1" />, ['hr_forms.view.all', 'hr_forms.approve_leave_request.all'])
-  await user.click(await screen.findByRole('button', { name: 'اعتماد' }))
-  expect(approve).toHaveBeenCalledOnce()
+  const sign = vi.fn((_url: string, _init?: RequestInit) => json(202, { data: row({ id: 'signed-1', stage: 'signed', status: 'pending', actions: [] }) }))
+  mockFetch({ [LIST]: answer([row({ id: 'r1', actions: ['download', 'sign_ceo'] })]), 'POST /api/v1/hr-form-exports/r1/sign': sign })
+  renderWithAuth(<PdfPanel type="leave_request" subject="leave-1" />, ['hr_forms.view.all', 'hr_forms.sign_ceo.all'])
+  expect(await screen.findByRole('button', { name: 'توقيع مدير الشركة' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'توقيع الموارد البشرية' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'توقيع مدير الشركة' }))
+  expect(sign).toHaveBeenCalledOnce()
+  expect(JSON.parse(String(sign.mock.calls[0]![1]?.body))).toEqual({ line: 'ceo' })
 })
 
-test('the server refusal of an approve shows inline', async () => {
+test('a signed row names the lines signed so far', async () => {
+  mockFetch({ [LIST]: answer([row({ id: 's1', stage: 'signed', signed_lines: ['hr', 'ceo'], actions: ['download'] })]) })
+  renderWithAuth(<PdfPanel type="leave_request" subject="leave-1" />, ['hr_forms.view.all'])
+  expect(await screen.findByText('موقّعة (الموارد البشرية، مدير الشركة)')).toBeInTheDocument()
+})
+
+test('the server refusal of a signature shows inline', async () => {
   const user = userEvent.setup()
   mockFetch({
-    [LIST]: answer([row({ id: 'r1', actions: ['download', 'approve'] })]),
-    'POST /api/v1/hr-form-exports/r1/approve': () => json(422, { error: { code: 'validation_failed', message: 'ارفع صورة توقيعك أولًا.', details: [] } }),
+    [LIST]: answer([row({ id: 'r1', actions: ['download', 'sign_hr'] })]),
+    'POST /api/v1/hr-form-exports/r1/sign': () => json(422, { error: { code: 'validation_failed', message: 'ارفع صورة توقيعك أولًا.', details: [] } }),
   })
-  renderWithAuth(<PdfPanel type="leave_request" subject="leave-1" />, ['hr_forms.view.all', 'hr_forms.approve_leave_request.all'])
-  await user.click(await screen.findByRole('button', { name: 'اعتماد' }))
+  renderWithAuth(<PdfPanel type="leave_request" subject="leave-1" />, ['hr_forms.view.all', 'hr_forms.sign_hr.all'])
+  await user.click(await screen.findByRole('button', { name: 'توقيع الموارد البشرية' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('ارفع صورة توقيعك أولًا.')
 })
 
@@ -317,16 +326,16 @@ test('once a file exists, the advance panel says to generate a new copy if the a
   }
 })
 
-test('reopening the panel asks the server again, so Approve follows a decision made meanwhile', async () => {
+test('reopening the panel asks the server again, so a sign button follows a decision made meanwhile', async () => {
   let actions: PdfExport['actions'] = ['download']
   mockFetch({ [LIST]: () => json(200, { data: [row({ actions })], meta: { pagination } }) })
-  const permissions = ['hr_forms.view.all', 'hr_forms.approve_leave_request.all']
+  const permissions = ['hr_forms.view.all', 'hr_forms.sign_hr.all']
   const first = renderWithAuth(<PdfPanel type="leave_request" subject="leave-1" />, permissions)
   await screen.findByRole('button', { name: 'تنزيل PDF' })
-  expect(screen.queryByRole('button', { name: 'اعتماد' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'توقيع الموارد البشرية' })).toBeNull()
   first.unmount()
 
-  actions = ['download', 'approve']
+  actions = ['download', 'sign_hr']
   renderWithAuth(<PdfPanel type="leave_request" subject="leave-1" />, permissions)
-  expect(await screen.findByRole('button', { name: 'اعتماد' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'توقيع الموارد البشرية' })).toBeInTheDocument()
 })

@@ -412,14 +412,15 @@
       "adjust": "تعديل الرصيد",
       "impersonate": "عرض كـ",
       "generate": "إنشاء",
-      "approve_leave_request": "اعتماد نموذج الإجازة",
       "approve_wage": "اعتماد الأجر",
       "crew": "تعديل طاقم اليوم",
       "propose_laborer": "اقتراح عامل يومية جديد",
       "propose_wage": "اقتراح أجر",
       "approve": "اعتماد",
       "close": "إغلاق الفترة",
-      "pay": "صرف"
+      "pay": "صرف",
+      "sign_hr": "توقيع سطر الموارد البشرية",
+      "sign_ceo": "توقيع سطر مدير الشركة"
     }
   },
   "audit": {
@@ -1844,7 +1845,6 @@
     "failed": "تعذر إنشاء الملف",
     "download": "تنزيل PDF",
     "retry": "إعادة المحاولة",
-    "approve": "اعتماد",
     "signature": "توقيعي",
     "viewAsBlocked": "عرض التوقيع ورفعه غير متاحين أثناء العرض بحساب آخر.",
     "signatureFile": "ملف التوقيع (بي إن جي أو جي بي إي جي، حتى ٢ ميجابايت)",
@@ -1875,7 +1875,7 @@
     "stage": "المرحلة",
     "allStages": "كل المراحل",
     "allStatuses": "كل الحالات",
-    "awaitingMine": "بانتظار اعتمادي",
+    "awaitingMine": "بانتظار توقيعي",
     "serialNumber": "الرقم المسلسل",
     "issuedAt": "تاريخ الإصدار",
     "none": "لا توجد نماذج صادرة",
@@ -1895,7 +1895,28 @@
     "clearance": "شهادة إخلاء طرف",
     "endOfServiceBonus": "مكافأة نهاية الخدمة",
     "jobOffer": "خطاب قبول توظيف",
-    "replyBy": "آخر موعد للرد"
+    "replyBy": "آخر موعد للرد",
+    "signatureHint": "وقّع مرة واحدة هنا، والسيستم يضع توقيعك على سطرك في الأوراق لما توقّعها.",
+    "currentSignature": "التوقيع الحالي",
+    "signatureVersion": "النسخة {{version}} · {{date}}",
+    "noSignature": "لا يوجد توقيع محفوظ بعد.",
+    "drawSignature": "ارسم توقيعك",
+    "drawHint": "وقّع بالماوس أو بإصبعك داخل المربع",
+    "saveSignature": "حفظ التوقيع",
+    "uploadSignature": "أو ارفع صورة التوقيع",
+    "chooseFile": "اختيار ملف",
+    "noFileChosen": "لم يُختر ملف",
+    "signatureReplaceNote": "التوقيع الجديد يُستخدم في الأوراق التي توقّعها بعد ذلك فقط، والأوراق الموقّعة قبله تبقى بتوقيعها.",
+    "sign": {
+      "hr": "توقيع الموارد البشرية",
+      "ceo": "توقيع مدير الشركة"
+    },
+    "signedLines": "موقّعة ({{lines}})",
+    "line": {
+      "hr": "الموارد البشرية",
+      "ceo": "مدير الشركة"
+    },
+    "lineJoin": "، "
   },
   "attendanceRequests": {
     "paperDateOptional": "تاريخ القرار الورقي (اختياري)",

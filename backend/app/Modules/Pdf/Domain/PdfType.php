@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Pdf\Domain;
 
+use InvalidArgumentException;
+
 /** The HR forms served as PDFs; the value is the `form_type` column of `hr_form_exports`. */
 enum PdfType: string
 {
@@ -23,14 +25,29 @@ enum PdfType: string
     case AttendanceSheet = 'attendance_sheet';   // one employee's days in one payroll period; no money, never signed (E1, #170)
     case JobOffer = 'job_offer_letter';  // 'job_offer' is the November form's value, kept unserved (owner 2026-11-13)
 
-    /** Null when the type is never signed. */
-    public function approvePermission(): ?string
+    /**
+     * The paper's lines HR and the CEO sign from the system (owner 2026-12-14; design 2026-12-14-system-signing).
+     *
+     * @return list<'hr'|'ceo'>
+     */
+    public function signLines(): array
     {
         return match ($this) {
-            self::ExperienceCertificate => 'hr_forms.approve',
-            self::LeaveRequest => 'hr_forms.approve_leave_request',
-            self::AdvanceRequest, self::OvertimeRequest, self::Payslip, self::LatePermission, self::EarlyLeavePermission, self::EarlyLeaveLetter, self::MobileLineReceipt, self::Warning,
-            self::Resignation, self::Clearance, self::EndOfService, self::JobOffer, self::AttendanceSheet => null,
+            self::ExperienceCertificate, self::EndOfService => ['ceo'],
+            self::JobOffer => ['hr'],
+            self::LeaveRequest, self::AdvanceRequest, self::OvertimeRequest, self::LatePermission, self::EarlyLeavePermission,
+            self::EarlyLeaveLetter, self::Warning, self::Clearance => ['hr', 'ceo'],
+            self::Payslip, self::MobileLineReceipt, self::Resignation, self::AttendanceSheet => [],
+        };
+    }
+
+    /** The permission (scope all) that signs a line. */
+    public static function signPermission(string $line): string
+    {
+        return match ($line) {
+            'hr' => 'hr_forms.sign_hr',
+            'ceo' => 'hr_forms.sign_ceo',
+            default => throw new InvalidArgumentException("Unknown signature line {$line}."),
         };
     }
 

@@ -71,9 +71,9 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/', 'store')->middleware('permission:hr_forms.generate');
         Route::get('{export}', 'show')->middleware('permission:hr_forms.view');
         Route::get('{export}/download', 'download')->middleware('permission:hr_forms.view');
-        // Either approve permission passes the route; the use case checks the export type's own.
-        Route::post('{export}/approve', 'approve')->middleware('permission:hr_forms.approve,hr_forms.approve_leave_request');
-        Route::post('{export}/retry', 'retry')->middleware('permission:hr_forms.generate,hr_forms.approve,hr_forms.approve_leave_request');
+        // Either sign permission passes the route; the use case checks the line's own (design 2026-12-14-system-signing).
+        Route::post('{export}/sign', 'sign')->middleware('permission:hr_forms.sign_hr,hr_forms.sign_ceo');
+        Route::post('{export}/retry', 'retry')->middleware('permission:hr_forms.generate,hr_forms.sign_hr,hr_forms.sign_ceo');
     });
 
     Route::prefix('attendance/requests')->controller(AttendanceRequestController::class)->middleware('permission:attendance_request.decide')->whereUuid('id')->group(function (): void {

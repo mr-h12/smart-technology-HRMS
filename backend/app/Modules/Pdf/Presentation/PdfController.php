@@ -93,11 +93,13 @@ final class PdfController
         ]);
     }
 
-    public function approve(Request $request, string $export): JsonResponse
+    /** Signs the caller's line, `hr` or `ceo` (design 2026-12-14-system-signing); the use case checks that line's own permission. */
+    public function sign(Request $request, string $export): JsonResponse
     {
+        $line = $request->validate(['line' => ['required', 'string', 'in:hr,ceo']])['line'];
         $actor = self::actor($request);
 
-        return ApiEnvelope::single($request, $this->presenter->queued($this->exports->approve($export, $actor), $actor), 202);
+        return ApiEnvelope::single($request, $this->presenter->queued($this->exports->sign($export, (string) $line, $actor), $actor), 202);
     }
 
     public function retry(Request $request, string $export): JsonResponse

@@ -201,9 +201,9 @@ final class AttendanceSheetPdfTest extends TestCase
         $this->postJson('/api/v1/hr-form-exports', ['type' => 'attendance_sheet', 'subject_id' => $id, 'idempotency_key' => (string) Str::uuid(), 'fields' => []])->assertStatus(422);
         $export = (string) $this->print('engineer', self::ENGINEER_PERIOD, $id)->json('data.id');
 
-        $this->assertNull(PdfType::AttendanceSheet->approvePermission());
+        $this->assertSame([], PdfType::AttendanceSheet->signLines());
         $this->assertFalse(PdfType::AttendanceSheet->ownScope());
-        $this->postJson("/api/v1/hr-form-exports/{$export}/approve")->assertStatus(409);
+        $this->postJson("/api/v1/hr-form-exports/{$export}/sign", ['line' => 'hr'])->assertStatus(422)->assertJsonPath('error.details.0.field', 'line');
         $this->getJson('/api/v1/hr-form-exports?type=attendance_sheet')->assertOk()->assertJsonPath('data.0.id', $export);
     }
 }

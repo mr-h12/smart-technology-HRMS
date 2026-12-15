@@ -15,6 +15,6 @@
 <x-pdf.sign-line :label="$feminine ? 'توقيع الموظفة/' : 'توقيع الموظف/'" />
 <h2>التوقيعات</h2>
 <x-pdf.sign-line label="المدير المسئول/" />
-<x-pdf.sign-line label="الموارد البشرية/" />
-<x-pdf.sign-line label="مدير الشركة/" />
+<x-pdf.sign-line label="الموارد البشرية/" :stamp="$stamps['hr'] ?? null" />
+<x-pdf.sign-line label="مدير الشركة/" :stamp="$stamps['ceo'] ?? null" />
 @endsection
