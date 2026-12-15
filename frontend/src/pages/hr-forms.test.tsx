@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { PdfExport } from '@/components/PdfPanel'
 import { navAbilities } from '@/components/layout/AppLayout'
 import { json, me, mockFetch, pagination, renderApp, renderWithAuth } from '@/test-utils'
-import { IssuedFormsPage } from './hr-forms'
+import { IssuedFormsPage, SignaturePage } from './hr-forms'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => {
@@ -91,7 +91,7 @@ test('the filters and page come from the URL; a filter change writes the URL and
   await table()
   expect(urls(list)[0]).toContain('page=2&per_page=20&stage=signed')
   expect(screen.getByRole('combobox', { name: 'المرحلة' })).toHaveValue('signed')
-  await user.click(screen.getByRole('checkbox', { name: 'بانتظار اعتمادي' }))
+  await user.click(screen.getByRole('checkbox', { name: 'بانتظار توقيعي' }))
   await waitFor(() => expect(url().get('awaiting_approval')).toBe('1'))
   expect(url().get('stage')).toBe('signed')
   expect(url().get('page')).toBeNull()
@@ -111,24 +111,24 @@ test('the menu link to this page while it is open starts it again from a clean U
   await waitFor(() => expect(urls(list).at(-1)).not.toContain('type='))
 })
 
-test('«بانتظار اعتمادي» asks for the rows awaiting the caller', async () => {
+test('«بانتظار توقيعي» asks for the rows awaiting the caller', async () => {
   const user = userEvent.setup()
   const list = answer([row()])
   mockFetch({ [LIST]: list })
-  renderWithAuth(<IssuedFormsPage />, ['hr_forms.view.all', 'hr_forms.approve.all'])
+  renderWithAuth(<IssuedFormsPage />, ['hr_forms.view.all', 'hr_forms.sign_ceo.all'])
   await table()
   expect(urls(list)[0]).not.toContain('awaiting_approval')
-  await user.click(screen.getByRole('checkbox', { name: 'بانتظار اعتمادي' }))
+  await user.click(screen.getByRole('checkbox', { name: 'بانتظار توقيعي' }))
   await waitFor(() => expect(urls(list).at(-1)).toContain('awaiting_approval=1'))
 })
 
-test('Approve on a row that allows it posts to its route and the list is asked again', async () => {
+test('a sign button on a row that allows it posts to its route and the list is asked again', async () => {
   const user = userEvent.setup()
-  const list = answer([row({ actions: ['download', 'approve'] })])
+  const list = answer([row({ actions: ['download', 'sign_ceo'] })])
   const approve = vi.fn(() => json(202, { data: row({ id: 's1', stage: 'signed', status: 'pending', actions: [] }) }))
-  mockFetch({ [LIST]: list, 'POST /api/v1/hr-form-exports/r1/approve': approve })
-  renderWithAuth(<IssuedFormsPage />, ['hr_forms.view.all', 'hr_forms.approve.all'])
-  await user.click(within(await table()).getByRole('button', { name: 'اعتماد' }))
+  mockFetch({ [LIST]: list, 'POST /api/v1/hr-form-exports/r1/sign': approve })
+  renderWithAuth(<IssuedFormsPage />, ['hr_forms.view.all', 'hr_forms.sign_ceo.all'])
+  await user.click(within(await table()).getByRole('button', { name: 'توقيع مدير الشركة' }))
   expect(approve).toHaveBeenCalledOnce()
   await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(1))
 })
@@ -411,4 +411,37 @@ test('the Attendance link is hidden without attendance.edit', async () => {
   await pickEmployee(user, dialog)
   await within(dialog).findByText('لا توجد طلبات مسجلة لهذا الموظف')
   expect(within(dialog).queryByRole('link', { name: 'سجّلها من الحضور والانصراف' })).toBeNull()
+})
+
+const SIGN = ['hr_signatures.manage.own']
+
+test('«توقيعي» shows the saved signature with its version, and an uploaded image goes up as the new one (owner 2026-12-14)', async () => {
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:sig'), revokeObjectURL: vi.fn() }))
+  const store = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { signature: { version: 3, created_at: '2026-12-14T10:00:00Z' } } }))
+  mockFetch({
+    'GET /api/v1/me/hr-signature': () => json(200, { data: { signature: { version: 2, created_at: '2026-12-01T09:30:00Z' } } }),
+    'GET /api/v1/me/hr-signature/file': () => new Response('png', { status: 200, headers: { 'Content-Type': 'image/png' } }), // a string body: jsdom's Blob has no stream() under Node 22
+    'POST /api/v1/me/hr-signature': store,
+  })
+  const { container } = renderWithAuth(<SignaturePage />, SIGN)
+  expect(await screen.findByRole('img', { name: 'التوقيع الحالي' })).toHaveAttribute('src', 'blob:sig')
+  expect(screen.getByText(/النسخة 2/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'حفظ التوقيع' })).toBeDisabled()
+  const upload = screen.getByRole('button', { name: 'رفع التوقيع' })
+  expect(upload).toBeDisabled()
+  expect(screen.getByText('لم يُختر ملف')).toBeInTheDocument()
+  await userEvent.upload(container.querySelector<HTMLInputElement>('#signature-file')!, new File(['x'], 'sig.png', { type: 'image/png' }))
+  expect(screen.getByText('sig.png')).toBeInTheDocument()
+  await userEvent.click(upload)
+  await waitFor(() => expect(store).toHaveBeenCalledOnce())
+  const body = store.mock.calls[0]![1]!.body as FormData
+  expect((body.get('file') as File).name).toBe('sig.png')
+  await waitFor(() => expect(screen.getByText('لم يُختر ملف')).toBeInTheDocument())
+})
+
+test('«توقيعي» with no saved signature says so', async () => {
+  mockFetch({ 'GET /api/v1/me/hr-signature': () => json(200, { data: { signature: null } }) })
+  renderWithAuth(<SignaturePage />, SIGN)
+  expect(await screen.findByText('لا يوجد توقيع محفوظ بعد.')).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'وقّع بالماوس أو بإصبعك داخل المربع' })).toBeInTheDocument()
 })

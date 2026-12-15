@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Pdf\Application\Types;
 
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Query\Builder;
 use stdClass;
 
@@ -41,9 +40,9 @@ interface PdfDocument
      */
     public function view(array $snapshot): array;
 
-    /** The stamp line for the signed snapshot (null = none); throws the refusal when signable() refuses $actor. $lock: approve's transaction locks the subject row, a read does not. */
-    public function approval(stdClass $export, Authenticatable $actor, bool $lock): ?string;
+    /** The paper's own rule for signing a line of this copy (the leave request: the leave is approved); throws 409 when it refuses. $lock: sign's transaction locks the subject row, a read does not. */
+    public function signRule(stdClass $export, bool $lock): void;
 
-    /** The signer rule, stated once: narrows hr_form_exports rows of this type to those $actor may sign, so the awaiting-approval list filters in SQL. */
-    public function signable(Builder $exports, Authenticatable $actor): Builder;
+    /** The same rule as SQL, so the awaiting-signature list filters in the database. */
+    public function signable(Builder $exports): Builder;
 }

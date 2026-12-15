@@ -340,8 +340,8 @@ class HrSiteFilterTest extends TestCase
     {
         [, $manager] = $this->officeOnAManagersSite();
 
-        $this->asManager($manager);
-        $this->getJson('/api/v1/team-fares')->assertOk()->assertJsonCount(0, 'data.rows');
+        $this->signIn('hr');
+        $this->getJson("/api/v1/team-fares?manager_id={$manager->id}")->assertOk()->assertJsonCount(0, 'data.rows');
     }
 
     public function test_a_site_never_lands_on_an_office_day_so_site_costing_cannot_count_it(): void

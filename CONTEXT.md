@@ -164,7 +164,7 @@ HR sets every fare; the site manager reads their own team's and may ask HR to ch
 _Avoid_: الأجرة; transport allowance (for office Borg El Arab trips, see Borg El Arab transport)
 
 **Fare change request** (طلب مواصلات):
-A site manager's request that HR set one employee's daily fare at one of their sites: the amount asked and a reason. It waits for HR, one at a time per employee and site; the fare in force holds until HR approves it as asked or at a revised amount from a date HR picks, or rejects it with a reason (owner, 2026-11-19).
+A site manager's request that HR set one employee's daily fare at one of their sites: the amount asked and a reason. It waits for HR, one at a time per employee and site; the fare in force holds until HR approves it as asked or at a revised amount from a date HR picks, or rejects it with a reason (owner, 2026-11-19). **Stopped (owner, 2026-12-15):** HR alone sets fares; a site manager has no transport screen and sends no request. The table keeps the history; the requests still pending were refused.
 _Avoid_: fare edit (the manager never sets a fare)
 
 **Borg El Arab transport** (بدل انتقالات البرج):

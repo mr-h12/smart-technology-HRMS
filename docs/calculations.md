@@ -305,6 +305,10 @@ For each site and period:
 Site cost = Σ day cost of every day recorded at that site
 ```
 Day cost comes from the engineer (section 2), permanent worker (section 3) or day laborer day total (section 4). Leave day-types (Friday, official holiday, sick, غ) get their own rows, so the cost of paid leave is visible.
+- Read only from the frozen snapshot of a closed or approved payroll period (owner, 2026-12-14); an open period is listed and left out. A month adds the engineers' and permanent workers' period holding the 25th and the day laborers' two halves (owner, 2026-12-15).
+- An HR override's difference (final net − computed net, any component) goes wholly to the site of the employee's last work day in the period; with no work day, to a «غير موزع على موقع» row (owner, 2026-12-15).
+- A day with no site and no leave type that still costs (a monthly `missing` day costs the day rate) goes to «أيام غير مسجلة».
+- Design: `docs/superpowers/specs/2026-12-15-site-labor-cost-design.md`.
 
 ## 9. Period totals and payroll approval
 - Gross per employee = all additions. Deductions = all deductions. Net = gross − deductions.

@@ -55,12 +55,12 @@
     "logs": "System logs",
     "payroll": "Payroll",
     "attendanceRequests": "Attendance requests",
-    "fareRequests": "Transport requests",
     "advances": "Open advances",
     "reminders": "Upcoming dates",
     "leaveYearEnd": "Year-end balance",
     "candidates": "Recruitment",
-    "messages": "Group messages"
+    "messages": "Group messages",
+    "siteCost": "Site labor cost"
   },
   "toggle": {
     "language": "Language",
@@ -389,7 +389,8 @@
       "reminder": "Reminders",
       "fare": "Transport",
       "fingerprint_device": "Fingerprint device",
-      "leave_year_end": "Year-end leave balance"
+      "leave_year_end": "Year-end leave balance",
+      "site_cost": "Site labor cost"
     },
     "action": {
       "view": "View",
@@ -408,14 +409,15 @@
       "adjust": "Adjust balance",
       "impersonate": "View as",
       "generate": "Generate",
-      "approve_leave_request": "Approve leave form",
       "approve_wage": "Approve wage",
       "crew": "Edit today's crew",
       "propose_laborer": "Propose new day laborer",
       "propose_wage": "Propose wage",
       "approve": "Approve",
       "close": "Close period",
-      "pay": "Pay"
+      "pay": "Pay",
+      "sign_hr": "Sign the HR line",
+      "sign_ceo": "Sign the CEO line"
     }
   },
   "audit": {
@@ -1131,7 +1133,6 @@
       "label": "Requests awaiting your decision",
       "leave": "Leave",
       "wage_proposals": "Proposed daily wages",
-      "fare_requests": "Transport requests",
       "attendance_requests": "Attendance requests"
     },
     "types": {
@@ -1238,7 +1239,7 @@
       "line": "Transport request for <name/> (<code/>) rejected",
       "unknown": "A transport request was rejected"
     },
-    "fareDecidedDetail": "Open the request for the approved amount or the reason",
+    "fareDecidedDetail": "Transport requests have stopped; HR sets fares",
     "advanceCashDue": {
       "line": "Cash advance installment due: <name/> — EGP <amount/> on <date/>",
       "unknown": "A cash advance installment is due for an employee",
@@ -1495,7 +1496,6 @@
   "teamFare": {
     "title": "Team transport",
     "subtitle": "Choose a site manager, record missing residences, and set the fare for each residence at each site.",
-    "subtitleView": "The team's workers' fares by residence and site.",
     "all": "Whole team ({{count}})",
     "missing": "No amount ({{count}})",
     "col": {
@@ -1570,12 +1570,19 @@
     "subtitle": "Each employee's pay for the period, computed from attendance, with HR's inputs and overrides.",
     "notLocked": "Attendance for this period is not locked yet, so these numbers are a preview and may still change.",
     "empty": "No employees of this group in the period.",
+    "emptySite": "No employees worked at this site in the period.",
+    "all": {
+      "month": "Month",
+      "grandTotal": "Grand total of all groups"
+    },
     "flags": "Flags",
     "total": "Total",
     "cellLabel": "{{label}} - {{name}}",
     "openDays": "Days of {{name}}",
     "daysOf": "{{name}}: days of the period",
     "days": "Days of the period",
+    "print": "Print",
+    "printAria": "Print the attendance of {{name}} in the period",
     "dayCost": "Day cost",
     "overrides": "Overrides",
     "overridden": "Overridden. Reason: {{reason}}",
@@ -1794,7 +1801,6 @@
     "failed": "PDF generation failed",
     "download": "Download PDF",
     "retry": "Retry",
-    "approve": "Approve",
     "signature": "My signature",
     "viewAsBlocked": "Signature preview and upload are unavailable in View as.",
     "signatureFile": "Signature file (PNG or JPG, up to 2 MB)",
@@ -1825,12 +1831,13 @@
     "stage": "Stage",
     "allStages": "All stages",
     "allStatuses": "All statuses",
-    "awaitingMine": "Awaiting my approval",
+    "awaitingMine": "Awaiting my signature",
     "serialNumber": "Serial",
     "issuedAt": "Issued at",
     "none": "No issued forms",
     "approvedViaViewAs": "Approved through View as",
     "payslip": "Payslip",
+    "attendanceSheet": "Attendance sheet",
     "issue": "Issue a form",
     "issueFor": "Recorded request",
     "issueArchived": "Former (archived) employees only",
@@ -1844,7 +1851,28 @@
     "clearance": "Clearance certificate",
     "endOfServiceBonus": "End-of-service bonus",
     "jobOffer": "Job offer letter",
-    "replyBy": "Reply by"
+    "replyBy": "Reply by",
+    "signatureHint": "Sign once here; the system puts your signature on your line of a paper when you sign it.",
+    "currentSignature": "Current signature",
+    "signatureVersion": "Version {{version}} · {{date}}",
+    "noSignature": "No signature saved yet.",
+    "drawSignature": "Draw your signature",
+    "drawHint": "Sign with the mouse or your finger inside the box",
+    "saveSignature": "Save signature",
+    "uploadSignature": "Or upload an image of your signature",
+    "chooseFile": "Choose file",
+    "noFileChosen": "No file chosen",
+    "signatureReplaceNote": "A new signature is used only on papers you sign after it; papers signed before keep their signature.",
+    "sign": {
+      "hr": "Sign as HR",
+      "ceo": "Sign as company manager"
+    },
+    "signedLines": "Signed ({{lines}})",
+    "line": {
+      "hr": "HR",
+      "ceo": "company manager"
+    },
+    "lineJoin": ", "
   },
   "attendanceRequests": {
     "paperDateOptional": "Paper decision date (optional)",
@@ -1916,75 +1944,6 @@
     "saveSignature": "Save signature",
     "newCopy": "If a copy was printed before signing, use «Generate a new copy» so the signature shows on it.",
     "employeeSignature": "Employee's signature"
-  },
-  "fareRequest": {
-    "siteTitle": "Site transport",
-    "siteSubtitle": "Pick a site to see the daily fare of everyone working with you there, and ask HR to change anyone's.",
-    "sites": "Your sites",
-    "empty": "No one from your team is at this site today.",
-    "unset": "Not set",
-    "zero": "Zero (set)",
-    "pendingBadge": "Request pending: {{amount}}",
-    "pendingOther": "Pending request from another manager",
-    "request": "Request change",
-    "requestFor": "Request a transport change for {{name}}",
-    "viewPending": "View request",
-    "dialogTitle": "Transport change request · {{name}} · {{site}}",
-    "current": "Current fare",
-    "amount": "Requested daily amount",
-    "reason": "Reason",
-    "badAmount": "Enter a valid amount (zero or more, up to 6 decimals).",
-    "keepsCurrent": "The current fare stays in effect until HR approves.",
-    "siteChanged": "The page now shows another site. Close this and open the request from the right site.",
-    "send": "Send request",
-    "sent": "The transport request for {{name}} was sent to HR.",
-    "alreadyPending": "This employee already has a request at this site waiting for HR ({{amount}}).",
-    "mine": {
-      "title": "Transport requests",
-      "list": "Transport requests",
-      "empty": "You have not sent any transport requests yet.",
-      "gone": "This request is not available.",
-      "loading": "Loading…"
-    },
-    "outcome": {
-      "pending": "Pending",
-      "approved": "Approved as requested",
-      "revised": "Approved with a revised amount",
-      "refused": "Rejected"
-    },
-    "col": {
-      "employee": "Employee",
-      "site": "Site",
-      "requested": "Requested",
-      "approved": "Approved",
-      "current": "Before",
-      "askedAt": "Requested on",
-      "decidedAt": "Decided on",
-      "from": "Effective from",
-      "requestedBy": "Requested by",
-      "reason": "Reason",
-      "response": "HR's response"
-    },
-    "detail": "Transport request",
-    "review": {
-      "page": "Transport requests",
-      "description": "Site managers' requests to change an employee's daily fare at a site. Approve the requested amount or revise it, or reject with a reason.",
-      "list": "Pending transport requests",
-      "empty": "No transport requests are pending.",
-      "more": "Showing {{shown}} of {{total}} requests.",
-      "gone": "This request is no longer pending.",
-      "title": "Decide the transport request",
-      "approvedAmount": "Approved amount",
-      "from": "Effective from",
-      "approve": "Approve",
-      "refuse": "Reject",
-      "refuseReason": "Reason for rejecting (the site manager reads it)",
-      "refuseYes": "Confirm rejection",
-      "back": "Back",
-      "approved": "The fare of {{name}} was approved.",
-      "refused": "The transport request of {{name}} was rejected."
-    },
-    "reasonRequired": "Enter the reason for the request."
   },
   "advances": {
     "empty": "No advances",
@@ -2537,6 +2496,37 @@
       "nameInBroadcast": "The text has {{token}}: a broadcast list sends one text to all, so open the chats one by one for each name.",
       "skipped": "Not logged for (no number or left): {{names}}"
     }
+  },
+  "siteCost": {
+    "title": "Site labor cost",
+    "subtitle": "Labor cost per site, from closed or approved payroll only, as the Excel «ملخص المواقع» sheet.",
+    "modeLabel": "View",
+    "mode": {
+      "month": "Whole month",
+      "period": "Group period"
+    },
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "export": "Export Excel",
+    "leftOut": "Periods not closed yet, left out of the report:",
+    "leftOutItem": "{{group}}: {{start}} to {{end}}",
+    "empty": "No site cost in this period.",
+    "nothingClosed": "No period of this choice is closed yet.",
+    "col": {
+      "site": "Site",
+      "days": "Days",
+      "people": "People",
+      "cost": "Cost"
+    },
+    "total": "Total",
+    "kind": {
+      "unrecorded": "Unrecorded days",
+      "unallocated": "Not allocated to a site"
+    },
+    "pdf": "Export PDF",
+    "pdfRetry": "Build the PDF again",
+    "pdfBuilding": "Building the PDF…",
+    "pdfFailed": "Building the PDF failed. Try again."
   },
   "jobs": {
     "list": "Jobs",
