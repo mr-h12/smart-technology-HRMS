@@ -421,16 +421,16 @@ test('a decision refreshes the open leave form panel, so its sign button follows
   mockFetch({
     [SHOW]: () => json(200, { data: shown() }),
     'POST /api/v1/leave/requests/r1/approve': () => {
-      actions = ['download', 'approve']
+      actions = ['download', 'sign_hr']
       return json(200, { data: shown({ status: 'approved' }, null) })
     },
     'GET /api/v1/hr-form-exports': () => json(200, { data: [{ id: 'form-1', serial_number: 1, stage: 'unsigned', status: 'ready', file_name: 'leave-request-1-unsigned.pdf', actions }], meta: { pagination } }),
   })
-  decide([...HR, 'hr_forms.view.all', 'hr_forms.approve_leave_request.all'])
+  decide([...HR, 'hr_forms.view.all', 'hr_forms.sign_hr.all'])
   await screen.findByRole('button', { name: 'تنزيل PDF' })
-  expect(screen.queryByRole('button', { name: 'اعتماد' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'توقيع الموارد البشرية' })).toBeNull()
   await user.click(screen.getByRole('button', { name: 'موافقة' }))
-  expect(await screen.findByRole('button', { name: 'اعتماد' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'توقيع الموارد البشرية' })).toBeInTheDocument()
 })
 
 test('an approval refused for blocked days shows the reason and lists the dates', async () => {

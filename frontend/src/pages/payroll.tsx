@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { Alert } from '@/components/common/Alert'
 import type { PdfExport } from '@/components/PdfPanel'
 import { EmptyState } from '@/components/common/EmptyState'
+import { FilterSelect } from '@/components/common/Filters'
 import { PageHeader } from '@/components/common/PageHeader'
 import { PeriodArrows, type PeriodRange } from '@/components/common/PeriodArrows'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -20,10 +21,12 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { queryKey, SITES, useApi, useSave } from '@/lib/query'
+import { queryKey, SITES, useApi, useSave, WORK_SITES } from '@/lib/query'
 import { advancesTab } from '@/lib/advances'
 import { cn, FOCUS } from '@/lib/utils'
 import { BulkDialog, owes, PayoutCells, PayoutFilter, type PayoutFilterValue, PayoutHead, type PayoutWrite, PayoutTotalCells, PayoutTotalsCard, type Payout, type PayoutTotals, filterLines } from './payroll-payout'
+import { PayrollAll } from './payroll-all'
+import { AttendancePrint } from './payroll-attendance-print'
 import { PayslipActions, PayslipRowAction, payslipsOn, usePayslips } from './payroll-payslips'
 import { PayrollActions, PayrollBanner, type PayrollStatus, ReviewTotals, staleToast, type Unsigned, UnsignedWarning } from './payroll-close'
 
@@ -86,24 +89,33 @@ const Flags = ({ flags }: { flags: string[] }) => {
 }
 
 /**
- * HR's and the CEO's payroll page, URL state `?group=&period=` (group defaults to engineers, the period to the current one): the
+ * HR's and the CEO's payroll page, URL state `?group=&period=&site=` (site: the work-site filter, kept across groups and periods; group defaults to engineers, the period to the current one): the
  * sheet in the shape of the Excel المجمع, one row per employee and a totals row. HR (payroll.manage) types the entry fields in their
  * cells and overrides or reverts a computed one; payroll.view alone reads. Every amount is the API's; the page computes nothing.
  */
 export function PayrollPage() {
-  const { t } = useTranslation()
+  const [params] = useSearchParams()
+  return params.get('group') === 'all' ? <PayrollAll groups={GROUPS} /> : <GroupSheet />
+}
+
+function GroupSheet() {
+  const { t, i18n } = useTranslation()
   const [params, setParams] = useSearchParams()
   const { can } = useAuth()
   const money = useMoney()
   const group = GROUPS.find((g) => g === params.get('group')) ?? 'engineer'
+  const site = params.get('site') ?? ''
   const chosen = params.get('period')
   const [payoutFilter, setPayoutFilter] = useState<PayoutFilterValue>('all')
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const go = (g: string, start?: string) => { setPayoutFilter('all'); setSelected(new Set()); setParams(start ? { group: g, period: start } : { group: g }, { replace: true }) }
+  const go = (g: string, start?: string) => { setPayoutFilter('all'); setSelected(new Set()); setParams({ group: g, ...(start && { period: start }), ...(site && { site }) }, { replace: true }) }
+  const pickSite = (v: string) => { setSelected(new Set()); setParams((p) => { const n = new URLSearchParams(p); if (v) n.set('site', v); else n.delete('site'); return n }, { replace: true }) }
+  const { data: workSites } = useApi<Row[]>(can('site.view') ? WORK_SITES : null)
   const { data: period, err: periodErr } = useApi<PeriodRange>(`/attendance/period?${new URLSearchParams({ group, ...(chosen && { period_start: chosen }) })}`)
   const start = chosen ?? period?.start
   const path = start ? `/payroll/${group}/${start}` : null
-  const { data: sheet, err } = useApi<Sheet>(path)
+  // the filter only reads: every write and refresh goes by `path`, whose query key is the prefix of the filtered one
+  const { data: sheet, err } = useApi<Sheet>(path && site ? `${path}?${new URLSearchParams({ site_id: site })}` : path)
   const [panel, setPanel] = useState<Row>()
   const [overriding, setOverriding] = useState<{ id: string; component: string }>()
   const pressed = useRef(false)
@@ -141,9 +153,10 @@ export function PayrollPage() {
         <div className="sticky start-0 w-[100cqi]">
         <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-end">
           <div className="sm:w-56">
-            <SelectField name="group" label={t('attendance.groupLabel')} values={{ group }} set={(_, v) => go(v)} errs={{}} options={GROUPS.map((g) => [g, t(`attendance.group.${g}`)])} />
+            <SelectField name="group" label={t('attendance.groupLabel')} values={{ group }} set={(_, v) => go(v)} errs={{}} options={[['all', t('attendance.group.all')], ...GROUPS.map((g): [string, string] => [g, t(`attendance.group.${g}`)])]} />
           </div>
           <PeriodArrows period={period} onMove={(s) => go(group, s)} />
+          {workSites && <FilterSelect value={site} onChange={pickSite} label={t('attendance.siteFilter')} allLabel={t('attendance.allSites')} options={workSites.map((x): [string, string] => [x.id, localName(x, i18n.language)])} />}
           {payoutOn && state === 'approved' && <PayoutFilter value={payoutFilter} onChange={(v) => { setPayoutFilter(v); setSelected(new Set()) }} />}
           {bulk && write && <BulkDialog key={path} lines={ticked.map((l) => ({ employee: l.employee, payout: l.payout! }))} path={write.path} version={write.version} period={write.period} onDone={() => setSelected(new Set())} />}
         </div>
@@ -159,7 +172,7 @@ export function PayrollPage() {
         {!sheet ? (
           (err ?? periodErr) === undefined && <TableSkeleton rows={8} />
         ) : !sheet.lines.length ? (
-          <EmptyState icon={Users} title={t('payroll.empty')} />
+          <EmptyState icon={Users} title={t(site ? 'payroll.emptySite' : 'payroll.empty')} />
         ) : (
           // each cell owns its row line, as the attendance grid: collapsed borders leave a band under a sticky cell. Head and
           // totals sit on `secondary`, which equals `muted` in light mode and stands out from the card in dark mode. Their cells
@@ -458,6 +471,7 @@ function OverrideDialog({ line, component, path, onClose }: { line: Line; compon
 function DaysPanel({ employee, path, onClose }: { employee: Row; path: string; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const money = useMoney()
+  const { can } = useAuth()
   const lang = i18n.language
   const { data: line, err } = useApi<Line & { days: Day[] }>(`${path}/employees/${employee.id}`)
   const { data: sites = [] } = useApi<Row[]>(SITES)
@@ -475,6 +489,7 @@ function DaysPanel({ employee, path, onClose }: { employee: Row; path: string; o
       <SheetContent side="right" aria-describedby={undefined}>
         <SheetHeader>
           <SheetTitle>{t('payroll.daysOf', { name: localName(employee, lang) })}</SheetTitle>
+          {can('hr_forms.generate.all') && can('hr_forms.view.all') && can('payroll.view') && <AttendancePrint path={path} employeeId={String(employee.id)} name={localName(employee, lang)} />}
         </SheetHeader>
         <div className="grid flex-1 content-start gap-4 overflow-y-auto overscroll-contain p-5">
           <ErrorBanner err={err} shown={[]} />

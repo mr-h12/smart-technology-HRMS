@@ -7,9 +7,7 @@ namespace App\Modules\Pdf\Application\Types;
 use App\Modules\Employees\Application\EmployeeService;
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Pdf\Infrastructure\FilePdfAssets;
-use App\Support\Database\ConcurrencyConflict;
 use App\Support\Localization\ArabicFormDate;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -136,15 +134,12 @@ class LatePermissionPdf implements PdfDocument
         return implode(' و', array_filter([$hours, $rest], fn (string $part) => $part !== ''));
     }
 
-    /** Never signed. */
-    public function approval(stdClass $export, Authenticatable $actor, bool $lock): ?string
-    {
-        throw new ConcurrencyConflict;
-    }
+    /** Signable as soon as the copy is: no rule of its own. */
+    public function signRule(stdClass $export, bool $lock): void {}
 
-    /** Never signed. */
-    public function signable(Builder $exports, Authenticatable $actor): Builder
+    /** No rule of its own. */
+    public function signable(Builder $exports): Builder
     {
-        return $exports->whereRaw('false');
+        return $exports;
     }
 }

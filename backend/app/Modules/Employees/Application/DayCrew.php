@@ -248,7 +248,7 @@ final class DayCrew
      */
     public function pending(int $perPage, int $page): array
     {
-        $list = $this->page(EmployeeWageProposal::with(['employee.crewChanges', 'employee.siteAssignments', 'employee.payChanges'])->where('status', WageProposalStatus::Pending)->orderBy('id'), $perPage, $page);
+        $list = $this->page($this->pendingProposals()->with(['employee.crewChanges', 'employee.siteAssignments', 'employee.payChanges'])->orderBy('id'), $perPage, $page);
         // Named in one query each, not per row: the site the laborer was added to, and the site manager who proposed the wage.
         $sites = $this->sites->names(array_values(array_filter(array_column($list['data'], 'site_id'))));
         $users = User::withTrashed()->whereKey(array_filter(array_column($list['data'], 'proposed_by')))->pluck('name', 'id');
@@ -261,6 +261,18 @@ final class DayCrew
         }, $list['data']);
 
         return $list;
+    }
+
+    /** How many proposals HR's list shows. */
+    public function pendingCount(): int
+    {
+        return $this->pendingProposals()->count();
+    }
+
+    /** @return Builder<EmployeeWageProposal> */
+    private function pendingProposals(): Builder
+    {
+        return EmployeeWageProposal::where('status', WageProposalStatus::Pending);
     }
 
     /** @return array<string, mixed> a pending proposal as HR's list shows it; pending() names its site and proposer */

@@ -183,4 +183,85 @@ class NotificationsTest extends TestCase
         $this->travel(1)->hours();
         $this->patchJson("/api/v1/notifications/{$mine}/read")->assertOk()->assertJsonPath('data.read_at', $first);
     }
+
+    public function test_the_inbox_lists_only_known_types_and_pages(): void
+    {
+        $a = $this->makeUser('manager');
+        $notifier = app(Notifier::class);
+        $notifier->notifyOnce($a->id, 'fingerprint_device_down', '2026-10-20', ['failures' => 3]);
+        foreach (['2026-10-18', '2026-10-19', '2026-10-20'] as $d) {
+            $notifier->notifyOnce($a->id, 'attendance_missing_days', $d, ['date' => $d]);
+        }
+
+        $this->actingAs($a, 'api');
+        $p1 = $this->getJson('/api/v1/notifications?per_page=2')->assertOk();
+        $this->assertSame(['2026-10-20', '2026-10-19'], array_column($p1->json('data'), 'date'));
+        $this->assertSame(3, $p1->json('meta.pagination.total'));   // the unknown type is not counted
+        $p2 = $this->getJson('/api/v1/notifications?per_page=2&page=2')->assertOk();
+        $this->assertSame(['2026-10-18'], array_column($p2->json('data'), 'date'));
+        $this->assertFalse($p2->json('meta.pagination.has_next_page'));
+    }
+
+    public function test_the_inbox_filters_by_unread_and_type_and_counts_unread_whatever_the_filters(): void
+    {
+        $a = $this->makeUser('manager');
+        $b = $this->makeUser('hr');
+        $notifier = app(Notifier::class);
+        $notifier->notifyOnce($a->id, 'attendance_missing_days', '2026-10-18', ['date' => '2026-10-18']);
+        $notifier->notifyOnce($a->id, 'attendance_missing_days', '2026-10-19', ['date' => '2026-10-19']);
+        $notifier->notifyOnce($a->id, 'leave_requested', '2026-10-20', []);
+        $notifier->notifyOnce($a->id, 'fingerprint_device_down', '2026-10-20', ['failures' => 3]);   // unknown: never counted
+        $notifier->notifyOnce($b->id, 'attendance_missing_days', '2026-10-20', ['date' => '2026-10-20']);   // someone else's
+        Notification::where('user_id', $a->id)->where('date', '2026-10-18')->update(['read_at' => now()]);
+
+        $this->actingAs($a, 'api');
+        $unread = $this->getJson('/api/v1/notifications?unread=1')->assertOk();
+        $this->assertSame(['leave_requested', 'attendance_missing_days'], array_column($unread->json('data'), 'type'));
+        $this->assertSame(2, $unread->json('meta.unread_count'));
+        $typed = $this->getJson('/api/v1/notifications?type=attendance_missing_days&per_page=1')->assertOk();
+        $this->assertSame(2, $typed->json('meta.pagination.total'));
+        $this->assertSame(2, $typed->json('meta.unread_count'));   // not narrowed by the filter or the page
+        $this->getJson('/api/v1/notifications?type=fingerprint_device_down')->assertStatus(422);
+        $this->getJson('/api/v1/notifications?type=nonsense')->assertStatus(422);
+    }
+
+    public function test_the_inbox_lists_the_newest_arrival_first_even_when_its_date_is_old(): void
+    {
+        $a = $this->makeUser('manager');
+        $notifier = app(Notifier::class);
+        $notifier->notifyOnce($a->id, 'attendance_missing_days', '2026-10-20', ['date' => '2026-10-20']);
+        $this->travel(1)->hours();
+        $notifier->notifyOnce($a->id, 'leave_requested', '2026-01-05', []);   // a late alert: old date, newest arrival
+
+        $this->actingAs($a, 'api');
+        $this->assertSame(['2026-01-05', '2026-10-20'], array_column($this->getJson('/api/v1/notifications')->assertOk()->json('data'), 'date'));
+    }
+
+    public function test_empty_filter_values_are_ignored(): void
+    {
+        $a = $this->makeUser('manager');
+        app(Notifier::class)->notifyOnce($a->id, 'leave_requested', '2026-10-20', []);
+
+        $this->actingAs($a, 'api');
+        $this->getJson('/api/v1/notifications?type=&unread=')->assertOk()->assertJsonPath('meta.pagination.total', 1);
+    }
+
+    public function test_read_all_marks_only_the_callers_known_unread_rows(): void
+    {
+        $a = $this->makeUser('manager');
+        $b = $this->makeUser('hr');
+        $notifier = app(Notifier::class);
+        $notifier->notifyOnce($a->id, 'attendance_missing_days', '2026-10-19', ['date' => '2026-10-19']);
+        $notifier->notifyOnce($a->id, 'leave_requested', '2026-10-20', []);
+        $notifier->notifyOnce($a->id, 'fingerprint_device_down', '2026-10-20', ['failures' => 3]);
+        $notifier->notifyOnce($b->id, 'attendance_missing_days', '2026-10-20', ['date' => '2026-10-20']);
+
+        $this->actingAs($a, 'api');
+        $this->postJson('/api/v1/notifications/read-all')->assertOk()->assertJsonPath('data.marked', 2);
+        $this->assertSame(0, Notification::where('user_id', $a->id)->whereIn('type', ['attendance_missing_days', 'leave_requested'])->whereNull('read_at')->count());
+        $this->assertNull(Notification::where('user_id', $a->id)->where('type', 'fingerprint_device_down')->value('read_at'));
+        $this->assertNull(Notification::where('user_id', $b->id)->value('read_at'));
+        $this->postJson('/api/v1/notifications/read-all')->assertOk()->assertJsonPath('data.marked', 0);
+        $this->getJson('/api/v1/notifications')->assertOk()->assertJsonPath('meta.unread_count', 0);
+    }
 }

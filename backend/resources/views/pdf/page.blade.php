@@ -41,6 +41,12 @@
 @endif
     /* A dotted run (x-pdf.dots). Inline-block, because periods inside an Arabic line take the Arabic script and Chromium spaces no Arabic text. */
     .dl { display: inline-block; }
+@if (array_filter($stamps ?? []))
+    /* A line signed from the system (design 2026-12-14-system-signing): the signer's image where the dots were, or under a heading.
+       Only on a signed copy, so an unsigned copy's HTML stays byte for byte (HrHtmlIdentityTest). */
+    .stamp { align-self: center; vertical-align: middle; height: 30pt; max-width: 150pt; object-fit: contain; object-position: right center; }
+    .stamp-under { display: block; height: 40pt; max-width: 170pt; margin: 4pt 0 0 auto; object-fit: contain; object-position: left center; }
+@endif
     /* A hand-written row (x-pdf.field, x-pdf.blank): its line is at least --at wide from its left edge, so a short value leaves the label
        where the company's stands, and a longer one pushes it right and wraps as a line of text does. */
     .slot { display: grid; grid-template-columns: fit-content(100%) 1fr; width: max-content; min-width: var(--at); max-width: 100%; margin: 0 auto 0 0; }

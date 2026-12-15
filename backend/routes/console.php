@@ -30,5 +30,6 @@ Schedule::command('attendance:alert-missing')->dailyAt('21:00')->timezone('Afric
 Schedule::command('attendance:pull-fingerprints')->everyFifteenMinutes()->timezone('Africa/Cairo');
 Schedule::command('leave:alert-anniversary')->dailyAt('08:00')->timezone('Africa/Cairo');
 Schedule::command('reminders:send')->dailyAt('08:00')->timezone('Africa/Cairo');
+Schedule::command('advances:alert-cash-due')->dailyAt('08:00')->timezone('Africa/Cairo');
 Schedule::command('logs:prune')->dailyAt('03:00')->timezone('Africa/Cairo');
 Schedule::call(fn (EmployeeService $employees) => $employees->deactivateArchivedAccounts())->dailyAt('00:05')->timezone('Africa/Cairo')->name('employees:deactivate-archived-accounts');

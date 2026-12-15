@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Sites\Presentation;
 
+use App\Modules\Identity\Domain\Rbac\AuthorizationRefused;
 use App\Modules\Identity\Presentation\RequestScope;
 use App\Modules\Sites\Application\FareService;
 use App\Modules\Sites\Application\SiteRules;
 use App\Support\Http\ApiEnvelope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 final class FareController
 {
@@ -52,13 +52,12 @@ final class FareController
 
     public function team(Request $request): JsonResponse
     {
-        $ownerId = RequestScope::ownerId($request);
-        $q = $request->validate([
-            'date' => ['sometimes', 'date_format:Y-m-d'],
-            'manager_id' => [Rule::requiredIf($ownerId === null), 'uuid'],
-        ]);
+        // A site manager (own scope) no longer reads the team's fares: HR alone sets them (owner, 2026-12-15).
+        if (RequestScope::ownerId($request) !== null) {
+            throw AuthorizationRefused::of('employee.view');
+        }
+        $q = $request->validate(['date' => ['sometimes', 'date_format:Y-m-d'], 'manager_id' => ['required', 'uuid']]);
 
-        // An own-scope user always gets their own team, whatever manager_id says.
-        return ApiEnvelope::single($request, $this->fares->team($ownerId ?? $q['manager_id'], $q['date'] ?? now('Africa/Cairo')->toDateString()));
+        return ApiEnvelope::single($request, $this->fares->team($q['manager_id'], $q['date'] ?? now('Africa/Cairo')->toDateString()));
     }
 }

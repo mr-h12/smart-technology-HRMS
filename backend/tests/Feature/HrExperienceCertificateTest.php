@@ -101,7 +101,7 @@ class HrExperienceCertificateTest extends TestCase
 
         $ceo = $this->signIn('ceo');
         $this->signature($ceo->id);
-        $signed = $this->postJson("/api/v1/hr-form-exports/{$unsigned}/approve")->assertAccepted()->json('data.id');
+        $signed = $this->postJson("/api/v1/hr-form-exports/{$unsigned}/sign", ['line' => 'ceo'])->assertAccepted()->json('data.id');
         $html = $this->html($signed);
         $this->assertSame(4, substr_count($html, '<img'));
         $this->assertMatchesRegularExpression('#<div class="sign"><div>مدير الشركة</div><img src="data:image/png;base64,[^"]+" alt="مدير الشركة"></div>#u', $html);
@@ -216,7 +216,7 @@ class HrExperienceCertificateTest extends TestCase
         FilePdfAssets::asset('letterhead/missing.png', 'image/png');
     }
 
-    public function test_view_as_cannot_approve_and_approval_retains_the_serial_and_retries_the_same_export(): void
+    public function test_view_as_cannot_sign_and_signing_retains_the_serial_and_retries_the_same_export(): void
     {
         $this->signIn('hr');
         $employee = $this->employee('office', '2022-01-01', self::EMPLOYEE);
@@ -232,21 +232,21 @@ class HrExperienceCertificateTest extends TestCase
         $ceo = $this->makeUser('ceo');
         $signature = $this->signature($ceo->id);
         $developer = $this->signIn('developer');
-        $this->postJson("/api/v1/hr-form-exports/{$unsigned}/approve")->assertForbidden();
+        $this->postJson("/api/v1/hr-form-exports/{$unsigned}/sign", ['line' => 'ceo'])->assertForbidden();
         $token = $this->postJson('/api/v1/auth/login', ['email' => $developer->email, 'password' => 'secret123'])->assertCreated()->json('data.token');
         app('auth')->forgetGuards();
         $view = $this->withToken($token)->postJson('/api/v1/auth/view-as', ['user_id' => $ceo->id, 'reason' => 'Synthetic QA'])
             ->assertCreated()->json('data.token');
         // the developer viewing as the CEO must not stamp the CEO's stored signature
-        $this->withToken($view)->postJson("/api/v1/hr-form-exports/{$unsigned}/approve")->assertForbidden();
+        $this->withToken($view)->postJson("/api/v1/hr-form-exports/{$unsigned}/sign", ['line' => 'ceo'])->assertForbidden();
         $this->assertDatabaseHas('hr_form_exports', ['id' => $unsigned, 'approved_by' => null, 'signature_image_id' => null]);
         app('auth')->forgetGuards();
         $own = $this->postJson('/api/v1/auth/login', ['email' => $ceo->email, 'password' => 'secret123'])->assertCreated()->json('data.token');
         app('auth')->forgetGuards();
-        $this->withToken($own)->postJson("/api/v1/hr-form-exports/{$older}/approve")->assertConflict();
-        $signed = $this->withToken($own)->postJson("/api/v1/hr-form-exports/{$unsigned}/approve")
+        $this->withToken($own)->postJson("/api/v1/hr-form-exports/{$older}/sign", ['line' => 'ceo'])->assertConflict();
+        $signed = $this->withToken($own)->postJson("/api/v1/hr-form-exports/{$unsigned}/sign", ['line' => 'ceo'])
             ->assertAccepted()->assertJsonPath('data.serial_number', 2)->json('data.id');
-        $audit = ['event' => 'APPROVED', 'entity_type' => 'hr_form_exports', 'entity_id' => $signed];
+        $audit = ['event' => 'SIGNED', 'entity_type' => 'hr_form_exports', 'entity_id' => $signed];
         $this->assertDatabaseHas('audit_log', [...$audit, 'user_id' => $ceo->id, 'on_behalf_of' => null]);
         (new RenderPdf($signed))->failed(null);
         $this->withToken($own)->getJson("/api/v1/hr-form-exports/{$signed}")->assertOk()

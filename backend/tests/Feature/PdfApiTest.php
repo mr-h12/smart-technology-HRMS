@@ -61,8 +61,8 @@ final class PdfApiTest extends TestCase
             'POST api/v1/hr-form-exports permission:hr_forms.generate',
             'GET api/v1/hr-form-exports/{export} permission:hr_forms.view',
             'GET api/v1/hr-form-exports/{export}/download permission:hr_forms.view',
-            'POST api/v1/hr-form-exports/{export}/approve permission:hr_forms.approve,hr_forms.approve_leave_request',
-            'POST api/v1/hr-form-exports/{export}/retry permission:hr_forms.generate,hr_forms.approve,hr_forms.approve_leave_request',
+            'POST api/v1/hr-form-exports/{export}/sign permission:hr_forms.sign_hr,hr_forms.sign_ceo',
+            'POST api/v1/hr-form-exports/{export}/retry permission:hr_forms.generate,hr_forms.sign_hr,hr_forms.sign_ceo',
         ], $routes('hr-form'));
         $this->assertEqualsCanonicalizing([
             'GET api/v1/me/hr-signature permission:hr_signatures.manage',
@@ -79,7 +79,7 @@ final class PdfApiTest extends TestCase
         [$employee, $fields] = $this->subject('experience_certificate');
         $id = $this->create('experience_certificate', $employee, $fields)->json('data.id');
         $routes = [['GET', self::API], ['POST', self::API], ['GET', self::API."/{$id}"], ['GET', self::API."/{$id}/download"],
-            ['POST', self::API."/{$id}/approve"], ['POST', self::API."/{$id}/retry"]];
+            ['POST', self::API."/{$id}/sign"], ['POST', self::API."/{$id}/retry"]];
 
         $this->actingAs($this->holder('site.view.all'), 'api');
         foreach ($routes as [$method, $uri]) {
@@ -159,7 +159,7 @@ final class PdfApiTest extends TestCase
         $hr = $this->signIn('hr');
         $this->signature($hr->id);
         $unsigned = $this->approvedLeavePdf();
-        $signed = $this->postJson(self::API."/{$unsigned}/approve")->assertAccepted()->json('data.id');
+        $signed = $this->sign($unsigned, 'hr')->assertAccepted()->json('data.id');
 
         $this->assertSame([PdfType::LeaveRequest->templateVersion(), $this->layout($unsigned)], [$this->layout($unsigned), $this->layout($signed)]);
     }
@@ -183,19 +183,24 @@ final class PdfApiTest extends TestCase
         $this->assertDatabaseHas('hr_form_exports', ['id' => $id, 'status' => 'pending']);
     }
 
-    public function test_approve_on_an_old_layout_row_answers_404_and_403_before_409(): void
+    public function test_sign_on_an_old_layout_row_answers_422_404_and_403_before_409(): void
     {
         $hr = $this->signIn('hr');
         $this->signature($hr->id);
         $old = $this->approvedLeavePdf();
         $this->oldLayout($old);
+        [$request, $advanceFields] = $this->subject('advance_request');
+        $advance = $this->create('advance_request', $request, $advanceFields)->json('data.id');
+        $this->settle($advance);
+        $this->oldLayout($advance);
 
-        $this->actingAs($this->holder('hr_forms.approve_leave_request.own'), 'api');
-        $this->postJson(self::API."/{$old}/approve")->assertNotFound();
-        $this->actingAs($this->holder('hr_forms.approve.all', 'hr_forms.view.all'), 'api');
-        $this->postJson(self::API."/{$old}/approve")->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
+        $this->sign($old, 'finance')->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed');
+        $this->actingAs($this->holder('hr_forms.sign_hr.all'), 'api');
+        $this->sign($advance, 'hr')->assertNotFound();
+        $this->actingAs($this->holder('hr_forms.sign_ceo.all'), 'api');
+        $this->sign($old, 'hr')->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
         $this->actingAs($hr, 'api');
-        $this->postJson(self::API."/{$old}/approve")->assertConflict()->assertJsonPath('error.code', 'concurrency_conflict');
+        $this->sign($old, 'hr')->assertConflict()->assertJsonPath('error.code', 'concurrency_conflict');
         $this->assertDatabaseMissing('hr_form_exports', ['stage' => 'signed']);
     }
 
@@ -245,7 +250,7 @@ final class PdfApiTest extends TestCase
         $this->assertSame(2, PdfType::LeaveRequest->templateVersion());
         $this->getJson(self::API."/{$old}")->assertOk()->assertJsonPath('data.actions', ['download']);
         $this->get(self::API."/{$old}/download")->assertOk();
-        $this->postJson(self::API."/{$old}/approve")->assertConflict()->assertJsonPath('error.code', 'concurrency_conflict');
+        $this->sign($old, 'hr')->assertConflict()->assertJsonPath('error.code', 'concurrency_conflict');
         $this->settle($old, 'failed');
         $this->getJson(self::API."/{$old}")->assertOk()->assertJsonPath('data.actions', []);
         $this->postJson(self::API."/{$old}/retry")->assertConflict()->assertJsonPath('error.code', 'concurrency_conflict');
@@ -265,7 +270,7 @@ final class PdfApiTest extends TestCase
         $this->signature($ceo->id);
         $this->getJson(self::API."/{$old}")->assertOk()->assertJsonPath('data.actions', ['download']);
         $this->get(self::API."/{$old}/download")->assertOk();
-        $this->postJson(self::API."/{$old}/approve")->assertConflict()->assertJsonPath('error.code', 'concurrency_conflict');
+        $this->sign($old, 'ceo')->assertConflict()->assertJsonPath('error.code', 'concurrency_conflict');
         $this->signIn('hr');
         $this->settle($old, 'failed');
         $this->getJson(self::API."/{$old}")->assertOk()->assertJsonPath('data.actions', []);
@@ -469,35 +474,70 @@ final class PdfApiTest extends TestCase
         $this->create('advance_request', $mine, $fields, $key)->assertNotFound();
     }
 
-    public function test_approve_follows_the_type_permission_and_the_signer_rule(): void
+    public function test_sign_follows_the_lines_permission_and_the_papers_rule(): void
     {
         $hr = $this->signIn('hr');
         [$employee, $fields] = $this->subject('experience_certificate');
         $certificate = $this->create('experience_certificate', $employee, $fields)->json('data.id');
         $this->settle($certificate);
-        [$request, $advanceFields] = $this->subject('advance_request');
-        $advance = $this->create('advance_request', $request, $advanceFields)->json('data.id');
-        $this->settle($advance);
         $leave = $this->approvedLeavePdf();
-        $this->signature($hr->id);
+        $pending = $this->leavePdf($this->leave());
 
-        $this->postJson(self::API."/{$certificate}/approve")->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
+        // the certificate has the CEO's line only; HR holds the HR line only
+        $this->sign($certificate, 'hr')->assertUnprocessable()->assertJsonPath('error.details.0.field', 'line');
+        $this->sign($certificate, 'ceo')->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
+        $this->sign($leave, 'hr')->assertUnprocessable()->assertJsonPath('error.details.0.field', 'signature');
+        $this->signature($hr->id);
+        // a leave is signed only once it is approved
+        $this->sign($pending, 'hr')->assertConflict();
+        $signed = $this->sign($leave, 'hr')->assertAccepted()->assertJsonPath('data.stage', 'signed')
+            ->assertJsonPath('data.unsigned_export_id', $leave)->assertJsonPath('data.signed_lines', ['hr'])->json('data.id');
+        $this->sign($leave, 'hr')->assertAccepted()->assertJsonPath('data.id', $signed);
+        $this->sign($signed, 'hr')->assertAccepted()->assertJsonPath('data.id', $signed);
+        $this->actingAs($this->makeUser('hr'), 'api');
+        $this->sign($leave, 'hr')->assertConflict();
+
         $ceo = $this->signIn('ceo');
         $this->signature($ceo->id);
-        $this->postJson(self::API."/{$advance}/approve")->assertConflict();
-        $this->postJson(self::API."/{$leave}/approve")->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
-        $signed = $this->postJson(self::API."/{$certificate}/approve")->assertAccepted()
-            ->assertJsonPath('data.stage', 'signed')->assertJsonPath('data.serial_number', 1)->assertJsonPath('data.unsigned_export_id', $certificate)
-            ->assertJsonPath('data.approved_by', $ceo->id)->assertJsonPath('data.file_name', 'experience-certificate-1-signed.pdf')->json('data.id');
-        $this->postJson(self::API."/{$certificate}/approve")->assertAccepted()->assertJsonPath('data.id', $signed);
-        $this->assertSame(1, DB::table('audit_log')->where(['event' => 'APPROVED', 'entity_id' => $signed])->count());
-        Queue::assertPushedOn('pdf', RenderPdf::class, fn (RenderPdf $job) => $job->exportId === $signed);
+        $this->sign($leave, 'hr')->assertForbidden();
+        $this->settle($signed);
+        $first = DB::table('hr_form_exports')->where('id', $signed)->value('storage_path');
+        // the second signature redraws the same signed copy and keeps the first file
+        $this->sign($leave, 'ceo')->assertAccepted()->assertJsonPath('data.id', $signed)->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.signed_lines', ['hr', 'ceo']);
+        $this->assertNotSame($first, DB::table('hr_form_exports')->where('id', $signed)->value('storage_path'));
+        Storage::disk('local')->assertExists($first);
+        $this->assertSame(1, DB::table('hr_form_exports')->where('unsigned_export_id', $leave)->count());
+        $stamps = json_decode((string) DB::table('hr_form_exports')->where('id', $signed)->value('snapshot'), true)['stamps'];
+        $this->assertSame([$hr->id, $ceo->id], [$stamps['hr']['signer_id'], $stamps['ceo']['signer_id']]);
 
-        $this->actingAs($hr, 'api');
-        $this->postJson(self::API."/{$leave}/approve")->assertAccepted()->assertJsonPath('data.stage', 'signed');
+        $certified = $this->sign($certificate, 'ceo')->assertAccepted()->assertJsonPath('data.serial_number', 1)
+            ->assertJsonPath('data.approved_by', $ceo->id)->assertJsonPath('data.file_name', 'experience-certificate-1-signed.pdf')->json('data.id');
+        $this->assertSame([1, 2], [DB::table('audit_log')->where(['event' => 'SIGNED', 'entity_id' => $certified])->count(),
+            DB::table('audit_log')->where(['event' => 'SIGNED', 'entity_id' => $signed])->count()]);
+        Queue::assertPushedOn('pdf', RenderPdf::class, fn (RenderPdf $job) => $job->exportId === $certified);
     }
 
-    public function test_view_as_cannot_approve(): void
+    public function test_a_row_signed_by_the_old_approval_keeps_its_line(): void
+    {
+        $hr = $this->signIn('hr');
+        $this->signature($hr->id);
+        $leave = $this->approvedLeavePdf();
+        $signed = $this->sign($leave, 'hr')->assertAccepted()->json('data.id');
+        $this->settle($signed);
+        // what the old «اعتماد» left: one image and the stamp line, no stamps
+        $snapshot = json_decode((string) DB::table('hr_form_exports')->where('id', $signed)->value('snapshot'), true);
+        unset($snapshot['stamps']);
+        DB::table('hr_form_exports')->where('id', $signed)->update(['snapshot' => json_encode([...$snapshot, 'stamp_line' => 'hr'])]);
+
+        $this->getJson(self::API."/{$signed}")->assertOk()->assertJsonPath('data.signed_lines', ['hr']);
+        $ceo = $this->signIn('ceo');
+        $this->signature($ceo->id);
+        $this->assertSame([$signed], $this->awaitingMatchesActions());
+        $this->sign($signed, 'ceo')->assertAccepted()->assertJsonPath('data.signed_lines', ['hr', 'ceo']);
+    }
+
+    public function test_view_as_cannot_sign(): void
     {
         $this->signIn('hr');
         [$employee, $fields] = $this->subject('experience_certificate');
@@ -513,11 +553,11 @@ final class PdfApiTest extends TestCase
         $this->withToken($view)->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.id', $ceo->id)->assertJsonPath('data.view_as.by.id', $developer->id);
         app('auth')->forgetGuards();
 
-        $this->withToken($view)->postJson(self::API."/{$certificate}/approve")->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
+        $this->withToken($view)->postJson(self::API."/{$certificate}/sign", ['line' => 'ceo'])->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
         $this->assertDatabaseMissing('hr_form_exports', ['stage' => 'signed']);
     }
 
-    public function test_retry_takes_failed_rows_only_and_a_signed_row_from_its_approver(): void
+    public function test_retry_takes_failed_rows_only_and_a_signed_row_from_any_signer_of_its_lines(): void
     {
         $hr = $this->signIn('hr');
         [$employee, $fields] = $this->subject('experience_certificate');
@@ -532,17 +572,16 @@ final class PdfApiTest extends TestCase
 
         $leave = $this->approvedLeavePdf();
         $this->signature($hr->id);
-        $signed = $this->postJson(self::API."/{$leave}/approve")->assertAccepted()->json('data.id');
+        $signed = $this->sign($leave, 'hr')->assertAccepted()->json('data.id');
         $this->settle($signed, 'failed');
         $this->settle($leave, 'failed');
-        $this->signIn('ceo');
-        $this->postJson(self::API."/{$signed}/retry")->assertConflict();
+        $this->actingAs($this->holder('hr_forms.view.all', 'hr_forms.generate.all'), 'api');
+        $this->postJson(self::API."/{$signed}/retry")->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
+        $ceo = $this->signIn('ceo');
         $this->postJson(self::API."/{$leave}/retry")->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
-        $this->actingAs($hr, 'api');
         $this->postJson(self::API."/{$signed}/retry")->assertAccepted()->assertJsonPath('data.status', 'pending');
-        foreach ([$certificate, $signed] as $id) {
-            $this->assertEquals([[$hr->id, ['status' => 'failed'], ['status' => 'pending']]], $this->retried($id));
-        }
+        $this->assertEquals([[$hr->id, ['status' => 'failed'], ['status' => 'pending']]], $this->retried($certificate));
+        $this->assertEquals([[$ceo->id, ['status' => 'failed'], ['status' => 'pending']]], $this->retried($signed));
     }
 
     public function test_a_create_whose_dispatch_fails_leaves_a_failed_row_with_retry(): void
@@ -587,8 +626,8 @@ final class PdfApiTest extends TestCase
         $leave = $this->approvedLeavePdf();
         DB::enableQueryLog();
 
-        $this->getJson(self::API)->assertOk()->assertJsonPath('data.0.actions', ['download', 'approve']);
-        $this->getJson(self::API."/{$leave}")->assertOk()->assertJsonPath('data.actions', ['download', 'approve']);
+        $this->getJson(self::API)->assertOk()->assertJsonPath('data.0.actions', ['download', 'sign_hr']);
+        $this->getJson(self::API."/{$leave}")->assertOk()->assertJsonPath('data.actions', ['download', 'sign_hr']);
         $this->assertSame([], array_values(array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql) => str_contains($sql, 'for update'))));
     }
 
@@ -604,16 +643,19 @@ final class PdfApiTest extends TestCase
         $leave = $this->approvedLeavePdf();
         $actions = fn (): array => collect($this->getJson(self::API)->assertOk()->json('data'))->pluck('actions', 'id')->all();
 
-        $this->assertEquals([$ready => ['download'], $failed => ['retry'], $leave => ['download', 'approve']], $actions());
-        $this->getJson(self::API."/{$leave}")->assertOk()->assertJsonPath('data.actions', ['download', 'approve']);
+        $this->assertEquals([$ready => ['download'], $failed => ['retry'], $leave => ['download', 'sign_hr']], $actions());
+        $this->getJson(self::API."/{$leave}")->assertOk()->assertJsonPath('data.actions', ['download', 'sign_hr']);
         $this->signIn('ceo');
-        $this->assertEquals([$ready => ['download', 'approve'], $failed => [], $leave => ['download']], $actions());
+        $this->assertEquals([$ready => ['download', 'sign_ceo'], $failed => [], $leave => ['download', 'sign_ceo']], $actions());
         $this->actingAs($this->holder('hr_forms.view.all', 'employee.view.all'), 'api');
         $this->assertEquals([$ready => ['download'], $failed => [], $leave => ['download']], $actions());
         $this->actingAs($hr, 'api');
         $this->signature($hr->id);
-        $this->postJson(self::API."/{$leave}/approve")->assertAccepted();
+        $signed = $this->sign($leave, 'hr')->assertAccepted()->json('data.id');
         $this->getJson(self::API."/{$leave}")->assertOk()->assertJsonPath('data.actions', ['download']);
+        $this->getJson(self::API."/{$signed}")->assertOk()->assertJsonPath('data.actions', []);
+        $this->signIn('ceo');
+        $this->getJson(self::API."/{$signed}")->assertOk()->assertJsonPath('data.actions', ['sign_ceo']);
     }
 
     public function test_list_filters_order_and_pages(): void
@@ -643,7 +685,7 @@ final class PdfApiTest extends TestCase
             $this->getJson(self::API.$query)->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed');
         }
         $this->signIn('ceo');
-        $this->assertSame([$found, $newer], $ids('?awaiting_approval=1'));
+        $this->assertSame([$found, $newer, $leave], $ids('?awaiting_approval=1'));
     }
 
     public function test_each_row_names_its_employee_with_one_query_for_the_page(): void
@@ -667,7 +709,7 @@ final class PdfApiTest extends TestCase
         $this->getJson(self::API.'/'.reset($made))->assertOk()->assertJsonPath('data.employee', $named[array_key_first($made)]);
     }
 
-    public function test_awaiting_approval_lists_exactly_the_rows_whose_actions_include_approve(): void
+    public function test_awaiting_approval_lists_exactly_the_rows_whose_actions_include_a_sign_action(): void
     {
         $hr = $this->signIn('hr');
         [$employee, $fields] = $this->subject('experience_certificate');
@@ -676,7 +718,8 @@ final class PdfApiTest extends TestCase
         [$other, $fields] = $this->subject('experience_certificate');
         $this->settle($this->create('experience_certificate', $other, $fields)->json('data.id'), 'failed');
         [$request, $advanceFields] = $this->subject('advance_request');
-        $this->settle($this->create('advance_request', $request, $advanceFields)->json('data.id'));
+        $advance = $this->create('advance_request', $request, $advanceFields)->json('data.id');
+        $this->settle($advance);
         $decidedByHr = $this->approvedLeavePdf();
         $this->leavePdf($this->leave());
         $cancelled = $this->leave();
@@ -689,9 +732,15 @@ final class PdfApiTest extends TestCase
         $this->actingAs($hr, 'api');
         $decidedByCeo = $this->leavePdf($escalated);
 
-        $this->assertSame([$decidedByHr], $this->awaitingMatchesActions());
+        // whoever holds a line signs it, whoever decided the leave (owner 2026-12-14); a pending or cancelled leave waits
+        $this->assertEqualsCanonicalizing([$advance, $decidedByHr, $decidedByCeo], $this->awaitingMatchesActions());
         $this->actingAs($ceo, 'api');
-        $this->assertEqualsCanonicalizing([$certificate, $decidedByCeo], $this->awaitingMatchesActions());
+        $this->assertEqualsCanonicalizing([$certificate, $advance, $decidedByHr, $decidedByCeo], $this->awaitingMatchesActions());
+        $this->signature($ceo->id);
+        $signed = $this->sign($decidedByHr, 'ceo')->assertAccepted()->json('data.id');
+        $this->assertEqualsCanonicalizing([$certificate, $advance, $decidedByCeo], $this->awaitingMatchesActions());
+        $this->actingAs($hr, 'api');
+        $this->assertEqualsCanonicalizing([$advance, $signed, $decidedByCeo], $this->awaitingMatchesActions());
     }
 
     public function test_the_list_is_newest_first_across_types(): void
@@ -715,7 +764,7 @@ final class PdfApiTest extends TestCase
         $this->settle($certificate);
         $ceo = $this->signIn('ceo');
         $this->signature($ceo->id);
-        $this->postJson(self::API."/{$certificate}/approve")->assertAccepted();
+        $this->sign($certificate, 'ceo')->assertAccepted();
 
         $rows = $this->getJson(self::API."?type=experience_certificate&subject_id={$employee}")->assertOk()->json('data');
         $this->assertSame(['signed', 'unsigned'], array_column($rows, 'stage'));
@@ -739,7 +788,7 @@ final class PdfApiTest extends TestCase
         $this->get(self::API."/{$id}/download")->assertNotFound();
         $this->postJson(self::API."/{$id}/retry")->assertNotFound();
         $this->signIn('ceo');
-        $this->postJson(self::API."/{$id}/approve")->assertNotFound();
+        $this->sign($id, 'ceo')->assertNotFound();
     }
 
     /** @return array{0: string, 1: array<string, mixed>} [subject_id, fields], made by the signed-in HR user */
@@ -800,7 +849,7 @@ final class PdfApiTest extends TestCase
     }
 
     /**
-     * The caller's «awaiting approval» ids, after asserting that every listed row has approve in its actions and no other row the caller sees has it.
+     * The caller's «awaiting approval» ids, after asserting that every listed row has a sign action and no other row the caller sees has one.
      *
      * @return list<string>
      */
@@ -808,11 +857,22 @@ final class PdfApiTest extends TestCase
     {
         $awaiting = collect($this->getJson(self::API.'?awaiting_approval=1&per_page=100')->assertOk()->json('data'))->pluck('actions', 'id');
         $approvable = collect($this->getJson(self::API.'?per_page=100')->assertOk()->json('data'))->pluck('actions', 'id')
-            ->filter(fn (array $actions) => in_array('approve', $actions, true));
-        $awaiting->each(fn (array $actions) => $this->assertContains('approve', $actions));
+            ->filter(fn (array $actions) => self::signs($actions));
+        $awaiting->each(fn (array $actions) => $this->assertTrue(self::signs($actions)));
         $this->assertEqualsCanonicalizing($approvable->keys()->all(), $awaiting->keys()->all());
 
         return $awaiting->keys()->all();
+    }
+
+    /** @param  list<string>  $actions */
+    private static function signs(array $actions): bool
+    {
+        return array_intersect(['sign_hr', 'sign_ceo'], $actions) !== [];
+    }
+
+    private function sign(string $id, string $line): TestResponse
+    {
+        return $this->postJson(self::API."/{$id}/sign", ['line' => $line]);
     }
 
     /** What the render job leaves: a stored file and the status. */

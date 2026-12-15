@@ -1,0 +1,31 @@
+import { readFileSync } from 'node:fs'
+import { render } from '@testing-library/react'
+import { expect, test } from 'vitest'
+import i18n from '@/i18n'
+import { VIEWS, view, type Notification } from '@/lib/notifications'
+
+// the backend lists only these types; a type on one side only is shown nowhere or never sent
+test('the types the server lists are exactly the types VIEWS can show', () => {
+  const php = readFileSync('../backend/app/Modules/Notifications/Domain/NotificationTypes.php', 'utf8')
+  const known = [...php.slice(php.indexOf('KNOWN')).matchAll(/'([a-z_]+)'/g)].map((m) => m[1])
+  expect([...known].sort()).toEqual(Object.keys(VIEWS).sort())
+})
+
+test('view resolves a known type to its lines and target', () => {
+  const n: Notification = { id: 'a1', type: 'leave_anniversary', date: '2026-11-04', ref: 'e1', read_at: null, data: { employee_id: 'e1', hire_date: '2025-11-04' }, employee: { id: 'e1', code: 1042, name_ar: 'أحمد علي', name_en: null } }
+  const { lines } = view(n, { t: i18n.t, lang: 'ar' })
+  expect(lines).toHaveLength(1)
+  expect(lines[0]?.to).toBe('/employees/e1?tab=leave&year=2026')
+})
+
+test('a due cash installment opens the employee’s advances tab', () => {
+  const n: Notification = { id: 'a2', type: 'advance_cash_installment_due', date: '2027-02-26', ref: 'adv1', read_at: null, data: { employee_id: 'e1', advance_id: 'adv1', due_date: '2027-02-26', amount: '500.000000' }, employee: { id: 'e1', code: 7, name_ar: 'أحمد علي', name_en: null } }
+  expect(view(n, { t: i18n.t, lang: 'ar' }).lines[0]?.to).toBe('/employees/e1?tab=advances')
+})
+
+test('the cash-installment date and amount are left-to-right isolates inside the Arabic sentence', () => {
+  const n: Notification = { id: 'a3', type: 'advance_cash_installment_due', date: '2026-12-15', ref: 'adv1', read_at: null, data: { employee_id: 'e1', advance_id: 'adv1', due_date: '2026-12-15', amount: '500.000000' }, employee: { id: 'e1', code: 7, name_ar: 'أحمد علي', name_en: null } }
+  const { container } = render(<>{view(n, { t: i18n.t, lang: 'ar' }).lines[0]?.text}</>)
+  const ltr = [...container.querySelectorAll('bdi[dir="ltr"]')].map((b) => b.textContent)
+  expect(ltr).toEqual(['500.00', '2026-12-15'])
+})

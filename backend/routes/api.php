@@ -31,6 +31,7 @@ use App\Modules\Onboarding\Presentation\CandidateController;
 use App\Modules\Onboarding\Presentation\ProbationController;
 use App\Modules\Payroll\Presentation\AdvanceController;
 use App\Modules\Payroll\Presentation\PayrollController;
+use App\Modules\Pdf\Presentation\AttendanceSheetController;
 use App\Modules\Pdf\Presentation\PayslipController;
 use App\Modules\Pdf\Presentation\PdfController;
 use App\Modules\Pdf\Presentation\SignatureController;
@@ -39,7 +40,6 @@ use App\Modules\Reports\Presentation\DashboardController;
 use App\Modules\Reports\Presentation\SiteCostController;
 use App\Modules\Settings\Presentation\SettingController;
 use App\Modules\Sites\Presentation\FareController;
-use App\Modules\Sites\Presentation\FareRequestController;
 use App\Modules\Sites\Presentation\ResidenceController;
 use App\Modules\Sites\Presentation\SiteController;
 use App\Modules\Warnings\Presentation\WarningController;
@@ -72,9 +72,9 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/', 'store')->middleware('permission:hr_forms.generate');
         Route::get('{export}', 'show')->middleware('permission:hr_forms.view');
         Route::get('{export}/download', 'download')->middleware('permission:hr_forms.view');
-        // Either approve permission passes the route; the use case checks the export type's own.
-        Route::post('{export}/approve', 'approve')->middleware('permission:hr_forms.approve,hr_forms.approve_leave_request');
-        Route::post('{export}/retry', 'retry')->middleware('permission:hr_forms.generate,hr_forms.approve,hr_forms.approve_leave_request');
+        // Either sign permission passes the route; the use case checks the line's own (design 2026-12-14-system-signing).
+        Route::post('{export}/sign', 'sign')->middleware('permission:hr_forms.sign_hr,hr_forms.sign_ceo');
+        Route::post('{export}/retry', 'retry')->middleware('permission:hr_forms.generate,hr_forms.sign_hr,hr_forms.sign_ceo');
     });
 
     Route::prefix('attendance/requests')->controller(AttendanceRequestController::class)->middleware('permission:attendance_request.decide')->whereUuid('id')->group(function (): void {
@@ -229,15 +229,6 @@ Route::middleware('auth')->group(function (): void {
     });
 
     Route::get('team-fares', [FareController::class, 'team'])->middleware('permission:employee.view');
-    Route::get('team-fares/site', [FareRequestController::class, 'site'])->middleware('permission:fare.request');
-    Route::prefix('fare-requests')->controller(FareRequestController::class)->whereUuid('fareRequest')->group(function (): void {
-        Route::get('/', 'index')->middleware('permission:fare.manage');
-        Route::post('/', 'store')->middleware('permission:fare.request');
-        Route::get('mine', 'mine')->middleware('permission:fare.request');
-        Route::get('mine/{fareRequest}', 'mineOne')->middleware('permission:fare.request');
-        Route::post('{fareRequest}/approve', 'approve')->middleware('permission:fare.manage');
-        Route::post('{fareRequest}/refuse', 'refuse')->middleware('permission:fare.manage');
-    });
 
     Route::prefix('attendance')->controller(AttendanceController::class)->group(function (): void {
         Route::get('period', 'period')->middleware('permission:attendance.view');
@@ -314,6 +305,7 @@ Route::middleware('auth')->group(function (): void {
     Route::get('site-cost', [SiteCostController::class, 'show'])->middleware('permission:site_cost.view');
     Route::get('site-cost/export', [SiteCostController::class, 'export'])->middleware('permission:site_cost.view');
     // No `.own` scope: payroll is HR's and the CEO's (design 2026-11-09), so site managers get 403. The controller checks the period.
+    Route::get('payroll/summary', [PayrollController::class, 'summary'])->middleware('permission:payroll.view');
     Route::prefix('payroll/{group}/{period_start}')->controller(PayrollController::class)->whereUuid(['employee', 'override', 'payment'])->group(function (): void {
         Route::get('/', 'sheet')->middleware('permission:payroll.view');
         Route::get('employees/{employee}', 'employee')->middleware('permission:payroll.view');
@@ -338,6 +330,10 @@ Route::middleware('auth')->group(function (): void {
         Route::get('bundle/download', 'download')->middleware(['permission:hr_forms.view', 'permission:payroll.view']);
     });
 
+    // One employee's attendance sheet (E1, #170): any group and any period state, so no approved period; the payslip's two permissions, no scope.
+    Route::post('payroll/{group}/{period_start}/employees/{employee}/attendance-pdf', [AttendanceSheetController::class, 'store'])
+        ->whereUuid('employee')->middleware(['permission:hr_forms.generate', 'permission:payroll.view']);
+
     // Payroll's permissions, no `.own` scope: site managers get 403 on every route (spec 2026-11-28, "API").
     Route::prefix('advances')->controller(AdvanceController::class)->whereUuid(['employee', 'advance', 'repayment'])->group(function (): void {
         Route::get('open', 'open')->middleware('permission:payroll.view');
@@ -353,6 +349,8 @@ Route::middleware('auth')->group(function (): void {
     // Auth only: each account sees and marks only its own rows (the inbox filters by user).
     Route::prefix('notifications')->controller(NotificationController::class)->group(function (): void {
         Route::get('/', 'index');
+        Route::get('pending-counts', 'pending');
+        Route::post('read-all', 'readAll');
         Route::patch('{notification}/read', 'read')->whereUuid('notification');
     });
 
