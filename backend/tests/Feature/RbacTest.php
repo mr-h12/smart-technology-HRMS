@@ -21,9 +21,9 @@ class RbacTest extends TestCase
     {
         $grants = fn (string $slug) => Role::where('slug', $slug)->firstOrFail()->permissions
             ->map(fn ($p) => "{$p->resource}.{$p->action}.{$p->scope}")->sort()->values()->all();
-        $this->assertSame(72, Permission::count());
-        $this->assertSame(['attendance.record.own', 'employee.crew.own', 'employee.propose_laborer.own', 'employee.propose_wage.own', 'employee.view.own', 'fare.request.own', 'hr_forms.generate.own', 'hr_forms.view.own', 'leave.request.own', 'leave.view.own', 'site.view.own'], $grants('manager'));
-        $this->assertSame(['attendance.view.all', 'audit_log.view.all', 'candidate.view.all', 'custody.view.all', 'employee.view.all', 'employee_document.view.all', 'hr_forms.approve.all', 'hr_forms.approve_leave_request.all', 'hr_forms.view.all', 'hr_signatures.manage.own', 'leave.decide_escalated.all', 'leave.view.all', 'leave_year_end.approve.all', 'message.view.all', 'offboarding.view.all', 'payroll.approve.all', 'payroll.view.all', 'probation.view.all', 'setting.view.all', 'site.view.all', 'site_cost.view.all', 'warning.view.all'], $grants('ceo'));
+        $this->assertSame(71, Permission::count());
+        $this->assertSame(['attendance.record.own', 'employee.crew.own', 'employee.propose_laborer.own', 'employee.propose_wage.own', 'employee.view.own', 'hr_forms.generate.own', 'hr_forms.view.own', 'leave.request.own', 'leave.view.own', 'site.view.own'], $grants('manager'));
+        $this->assertSame(['attendance.view.all', 'audit_log.view.all', 'candidate.view.all', 'custody.view.all', 'employee.view.all', 'employee_document.view.all', 'hr_forms.sign_ceo.all', 'hr_forms.view.all', 'hr_signatures.manage.own', 'leave.decide_escalated.all', 'leave.view.all', 'leave_year_end.approve.all', 'message.view.all', 'offboarding.view.all', 'payroll.approve.all', 'payroll.view.all', 'probation.view.all', 'setting.view.all', 'site.view.all', 'site_cost.view.all', 'warning.view.all'], $grants('ceo'));
         $this->assertCount(50, $grants('hr'));
         foreach (['attendance.view.all', 'attendance.edit.all', 'attendance.lock.all', 'attendance_request.decide.all', 'holiday.manage.all', 'employee.assign_site.all', 'employee.approve_wage.all', 'employee.edit_code.all', 'employee_document.view.all', 'employee_document.edit.all', 'fare.manage.all', 'leave.view.all', 'leave.request.all', 'leave.decide.all', 'leave.adjust.all', 'payroll.view.all', 'payroll.manage.all', 'reminder.view.all'] as $name) {
             $this->assertContains($name, $grants('hr'));
@@ -37,14 +37,17 @@ class RbacTest extends TestCase
         $this->assertContains('payroll.manage.all', $grants('developer'));
         $this->assertContains('hr_forms.generate.all', $grants('developer'));
         $this->assertContains('hr_forms.view.all', $grants('developer'));
-        $this->assertNotContains('hr_forms.approve.all', $grants('developer'));
-        $this->assertNotContains('hr_forms.approve_leave_request.all', $grants('developer'));
-        $this->assertContains('hr_forms.approve_leave_request.all', $grants('hr'));
         $this->assertNotContains('hr_signatures.manage.own', $grants('developer'));
         $this->assertContains('hr_forms.generate.all', $grants('hr'));
         $this->assertContains('hr_forms.view.all', $grants('hr'));
         $this->assertContains('hr_signatures.manage.own', $grants('hr'));
-        $this->assertNotContains('hr_forms.approve.all', $grants('hr'));
+        // the approve step is gone (2026-12-14): signing replaced it
+        $this->assertFalse(Permission::where('resource', 'hr_forms')->whereIn('action', ['approve', 'approve_leave_request'])->exists());
+        // system signing (2026-12-14): HR signs the HR line, the CEO the CEO line; the developer neither
+        $this->assertContains('hr_forms.sign_hr.all', $grants('hr'));
+        $this->assertNotContains('hr_forms.sign_ceo.all', $grants('hr'));
+        $this->assertNotContains('hr_forms.sign_hr.all', $grants('developer'));
+        $this->assertNotContains('hr_forms.sign_ceo.all', $grants('developer'));
         $this->assertNotContains('leave.view.own', $grants('developer'));
         $this->assertContains('system_log.view.all', $grants('developer'));
         $this->assertContains('user.impersonate.all', $grants('developer'));
@@ -57,7 +60,7 @@ class RbacTest extends TestCase
     public function test_every_api_route_requires_auth_and_a_permission(): void
     {
         $open = ['api/v1/health', 'api/v1/auth/login'];
-        $authOnly = ['api/v1/auth/me', 'api/v1/auth/logout', 'api/v1/auth/view-as/end', 'api/v1/notifications', 'api/v1/notifications/{notification}/read'];
+        $authOnly = ['api/v1/auth/me', 'api/v1/auth/logout', 'api/v1/auth/view-as/end', 'api/v1/notifications', 'api/v1/notifications/pending-counts', 'api/v1/notifications/{notification}/read', 'api/v1/notifications/read-all'];
         foreach (Route::getRoutes() as $route) {
             if (! str_starts_with($route->uri(), 'api/v1') || in_array($route->uri(), $open, true)) {
                 continue;

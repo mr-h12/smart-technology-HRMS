@@ -8,9 +8,7 @@ use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Offboarding\Application\Offboardings;
 use App\Modules\Offboarding\Domain\EndOfServiceBonus;
 use App\Modules\Pdf\Infrastructure\FilePdfAssets;
-use App\Support\Database\ConcurrencyConflict;
 use App\Support\Localization\ArabicFormDate;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Query\Builder;
 use stdClass;
 
@@ -86,15 +84,12 @@ final class EndOfServicePdf implements PdfDocument
         ]];
     }
 
-    /** Never signed. */
-    public function approval(stdClass $export, Authenticatable $actor, bool $lock): ?string
-    {
-        throw new ConcurrencyConflict;
-    }
+    /** Signable as soon as the copy is: no rule of its own. */
+    public function signRule(stdClass $export, bool $lock): void {}
 
-    /** Never signed. */
-    public function signable(Builder $exports, Authenticatable $actor): Builder
+    /** No rule of its own. */
+    public function signable(Builder $exports): Builder
     {
-        return $exports->whereRaw('false');
+        return $exports;
     }
 }

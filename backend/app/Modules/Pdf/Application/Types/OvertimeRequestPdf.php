@@ -6,10 +6,8 @@ namespace App\Modules\Pdf\Application\Types;
 
 use App\Modules\Employees\Application\EmployeeService;
 use App\Modules\Pdf\Infrastructure\FilePdfAssets;
-use App\Support\Database\ConcurrencyConflict;
 use App\Support\Localization\ArabicFormDate;
 use App\Support\Localization\ArabicServiceDuration;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -74,15 +72,12 @@ final class OvertimeRequestPdf implements PdfDocument
         ]];
     }
 
-    /** Never signed. */
-    public function approval(stdClass $export, Authenticatable $actor, bool $lock): ?string
-    {
-        throw new ConcurrencyConflict;
-    }
+    /** Signable as soon as the copy is: no rule of its own. */
+    public function signRule(stdClass $export, bool $lock): void {}
 
-    /** Never signed. */
-    public function signable(Builder $exports, Authenticatable $actor): Builder
+    /** No rule of its own. */
+    public function signable(Builder $exports): Builder
     {
-        return $exports->whereRaw('false');
+        return $exports;
     }
 }

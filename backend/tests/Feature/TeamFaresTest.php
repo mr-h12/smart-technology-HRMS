@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Modules\Employees\Application\EmployeeService;
 use App\Modules\Employees\Infrastructure\Eloquent\DayCrewChange;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
+use App\Modules\Sites\Domain\FareRequestStatus;
 use App\Modules\Sites\Infrastructure\Eloquent\EmployeeFareOverride;
 use App\Modules\Sites\Infrastructure\Eloquent\Fare;
+use App\Modules\Sites\Infrastructure\Eloquent\FareChangeRequest;
 use App\Modules\Sites\Infrastructure\Eloquent\Residence;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
 use Illuminate\Database\Events\QueryExecuted;
@@ -213,14 +215,14 @@ class TeamFaresTest extends TestCase
         $this->assertTrue(DB::table('permissions')->where(['resource' => 'fare', 'action' => 'manage', 'scope' => 'all'])->exists());
     }
 
-    public function test_a_team_lead_reads_their_team_and_writes_nothing(): void
+    // HR alone sets fares; a site manager reads no team fares (owner, 2026-12-15)
+    public function test_a_team_lead_reads_no_team_fares_and_writes_nothing(): void
     {
-        [$s1, $s2, $r, $lead, $worker] = $this->team();
-        $other = $this->managerOf($s2);
+        [$s1, , $r, $lead, $worker] = $this->team();
         $this->actingAs($lead, 'api');
 
-        $this->getJson("/api/v1/team-fares?manager_id={$other->id}")->assertOk()
-            ->assertJsonCount(1, 'data.rows')->assertJsonPath('data.rows.0.employee_id', $worker);
+        $this->getJson('/api/v1/team-fares')->assertForbidden();
+        $this->getJson("/api/v1/team-fares?manager_id={$lead->id}")->assertForbidden();
         $this->postFare(['residence_id' => $r, 'site_id' => $s1, 'effective_from' => '2026-11-05', 'amount' => '30'])->assertForbidden();
         $this->postJson("/api/v1/employees/{$worker}/fare-overrides", ['site_id' => $s1, 'effective_from' => '2026-11-05', 'amount' => '30'])->assertForbidden();
         $this->assertSame([0, 0], [Fare::count(), EmployeeFareOverride::count()]);
@@ -315,8 +317,7 @@ class TeamFaresTest extends TestCase
         $homed('permanent_worker', $r, $s2);
         $homed('permanent_worker', $r, $s1, ['termination_date' => '2026-10-31']);
 
-        $this->actingAs($lead, 'api');
-        $res = $this->getJson('/api/v1/team-fares')->assertOk()
+        $res = $this->getJson("/api/v1/team-fares?manager_id={$lead->id}")->assertOk()
             ->assertJsonPath('data.sites', [['id' => $s1, 'name' => 'S-1'], ['id' => $s3, 'name' => 'S-3']])
             ->assertJsonCount(5, 'data.rows')
             ->assertJsonPath('data.rows.0.employee_id', $byDefault)
@@ -347,9 +348,8 @@ class TeamFaresTest extends TestCase
             ->assertJsonPath('data.rows.4.overrides', [['site_id' => $s1, 'amount' => '50.000000']]);
         $this->assertIsInt($res->json('data.rows.0.code'));
         $this->assertSame('Worker-1', $res->json('data.rows.0.name'));
-        $this->getJson("/api/v1/team-fares?manager_id={$other->id}")->assertOk()->assertJsonCount(5, 'data.rows');
+        $this->getJson("/api/v1/team-fares?manager_id={$other->id}")->assertOk()->assertJsonCount(1, 'data.rows');
 
-        $this->signIn('hr');
         $this->getJson('/api/v1/team-fares')->assertStatus(422)->assertJsonPath('error.details.0.field', 'manager_id');
         $this->getJson("/api/v1/team-fares?manager_id={$lead->id}&date=2026-11-05")->assertOk()->assertJsonCount(5, 'data.rows')
             ->assertJsonPath('data.rows.4.employee_id', $engineer);
@@ -373,7 +373,8 @@ class TeamFaresTest extends TestCase
             $this->postJson('/api/v1/attendance/site-day/crew', ['site_id' => $s1, 'employee_id' => $id, 'action' => 'add'])->assertOk();
         }
 
-        $rows = collect($this->getJson('/api/v1/team-fares')->assertOk()->json('data.rows'))->keyBy('employee_id');
+        $this->signIn('hr');
+        $rows = collect($this->getJson("/api/v1/team-fares?manager_id={$lead->id}")->assertOk()->json('data.rows'))->keyBy('employee_id');
         foreach ([$unhomed, $moved] as $id) {
             $this->assertSame(['id' => $s1, 'name' => 'S-1'], $rows[$id]['site']);
             $this->assertSame(['35.000000', 'default'], [$rows[$id]['amount'], $rows[$id]['source']]);
@@ -385,9 +386,9 @@ class TeamFaresTest extends TestCase
         [$s1, , $r, $lead] = $this->team();
         Residence::findOrFail($r)->delete();
         Site::findOrFail($s1)->delete();
-        $this->actingAs($lead, 'api');
+        $this->signIn('hr');
 
-        $this->getJson('/api/v1/team-fares')->assertOk()
+        $this->getJson("/api/v1/team-fares?manager_id={$lead->id}")->assertOk()
             ->assertJsonPath('data.sites', [])
             ->assertJsonPath('data.rows.0.residence', ['id' => $r, 'name' => 'R-1'])
             ->assertJsonPath('data.rows.0.site', ['id' => $s1, 'name' => 'S-1']);
@@ -428,5 +429,26 @@ class TeamFaresTest extends TestCase
             ->assertJsonPath('data.rows.0.employee_id', $laborer)
             ->assertJsonPath('data.rows.0.site', ['id' => $s1, 'name' => 'S-1'])
             ->assertJsonPath('data.rows.0.amount', '35.000000');
+    }
+
+    // The stop migration (owner, 2026-12-15): every pending request is refused with its reason and an audit row; a decided one is left.
+    public function test_stopping_fare_requests_refuses_the_pending_ones(): void
+    {
+        [$s1, , , $lead, $worker] = $this->team();
+        $this->actingAs($lead, 'api');
+        $pending = FareChangeRequest::create(['employee_id' => $worker, 'site_id' => $s1, 'requested_amount' => '40', 'reason' => 'far']);
+        $approved = FareChangeRequest::create(['employee_id' => $worker, 'site_id' => $s1, 'requested_amount' => '30', 'reason' => 'far',
+            'status' => FareRequestStatus::Approved, 'approved_amount' => '30', 'effective_from' => '2026-01-01']);
+        (require database_path('migrations/2026_12_15_000000_stop_site_manager_fare_requests.php'))->down();
+
+        (require database_path('migrations/2026_12_15_000000_stop_site_manager_fare_requests.php'))->up();
+
+        $pending->refresh();
+        $this->assertSame([FareRequestStatus::Refused, 2], [$pending->status, $pending->version]);
+        $this->assertStringContainsString('الموارد البشرية', (string) $pending->refusal_reason);
+        $this->assertNotNull($pending->decided_at);
+        $this->assertSame(FareRequestStatus::Approved, $approved->refresh()->status);
+        $this->assertTrue(DB::table('audit_log')->where(['event' => 'UPDATED', 'entity_type' => 'fare_change_requests', 'entity_id' => $pending->id])->exists());
+        $this->assertFalse(DB::table('permissions')->where(['resource' => 'fare', 'action' => 'request'])->exists());
     }
 }

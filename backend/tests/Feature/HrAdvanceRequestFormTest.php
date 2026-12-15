@@ -61,7 +61,8 @@ final class HrAdvanceRequestFormTest extends TestCase
         $this->signIn('ceo');
         $this->generate($request)->assertForbidden();
         $this->assertView($export);
-        $this->postJson("/api/v1/hr-form-exports/{$export}/approve")->assertConflict();
+        // the CEO holds the advance's «مدير الشركة» line: the gate passes and only the stored signature is missing
+        $this->postJson("/api/v1/hr-form-exports/{$export}/sign", ['line' => 'ceo'])->assertUnprocessable()->assertJsonPath('error.details.0.field', 'signature');
         $this->signIn('developer');
         $this->generate($request)->assertAccepted();
         $this->assertView($export);
@@ -168,14 +169,17 @@ final class HrAdvanceRequestFormTest extends TestCase
         $this->assertSame('%PDF-1.7 synthetic certificate', $this->get("/api/v1/hr-form-exports/{$certificate}/download")->assertOk()->streamedContent());
     }
 
-    public function test_shared_approve_route_never_creates_a_signed_advance(): void
+    public function test_each_signer_signs_only_their_own_line_of_the_advance(): void
     {
         $request = $this->file()->assertOk()->json('data.rows.0.requests.advance.id');
         $this->signIn('hr');
         $export = $this->generate($request)->assertAccepted()->json('data.id');
         $this->render($export);
         $this->signIn('ceo');
-        $this->postJson("/api/v1/hr-form-exports/{$export}/approve")->assertConflict();
+        // HR signs «توقيع المالية/», the CEO «مدير الشركة» (owner 2026-12-14)
+        $this->postJson("/api/v1/hr-form-exports/{$export}/sign", ['line' => 'hr'])->assertForbidden();
+        $this->signIn('hr');
+        $this->postJson("/api/v1/hr-form-exports/{$export}/sign", ['line' => 'ceo'])->assertForbidden();
         $this->assertDatabaseMissing('hr_form_exports', ['form_type' => 'advance_request', 'stage' => 'signed']);
         $this->assertDatabaseCount('hr_form_exports', 1);
     }
