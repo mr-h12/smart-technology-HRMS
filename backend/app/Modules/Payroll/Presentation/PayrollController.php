@@ -28,7 +28,7 @@ final class PayrollController
     {
         $q = $request->validate(['site_id' => ['sometimes', 'uuid', 'exists:sites,id,deleted_at,NULL']]);
         $p = $this->period($group, $periodStart);
-        $ids = isset($q['site_id']) ? $this->grid->idsAtSite($p, $q['site_id'], $p->group === EmployeeType::Office) : null;
+        $ids = isset($q['site_id']) ? $this->grid->idsAtSite($p, $q['site_id'], false) : null;
 
         return ApiEnvelope::single($request, $this->sheet->sheet($p, $ids));
     }

@@ -96,6 +96,17 @@ class PayrollSiteFilterTest extends TestCase
         $this->assertSame('0.000000', $data['totals']['net']);
     }
 
+    public function test_an_office_employee_with_that_optional_site_is_not_listed_on_the_filtered_office_sheet(): void
+    {
+        $office = $this->employee('office');
+        $this->homeSite($office, $this->a, '2026-10-01');
+        $url = '/api/v1/payroll/office/2026-10-01';
+        $ids = fn (string $q) => array_column(array_column($this->getJson($url.$q)->assertOk()->json('data.lines'), 'employee'), 'id');
+
+        $this->assertContains($office, $ids(''));
+        $this->assertSame([], $ids('?site_id='.$this->a));
+    }
+
     public function test_an_unknown_or_malformed_site_is_422(): void
     {
         $this->getJson(self::URL.'?site_id=00000000-0000-4000-8000-000000000000')->assertUnprocessable();
