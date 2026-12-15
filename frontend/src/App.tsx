@@ -23,6 +23,7 @@ const TeamFaresPage = page(() => import('@/pages/team-fares'), 'TeamFaresPage')
 const SiteSignoffPage = page(() => import('@/pages/site-signoff'), 'SiteSignoffPage')
 const MyWageProposalsPage = page(() => import('@/pages/my-wage-proposals'), 'MyWageProposalsPage')
 const PayrollPage = page(() => import('@/pages/payroll'), 'PayrollPage')
+const SiteCostPage = page(() => import('@/pages/site-cost'), 'SiteCostPage')
 const OpenAdvancesPage = page(() => import('@/pages/open-advances'), 'OpenAdvancesPage')
 const RemindersPage = page(() => import('@/pages/reminders'), 'RemindersPage')
 const CandidatesPage = page(() => import('@/pages/candidates'), 'CandidatesPage')
@@ -67,6 +68,7 @@ export function AppRoutes() {
         {/* fare requests stopped (owner, 2026-12-15): an old notification's link lands on HR's team fares */}
         <Route path="fare-requests" element={<Navigate to="/team-fares" replace />} />
         <Route path="payroll" element={nav('/payroll', <PayrollPage />)} />
+        <Route path="site-cost" element={nav('/site-cost', <SiteCostPage />)} />
         <Route path="advances" element={nav('/advances', <OpenAdvancesPage />)} />
         <Route path="reminders" element={nav('/reminders', <RemindersPage />)} />
         <Route path="notifications" element={<NotificationsPage />} />
