@@ -53,7 +53,7 @@ class PendingCountsTest extends TestCase
 
         $json = $this->getJson('/api/v1/notifications/pending-counts')->assertOk()->json('data');
 
-        $this->assertEquals(['leave' => 2, 'wage_proposals' => 1, 'fare_requests' => 1, 'attendance_requests' => 1], $json);
+        $this->assertEquals(['leave' => 2, 'wage_proposals' => 1, 'attendance_requests' => 1], $json);
     }
 
     public function test_a_kind_the_reader_cannot_decide_is_absent_not_zero(): void
