@@ -13,10 +13,12 @@ import { useAuth } from '@/lib/auth'
 import { useApi, WORK_SITES } from '@/lib/query'
 import { Users } from 'lucide-react'
 import type { PayrollStatus } from './payroll-close'
+import { type Payout, PayoutCells, PayoutHead, PayoutTotalCells, type PayoutTotals } from './payroll-payout'
 
 type Amount = { final: string }
-type Line = { employee: Row; components: Record<string, Amount>; payout?: { paid: string }; not_in_sheet?: true }
-type Period = { group: string; period_start: string; period_end: string; lines: Line[]; totals: Record<string, string>; payroll: PayrollStatus; payout?: { paid: string } }
+/** `components` is missing on a `not_in_sheet` line (a payment kept for an employee the sheet no longer lists). */
+type Line = { employee: Row; components?: Record<string, Amount>; payout?: Payout; not_in_sheet?: true }
+type Period = { group: string; period_start: string; period_end: string; lines: Line[]; totals: Record<string, string>; payroll: PayrollStatus; payout?: PayoutTotals }
 type Summary = { month: string; periods: Period[]; totals: { net: string; paid: string } }
 const TONE = { open: 'neutral', closed: 'warning', approved: 'success' } as const
 
@@ -68,9 +70,11 @@ export function PayrollAll({ groups }: { groups: string[] }) {
 function PeriodTable({ p, site }: { p: Period; site: boolean }) {
   const { t, i18n } = useTranslation()
   const money = useMoney()
-  const lines = p.lines.filter((l) => !l.not_in_sheet)
-  const keys = Object.keys(lines[0]?.components ?? {}).filter((k) => k !== 'net')
-  const paid = !!p.payout && p.payroll.state === 'approved'
+  const { lines } = p
+  const keys = Object.keys(lines.find((l) => l.components)?.components ?? {}).filter((k) => k !== 'net')
+  // payments survive a reopen: show the payout cells for an approved period or any period that holds a payment
+  const paid = !!p.payout && (p.payroll.state === 'approved' || lines.some((l) => l.payout?.payments.length))
+  const write = { path: `/payroll/${p.group}/${p.period_start}`, version: p.payroll.version, period: p.period_start }
   return (
     <Card className="overflow-hidden" data-testid={`payroll-all-${p.group}-${p.period_start}`}>
       <div className="flex flex-wrap items-center gap-3 border-b p-4">
@@ -86,7 +90,7 @@ function PeriodTable({ p, site }: { p: Period; site: boolean }) {
             <TableRow>
               <TableHead>{t('attendance.employee')}</TableHead>
               <TableHead className="text-end font-semibold">{t('payroll.component.net')}</TableHead>
-              {paid && <TableHead className="text-end">{t('payroll.payout.paid')}</TableHead>}
+              {paid && <PayoutHead state={p.payroll.state} />}
               {keys.map((k) => <TableHead key={k} className="text-end whitespace-normal">{t(`payroll.component.${k}`)}</TableHead>)}
             </TableRow>
           </TableHeader>
@@ -94,9 +98,9 @@ function PeriodTable({ p, site }: { p: Period; site: boolean }) {
             {lines.map((l) => (
               <TableRow key={l.employee.id}>
                 <TableCell>{localName(l.employee, i18n.language)}</TableCell>
-                <TableCell className="text-end font-semibold">{money(l.components.net.final)}</TableCell>
-                {paid && <TableCell className="text-end">{money(l.payout?.paid)}</TableCell>}
-                {keys.map((k) => <TableCell key={k} className="text-end">{money(l.components[k].final)}</TableCell>)}
+                <TableCell className="text-end font-semibold">{l.components ? money(l.components.net.final) : <StatusBadge variant="warning" dot={false} label={t('payroll.payout.notInSheet')} />}</TableCell>
+                {paid && <PayoutCells line={l} state={p.payroll.state} write={write} />}
+                {keys.map((k) => <TableCell key={k} className="text-end">{l.components && money(l.components[k].final)}</TableCell>)}
               </TableRow>
             ))}
           </TableBody>
@@ -104,7 +108,7 @@ function PeriodTable({ p, site }: { p: Period; site: boolean }) {
             <tr>
               <TableCell>{t('payroll.total')}</TableCell>
               <TableCell className="text-end">{money(p.totals.net)}</TableCell>
-              {paid && <TableCell className="text-end">{money(p.payout?.paid)}</TableCell>}
+              {paid && <PayoutTotalCells totals={p.payout!} state={p.payroll.state} />}
               {keys.map((k) => <TableCell key={k} className="text-end">{money(p.totals[k])}</TableCell>)}
             </tr>
           </tfoot>
