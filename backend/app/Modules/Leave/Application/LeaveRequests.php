@@ -100,6 +100,12 @@ final class LeaveRequests
         return $this->named([$request->toArray()])[0];
     }
 
+    /** How many requests wait on a decider: the pending (leave.decide) and escalated (leave.decide_escalated) rows the list puts first, for every employee. */
+    public function awaitingCount(bool $pending, bool $escalated): int
+    {
+        return LeaveRequest::whereIn('status', array_filter([$pending ? LeaveStatus::Pending->value : null, $escalated ? LeaveStatus::Escalated->value : null]))->count();
+    }
+
     /**
      * Pending and escalated first, then newest. $managerId narrows to the employees in their reach today. Without $employeeId, an archived
      * employee's decided requests are left out and their open ones kept until decided (owner, 2026-11-11); a deleted employee's list as before.

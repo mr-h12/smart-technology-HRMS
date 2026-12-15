@@ -6,7 +6,6 @@ namespace App\Modules\Pdf\Application\Types;
 
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Application\EmployeeService;
-use App\Modules\Identity\Domain\Rbac\AuthorizationRefused;
 use App\Modules\Leave\Application\LeaveBalances;
 use App\Modules\Leave\Application\LeaveDays;
 use App\Modules\Leave\Application\LeaveRequests;
@@ -15,7 +14,6 @@ use App\Modules\Pdf\Domain\ValueSize;
 use App\Support\Database\ConcurrencyConflict;
 use App\Support\Localization\ArabicFormDate;
 use App\Support\Localization\ArabicServiceDuration;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -113,26 +111,22 @@ final class LeaveRequestPdf implements PdfDocument
         ]];
     }
 
-    /** Only the person who approved the leave request signs its form; the stamp line names who decided it. */
-    public function approval(stdClass $export, Authenticatable $actor, bool $lock): string
+    /** The leave must be approved before either line is signed (owner 2026-12-14: whoever holds the line signs it, not only the decider). */
+    public function signRule(stdClass $export, bool $lock): void
     {
         $snapshot = json_decode((string) $export->snapshot, true, flags: JSON_THROW_ON_ERROR);
         $request = DB::table('leave_requests')->where('id', $snapshot['leave_request_id'])->whereNull('deleted_at')
             ->when($lock, fn ($query) => $query->lockForUpdate())->first() ?? throw new ModelNotFoundException;
-        if (! $this->signable(DB::table('hr_form_exports')->where('id', $export->id), $actor)->exists()) {
-            // signable() decides; the status only picks the refusal: not approved (409) or approved by someone else (403).
-            throw $request->status === LeaveStatus::Approved->value ? AuthorizationRefused::of('hr_forms.approve_leave_request') : new ConcurrencyConflict;
+        if ($request->status !== LeaveStatus::Approved->value) {
+            throw new ConcurrencyConflict;
         }
-
-        return $request->escalated_at === null ? 'hr' : 'company_manager';
     }
 
-    /** The leave request is approved and $actor decided it. */
-    public function signable(Builder $exports, Authenticatable $actor): Builder
+    /** The leave request is approved. */
+    public function signable(Builder $exports): Builder
     {
         return $exports->whereExists(fn (Builder $requests) => $requests->selectRaw('1')->from('leave_requests')
             ->whereRaw("leave_requests.id = (hr_form_exports.snapshot->>'leave_request_id')::uuid")
-            ->whereNull('leave_requests.deleted_at')->where('leave_requests.status', LeaveStatus::Approved->value)
-            ->where('leave_requests.decided_by', (string) $actor->getAuthIdentifier()));
+            ->whereNull('leave_requests.deleted_at')->where('leave_requests.status', LeaveStatus::Approved->value));
     }
 }

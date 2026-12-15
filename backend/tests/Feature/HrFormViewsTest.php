@@ -97,6 +97,26 @@ final class HrFormViewsTest extends TestCase
             .'<span class="date">التاريخ/ <span class="dl" style="letter-spacing: 1.38pt">\.+</span> / <span class="dl" style="letter-spacing: 1.38pt">\.+</span> / 20م</span></div>$#u', $html);
     }
 
+    /** Each paper prints a signed line's image exactly on the lines it can be signed on (design 2026-12-14-system-signing). */
+    public function test_each_paper_stamps_only_its_sign_lines(): void
+    {
+        foreach (PdfType::cases() as $type) {
+            $source = (string) file_get_contents(dirname(__DIR__, 2).'/resources/views/pdf/'.str_replace('_', '-', $type->value).'.blade.php');
+            foreach (['hr', 'ceo'] as $line) {
+                $this->assertSame(in_array($line, $type->signLines(), true), str_contains($source, "\$stamps['{$line}']"), "{$type->value} {$line}");
+            }
+        }
+    }
+
+    public function test_a_stamped_line_prints_the_image_in_place_of_its_leader(): void
+    {
+        $html = Blade::render('<x-pdf.line label="توقيع المالية/" hand stamp="data:image/png;base64,AA==" />');
+        $this->assertSame('<p class="line"><span>توقيع المالية/</span><img class="stamp" src="data:image/png;base64,AA==" alt="توقيع المالية/"></p>', $html);
+        $html = Blade::render('<x-pdf.sign-line label="مدير الشركة/" stamp="data:image/png;base64,AA==" />');
+        // the line drops its leader for the image; the hand date run beside it stays
+        $this->assertStringContainsString('<p class="line"><span>مدير الشركة/</span><img class="stamp" src="data:image/png;base64,AA==" alt="مدير الشركة/"></p><span class="date">', $html);
+    }
+
     public function test_a_pair_always_carries_the_gutter(): void
     {
         foreach (['', '<bdi>X</bdi>'] as $right) {

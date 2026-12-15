@@ -49,6 +49,7 @@ final class ExportRows
             ])),
             'file_name' => PdfController::fileName($row),
             'shows_pay' => PdfExports::showsPay($row),
+            'signed_lines' => array_keys(PdfExports::stamps($row)),
             'employee' => $employees[$employeeId] ?? null,
             'actions' => $this->exports->actions($row, $actor),
         ];

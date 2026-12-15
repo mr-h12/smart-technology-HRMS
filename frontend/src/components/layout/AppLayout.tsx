@@ -1,6 +1,7 @@
 import {
   Activity,
   Banknote,
+  Bell,
   BellRing,
   Bus,
   CalendarCheck,
@@ -62,8 +63,7 @@ export const NAV: { group: string; items: { path: string; key: string; icon: Luc
       { path: '/my-wage-proposals', key: 'nav.myWageProposals', icon: HandCoins, abilities: ['employee.propose_laborer', 'employee.propose_wage'] },
       { path: '/hr-forms', key: 'hrForms.issued', icon: ScrollText, abilities: ['hr_forms.view.all'] },
       { path: '/my-signature', key: 'hrForms.signature', icon: UserCog, abilities: ['hr_signatures.manage'] },
-      { path: '/team-fares', key: 'nav.teamFares', icon: Bus, abilities: ['fare.manage', 'employee.view.own'] },
-      { path: '/fare-requests', key: 'nav.fareRequests', icon: Bus, abilities: ['fare.manage'] },
+      { path: '/team-fares', key: 'nav.teamFares', icon: Bus, abilities: ['fare.manage'] },
       { path: '/payroll', key: 'nav.payroll', icon: Banknote, abilities: ['payroll.view'] },
       { path: '/advances', key: 'nav.advances', icon: HandCoins, abilities: ['payroll.view'] },
       { path: '/site-cost', key: 'nav.siteCost', icon: MapPin, abilities: ['site_cost.view'] },
@@ -71,6 +71,8 @@ export const NAV: { group: string; items: { path: string; key: string; icon: Luc
       { path: '/messages', key: 'nav.messages', icon: MessageCircle, abilities: ['message.send.all'] },
     ],
   },
+  // no abilities: every signed-in user, site managers included
+  { group: 'nav.group.notifications', items: [{ path: '/notifications', key: 'nav.notifications', icon: Bell, abilities: [] }] },
   { group: 'nav.group.settings', items: [{ path: '/settings', key: 'nav.settings', icon: Settings, abilities: ['site.view.all', 'setting.view', 'attendance.view'] }] },
   {
     group: 'nav.group.admin',
@@ -83,6 +85,8 @@ export const NAV: { group: string; items: { path: string; key: string; icon: Luc
   },
 ]
 
+/** An item with no abilities is for everyone. */
+const shows = (n: { abilities: string[] }, can: (a: string) => boolean) => n.abilities.length === 0 || n.abilities.some(can)
 export const navAbilities = (path: string) => NAV.flatMap((g) => g.items).find((n) => n.path === path)?.abilities ?? []
 
 /**
@@ -150,7 +154,7 @@ function SidebarNav({ collapsed = false, onNavigate }: { collapsed?: boolean; on
   return (
     <nav aria-label={t('nav.main')} className="flex flex-col">
       {NAV.map(({ group, items }) => {
-        const visible = items.filter((n) => n.abilities.some(can))
+        const visible = items.filter((n) => shows(n, can))
         if (visible.length === 0) return null
         return (
           <div key={group}>
@@ -317,7 +321,7 @@ function Navbar({ onOpenMobile }: { onOpenMobile: () => void }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const { can } = useAuth()
-  const page = NAV.flatMap(({ group, items }) => items.filter((item) => item.abilities.some(can)).map((item) => ({ ...item, group })))
+  const page = NAV.flatMap(({ group, items }) => items.filter((item) => shows(item, can)).map((item) => ({ ...item, group })))
     .filter((item) => pathname === item.path || pathname.startsWith(`${item.path}/`))
     .sort((a, b) => b.path.length - a.path.length)[0]
   return (

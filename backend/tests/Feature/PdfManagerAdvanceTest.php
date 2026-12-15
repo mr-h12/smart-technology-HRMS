@@ -209,13 +209,13 @@ final class PdfManagerAdvanceTest extends TestCase
         $this->assertDatabaseCount('hr_form_exports', 0);
     }
 
-    public function test_a_manager_cannot_approve(): void
+    public function test_a_manager_cannot_sign(): void
     {
         $this->actingAs($this->manager, 'api');
         $id = $this->create($this->request, self::FIELDS)->assertAccepted()->json('data.id');
         $this->html($id);
 
-        $this->postJson(self::API."/{$id}/approve")->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
+        $this->postJson(self::API."/{$id}/sign", ['line' => 'hr'])->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
         $this->assertDatabaseMissing('hr_form_exports', ['stage' => 'signed']);
     }
 

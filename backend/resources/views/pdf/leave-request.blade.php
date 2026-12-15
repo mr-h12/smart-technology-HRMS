@@ -45,7 +45,6 @@
 @php($reason = $snapshot['reason'] ?? '')
 {{-- Inside the 16 pt paragraph a smaller reason's first line would keep the 16 pt pitch. --}}
 @php($ownBlock = filled($reason) && $valueSize < 16)
-@php($stamp = $signature ? $snapshot['stamp_line'] ?? null : null)
 <div class="brand">Smart Technology</div>
 <div class="title">
     {{-- Traced from the company's form at 300 dpi, in its US Letter points; the view box is centred on the scroll. --}}
@@ -84,7 +83,7 @@
     <tr><th>توقيع الموظف الذي ينوب العمل</th><td class="v">@if (filled($snapshot['substitute']))<bdi>{{ $snapshot['substitute'] }}</bdi> @endif<x-pdf.dots class="w" :count="20" :pitch="0" /></td></tr>
 </table>
 <div class="signs">
-    <x-pdf.signature data-stamp-line="company_manager" label="توقيع مدير الشركة" :image="$stamp === 'company_manager' ? $signature : null" :dots="23" />
-    <x-pdf.signature data-stamp-line="hr" label="توقيع الموارد البشرية" :image="$stamp === 'hr' ? $signature : null" :dots="30" />
+    <x-pdf.signature data-stamp-line="company_manager" label="توقيع مدير الشركة" :image="$stamps['ceo'] ?? null" :dots="23" />
+    <x-pdf.signature data-stamp-line="hr" label="توقيع الموارد البشرية" :image="$stamps['hr'] ?? null" :dots="30" />
 </div>
 @endsection

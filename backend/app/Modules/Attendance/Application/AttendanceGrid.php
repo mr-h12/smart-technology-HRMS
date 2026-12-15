@@ -71,10 +71,7 @@ final class AttendanceGrid
     {
         $p = $this->periodAt($g ?? EmployeeType::Engineer, $start, $date);
         $employees = $this->roster->withArchived($this->honoursWithArchived($withArchived, $by));
-        $ids = $siteId === null ? null : [
-            ...AttendanceDay::where('site_id', $siteId)->whereBetween('date', [$p->start, $p->end])->distinct()->pluck('employee_id')->map(fn ($id) => (string) $id)->all(),
-            ...($g === null || $g === EmployeeType::Office ? $employees->officeIdsAt($siteId, $p->end) : []),
-        ];
+        $ids = $siteId === null ? null : $this->idsAtSite($p, $siteId, $g === null || $g === EmployeeType::Office, $employees);
         $roster = $employees->ofType($g === null ? EmployeeType::cases() : [$g], $p->start, $p->end, $perPage, $page, $ownerId, $ids, $search);
         $days = $g === null ? $this->daysOfEveryType($p, $roster['data']) : $this->days->forPeriod($p, $roster['data']);
         // the site manager's sign-off of each field row's period (owner, 2026-12-02, 4أ); office and All have none
@@ -91,6 +88,20 @@ final class AttendanceGrid
             ], $roster['data']),
             'pagination' => $roster['pagination'],
         ];
+    }
+
+    /**
+     * Who is at the site in the period: the employees with a live stored day there, plus (with $withOffice) the office staff whose site
+     * is it on the period's last day. The attendance grid's site filter and the payroll sheet's both read it.
+     *
+     * @return list<string>
+     */
+    public function idsAtSite(Period $p, string $siteId, bool $withOffice, ?EmployeeRoster $employees = null): array
+    {
+        return array_values([
+            ...AttendanceDay::where('site_id', $siteId)->whereBetween('date', [$p->start, $p->end])->distinct()->pluck('employee_id')->map(fn ($id) => (string) $id)->all(),
+            ...($withOffice ? ($employees ?? $this->roster->withArchived())->officeIdsAt($siteId, $p->end) : []),
+        ]);
     }
 
     /**
