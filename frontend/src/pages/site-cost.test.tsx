@@ -119,7 +119,7 @@ test('PDF: figures already rendered download at once', async () => {
     'GET /api/v1/site-cost': report(),
     'GET /api/v1/site-cost/pdf': () => json(200, { data: { status: 'ready' } }),
     'POST /api/v1/site-cost/pdf': () => json(200, { data: { status: 'ready' } }),
-    'GET /api/v1/site-cost/pdf/download': () => new Response(new Blob(['%PDF'])),
+    'GET /api/v1/site-cost/pdf/download': () => new Response('%PDF'),
   })
   renderWithAuth(<SiteCostPage />, VIEW)
   await user.click(await screen.findByRole('button', { name: /تصدير PDF/ }))
