@@ -29,6 +29,7 @@ const CandidatesPage = page(() => import('@/pages/candidates'), 'CandidatesPage'
 const MessagesPage = page(() => import('@/pages/messages'), 'MessagesPage')
 const IssuedFormsPage = page(() => import('@/pages/hr-forms'), 'IssuedFormsPage')
 const SignaturePage = page(() => import('@/pages/hr-forms'), 'SignaturePage')
+const NotificationsPage = page(() => import('@/pages/notifications'), 'NotificationsPage')
 const NotFoundPage = page(() => import('@/pages/pages'), 'NotFoundPage')
 
 function Home() {
@@ -68,6 +69,7 @@ export function AppRoutes() {
         <Route path="payroll" element={nav('/payroll', <PayrollPage />)} />
         <Route path="advances" element={nav('/advances', <OpenAdvancesPage />)} />
         <Route path="reminders" element={nav('/reminders', <RemindersPage />)} />
+        <Route path="notifications" element={<NotificationsPage />} />
         <Route path="candidates" element={nav('/candidates', <CandidatesPage />)} />
         <Route path="messages" element={nav('/messages', <MessagesPage />)} />
         <Route path="settings" element={nav('/settings', <SettingsPage />)} />

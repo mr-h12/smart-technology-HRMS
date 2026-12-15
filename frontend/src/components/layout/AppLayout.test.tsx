@@ -190,7 +190,7 @@ test('the HR group lists employees, attendance, site day, leave, wage proposals,
   renderApp('/employees')
   const nav = await screen.findByRole('navigation', { name: 'القائمة الرئيسية' })
   await within(nav).findByRole('link', { name: 'الموظفون' })
-  expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/employees', '/attendance', '/site-day', '/leave', '/wage-proposals', '/team-fares', '/settings'])
+  expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/employees', '/attendance', '/site-day', '/leave', '/wage-proposals', '/team-fares', '/notifications', '/settings'])
 })
 
 const MANAGER = ['employee.view.own', 'site.view.own', 'attendance.record.own', 'leave.view.own', 'leave.request.own', 'employee.crew.own', 'employee.propose_laborer.own']

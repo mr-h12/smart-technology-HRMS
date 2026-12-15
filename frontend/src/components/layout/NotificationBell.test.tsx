@@ -26,7 +26,7 @@ const ahmed = { id: 'e1', code: 1042, name_ar: 'أحمد علي', name_en: 'Ahme
 const anniversary = (employee: { id: string; code: number; name_ar: string; name_en: string | null } | null, read_at: string | null = null) => ({
   id: 'a1', type: 'leave_anniversary', date: '2026-11-04', ref: 'e1', read_at, data: { employee_id: 'e1', hire_date: '2025-11-04' }, employee,
 })
-const inbox = (rows: unknown[]) => () => json(200, { data: rows, meta: { pagination: { ...pagination, total: rows.length } } })
+const inbox = (rows: unknown[], unread_count = rows.filter((r) => (r as { read_at: unknown }).read_at === null).length) => () => json(200, { data: rows, meta: { pagination: { ...pagination, total: rows.length }, unread_count } })
 
 function Where() {
   const { pathname, search } = useLocation()
@@ -84,7 +84,7 @@ test('more than nine unread show as 9+', async () => {
 })
 
 test('an unread notification of an unknown type is neither counted nor listed', async () => {
-  mockFetch({ 'GET /api/v1/notifications': inbox([{ id: 'x1', type: 'something_new', date: '2026-10-20', read_at: null, data: {} }]) })
+  mockFetch({ 'GET /api/v1/notifications': inbox([{ id: 'x1', type: 'something_new', date: '2026-10-20', read_at: null, data: {} }], 0) }) // the server counts known types only
   renderWithAuth(<NotificationBell />, [])
   await user.click(screen.getByRole('button', { name: /^فتح الإشعارات/ }))
   expect(await screen.findByText('لا توجد إشعارات.')).toBeInTheDocument() // loaded
@@ -431,6 +431,13 @@ test('payroll types count as unread like the others', async () => {
   mockFetch({ 'GET /api/v1/notifications': inbox([payroll('p1', 'payroll_closed'), payroll('p2', 'payroll_approved')]) })
   renderWithAuth(<NotificationBell />, [])
   expect(await screen.findByRole('button', { name: /2 غير مقروء/ })).toBeInTheDocument()
+})
+
+test('the badge shows the server unread_count, not the unread among the rows shown', async () => {
+  mockFetch({ 'GET /api/v1/notifications': inbox([unread, read], 32) })
+  renderWithAuth(<NotificationBell />, [])
+  const bell = await screen.findByRole('button', { name: 'فتح الإشعارات (32 غير مقروء)' })
+  expect(bell).toHaveTextContent('9+')
 })
 
 const cashout = (type: string, status?: string) => ({

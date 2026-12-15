@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Pdf\Application\Types;
 
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
-use App\Support\Database\ConcurrencyConflict;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Query\Builder;
 use stdClass;
 
@@ -58,15 +56,12 @@ final class PayslipPdf implements PdfDocument
         return ['pdf.payslip', ['title' => 'مفردات مرتب', 'period' => ['start' => $snapshot['period_start'], 'end' => $snapshot['period_end']]]];
     }
 
-    /** Never signed: the approval happened at period level. */
-    public function approval(stdClass $export, Authenticatable $actor, bool $lock): ?string
-    {
-        throw new ConcurrencyConflict;
-    }
+    /** Signable as soon as the copy is: no rule of its own. */
+    public function signRule(stdClass $export, bool $lock): void {}
 
-    /** Never signed. */
-    public function signable(Builder $exports, Authenticatable $actor): Builder
+    /** No rule of its own. */
+    public function signable(Builder $exports): Builder
     {
-        return $exports->whereRaw('false');
+        return $exports;
     }
 }

@@ -9,7 +9,6 @@ use App\Modules\Pdf\Domain\ValueSize;
 use App\Modules\Pdf\Infrastructure\FilePdfAssets;
 use App\Support\Localization\ArabicFormDate;
 use App\Support\Localization\ArabicServiceDuration;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -81,14 +80,11 @@ final class ExperienceCertificatePdf implements PdfDocument
         ]];
     }
 
-    /** Any holder of hr_forms.approve signs; the certificate has no stamp line. */
-    public function approval(stdClass $export, Authenticatable $actor, bool $lock): ?string
-    {
-        return null;
-    }
+    /** Signable as soon as the copy is: no rule of its own. */
+    public function signRule(stdClass $export, bool $lock): void {}
 
-    /** Any holder of hr_forms.approve signs. */
-    public function signable(Builder $exports, Authenticatable $actor): Builder
+    /** No rule of its own. */
+    public function signable(Builder $exports): Builder
     {
         return $exports;
     }

@@ -28,4 +28,5 @@
 <x-pdf.line label="الرقم القومي/" :value="$snapshot['national_id']" />
 </div>
 <p class="ceo">مدير الشركة</p>
+@if ($stamps['ceo'] ?? null)<img class="stamp-under" src="{{ $stamps['ceo'] }}" alt="مدير الشركة">@endif
 @endsection

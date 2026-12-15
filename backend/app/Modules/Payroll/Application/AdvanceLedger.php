@@ -125,6 +125,33 @@ final class AdvanceLedger
     }
 
     /**
+     * The cash installments due on or before $asOf that the employee has not yet repaid, for the employees still on the roster (archived
+     * and deleted ones are left out). `amount` is what is still unpaid of the installment.
+     *
+     * @return list<array{employee_id: string, advance_id: string, due_date: string, amount: numeric-string}>
+     */
+    public function cashDue(string $asOf): array
+    {
+        $data = $this->load(null, $asOf);
+        $employees = $this->roster->findMany(array_keys($data));
+        $out = [];
+        foreach ($data as $employeeId => $advances) {
+            if (! isset($employees[$employeeId]) || $employees[$employeeId]['archived']) {
+                continue;
+            }
+            foreach ($advances as $a) {
+                foreach (self::uncoveredCash($a, $asOf) as $r) {
+                    if ($a['id'] !== null && $r['date'] <= $asOf) {
+                        $out[] = ['employee_id' => (string) $employeeId, 'advance_id' => $a['id'], 'due_date' => $r['date'], 'amount' => $r['amount']];
+                    }
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * What the employee owes by the end of $p, before $p's own override: the advances dated on or before it, less what earlier periods
      * deducted (overrides included) and the repayments up to its last day. The most HR may override $p's advances to.
      *
@@ -265,7 +292,19 @@ final class AdvanceLedger
      */
     private static function nextDue(array $advance, string $asOf): ?string
     {
+        return self::uncoveredCash($advance, $asOf)[0]['date'] ?? null;
+    }
+
+    /**
+     * Each cash installment, in date order, that the cash repaid by $asOf does not fully cover, with what is still unpaid of it.
+     *
+     * @param  array{rows: list<array{date: string, amount: numeric-string, salary: bool}>, repayments: list<array{date: string, amount: numeric-string}>}  $advance
+     * @return list<array{date: string, amount: numeric-string}>
+     */
+    private static function uncoveredCash(array $advance, string $asOf): array
+    {
         $paid = self::repaidBy($advance, $asOf);
+        $out = [];
         foreach ($advance['rows'] as $r) {
             if ($r['salary']) {
                 continue;
@@ -273,11 +312,11 @@ final class AdvanceLedger
             $take = bccomp($paid, $r['amount'], 6) < 0 ? $paid : $r['amount'];
             $paid = bcsub($paid, $take, 6);
             if (bccomp($r['amount'], $take, 6) > 0) {
-                return $r['date'];
+                $out[] = ['date' => $r['date'], 'amount' => bcsub($r['amount'], $take, 6)];
             }
         }
 
-        return null;
+        return $out;
     }
 
     /**

@@ -36,7 +36,7 @@ export function useList(path: string, { refetchInterval }: { refetchInterval?: n
   const q = useQuery({ queryKey: queryKey(path), queryFn: fetchEnvelope(path), placeholderData: keepPreviousData, refetchInterval })
   const reload = useCallback(() => void qc.invalidateQueries({ queryKey: queryKey(path) }), [qc, path])
   const ok = !q.isError && q.data
-  return { rows: ok ? ok.data : none, total: ok ? ok.meta.pagination.total : 0, err: q.error ?? undefined, loading: q.isPending, reload }
+  return { rows: ok ? ok.data : none, total: ok ? ok.meta.pagination.total : 0, err: q.error ?? undefined, loading: q.isPending, reload, meta: ok ? ok.meta : undefined }
 }
 
 /**

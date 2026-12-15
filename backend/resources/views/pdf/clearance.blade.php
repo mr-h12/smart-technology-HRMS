@@ -24,7 +24,8 @@
 <div class="signs">
 <p class="sign">• قسم المشتريات: <x-pdf.dots :count="40" :pitch="0" /> التوقيع/ <x-pdf.dots :count="25" :pitch="0" /></p>
 <p class="sign">• قسم الحسابات: <x-pdf.dots :count="40" :pitch="0" /> التوقيع/ <x-pdf.dots :count="25" :pitch="0" /></p>
-<p class="sign">• إدارة الموارد البشرية (HR): <x-pdf.dots :count="40" :pitch="0" /> التوقيع/ <x-pdf.dots :count="25" :pitch="0" /></p>
+<p class="sign">• إدارة الموارد البشرية (HR): <x-pdf.dots :count="40" :pitch="0" /> التوقيع/ @if ($stamps['hr'] ?? null)<img class="stamp" src="{{ $stamps['hr'] }}" alt="توقيع الموارد البشرية">@else<x-pdf.dots :count="25" :pitch="0" />@endif</p>
 </div>
 <p class="ceo">مدير الشركة</p>
+@if ($stamps['ceo'] ?? null)<img class="stamp-under" src="{{ $stamps['ceo'] }}" alt="مدير الشركة">@endif
 @endsection
