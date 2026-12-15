@@ -157,7 +157,7 @@ Route::middleware('auth')->group(function (): void {
         Route::patch('{template}', 'update')->middleware('permission:warning.manage');
     });
 
-    // Candidates «المرشحين» (owner 2026-12-09): the offers HR makes before the person is an employee.
+    // Performance «تقييم الأداء» (owner 2026-12-15): half-year reviews by the site manager, approved by HR.
     Route::prefix('performance')->controller(PerformanceController::class)->whereUuid(['criterion', 'cycle', 'employee', 'review'])->group(function (): void {
         Route::get('criteria', 'criteria')->middleware('permission:performance.view,performance.rate');
         Route::post('criteria', 'addCriterion')->middleware('permission:performance.manage');
@@ -171,6 +171,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('reviews/{review}/approve', 'approve')->middleware('permission:performance.manage');
         Route::post('reviews/{review}/return', 'sendBack')->middleware('permission:performance.manage');
     });
+    // Candidates «المرشحين» (owner 2026-12-09): the offers HR makes before the person is an employee.
     Route::prefix('jobs')->controller(JobController::class)->whereUuid('job')->group(function (): void {
         Route::get('/', 'index')->middleware('permission:candidate.view');
         Route::get('{job}', 'show')->middleware('permission:candidate.view');

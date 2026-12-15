@@ -16,6 +16,7 @@ use App\Modules\Performance\Infrastructure\Eloquent\PerformanceReview;
 use App\Support\Database\ConcurrencyConflict;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -76,6 +77,20 @@ final class PerformanceReviews
      * @return array<string, mixed>
      */
     public function save(string $cycleId, string $employeeId, array $scores, ?string $note, ?int $version, ?string $editReason, string $userId, bool $hr): array
+    {
+        try {
+            return $this->write($cycleId, $employeeId, $scores, $note, $version, $editReason, $userId, $hr);
+        } catch (UniqueConstraintViolationException) {
+            // the first review of an employee has no row to lock: two raters saving it at once both insert, and the loser is a stale write
+            throw new ConcurrencyConflict;
+        }
+    }
+
+    /**
+     * @param  array<string, int>  $scores
+     * @return array<string, mixed>
+     */
+    private function write(string $cycleId, string $employeeId, array $scores, ?string $note, ?int $version, ?string $editReason, string $userId, bool $hr): array
     {
         return DB::transaction(function () use ($cycleId, $employeeId, $scores, $note, $version, $editReason, $userId, $hr): array {
             $cycle = self::openCycle($cycleId);
@@ -186,10 +201,14 @@ final class PerformanceReviews
         ])->all());
     }
 
-    /** @param  list<array{score: int}>  $scored */
+    /**
+     * The average to 2 decimals, half up, as the dialog shows it live (14 / 3 is 4.67, not 4.66). Every score is positive.
+     *
+     * @param  list<array{score: int}>  $scored
+     */
     private static function average(array $scored): string
     {
-        return bcdiv((string) array_sum(array_column($scored, 'score')), (string) count($scored), 2);
+        return bcadd(bcdiv((string) array_sum(array_column($scored, 'score')), (string) count($scored), 3), '0.005', 2);
     }
 
     private static function openCycle(string $cycleId): PerformanceCycle

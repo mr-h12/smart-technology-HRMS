@@ -143,6 +143,16 @@ final class PerformanceTest extends TestCase
         $this->review($c, $this->office, ['scores' => $this->scores(1), 'version' => 1])->assertForbidden();
     }
 
+    public function test_the_average_rounds_half_up_as_the_dialog_shows_it(): void
+    {
+        $c = $this->cycle();
+        DB::table('performance_criteria')->whereIn('sort', [4, 5])->update(['active' => false]);
+        $r = $this->review($c, $this->office, ['scores' => $this->scores(5, 5, 4)])->assertOk()->json('data');
+        $this->assertSame('4.67', $r['score']);
+        $r = $this->review($c, $this->office, ['scores' => $this->scores(1, 1, 2), 'version' => $r['version'], 'edit_reason' => 'تصحيح'])->assertOk()->json('data');
+        $this->assertSame('1.33', $r['score']);
+    }
+
     public function test_a_closed_cycle_refuses_writes_until_hr_reopens_it(): void
     {
         $c = $this->cycle();
