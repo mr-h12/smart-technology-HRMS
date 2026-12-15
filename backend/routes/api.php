@@ -44,6 +44,7 @@ use App\Modules\Settings\Presentation\SettingController;
 use App\Modules\Sites\Presentation\FareController;
 use App\Modules\Sites\Presentation\ResidenceController;
 use App\Modules\Sites\Presentation\SiteController;
+use App\Modules\Training\Presentation\TrainingController;
 use App\Modules\Warnings\Presentation\WarningController;
 use App\Modules\Warnings\Presentation\WarningTemplateController;
 use App\Support\Http\ApiEnvelope;
@@ -157,6 +158,19 @@ Route::middleware('auth')->group(function (): void {
     });
 
     // Candidates «المرشحين» (owner 2026-12-09): the offers HR makes before the person is an employee.
+    Route::prefix('training')->controller(TrainingController::class)->whereUuid(['course', 'enrolment'])->group(function (): void {
+        Route::get('courses', 'courses')->middleware('permission:training.view');
+        Route::post('courses', 'addCourse')->middleware('permission:training.manage');
+        Route::patch('courses/{course}', 'changeCourse')->middleware('permission:training.manage');
+        Route::delete('courses/{course}', 'removeCourse')->middleware('permission:training.manage');
+        Route::get('courses/{course}/enrolments', 'enrolments')->middleware('permission:training.view');
+        Route::post('courses/{course}/enrolments', 'enrol')->middleware('permission:training.manage');
+        Route::patch('enrolments/{enrolment}', 'changeEnrolment')->middleware('permission:training.manage');
+        Route::delete('enrolments/{enrolment}', 'removeEnrolment')->middleware('permission:training.manage');
+        Route::post('enrolments/{enrolment}/certificate', 'uploadCertificate')->middleware('permission:training.manage');
+        Route::get('enrolments/{enrolment}/certificate', 'certificate')->middleware('permission:training.view');
+    });
+    Route::get('employees/{employee}/training', [TrainingController::class, 'ofEmployee'])->whereUuid('employee')->middleware('permission:training.view');
     Route::prefix('jobs')->controller(JobController::class)->whereUuid('job')->group(function (): void {
         Route::get('/', 'index')->middleware('permission:candidate.view');
         Route::get('{job}', 'show')->middleware('permission:candidate.view');
