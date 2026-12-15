@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
 import { useApi, useSave } from '@/lib/query'
 
-/** The days panel's «طباعة» (E1, #170): queues the employee's attendance PDF for the period, waits for the render and downloads it. */
-export function AttendancePrint({ path, employeeId, name }: { path: string; employeeId: string; name: string }) {
+/** The days panel's «طباعة» (E1, #170), and the employee's attendance tab's «طباعة كشف الحضور» (design 2026-12-15): queues the employee's attendance PDF for the period, waits for the render and downloads it. */
+export function AttendancePrint({ path, employeeId, name, label }: { path: string; employeeId: string; name: string; label?: string }) {
   const { t } = useTranslation()
   const save = useSave()
   const key = useRef<string>(undefined)
@@ -50,7 +50,7 @@ export function AttendancePrint({ path, employeeId, name }: { path: string; empl
   return (
     <div className="grid gap-2">
       <Button type="button" size="sm" variant="outline" className="justify-self-start" disabled={waiting} aria-label={t('payroll.printAria', { name })} onClick={() => void print()}>
-        <Printer aria-hidden />{waiting ? t('hrForms.pending') : t('payroll.print')}
+        <Printer aria-hidden />{waiting ? t('hrForms.pending') : (label ?? t('payroll.print'))}
       </Button>
       <ErrorBanner err={error} shown={[]} />
     </div>

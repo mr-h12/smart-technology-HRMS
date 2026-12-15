@@ -108,6 +108,44 @@ final class AttendanceSheetPdfTest extends TestCase
         $this->assertNull(DB::table('hr_form_exports')->where('id', $export)->value('payroll_period_id'));
     }
 
+    public function test_the_summary_counts_late_days_leave_by_kind_days_per_site_and_the_remaining_balance(): void
+    {
+        $id = $this->engineerWithDays();   // Alpha with 20 late minutes on 10-28, absent on 10-29
+        $beta = $this->workSite('Site-Beta');
+        $leave = $this->leaveTypes();
+        $this->putDay($id, '2026-11-01', ['site_id' => $leave['annual']])->assertOk();
+        $this->putDay($id, '2026-11-02', ['site_id' => $leave['sick']])->assertOk();
+        $this->putDay($id, '2026-11-03', ['site_id' => $beta, 'in_time' => '08:00', 'out_time' => '16:00', 'late_minutes' => 0])->assertOk();
+        $this->putDay($id, '2026-11-04', ['site_id' => $this->site, 'in_time' => '08:10', 'out_time' => '16:00', 'late_minutes' => 10])->assertOk();
+        $this->putDay($id, '2026-11-05', ['site_id' => $this->site, 'in_time' => '08:00', 'out_time' => '16:00', 'late_minutes' => 0])->assertOk();
+        $this->signIn('hr');
+
+        $export = (string) $this->print('engineer', self::ENGINEER_PERIOD, $id)->assertStatus(202)->json('data.id');
+
+        $summary = $this->snapshotOf($export)['summary'];
+        // assertEquals on the arrays: jsonb keeps each row's keys in its own order; the lists' order still counts
+        $this->assertSame(2, $summary['late_days']);
+        $this->assertEquals([['code' => 'annual', 'days' => 1], ['code' => 'sick', 'days' => 1]], $summary['leave']);   // the Fridays and the absence are not leave kinds
+        $this->assertEquals([['name' => 'Site-Alpha', 'days' => 3], ['name' => 'Site-Beta', 'days' => 1]], $summary['sites']);
+        // hired 2026-01-01: under a year on Jan 1, so 10 days, 6 of them casual; the annual day is used, the sick day is not (as the leave page)
+        $this->assertEquals(['year' => 2026, 'remaining' => 9, 'casual_remaining' => 6], $summary['balance']);
+        $html = $this->html($export);
+        foreach (['أيام التأخير', 'إجازة اعتيادية', 'إجازة مرضية', 'أيام كل موقع', 'Site-Beta', 'رصيد الإجازات المتبقي لسنة'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+    }
+
+    public function test_a_day_laborer_has_no_balance_line(): void
+    {
+        $id = $this->employee('day_laborer', '2026-01-01');
+        $this->signIn('hr');
+
+        $export = (string) $this->print('day_laborer', '2026-11-01', $id)->assertStatus(202)->json('data.id');
+
+        $this->assertNull($this->snapshotOf($export)['summary']['balance']);
+        $this->assertStringNotContainsString('رصيد الإجازات', $this->html($export));
+    }
+
     public function test_office_and_permanent_worker_groups_work_too(): void
     {
         $this->signIn('hr');

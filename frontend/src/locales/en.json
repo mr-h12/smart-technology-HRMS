@@ -673,7 +673,8 @@
       "absent": "Absent",
       "sick": "Sick",
       "leave": "Leave",
-      "missing": "Missing"
+      "missing": "Missing",
+      "print": "Print attendance sheet"
     },
     "tab": {
       "grid": "Period grid",

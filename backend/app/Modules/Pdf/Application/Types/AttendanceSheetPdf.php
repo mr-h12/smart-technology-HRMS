@@ -9,6 +9,7 @@ use App\Modules\Attendance\Domain\Employment;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
+use App\Modules\Leave\Application\LeaveBalances;
 use App\Modules\Settings\Application\BusinessRules;
 use App\Modules\Sites\Domain\LeaveCode;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
@@ -34,7 +35,10 @@ final class AttendanceSheetPdf implements PdfDocument
         'missing' => 'غير مسجل', 'future' => 'لم يأتِ بعد', 'not_employed' => 'خارج فترة العمل', 'present' => 'حضور',
     ];
 
-    public function __construct(private readonly EmployeeRoster $roster, private readonly EffectiveDays $days, private readonly BusinessRules $rules) {}
+    /** The leave codes the summary counts by kind (design 2026-12-15): not the weekly off, and absence has its own line. */
+    public const LEAVE_KINDS = ['annual', 'casual', 'sick', 'unpaid', 'official_holiday', 'other'];
+
+    public function __construct(private readonly EmployeeRoster $roster, private readonly EffectiveDays $days, private readonly BusinessRules $rules, private readonly LeaveBalances $balances) {}
 
     public function rules(): array
     {
@@ -66,6 +70,7 @@ final class AttendanceSheetPdf implements PdfDocument
         $sites = Site::withTrashed()->pluck('name_ar', 'id')->all();
         $rows = [];
         $totals = ['worked' => 0, 'absent' => 0, 'late' => 0, 'ot' => 0];
+        $summary = ['late_days' => 0, 'leave' => [], 'sites' => [], 'balance' => null];
         foreach ($this->days->forPeriod($p, [$employee])[$subjectId] as $date => $day) {
             $row = ['date' => $date, 'weekday' => ArabicFormDate::format($date)['weekday'], 'kind' => 'state', 'value' => $day['state'],
                 'in' => null, 'out' => null, 'late' => null, 'ot' => null];
@@ -82,17 +87,43 @@ final class AttendanceSheetPdf implements PdfDocument
             if ($date <= $today) {   // the screen's summary counts the days up to today
                 $totals['worked'] += $row['kind'] === 'work' ? 1 : 0;
                 $totals['absent'] += $day['leave_code'] === LeaveCode::Absent->value ? 1 : 0;
+                if (in_array($day['leave_code'], self::LEAVE_KINDS, true)) {
+                    $summary['leave'][$day['leave_code']] = ($summary['leave'][$day['leave_code']] ?? 0) + 1;
+                }
+                if ($row['kind'] === 'work') {
+                    $site = $row['value'] ?? self::DAY_TYPES['present'];
+                    $summary['sites'][$site] = ($summary['sites'][$site] ?? 0) + 1;
+                }
             }
+            $summary['late_days'] += $row['kind'] === 'work' && (int) $row['late'] > 0 ? 1 : 0;
             $totals['late'] += (int) $row['late'];
             $totals['ot'] += (int) $row['ot'];
             $rows[] = $row;
+        }
+
+        arsort($summary['sites']);
+        $summary['sites'] = array_map(fn (string $name, int $days) => ['name' => $name, 'days' => $days], array_keys($summary['sites']), array_values($summary['sites']));
+        // a list, not a map: the snapshot is jsonb, which reorders object keys
+        $leave = [];
+        foreach (self::LEAVE_KINDS as $code) {
+            if (isset($summary['leave'][$code])) {
+                $leave[] = ['code' => $code, 'days' => $summary['leave'][$code]];
+            }
+        }
+        $summary['leave'] = $leave;
+        if ($p->group !== EmployeeType::DayLaborer) {
+            $year = (int) substr($p->end, 0, 4);
+            $balance = $this->balances->forEmployee($subjectId, $year)['balance'];
+            if (($balance['remaining'] ?? null) !== null) {
+                $summary['balance'] = ['year' => $year, 'remaining' => $balance['remaining'], 'casual_remaining' => $balance['casual_remaining'] ?? null];
+            }
         }
 
         return [$subjectId, [
             'name_ar' => $employee['name_ar'], 'name_en' => $employee['name_en'], 'code' => (string) $employee['code'], 'department' => $employee['department'],
             'group' => $p->group->value, 'period_start' => $p->start, 'period_end' => $p->end,
             'printed_at' => Carbon::now('Africa/Cairo')->format('Y-m-d H:i'),
-            'days' => $rows, 'totals' => $totals,
+            'days' => $rows, 'totals' => $totals, 'summary' => $summary,
         ]];
     }
 
