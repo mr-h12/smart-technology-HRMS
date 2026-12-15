@@ -15,7 +15,7 @@ import { cn, FOCUS } from '@/lib/utils'
 
 const PAGE = 20
 /** Each request kind the server may count, and the screen that decides it (no pending filter in those URLs). */
-const PENDING_KINDS = [['leave', '/leave'], ['wage_proposals', '/wage-proposals'], ['attendance_requests', '/attendance-requests']] as const
+const PENDING_KINDS = [['leave', '/leave'], ['wage_proposals', '/wage-proposals'], ['attendance_requests', '/attendance-requests'], ['performance_reviews', '/performance']] as const
 
 /** `GET /notifications/pending-counts`: only the kinds the account decides come back; none, no strip. A zero stays, muted. */
 function PendingCards() {
