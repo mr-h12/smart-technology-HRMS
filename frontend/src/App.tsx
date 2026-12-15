@@ -27,6 +27,7 @@ const SiteCostPage = page(() => import('@/pages/site-cost'), 'SiteCostPage')
 const OpenAdvancesPage = page(() => import('@/pages/open-advances'), 'OpenAdvancesPage')
 const RemindersPage = page(() => import('@/pages/reminders'), 'RemindersPage')
 const CandidatesPage = page(() => import('@/pages/candidates'), 'CandidatesPage')
+const PerformancePage = page(() => import('@/pages/performance'), 'PerformancePage')
 const MessagesPage = page(() => import('@/pages/messages'), 'MessagesPage')
 const IssuedFormsPage = page(() => import('@/pages/hr-forms'), 'IssuedFormsPage')
 const SignaturePage = page(() => import('@/pages/hr-forms'), 'SignaturePage')
@@ -75,6 +76,7 @@ export function AppRoutes() {
         <Route path="reminders" element={nav('/reminders', <RemindersPage />)} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="candidates" element={nav('/candidates', <CandidatesPage />)} />
+        <Route path="performance" element={nav('/performance', <PerformancePage />)} />
         <Route path="messages" element={nav('/messages', <MessagesPage />)} />
         <Route path="settings" element={nav('/settings', <SettingsPage />)} />
         {/* old links, kept for one release */}

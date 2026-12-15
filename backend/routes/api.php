@@ -37,6 +37,7 @@ use App\Modules\Pdf\Presentation\AttendanceSheetController;
 use App\Modules\Pdf\Presentation\PayslipController;
 use App\Modules\Pdf\Presentation\PdfController;
 use App\Modules\Pdf\Presentation\SignatureController;
+use App\Modules\Performance\Presentation\PerformanceController;
 use App\Modules\Reminders\Presentation\ReminderController;
 use App\Modules\Reports\Presentation\DashboardController;
 use App\Modules\Reports\Presentation\SiteCostController;
@@ -156,6 +157,20 @@ Route::middleware('auth')->group(function (): void {
         Route::patch('{template}', 'update')->middleware('permission:warning.manage');
     });
 
+    // Performance «تقييم الأداء» (owner 2026-12-15): half-year reviews by the site manager, approved by HR.
+    Route::prefix('performance')->controller(PerformanceController::class)->whereUuid(['criterion', 'cycle', 'employee', 'review'])->group(function (): void {
+        Route::get('criteria', 'criteria')->middleware('permission:performance.view,performance.rate');
+        Route::post('criteria', 'addCriterion')->middleware('permission:performance.manage');
+        Route::patch('criteria/{criterion}', 'changeCriterion')->middleware('permission:performance.manage');
+        Route::get('cycles', 'cycles')->middleware('permission:performance.view,performance.rate');
+        Route::post('cycles', 'openCycle')->middleware('permission:performance.manage');
+        Route::patch('cycles/{cycle}', 'changeCycle')->middleware('permission:performance.manage');
+        Route::get('cycles/{cycle}/roster', 'roster')->middleware('permission:performance.view,performance.rate');
+        Route::put('cycles/{cycle}/reviews/{employee}', 'save')->middleware('permission:performance.manage,performance.rate');
+        Route::post('reviews/{review}/submit', 'submit')->middleware('permission:performance.rate');
+        Route::post('reviews/{review}/approve', 'approve')->middleware('permission:performance.manage');
+        Route::post('reviews/{review}/return', 'sendBack')->middleware('permission:performance.manage');
+    });
     // Candidates «المرشحين» (owner 2026-12-09): the offers HR makes before the person is an employee.
     Route::prefix('jobs')->controller(JobController::class)->whereUuid('job')->group(function (): void {
         Route::get('/', 'index')->middleware('permission:candidate.view');
