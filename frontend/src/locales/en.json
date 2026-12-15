@@ -62,6 +62,7 @@
     "messages": "Group messages",
     "siteCost": "Site labor cost",
     "dashboard": "CEO dashboard",
+    "performance": "Performance",
     "training": "Training"
   },
   "toggle": {
@@ -1137,7 +1138,8 @@
       "label": "Requests awaiting your decision",
       "leave": "Leave",
       "wage_proposals": "Proposed daily wages",
-      "attendance_requests": "Attendance requests"
+      "attendance_requests": "Attendance requests",
+      "performance_reviews": "Performance reviews"
     },
     "types": {
       "attendance_missing_days": "Missing attendance days",
@@ -1276,7 +1278,16 @@
       "line": "Leave cash-out refused: <name/> (<code/>)",
       "unknown": "Leave cash-out refused"
     },
-    "leaveCashoutDetail": "Year-end balance {{year}}"
+    "leaveCashoutDetail": "Year-end balance {{year}}",
+    "performanceSubmitted": {
+      "line": "A performance review of <name/> (<code/>) awaits your approval",
+      "unknown": "A performance review awaits your approval"
+    },
+    "performanceReturned": {
+      "line": "Your performance review of <name/> (<code/>) was returned",
+      "unknown": "A performance review of yours was returned"
+    },
+    "performanceDetail": "Open the performance reviews"
   },
   "time": {
     "am": "AM",
@@ -2613,6 +2624,76 @@
     "escalatedLeave": "Escalated leave: {{n}}",
     "pendingCashouts": "Year-end cash-outs: {{n}}",
     "payrollAwaiting": "Approve the payroll, {{group}}: {{start}} to {{end}}"
+  },
+  "performance": {
+    "page": "Performance",
+    "description": "Every 6 months: the site manager rates their engineers and permanent workers and sends the review to HR for approval; HR rates the office staff. Day laborers are not rated, and a review changes no amount.",
+    "cycle": "Cycle",
+    "cycleName": "{{half}} {{year}}",
+    "half": {
+      "1": "First half (Jan–Jun)",
+      "2": "Second half (Jul–Dec)"
+    },
+    "openCycle": "Open a cycle",
+    "closeCycle": "Close the cycle",
+    "reopenCycle": "Reopen the cycle",
+    "closed": "The cycle was closed.",
+    "reopened": "The cycle was reopened.",
+    "criteria": "Criteria",
+    "criteriaHint": "Each criterion is scored 1 to 5. A stopped criterion leaves new reviews; past reviews stay as written.",
+    "stopCriterion": "Stop",
+    "useCriterion": "Use",
+    "newCriterion": "New criterion",
+    "addCriterion": "Add",
+    "list": "Performance",
+    "noCycle": "No review cycle is open yet.",
+    "noCycleHr": "Open a cycle to start the reviews.",
+    "listHint": "{{start}} to {{end}}. The employees rated in this cycle.",
+    "closedHint": "{{start}} to {{end}}. The cycle is closed and read-only.",
+    "notRated": "Not rated yet",
+    "ratedByOther": "Rated by someone else",
+    "status": {
+      "draft": "Draft",
+      "submitted": "Awaiting approval",
+      "returned": "Returned",
+      "approved": "Approved"
+    },
+    "view": "View the review",
+    "rate": "Rate",
+    "edit": "Edit the review",
+    "submit": "Send to HR",
+    "approve": "Approve",
+    "return": "Return for changes",
+    "submitted": "The review was sent to HR.",
+    "approved": "The review was approved.",
+    "returned": "The review went back to the site manager.",
+    "saved": "The review was saved as a draft.",
+    "savedHr": "The review was saved and approved.",
+    "score": {
+      "1": "1 Poor",
+      "2": "2 Fair",
+      "3": "3 Good",
+      "4": "4 Very good",
+      "5": "5 Excellent"
+    },
+    "field": {
+      "employee": "Employee",
+      "type": "Type",
+      "status": "Status",
+      "score": "Score",
+      "rater": "Rater",
+      "note": "Note",
+      "editReason": "Reason for the change",
+      "reason": "Reason",
+      "year": "Year",
+      "half": "Half"
+    },
+    "error": {
+      "score": "Choose a score.",
+      "editReason": "Type why you change an approved review.",
+      "reason": "Type the reason.",
+      "year": "Type a year from 2026 on."
+    }
   },
   "training": {
     "page": "Training",

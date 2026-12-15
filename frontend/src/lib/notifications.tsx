@@ -42,7 +42,9 @@ type AdvanceCashDue = Base & { type: 'advance_cash_installment_due'; data: { emp
 type CashoutData = { employee_id: string; decision_id: string; year: number }
 type LeaveCashoutRequested = Base & { type: 'leave_cashout_requested'; data: CashoutData; employee: Named }
 type LeaveCashoutDecided = Base & { type: 'leave_cashout_decided'; data: CashoutData & { status: 'approved' | 'refused' }; employee: Named }
-export type Notification = LeaveCashoutRequested | LeaveCashoutDecided | AdvanceCashDue | AttendanceSigned | PayrollNotice | AttendanceRequestCreated | AttendanceRequestDecided | MissingDays | LeaveAnniversary | LeaveRequested | LeaveEscalated | LeaveDecided | LeaveCancelled | WageProposed | WageDecided | FareRequested | FareDecided | PastEdit
+// a site manager submitted a review (HR) and HR returned it (the site manager); ids only, never a score (owner, 2026-12-15)
+type PerformanceNotice = Base & { type: 'performance_submitted' | 'performance_returned'; data: { employee_id: string; cycle_id: string; review_id: string }; employee: Named }
+export type Notification = PerformanceNotice | LeaveCashoutRequested | LeaveCashoutDecided | AdvanceCashDue | AttendanceSigned | PayrollNotice | AttendanceRequestCreated | AttendanceRequestDecided | MissingDays | LeaveAnniversary | LeaveRequested | LeaveEscalated | LeaveDecided | LeaveCancelled | WageProposed | WageDecided | FareRequested | FareDecided | PastEdit
   | ReminderContractEnd | ReminderProbationEnd | ReminderDocumentExpiry
 
 /** One clickable line: what it says, the muted line under it, and where it opens (null: it only marks the notification read). */
@@ -64,6 +66,11 @@ const payrollLine = (key: string, n: PayrollNotice, { t }: Ctx): View => ({
 /** HR's decision on a wage the site manager proposed: it opens that request. */
 const wageDecided = (key: string, n: WageDecided, ctx: Ctx): View => ({
   lines: [{ key: n.id, text: named(key, n.employee, ctx), detail: ctx.t('notifications.wageDecidedDetail'), to: `/my-wage-proposals?proposal=${n.data.proposal_id}` }],
+})
+
+/** A review to decide (HR) or to fix (the site manager): it opens the cycle's list. */
+const performanceLine = (key: string, n: PerformanceNotice, ctx: Ctx): View => ({
+  lines: [{ key: n.id, text: named(key, n.employee, ctx), detail: ctx.t('notifications.performanceDetail'), to: `/performance?cycle=${n.data.cycle_id}` }],
 })
 
 /** HR's decision on a transport request, from before the requests stopped (owner, 2026-12-15): the site manager has no screen to open. */
@@ -131,6 +138,8 @@ export const VIEWS: { [K in Notification['type']]: (n: Extract<Notification, { t
   leave_decided: (n, ctx) => requestLine(`notifications.leaveDecided.${n.data.status}`, n, ctx),
   leave_cancelled: (n, ctx) => requestLine('notifications.leaveCancelled', n, ctx),
   // a site manager's new day laborer: the ref is the proposal, which HR approves or refuses on /wage-proposals
+  performance_submitted: (n, ctx) => performanceLine('notifications.performanceSubmitted', n, ctx),
+  performance_returned: (n, ctx) => performanceLine('notifications.performanceReturned', n, ctx),
   wage_proposed: (n, ctx) => ({
     lines: [{
       key: n.id,
