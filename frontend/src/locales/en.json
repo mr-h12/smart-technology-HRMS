@@ -62,7 +62,8 @@
     "messages": "Group messages",
     "siteCost": "Site labor cost",
     "dashboard": "CEO dashboard",
-    "performance": "Performance"
+    "performance": "Performance",
+    "training": "Training"
   },
   "toggle": {
     "language": "Language",
@@ -122,7 +123,8 @@
       "warnings": "Warnings",
       "offboarding": "Offboarding",
       "onboarding": "Onboarding",
-      "messages": "Messages"
+      "messages": "Messages",
+      "training": "Training"
     },
     "subtitle": "Every employee and worker, of every type.",
     "stat": {
@@ -2691,6 +2693,58 @@
       "editReason": "Type why you change an approved review.",
       "reason": "Type the reason.",
       "year": "Type a year from 2026 on."
+    }
+  },
+  "training": {
+    "page": "Training",
+    "description": "The training courses and who took them. HR enrols employees and records the result, and may upload the certificate of whoever completed.",
+    "list": "Courses",
+    "listHint": "Newest first. A course someone completed stays on record.",
+    "add": "Add a course",
+    "edit": "Edit the course",
+    "delete": "Delete the course",
+    "deleted": "The course was deleted.",
+    "people": "Trainees",
+    "internal": "Internal",
+    "completedOf": "{{completed}} of {{enrolled}} completed",
+    "enrol": "Enrol an employee",
+    "enrolled": "The employee was enrolled.",
+    "noPeople": "No one is enrolled yet.",
+    "remove": "Remove from the course",
+    "cert": "Certificate",
+    "uploadCert": "Upload the certificate",
+    "replaceCert": "Replace the certificate",
+    "certSaved": "The certificate was saved.",
+    "notStarted": "Results are recorded from the course start date.",
+    "tabTitle": "Training courses",
+    "tabHint": "The courses the employee was enrolled in and the result.",
+    "status": {
+      "enrolled": "Enrolled",
+      "completed": "Completed",
+      "absent": "Absent"
+    },
+    "mark": {
+      "enrolled": "Back to enrolled",
+      "completed": "Completed the course",
+      "absent": "Was absent"
+    },
+    "field": {
+      "title": "Course",
+      "provider": "Provider",
+      "dates": "Date",
+      "start": "From",
+      "end": "To",
+      "location": "Location",
+      "people": "Trainees",
+      "note": "Note",
+      "status": "Result",
+      "providerInput": "Provider (blank = internal)"
+    },
+    "error": {
+      "title": "Type the course title.",
+      "date": "Choose the date.",
+      "endBeforeStart": "The end date must be on or after the start date.",
+      "employee": "Choose the employee."
     }
   }
 }

@@ -21,10 +21,10 @@ class RbacTest extends TestCase
     {
         $grants = fn (string $slug) => Role::where('slug', $slug)->firstOrFail()->permissions
             ->map(fn ($p) => "{$p->resource}.{$p->action}.{$p->scope}")->sort()->values()->all();
-        $this->assertSame(75, Permission::count());
+        $this->assertSame(77, Permission::count());
         $this->assertSame(['attendance.record.own', 'employee.crew.own', 'employee.propose_laborer.own', 'employee.propose_wage.own', 'employee.view.own', 'hr_forms.generate.own', 'hr_forms.view.own', 'leave.request.own', 'leave.view.own', 'performance.rate.own', 'site.view.own'], $grants('manager'));
-        $this->assertSame(['attendance.view.all', 'audit_log.view.all', 'candidate.view.all', 'custody.view.all', 'dashboard.view.all', 'employee.view.all', 'employee_document.view.all', 'hr_forms.sign_ceo.all', 'hr_forms.view.all', 'hr_signatures.manage.own', 'leave.decide_escalated.all', 'leave.view.all', 'leave_year_end.approve.all', 'message.view.all', 'offboarding.view.all', 'payroll.approve.all', 'payroll.view.all', 'performance.view.all', 'probation.view.all', 'setting.view.all', 'site.view.all', 'site_cost.view.all', 'warning.view.all'], $grants('ceo'));
-        $this->assertCount(52, $grants('hr'));
+        $this->assertSame(['attendance.view.all', 'audit_log.view.all', 'candidate.view.all', 'custody.view.all', 'dashboard.view.all', 'employee.view.all', 'employee_document.view.all', 'hr_forms.sign_ceo.all', 'hr_forms.view.all', 'hr_signatures.manage.own', 'leave.decide_escalated.all', 'leave.view.all', 'leave_year_end.approve.all', 'message.view.all', 'offboarding.view.all', 'payroll.approve.all', 'payroll.view.all', 'performance.view.all', 'probation.view.all', 'setting.view.all', 'site.view.all', 'site_cost.view.all', 'training.view.all', 'warning.view.all'], $grants('ceo'));
+        $this->assertCount(54, $grants('hr'));
         foreach (['attendance.view.all', 'attendance.edit.all', 'attendance.lock.all', 'attendance_request.decide.all', 'holiday.manage.all', 'employee.assign_site.all', 'employee.approve_wage.all', 'employee.edit_code.all', 'employee_document.view.all', 'employee_document.edit.all', 'fare.manage.all', 'leave.view.all', 'leave.request.all', 'leave.decide.all', 'leave.adjust.all', 'payroll.view.all', 'payroll.manage.all', 'reminder.view.all'] as $name) {
             $this->assertContains($name, $grants('hr'));
         }
@@ -33,7 +33,7 @@ class RbacTest extends TestCase
         $this->assertNotContains('leave.decide_escalated.all', $grants('hr'));
         $this->assertContains('leave_year_end.manage.all', $grants('hr'));
         $this->assertNotContains('leave_year_end.approve.all', $grants('hr'));
-        $this->assertCount(59, $grants('developer'));
+        $this->assertCount(61, $grants('developer'));
         $this->assertContains('payroll.manage.all', $grants('developer'));
         $this->assertContains('hr_forms.generate.all', $grants('developer'));
         $this->assertContains('hr_forms.view.all', $grants('developer'));
