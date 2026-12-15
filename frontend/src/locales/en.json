@@ -40,8 +40,10 @@
     "group": {
       "hr": "Human resources",
       "settings": "Settings",
+      "notifications": "Notifications",
       "admin": "System administration"
     },
+    "notifications": "Notifications",
     "settings": "Settings",
     "attendance": "Attendance",
     "siteDay": "Site attendance",
@@ -1122,6 +1124,47 @@
   },
   "notifications": {
     "title": "Notifications",
+    "unreadOnly": "Unread only",
+    "allTypes": "All types",
+    "type": "Type",
+    "markAllRead": "Mark all as read",
+    "pending": {
+      "label": "Requests awaiting your decision",
+      "leave": "Leave",
+      "wage_proposals": "Proposed daily wages",
+      "fare_requests": "Transport requests",
+      "attendance_requests": "Attendance requests"
+    },
+    "types": {
+      "attendance_missing_days": "Missing attendance days",
+      "attendance_past_edit": "Edit to a past day",
+      "attendance_request_created": "New attendance request",
+      "attendance_request_decided": "Attendance request decision",
+      "attendance_signed": "Attendance signed",
+      "fare_requested": "Transport request",
+      "fare_approved": "Transport request approved",
+      "fare_refused": "Transport request refused",
+      "leave_anniversary": "Hire anniversary",
+      "leave_requested": "New leave request",
+      "leave_escalated": "Leave request escalated",
+      "leave_decided": "Leave request decision",
+      "leave_cancelled": "Leave request cancelled",
+      "payroll_closed": "Payroll closed",
+      "payroll_approved": "Payroll approved",
+      "payroll_refused": "Payroll refused",
+      "advance_cash_installment_due": "Cash advance installment due",
+      "reminder_contract_end": "Contract ending",
+      "reminder_probation_end": "Probation ending",
+      "reminder_document_expiry": "Document expiring",
+      "wage_proposed": "Proposed daily wage",
+      "wage_approved": "Daily wage approved",
+      "wage_refused": "Daily wage refused"
+    },
+    "pageTitle": "Notifications",
+    "viewAll": "View all",
+    "date": "Date",
+    "read": "Read",
+    "new": "New",
     "open": "Open notifications ({{count}} unread)",
     "empty": "No notifications.",
     "loadFailed": "Couldn't load notifications.",
@@ -1197,6 +1240,11 @@
       "unknown": "A transport request was rejected"
     },
     "fareDecidedDetail": "Open the request for the approved amount or the reason",
+    "advanceCashDue": {
+      "line": "Cash advance installment due: <name/> — EGP <amount/> on <date/>",
+      "unknown": "A cash advance installment is due for an employee",
+      "detail": "Collected in cash, not deducted from salary"
+    },
     "reminderContractEnd": {
       "line": "The contract of <name/> (<code/>) ends soon",
       "unknown": "An employee’s contract ends soon"
@@ -1523,12 +1571,19 @@
     "subtitle": "Each employee's pay for the period, computed from attendance, with HR's inputs and overrides.",
     "notLocked": "Attendance for this period is not locked yet, so these numbers are a preview and may still change.",
     "empty": "No employees of this group in the period.",
+    "emptySite": "No employees worked at this site in the period.",
+    "all": {
+      "month": "Month",
+      "grandTotal": "Grand total of all groups"
+    },
     "flags": "Flags",
     "total": "Total",
     "cellLabel": "{{label}} - {{name}}",
     "openDays": "Days of {{name}}",
     "daysOf": "{{name}}: days of the period",
     "days": "Days of the period",
+    "print": "Print",
+    "printAria": "Print the attendance of {{name}} in the period",
     "dayCost": "Day cost",
     "overrides": "Overrides",
     "overridden": "Overridden. Reason: {{reason}}",
@@ -1783,6 +1838,7 @@
     "none": "No issued forms",
     "approvedViaViewAs": "Approved through View as",
     "payslip": "Payslip",
+    "attendanceSheet": "Attendance sheet",
     "issue": "Issue a form",
     "issueFor": "Recorded request",
     "issueArchived": "Former (archived) employees only",

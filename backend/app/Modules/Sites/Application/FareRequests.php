@@ -131,7 +131,19 @@ final class FareRequests
      */
     public function pending(int $perPage, int $page): array
     {
-        return $this->paged(FareChangeRequest::where('status', FareRequestStatus::Pending)->orderByDesc('id'), $perPage, $page, true);
+        return $this->paged($this->pendingQuery()->orderByDesc('id'), $perPage, $page, true);
+    }
+
+    /** How many requests HR's list shows. */
+    public function pendingCount(): int
+    {
+        return $this->pendingQuery()->count();
+    }
+
+    /** @return Builder<FareChangeRequest> */
+    private function pendingQuery(): Builder
+    {
+        return FareChangeRequest::where('status', FareRequestStatus::Pending);
     }
 
     /**

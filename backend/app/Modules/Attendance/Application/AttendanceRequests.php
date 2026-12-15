@@ -17,6 +17,8 @@ final class AttendanceRequests
 {
     use Paginates;
 
+    private const PENDING = 'pending';
+
     public function __construct(
         private readonly AttendanceDays $days,
         private readonly DayCrew $crew,
@@ -46,7 +48,7 @@ final class AttendanceRequests
     {
         $q = AttendanceRequest::with(['employee:id,code,name_ar,name_en', 'site:id,name_ar,name_en'])
             ->orderByDesc('date')->orderByDesc('id');
-        $status = $filters['status'] ?? 'pending';
+        $status = $filters['status'] ?? self::PENDING;
         if ($status !== 'all') {
             $q->where('status', $status);
         }
@@ -57,6 +59,12 @@ final class AttendanceRequests
         }
 
         return $this->page($q, (int) ($filters['per_page'] ?? 20));
+    }
+
+    /** How many requests the list shows by default. */
+    public function pendingCount(): int
+    {
+        return AttendanceRequest::where('status', self::PENDING)->count();
     }
 
     /** @return array<string, mixed> */

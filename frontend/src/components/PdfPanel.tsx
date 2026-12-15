@@ -13,7 +13,7 @@ import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
 import { cn, FOCUS } from '@/lib/utils'
 
-export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request' | 'late_permission' | 'early_leave_permission' | 'early_leave_letter' | 'mobile_line_receipt' | 'warning' | 'resignation_letter' | 'clearance' | 'end_of_service_bonus' | 'job_offer_letter' | 'payslip'
+export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request' | 'late_permission' | 'early_leave_permission' | 'early_leave_letter' | 'mobile_line_receipt' | 'warning' | 'resignation_letter' | 'clearance' | 'end_of_service_bonus' | 'job_offer_letter' | 'payslip' | 'attendance_sheet'
 
 export type SignLine = 'hr' | 'ceo'
 
@@ -92,6 +92,8 @@ export const PDF_TYPES: Record<PdfType, { title: string; ownScope: boolean; hint
   job_offer_letter: { title: 'hrForms.jobOffer', ownScope: false, fields: [] },
   // issued only from the payroll page (PayslipActions); PdfPanel is never mounted for it, the entry feeds the forms list's label and filter
   payslip: { title: 'hrForms.payslip', ownScope: false, fields: [] },
+  // issued only from the days panel of the payroll sheet (AttendancePrint), like the payslip: the forms list takes its label and filter
+  attendance_sheet: { title: 'hrForms.attendanceSheet', ownScope: false, fields: [] },
 }
 
 /** `can('x.y')` matches any scope, so a type closed to own-scope callers names `.all`. */

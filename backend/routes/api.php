@@ -31,6 +31,7 @@ use App\Modules\Onboarding\Presentation\CandidateController;
 use App\Modules\Onboarding\Presentation\ProbationController;
 use App\Modules\Payroll\Presentation\AdvanceController;
 use App\Modules\Payroll\Presentation\PayrollController;
+use App\Modules\Pdf\Presentation\AttendanceSheetController;
 use App\Modules\Pdf\Presentation\PayslipController;
 use App\Modules\Pdf\Presentation\PdfController;
 use App\Modules\Pdf\Presentation\SignatureController;
@@ -308,6 +309,7 @@ Route::middleware('auth')->group(function (): void {
     });
 
     // No `.own` scope: payroll is HR's and the CEO's (design 2026-11-09), so site managers get 403. The controller checks the period.
+    Route::get('payroll/summary', [PayrollController::class, 'summary'])->middleware('permission:payroll.view');
     Route::prefix('payroll/{group}/{period_start}')->controller(PayrollController::class)->whereUuid(['employee', 'override', 'payment'])->group(function (): void {
         Route::get('/', 'sheet')->middleware('permission:payroll.view');
         Route::get('employees/{employee}', 'employee')->middleware('permission:payroll.view');
@@ -332,6 +334,10 @@ Route::middleware('auth')->group(function (): void {
         Route::get('bundle/download', 'download')->middleware(['permission:hr_forms.view', 'permission:payroll.view']);
     });
 
+    // One employee's attendance sheet (E1, #170): any group and any period state, so no approved period; the payslip's two permissions, no scope.
+    Route::post('payroll/{group}/{period_start}/employees/{employee}/attendance-pdf', [AttendanceSheetController::class, 'store'])
+        ->whereUuid('employee')->middleware(['permission:hr_forms.generate', 'permission:payroll.view']);
+
     // Payroll's permissions, no `.own` scope: site managers get 403 on every route (spec 2026-11-28, "API").
     Route::prefix('advances')->controller(AdvanceController::class)->whereUuid(['employee', 'advance', 'repayment'])->group(function (): void {
         Route::get('open', 'open')->middleware('permission:payroll.view');
@@ -347,6 +353,8 @@ Route::middleware('auth')->group(function (): void {
     // Auth only: each account sees and marks only its own rows (the inbox filters by user).
     Route::prefix('notifications')->controller(NotificationController::class)->group(function (): void {
         Route::get('/', 'index');
+        Route::get('pending-counts', 'pending');
+        Route::post('read-all', 'readAll');
         Route::patch('{notification}/read', 'read')->whereUuid('notification');
     });
 

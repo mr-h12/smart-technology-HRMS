@@ -22,6 +22,7 @@ enum PdfType: string
     case Resignation = 'resignation_letter';  // 'resignation' is the November form's value, kept unserved (owner 2026-11-13)
     case Clearance = 'clearance';
     case EndOfService = 'end_of_service_bonus';
+    case AttendanceSheet = 'attendance_sheet';   // one employee's days in one payroll period; no money, never signed (E1, #170)
     case JobOffer = 'job_offer_letter';  // 'job_offer' is the November form's value, kept unserved (owner 2026-11-13)
 
     /**
@@ -36,7 +37,7 @@ enum PdfType: string
             self::JobOffer => ['hr'],
             self::LeaveRequest, self::AdvanceRequest, self::OvertimeRequest, self::LatePermission, self::EarlyLeavePermission,
             self::EarlyLeaveLetter, self::Warning, self::Clearance => ['hr', 'ceo'],
-            self::Payslip, self::MobileLineReceipt, self::Resignation => [],
+            self::Payslip, self::MobileLineReceipt, self::Resignation, self::AttendanceSheet => [],
         };
     }
 

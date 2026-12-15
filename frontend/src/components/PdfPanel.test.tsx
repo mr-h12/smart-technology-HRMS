@@ -25,7 +25,7 @@ const answer = (rows: PdfExport[]) => (_url: string) => json(200, { data: rows, 
 const sent = (fn: ReturnType<typeof vi.fn>, call = 0) => JSON.parse(String((fn.mock.calls[call] as [string, RequestInit])[1].body))
 
 // The spec's registry table (design §2): name, required, max length (0 = none).
-const SPEC: Record<Exclude<PdfType, 'payslip'>, [string, boolean, number][]> = {
+const SPEC: Record<Exclude<PdfType, 'payslip' | 'attendance_sheet'>, [string, boolean, number][]> = {
   experience_certificate: [['job_title', true, 160]],
   leave_request: [['job_title', true, 60], ['notification_method', false, 60], ['manager_opinion', false, 130], ['substitute', false, 60]],
   advance_request: [['job_title', true, 71], ['reason', true, 258], ['repayment_method', true, 0], ['previous_advance', false, 0], ['finance_remarks', false, 175]],
