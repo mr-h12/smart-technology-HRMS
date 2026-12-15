@@ -97,7 +97,7 @@ test('export downloads the same scope as .xlsx', async () => {
   const createObjectURL = vi.fn(() => 'blob:x')
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }))
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-  mockFetch({ 'GET /api/v1/site-cost/export': () => new Response('x'), // a string body: jsdom's Blob has no stream() under Node 22 'GET /api/v1/site-cost': report() })
+  mockFetch({ 'GET /api/v1/site-cost/export': () => new Response('x'), 'GET /api/v1/site-cost': report() })
   renderWithAuth(<SiteCostPage />, VIEW)
   await user.click(await screen.findByRole('button', { name: /تصدير Excel/ }))
   expect(urls('/site-cost/export')).toEqual(['/api/v1/site-cost/export?month=2026-11'])
