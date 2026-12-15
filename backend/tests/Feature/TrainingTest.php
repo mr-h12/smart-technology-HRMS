@@ -81,6 +81,16 @@ final class TrainingTest extends TestCase
         $this->deleteJson("/api/v1/training/enrolments/{$row['id']}", ['version' => 2])->assertNoContent();
     }
 
+    public function test_a_course_with_results_does_not_move_its_start_past_today(): void
+    {
+        $c = $this->course();
+        $row = $this->postJson("/api/v1/training/courses/{$c['id']}/enrolments", ['employee_ids' => [$this->employee('engineer')]])->assertCreated()->json('data.items.0');
+        $this->patchJson("/api/v1/training/enrolments/{$row['id']}", ['status' => 'absent', 'version' => 1])->assertOk();
+        $this->patchJson("/api/v1/training/courses/{$c['id']}", ['start_date' => '2026-12-20', 'end_date' => '2026-12-21', 'version' => 1])
+            ->assertStatus(422)->assertJsonPath('error.details.0.field', 'start_date');
+        $this->patchJson("/api/v1/training/courses/{$c['id']}", ['start_date' => '2026-12-11', 'version' => 1])->assertOk();
+    }
+
     public function test_a_completed_enrolment_takes_a_certificate_and_shows_on_the_employee(): void
     {
         $c = $this->course();

@@ -58,6 +58,11 @@ final class Training
             if ($c->end_date->lt($c->start_date)) {
                 throw ValidationException::withMessages(['end_date' => __('training.end_before_start')]);
             }
+            // a result waits for the start (owner, 2026-12-15): moving the start past today would leave a result recorded before it
+            if (now('Africa/Cairo')->toDateString() < $c->start_date->toDateString()
+                && TrainingEnrolment::where('course_id', $id)->where('status', '!=', 'enrolled')->exists()) {
+                throw ValidationException::withMessages(['start_date' => __('training.start_after_results')]);
+            }
             $c->save();
 
             return self::course($c, null);

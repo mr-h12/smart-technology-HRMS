@@ -9,4 +9,5 @@ return [
     'not_started' => 'The course has not started yet.',
     'enrolment_completed' => 'The employee completed the course and cannot be removed from it.',
     'certificate_completed' => 'A certificate is uploaded only for a completed course.',
+    'start_after_results' => 'Results are already recorded, so the course cannot start after today.',
 ];
