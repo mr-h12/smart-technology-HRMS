@@ -582,7 +582,8 @@
     "leave_cashout_day_value_office": "قيمة يوم الإجازة للصرف — موظفين مثبتين",
     "leave_cashout_day_value_engineer": "قيمة يوم الإجازة للصرف — مهندسين",
     "leave_cashout_day_value_permanent_worker": "قيمة يوم الإجازة للصرف — عمال مثبتين",
-    "missed_punch_deduction_days": "خصم نسي البصمة (يوم)"
+    "missed_punch_deduction_days": "خصم نسي البصمة (يوم)",
+    "notification_overdue_working_days": "أيام العمل قبل ما الطلب المستني يبقى «متأخر»"
   },
   "weekday": {
     "saturday": "السبت",
@@ -1187,7 +1188,11 @@
       "reminder_document_expiry": "قرب انتهاء مستند",
       "wage_proposed": "أجر يومي مقترح",
       "wage_approved": "الموافقة على أجر يومي",
-      "wage_refused": "رفض أجر يومي"
+      "wage_refused": "رفض أجر يومي",
+      "leave_cashout_requested": "طلب صرف رصيد آخر السنة",
+      "leave_cashout_decided": "قرار في صرف رصيد آخر السنة",
+      "performance_submitted": "تقييم أداء مستني الاعتماد",
+      "performance_returned": "تقييم أداء راجع للمراجعة"
     },
     "pageTitle": "التنبيهات",
     "viewAll": "عرض الكل",
@@ -1310,7 +1315,19 @@
       "line": "رجع لك تقييم أداء <name/> (<code/>) للمراجعة",
       "unknown": "رجع لك تقييم أداء للمراجعة"
     },
-    "performanceDetail": "افتح تقييم الأداء"
+    "performanceDetail": "افتح تقييم الأداء",
+    "tabs": {
+      "label": "أقسام التنبيهات",
+      "all": "الكل",
+      "action": "محتاج قرارك",
+      "overdue": "متأخر",
+      "daily": "تنبيهات يومية",
+      "upcoming": "تذكيرات جاية",
+      "decisions": "القرارات",
+      "unread": "غير مقروء",
+      "items": "بند",
+      "noneOverdue": "مفيش حاجة متأخرة"
+    }
   },
   "time": {
     "am": "ص",

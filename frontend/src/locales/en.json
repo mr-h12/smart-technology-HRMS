@@ -578,7 +578,8 @@
     "leave_cashout_day_value_office": "Leave day value for cash-out — office",
     "leave_cashout_day_value_engineer": "Leave day value for cash-out — engineers",
     "leave_cashout_day_value_permanent_worker": "Leave day value for cash-out — permanent workers",
-    "missed_punch_deduction_days": "Forgot-to-punch deduction (days)"
+    "missed_punch_deduction_days": "Forgot-to-punch deduction (days)",
+    "notification_overdue_working_days": "Working days before a waiting request is overdue"
   },
   "weekday": {
     "saturday": "Saturday",
@@ -1164,7 +1165,11 @@
       "reminder_document_expiry": "Document expiring",
       "wage_proposed": "Proposed daily wage",
       "wage_approved": "Daily wage approved",
-      "wage_refused": "Daily wage refused"
+      "wage_refused": "Daily wage refused",
+      "leave_cashout_requested": "Year-end balance cash-out request",
+      "leave_cashout_decided": "Year-end balance cash-out decision",
+      "performance_submitted": "Performance review awaiting approval",
+      "performance_returned": "Performance review returned"
     },
     "pageTitle": "Notifications",
     "viewAll": "View all",
@@ -1287,7 +1292,19 @@
       "line": "Your performance review of <name/> (<code/>) was returned",
       "unknown": "A performance review of yours was returned"
     },
-    "performanceDetail": "Open the performance reviews"
+    "performanceDetail": "Open the performance reviews",
+    "tabs": {
+      "label": "Notification sections",
+      "all": "All",
+      "action": "Needs your decision",
+      "overdue": "Overdue",
+      "daily": "Daily alerts",
+      "upcoming": "Upcoming reminders",
+      "decisions": "Decisions",
+      "unread": "unread",
+      "items": "items",
+      "noneOverdue": "Nothing is overdue"
+    }
   },
   "time": {
     "am": "AM",
