@@ -10,6 +10,7 @@ use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\PayrollClose;
 use App\Modules\Payroll\Application\PayrollPayouts;
 use App\Modules\Payroll\Application\PayrollSheet;
+use App\Modules\Payroll\Application\PayrollSummary;
 use App\Support\Http\ApiEnvelope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,15 @@ use Illuminate\Validation\Rule;
  */
 final class PayrollController
 {
-    public function __construct(private readonly PayrollSheet $sheet, private readonly AttendanceGrid $grid, private readonly PayrollClose $closing, private readonly PayrollPayouts $payouts) {}
+    public function __construct(private readonly PayrollSheet $sheet, private readonly AttendanceGrid $grid, private readonly PayrollClose $closing, private readonly PayrollPayouts $payouts, private readonly PayrollSummary $summary) {}
+
+    /** All four groups' sheets for the month (their periods ending in it), `site_id` as on the sheet. */
+    public function summary(Request $request): JsonResponse
+    {
+        $q = $request->validate(['month' => ['required', 'date_format:Y-m'], 'site_id' => ['sometimes', 'uuid', 'exists:sites,id,deleted_at,NULL']]);
+
+        return ApiEnvelope::single($request, $this->summary->month($q['month'], $q['site_id'] ?? null));
+    }
 
     public function sheet(Request $request, string $group, string $periodStart): JsonResponse
     {

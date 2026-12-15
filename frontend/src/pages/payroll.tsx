@@ -25,6 +25,7 @@ import { queryKey, SITES, useApi, useSave, WORK_SITES } from '@/lib/query'
 import { advancesTab } from '@/lib/advances'
 import { cn, FOCUS } from '@/lib/utils'
 import { BulkDialog, owes, PayoutCells, PayoutFilter, type PayoutFilterValue, PayoutHead, type PayoutWrite, PayoutTotalCells, PayoutTotalsCard, type Payout, type PayoutTotals, filterLines } from './payroll-payout'
+import { PayrollAll } from './payroll-all'
 import { PayslipActions, PayslipRowAction, payslipsOn, usePayslips } from './payroll-payslips'
 import { PayrollActions, PayrollBanner, type PayrollStatus, ReviewTotals, staleToast, type Unsigned, UnsignedWarning } from './payroll-close'
 
@@ -92,6 +93,11 @@ const Flags = ({ flags }: { flags: string[] }) => {
  * cells and overrides or reverts a computed one; payroll.view alone reads. Every amount is the API's; the page computes nothing.
  */
 export function PayrollPage() {
+  const [params] = useSearchParams()
+  return params.get('group') === 'all' ? <PayrollAll groups={GROUPS} /> : <GroupSheet />
+}
+
+function GroupSheet() {
   const { t, i18n } = useTranslation()
   const [params, setParams] = useSearchParams()
   const { can } = useAuth()
@@ -146,7 +152,7 @@ export function PayrollPage() {
         <div className="sticky start-0 w-[100cqi]">
         <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-end">
           <div className="sm:w-56">
-            <SelectField name="group" label={t('attendance.groupLabel')} values={{ group }} set={(_, v) => go(v)} errs={{}} options={GROUPS.map((g) => [g, t(`attendance.group.${g}`)])} />
+            <SelectField name="group" label={t('attendance.groupLabel')} values={{ group }} set={(_, v) => go(v)} errs={{}} options={[['all', t('attendance.group.all')], ...GROUPS.map((g): [string, string] => [g, t(`attendance.group.${g}`)])]} />
           </div>
           <PeriodArrows period={period} onMove={(s) => go(group, s)} />
           {workSites && <FilterSelect value={site} onChange={pickSite} label={t('attendance.siteFilter')} allLabel={t('attendance.allSites')} options={workSites.map((x): [string, string] => [x.id, localName(x, i18n.language)])} />}
