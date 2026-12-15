@@ -72,31 +72,36 @@ final class OnboardingTest extends TestCase
 
     public function test_hr_offers_a_candidate_and_hires_them(): void
     {
-        $this->postJson('/api/v1/candidates', [...$this->candidate(), 'reply_by' => '2027-01-05'])->assertStatus(422)->assertJsonPath('error.details.0.field', 'reply_by');
-        $this->postJson('/api/v1/candidates', [...$this->candidate(), 'salary' => '0'])->assertStatus(422);
-        $c = $this->postJson('/api/v1/candidates', $this->candidate())->assertCreated()
-            ->assertJsonPath('data.status', 'offered')->assertJsonPath('data.salary', '9250.500000')->assertJsonPath('data.phone', null)->json('data');
-        $this->patchJson("/api/v1/candidates/{$c['id']}", ['status' => 'hired', 'version' => 1])->assertStatus(422);   // only through «تعيين»
-        $this->patchJson("/api/v1/candidates/{$c['id']}", ['status' => 'accepted', 'version' => 1])->assertOk()->assertJsonPath('data.version', 2);
+        $job = $this->job();
+        $this->postJson('/api/v1/candidates', $this->candidate())->assertStatus(422)->assertJsonPath('error.details.0.field', 'job_id');   // a job is required
+        $c = $this->postJson('/api/v1/candidates', [...$this->candidate(), 'job_id' => $job])->assertCreated()
+            ->assertJsonPath('data.status', 'applied')->assertJsonPath('data.job_title', 'محاسبة')->assertJsonPath('data.salary', null)->assertJsonPath('data.phone', null)->json('data');
+        $this->postJson("/api/v1/candidates/{$c['id']}/stage", ['status' => 'offered', ...self::OFFER, 'reply_by' => '2027-01-05', 'version' => 1])->assertStatus(422)->assertJsonPath('error.details.0.field', 'reply_by');
+        $this->postJson("/api/v1/candidates/{$c['id']}/stage", ['status' => 'offered', ...self::OFFER, 'salary' => '0', 'version' => 1])->assertStatus(422);
+        $this->postJson("/api/v1/candidates/{$c['id']}/stage", ['status' => 'offered', 'version' => 1])->assertStatus(422)->assertJsonPath('error.details.0.field', 'salary');
+        $this->postJson("/api/v1/candidates/{$c['id']}/stage", ['status' => 'offered', ...self::OFFER, 'version' => 1])->assertOk()
+            ->assertJsonPath('data.status', 'offered')->assertJsonPath('data.salary', '9250.500000');
+        $this->postJson("/api/v1/candidates/{$c['id']}/hired", ['employee_id' => $this->emp, 'version' => 2])->assertStatus(422)
+            ->assertJsonPath('error.details.0.field', 'employee_id');   // «تعيين» from accepted only
+        $this->postJson("/api/v1/candidates/{$c['id']}/stage", ['status' => 'hired', 'version' => 2])->assertStatus(422);   // only through «تعيين»
+        $this->postJson("/api/v1/candidates/{$c['id']}/stage", ['status' => 'accepted', 'version' => 2])->assertOk()->assertJsonPath('data.version', 3);
         $this->getJson('/api/v1/candidates?status=accepted')->assertOk()->assertJsonCount(1, 'data.items');
 
-        $this->postJson("/api/v1/candidates/{$c['id']}/hired", ['employee_id' => $this->emp, 'version' => 2])->assertOk()
+        $this->postJson("/api/v1/candidates/{$c['id']}/hired", ['employee_id' => $this->emp, 'version' => 3])->assertOk()
             ->assertJsonPath('data.status', 'hired')->assertJsonPath('data.employee_id', $this->emp);
-        $this->patchJson("/api/v1/candidates/{$c['id']}", ['salary' => '1', 'version' => 3])->assertStatus(422);   // kept as offered
-        $this->deleteJson("/api/v1/candidates/{$c['id']}", ['version' => 3])->assertStatus(422);
-        $other = $this->postJson('/api/v1/candidates', $this->candidate())->assertCreated()->json('data');
-        $this->postJson("/api/v1/candidates/{$other['id']}/hired", ['employee_id' => $this->emp, 'version' => 1])->assertStatus(422);   // one candidate per employee
-        $this->deleteJson("/api/v1/candidates/{$other['id']}", ['version' => 1])->assertNoContent();
-
-        $declined = $this->postJson('/api/v1/candidates', $this->candidate())->assertCreated()->json('data');
-        $this->patchJson("/api/v1/candidates/{$declined['id']}", ['status' => 'declined', 'version' => 1])->assertOk();
-        $this->postJson("/api/v1/candidates/{$declined['id']}/hired", ['employee_id' => $this->emp, 'version' => 2])->assertStatus(422)
-            ->assertJsonPath('error.details.0.field', 'employee_id');   // a declined offer is reopened before hiring
+        $this->patchJson("/api/v1/candidates/{$c['id']}", ['salary' => '1', 'version' => 4])->assertStatus(422);   // kept as offered
+        $this->deleteJson("/api/v1/candidates/{$c['id']}", ['version' => 4])->assertStatus(422);
+        $other = $this->offered($job);
+        $this->postJson("/api/v1/candidates/{$other['id']}/stage", ['status' => 'accepted', 'version' => $other['version']])->assertOk();
+        $this->postJson("/api/v1/candidates/{$other['id']}/hired", ['employee_id' => $this->emp, 'version' => $other['version'] + 1])->assertStatus(422);   // one candidate per employee
+        $this->deleteJson("/api/v1/candidates/{$other['id']}", ['version' => $other['version'] + 1])->assertNoContent();
     }
 
     public function test_the_job_offer_prints_from_the_candidate(): void
     {
-        $c = $this->postJson('/api/v1/candidates', $this->candidate())->assertCreated()->json('data');
+        $applied = $this->postJson('/api/v1/candidates', [...$this->candidate(), 'job_id' => $this->job()])->assertCreated()->json('data');
+        $this->offer($applied['id'], [])->assertStatus(422);   // no offer yet: nothing to print
+        $c = $this->offered($this->job());
         $export = $this->offer($c['id'], [])->assertAccepted()->json('data.id');
         $html = $this->render($export);
         foreach (['خطاب قبول توظيف', 'الأستاذة/', 'إقرار قبول العرض الوظيفي', 'قسم الموارد البشرية', 'فترة التجربة والتقييم 90 يوماً'] as $phrase) {
@@ -110,18 +115,33 @@ final class OnboardingTest extends TestCase
 
     public function test_the_ceo_reads_candidates_and_a_site_manager_does_not(): void
     {
-        $this->postJson('/api/v1/candidates', $this->candidate())->assertCreated();
+        $job = $this->job();
+        $this->postJson('/api/v1/candidates', [...$this->candidate(), 'job_id' => $job])->assertCreated();
         $this->signIn('ceo');
         $this->getJson('/api/v1/candidates')->assertOk()->assertJsonCount(1, 'data.items');
-        $this->postJson('/api/v1/candidates', $this->candidate())->assertForbidden();
+        $this->postJson('/api/v1/candidates', [...$this->candidate(), 'job_id' => $job])->assertForbidden();
         $this->actingAs($this->managerOf($this->workSite()), 'api')->getJson('/api/v1/candidates')->assertForbidden();
     }
+
+    private const OFFER = ['salary' => '9250.50', 'start_date' => '2027-01-01', 'reply_by' => '2026-12-15'];
 
     /** @return array<string, string> */
     private function candidate(): array
     {
-        return ['name_ar' => ' منى مرشحة للاختبار ', 'gender' => 'female', 'phone' => ' ', 'address' => 'سموحة، الإسكندرية', 'job_title' => 'محاسبة',
-            'salary' => '9250.50', 'start_date' => '2027-01-01', 'reply_by' => '2026-12-15'];
+        return ['name_ar' => ' منى مرشحة للاختبار ', 'gender' => 'female', 'phone' => ' ', 'address' => 'سموحة، الإسكندرية'];
+    }
+
+    private function job(): string
+    {
+        return $this->postJson('/api/v1/jobs', ['title' => 'محاسبة', 'employee_type' => 'office', 'openings' => 1])->assertCreated()->json('data.id');
+    }
+
+    /** A candidate on $job moved to «عرض» with the offer. @return array<string, mixed> */
+    private function offered(string $job): array
+    {
+        $c = $this->postJson('/api/v1/candidates', [...$this->candidate(), 'job_id' => $job])->assertCreated()->json('data');
+
+        return $this->postJson("/api/v1/candidates/{$c['id']}/stage", ['status' => 'offered', ...self::OFFER, 'version' => 1])->assertOk()->json('data');
     }
 
     private function path(?string $id = null): string

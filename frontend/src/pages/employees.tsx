@@ -356,7 +356,7 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
   const from: HireFrom['candidate'] | undefined = !emp ? (state as Partial<HireFrom> | null)?.candidate : undefined
   const { form, set } = useForm({
     gender: 'male', pay_method: 'cash', type: 'office',
-    ...(from && { name_ar: from.name_ar, gender: from.gender, phone: from.phone ?? '', address: from.address ?? '', hire_date: from.start_date, effective_from: from.start_date, salary: String(Number(from.salary)) }),
+    ...(from && { name_ar: from.name_ar, gender: from.gender, phone: from.phone ?? '', address: from.address ?? '', hire_date: from.start_date, effective_from: from.start_date, salary: String(Number(from.salary)), ...(from.type && { type: from.type }) }),
     ...(emp && Object.fromEntries(IDENTITY.map((k) => [k, emp[k] ?? '']))),
   })
   const { data: residences = [], err: residencesErr } = useApi<Row[]>(RESIDENCES)

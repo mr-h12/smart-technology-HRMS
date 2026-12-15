@@ -157,6 +157,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 
 ### Release 4 — end of Month 4: Talent, reports, hardening
 1. **Recruitment (lite)**: jobs, pipeline Applied → Hired, interviews.
+   - **Built** (branch `feature/recruitment`, 2026-12-15, design `docs/superpowers/specs/2026-12-15-recruitment-design.md`): jobs (type, site, openings, closed by HR), stages applied → interview → offered → accepted → hired with rejected / declined and a reason, interviews, one CV per candidate; permissions unchanged (`candidate.view` / `candidate.manage`).
 2. **Performance (lite)**: manager rates employees per cycle.
 3. **Training (lite)**: courses, enrolment, completion.
 4. **Assets**: extends the custody register with categories and statuses.

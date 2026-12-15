@@ -28,6 +28,8 @@ use App\Modules\Messages\Presentation\MessageController;
 use App\Modules\Notifications\Presentation\NotificationController;
 use App\Modules\Offboarding\Presentation\OffboardingController;
 use App\Modules\Onboarding\Presentation\CandidateController;
+use App\Modules\Onboarding\Presentation\InterviewController;
+use App\Modules\Onboarding\Presentation\JobController;
 use App\Modules\Onboarding\Presentation\ProbationController;
 use App\Modules\Payroll\Presentation\AdvanceController;
 use App\Modules\Payroll\Presentation\PayrollController;
@@ -153,12 +155,28 @@ Route::middleware('auth')->group(function (): void {
     });
 
     // Candidates «المرشحين» (owner 2026-12-09): the offers HR makes before the person is an employee.
+    Route::prefix('jobs')->controller(JobController::class)->whereUuid('job')->group(function (): void {
+        Route::get('/', 'index')->middleware('permission:candidate.view');
+        Route::get('{job}', 'show')->middleware('permission:candidate.view');
+        Route::post('/', 'store')->middleware('permission:candidate.manage');
+        Route::patch('{job}', 'update')->middleware('permission:candidate.manage');
+        Route::delete('{job}', 'destroy')->middleware('permission:candidate.manage');
+    });
+    Route::prefix('candidates/{candidate}/interviews')->controller(InterviewController::class)->whereUuid(['candidate', 'interview'])->group(function (): void {
+        Route::get('/', 'index')->middleware('permission:candidate.view');
+        Route::post('/', 'store')->middleware('permission:candidate.manage');
+        Route::patch('{interview}', 'update')->middleware('permission:candidate.manage');
+        Route::delete('{interview}', 'destroy')->middleware('permission:candidate.manage');
+    });
     Route::prefix('candidates')->controller(CandidateController::class)->whereUuid('candidate')->group(function (): void {
         Route::get('/', 'index')->middleware('permission:candidate.view');
         Route::get('{candidate}', 'show')->middleware('permission:candidate.view');
         Route::post('/', 'store')->middleware('permission:candidate.manage');
         Route::patch('{candidate}', 'update')->middleware('permission:candidate.manage');
         Route::post('{candidate}/hired', 'hired')->middleware(['permission:candidate.manage', 'permission:employee.create']);
+        Route::post('{candidate}/stage', 'stage')->middleware('permission:candidate.manage');
+        Route::post('{candidate}/cv', 'uploadCv')->middleware('permission:candidate.manage');
+        Route::get('{candidate}/cv', 'cv')->middleware('permission:candidate.view');
         Route::delete('{candidate}', 'destroy')->middleware('permission:candidate.manage');
     });
 
