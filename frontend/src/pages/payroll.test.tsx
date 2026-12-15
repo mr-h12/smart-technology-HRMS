@@ -719,6 +719,8 @@ test('«الكل» shows a table per period with its status, the grand total, an
   expect(screen.getByTestId('payroll-all-day_laborer-2026-10-01')).toBeInTheDocument()
   expect(within(screen.getByTestId('payroll-all-engineer-2026-09-26')).getByText('Engineer-1')).toBeInTheDocument()
   expect(within(screen.getByTestId('payroll-all-engineer-2026-09-26')).getByText('مفتوحة')).toBeInTheDocument()
+  const head = within(screen.getByTestId('payroll-all-engineer-2026-09-26')).getAllByRole('columnheader').map((h) => h.textContent)
+  expect(head.slice(0, 2)).toEqual(['الموظف', 'صافي المرتب'])
   expect(screen.getByTestId('payroll-grand-total')).toHaveTextContent('8,500.00')
   const calls = () => vi.mocked(fetch).mock.calls.map(([u]) => String(u)).filter((u) => u.includes('/payroll/summary'))
   expect(calls().at(-1)).toBe('/api/v1/payroll/summary?month=2026-10')

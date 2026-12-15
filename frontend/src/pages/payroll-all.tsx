@@ -69,7 +69,7 @@ function PeriodTable({ p, site }: { p: Period; site: boolean }) {
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const lines = p.lines.filter((l) => !l.not_in_sheet)
-  const keys = Object.keys(lines[0]?.components ?? {})
+  const keys = Object.keys(lines[0]?.components ?? {}).filter((k) => k !== 'net')
   const paid = !!p.payout && p.payroll.state === 'approved'
   return (
     <Card className="overflow-hidden" data-testid={`payroll-all-${p.group}-${p.period_start}`}>
@@ -85,24 +85,27 @@ function PeriodTable({ p, site }: { p: Period; site: boolean }) {
           <TableHeader>
             <TableRow>
               <TableHead>{t('attendance.employee')}</TableHead>
-              {keys.map((k) => <TableHead key={k} className="text-end whitespace-normal">{t(`payroll.component.${k}`)}</TableHead>)}
+              <TableHead className="text-end font-semibold">{t('payroll.component.net')}</TableHead>
               {paid && <TableHead className="text-end">{t('payroll.payout.paid')}</TableHead>}
+              {keys.map((k) => <TableHead key={k} className="text-end whitespace-normal">{t(`payroll.component.${k}`)}</TableHead>)}
             </TableRow>
           </TableHeader>
           <TableBody>
             {lines.map((l) => (
               <TableRow key={l.employee.id}>
                 <TableCell>{localName(l.employee, i18n.language)}</TableCell>
-                {keys.map((k) => <TableCell key={k} className="text-end">{money(l.components[k].final)}</TableCell>)}
+                <TableCell className="text-end font-semibold">{money(l.components.net.final)}</TableCell>
                 {paid && <TableCell className="text-end">{money(l.payout?.paid)}</TableCell>}
+                {keys.map((k) => <TableCell key={k} className="text-end">{money(l.components[k].final)}</TableCell>)}
               </TableRow>
             ))}
           </TableBody>
           <tfoot className="bg-secondary font-semibold">
             <tr>
               <TableCell>{t('payroll.total')}</TableCell>
-              {keys.map((k) => <TableCell key={k} className="text-end">{money(p.totals[k])}</TableCell>)}
+              <TableCell className="text-end">{money(p.totals.net)}</TableCell>
               {paid && <TableCell className="text-end">{money(p.payout?.paid)}</TableCell>}
+              {keys.map((k) => <TableCell key={k} className="text-end">{money(p.totals[k])}</TableCell>)}
             </tr>
           </tfoot>
         </Table>
