@@ -19,7 +19,7 @@ final class HrReportTable
 
     /**
      * @param  array<string, mixed>  $data  HrReports::show()
-     * @return array{title: string, scope: list<string>, note: ?string, sections: list<array{heading: ?string, header: list<string>, rows: list<list<string|int|ReportAmount|null>>}>}
+     * @return array{title: string, scope: list<string>, note: ?string, sections: list<array{heading: ?string, header: list<string>, rows: list<list<string|int|ReportAmount|null>>, totals: list<list<string|int|ReportAmount|null>>}>}
      */
     public static function build(string $report, array $data, string $locale): array
     {
@@ -56,7 +56,10 @@ final class HrReportTable
                 foreach ($data['headcount'] as $m) {
                     $rows[] = [$m['month'], ...array_column($m['groups'], 'count'), $m['total']];
                 }
-                $sections[] = ['heading' => null, 'header' => [$t('month'), ...array_map($group, $groups), $t('total')], 'rows' => $rows];
+                $avg = $data['totals']['headcount'];
+                $average = fn (?string $v) => $v === null ? null : new ReportAmount(SiteLaborCost::num($v));
+                $sections[] = ['heading' => null, 'header' => [$t('month'), ...array_map($group, $groups), $t('total')], 'rows' => $rows,
+                    'totals' => [[$t('monthly_average'), ...array_values(array_map(fn (array $g) => $average($g['average']), $avg['groups'])), $average($avg['average'])]]];
                 break;
             case 'attendance':
                 $codes = array_map(fn (LeaveCode $c) => $c->value, LeaveCode::cases());
@@ -66,7 +69,8 @@ final class HrReportTable
                         $rows[] = [$m['month'], $group($g['group']), $g['work'], ...array_map(fn (string $c) => $g['codes'][$c] ?? 0, $codes), $g['missing']];
                     }
                 }
-                $sections[] = ['heading' => null, 'header' => [$t('month'), $t('group'), $t('work'), ...array_map($leaveName, $codes), $t('missing')], 'rows' => $rows];
+                $sections[] = ['heading' => null, 'header' => [$t('month'), $t('group'), $t('work'), ...array_map($leaveName, $codes), $t('missing')], 'rows' => $rows,
+                    'totals' => array_values(array_map(fn (array $g) => [$t('range_total'), $group($g['group']), $g['work'], ...array_map(fn (string $c) => $g['codes'][$c] ?? 0, $codes), $g['missing']], $data['totals']['attendance']))];
                 break;
             case 'leave':
                 $rows = [];
@@ -75,14 +79,15 @@ final class HrReportTable
                         $rows[] = [$m['month'], $group($g['group']), ...array_map(fn (string $k) => $g[$k], HrReports::LEAVE_KINDS)];
                     }
                 }
-                $sections[] = ['heading' => $t('leave_taken'), 'header' => [$t('month'), $t('group'), ...array_map($leaveName, HrReports::LEAVE_KINDS)], 'rows' => $rows];
+                $sections[] = ['heading' => $t('leave_taken'), 'header' => [$t('month'), $t('group'), ...array_map($leaveName, HrReports::LEAVE_KINDS)], 'rows' => $rows,
+                    'totals' => array_values(array_map(fn (array $g) => [$t('range_total'), $group($g['group']), ...array_map(fn (string $k) => $g[$k], HrReports::LEAVE_KINDS)], $data['totals']['leave']))];
                 $rows = [];
                 foreach ($data['leave']['balances'] as $b) {
                     $rows[] = [$b['code'], (string) (($en ? $b['name_en'] : null) ?: $b['name_ar']), $b['type'] === null ? null : $group((string) $b['type']),
                         $b['entitlement'], $b['carried_in'], $b['used'], $b['remaining'], $b['casual_remaining']];
                 }
                 $sections[] = ['heading' => $t('balances', ['year' => $data['leave']['year']]),
-                    'header' => [$t('code'), $t('name'), $t('group'), $t('entitlement'), $t('carried_in'), $t('used'), $t('remaining'), $t('casual_remaining')], 'rows' => $rows];
+                    'header' => [$t('code'), $t('name'), $t('group'), $t('entitlement'), $t('carried_in'), $t('used'), $t('remaining'), $t('casual_remaining')], 'rows' => $rows, 'totals' => []];
                 break;
             case 'payroll':
                 $site = (bool) $data['payroll']['site'];
@@ -95,7 +100,14 @@ final class HrReportTable
                             : [$m['month'], $label, $g['people'], $amount($g['earnings']), $amount($g['deductions']), $amount($g['net']), $amount($g['due']), $amount($g['paid']), $amount($g['remaining'])];
                     }
                 }
-                $sections[] = ['heading' => null, 'rows' => $rows, 'header' => $site
+                $totals = [];
+                foreach ($data['totals']['payroll'] as $g) {
+                    $label = $group($g['group']).($g['estimate'] ? ' ('.$t('estimate').')' : '');
+                    $totals[] = $site
+                        ? [$t('range_total'), $label, null, $amount($g['cost'])]
+                        : [$t('range_total'), $label, null, $amount($g['earnings']), $amount($g['deductions']), $amount($g['net']), $amount($g['due']), $amount($g['paid']), $amount($g['remaining'])];
+                }
+                $sections[] = ['heading' => null, 'rows' => $rows, 'totals' => $totals, 'header' => $site
                     ? [$t('month'), $t('group'), $t('people'), $t('site_cost')]
                     : [$t('month'), $t('group'), $t('people'), $t('earnings'), $t('deductions'), $t('net'), $t('due'), $t('paid'), $t('remaining_pay')]];
                 break;
@@ -106,7 +118,8 @@ final class HrReportTable
                         $rows[] = [$m['month'], $group($g['group']), $g['hired'], $g['left']];
                     }
                 }
-                $sections[] = ['heading' => null, 'header' => [$t('month'), $t('group'), $t('hired'), $t('left')], 'rows' => $rows];
+                $sections[] = ['heading' => null, 'header' => [$t('month'), $t('group'), $t('hired'), $t('left')], 'rows' => $rows,
+                    'totals' => array_values(array_map(fn (array $g) => [$t('range_total'), $group($g['group']), $g['hired'], $g['left']], $data['totals']['turnover'] ?? []))];
                 break;
         }
 

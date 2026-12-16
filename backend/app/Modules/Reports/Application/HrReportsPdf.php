@@ -99,7 +99,7 @@ final class HrReportsPdf
         Cache::forget(self::pendingKey($key));
     }
 
-    /** @param  array{title: string, scope: list<string>, note: ?string, sections: list<array{heading: ?string, header: list<string>, rows: list<list<string|int|ReportAmount|null>>}>}  $table */
+    /** @param  array{title: string, scope: list<string>, note: ?string, sections: list<array{heading: ?string, header: list<string>, rows: list<list<string|int|ReportAmount|null>>, totals: list<list<string|int|ReportAmount|null>>}>}  $table */
     public function html(string $report, array $table): string
     {
         $cell = fn (string|int|ReportAmount|null $v) => match (true) {
@@ -110,6 +110,8 @@ final class HrReportsPdf
 
         // a month (2026-10) inside Arabic text reads right to left unless isolated as left-to-right
         $ltr = fn (string $text) => (string) preg_replace('/\d{4}-\d{2}/', "\u{2066}\$0\u{2069}", $text);
+
+        $row = fn (array $r) => array_map(fn (string|int|ReportAmount|null $v) => ['text' => $cell($v), 'num' => ! is_string($v)], $r);
 
         return view('pdf.hr-report', [
             'title' => $table['title'],
@@ -122,7 +124,8 @@ final class HrReportsPdf
             'sections' => array_map(fn (array $s) => [
                 'heading' => $s['heading'],
                 'header' => $s['header'],
-                'rows' => array_map(fn (array $r) => array_map(fn (string|int|ReportAmount|null $v) => ['text' => $cell($v), 'num' => ! is_string($v)], $r), $s['rows']),
+                'rows' => array_map($row, $s['rows']),
+                'totals' => array_map($row, $s['totals']),
             ], $table['sections']),
             'logo' => FilePdfAssets::asset('letterhead/logo.png', 'image/png'),
             ...FilePdfAssets::fonts(),
@@ -131,7 +134,7 @@ final class HrReportsPdf
 
     /**
      * @param  array{0: string, 1: string, 2: ?string, 3: ?string}  $filters
-     * @return array{title: string, scope: list<string>, note: ?string, sections: list<array{heading: ?string, header: list<string>, rows: list<list<string|int|ReportAmount|null>>}>}
+     * @return array{title: string, scope: list<string>, note: ?string, sections: list<array{heading: ?string, header: list<string>, rows: list<list<string|int|ReportAmount|null>>, totals: list<list<string|int|ReportAmount|null>>}>}
      */
     private function table(string $report, array $filters): array
     {

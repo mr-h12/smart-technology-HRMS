@@ -38,7 +38,18 @@ export type Reports = {
   leave: { months: { month: string; groups: ({ group: Group } & Record<(typeof KINDS)[number], number>)[] }[]; year: number; balances: Balance[] }
   payroll: { site: boolean; months: { month: string; groups: PayGroup[] }[] }
   turnover: { month: string; groups: { group: Group; hired: number; left: number }[] }[] | null
+  /** The range's total row of each report (owner 2026-12-16); headcount is the monthly average of the months with people. */
+  totals: {
+    headcount: { months: number; groups: { group: Group; average: string | null }[]; average: string | null }
+    attendance: { group: Group; work: number; missing: number; codes: Record<string, number> }[]
+    leave: ({ group: Group } & Record<(typeof KINDS)[number], number>)[]
+    payroll: (Omit<PayGroup, 'people'> & { people: null })[]
+    turnover: { group: Group; hired: number; left: number }[] | null
+  }
 }
+
+/** The range total rows: shaded and bold, under the months. */
+const TOTAL = 'bg-muted/60 font-semibold'
 
 /** "2026-11" moved by `by` months. */
 const shiftMonth = (month: string, by: number) => {
@@ -141,6 +152,7 @@ export function ReportsPage() {
                     {data.headcount.map((m) => (
                       <TableRow key={m.month}><TableCell dir="ltr" className="text-start">{m.month}</TableCell>{m.groups.map((g) => <TableCell key={g.group}>{g.count}</TableCell>)}<TableCell className="font-semibold">{m.total}</TableCell></TableRow>
                     ))}
+                    <TableRow className={TOTAL}><TableCell>{t('reports.monthlyAverage')}</TableCell>{data.totals.headcount.groups.map((g) => <TableCell key={g.group}><bdi dir="ltr">{g.average ?? '—'}</bdi></TableCell>)}<TableCell><bdi dir="ltr">{data.totals.headcount.average ?? '—'}</bdi></TableCell></TableRow>
                   </TableBody>
                 </Table>
               </Card>
@@ -153,6 +165,9 @@ export function ReportsPage() {
                     {data.attendance.flatMap((m) => m.groups.map((g) => (
                       <TableRow key={`${m.month}|${g.group}`}><TableCell dir="ltr" className="text-start">{m.month}</TableCell><TableCell>{group(g.group)}</TableCell><TableCell className="font-semibold">{g.work}</TableCell>{CODES.map((c) => <TableCell key={c}>{g.codes[c] ?? 0}</TableCell>)}<TableCell>{g.missing}</TableCell></TableRow>
                     )))}
+                    {data.totals.attendance.map((g) => (
+                      <TableRow key={`total|${g.group}`} className={TOTAL}><TableCell>{t('reports.rangeTotal')}</TableCell><TableCell>{group(g.group)}</TableCell><TableCell>{g.work}</TableCell>{CODES.map((c) => <TableCell key={c}>{g.codes[c] ?? 0}</TableCell>)}<TableCell>{g.missing}</TableCell></TableRow>
+                    ))}
                   </TableBody>
                 </Table>
               </Card>
@@ -165,6 +180,9 @@ export function ReportsPage() {
                     {data.leave.months.flatMap((m) => m.groups.map((g) => (
                       <TableRow key={`${m.month}|${g.group}`}><TableCell dir="ltr" className="text-start">{m.month}</TableCell><TableCell>{group(g.group)}</TableCell>{KINDS.map((k) => <TableCell key={k}>{g[k]}</TableCell>)}</TableRow>
                     )))}
+                    {data.totals.leave.map((g) => (
+                      <TableRow key={`total|${g.group}`} className={TOTAL}><TableCell>{t('reports.rangeTotal')}</TableCell><TableCell>{group(g.group)}</TableCell>{KINDS.map((k) => <TableCell key={k}>{g[k]}</TableCell>)}</TableRow>
+                    ))}
                   </TableBody>
                 </Table>
               </Card>
@@ -198,20 +216,11 @@ export function ReportsPage() {
                   </TableHeader>
                   <TableBody>
                     {data.payroll.months.flatMap((m) => m.groups.map((g) => (
-                      <TableRow key={`${m.month}|${g.group}`}>
-                        <TableCell dir="ltr" className="text-start">{m.month}</TableCell>
-                        <TableCell>{group(g.group)}{g.estimate && <span className="ms-1 text-xs text-muted-foreground">({t('reports.estimateShort')})</span>}</TableCell>
-                        <TableCell>{g.people}</TableCell>
-                        {data.payroll.site ? (
-                          <TableCell className="font-semibold">{money(g.cost)}</TableCell>
-                        ) : (
-                          <>
-                            <TableCell>{money(g.earnings)}</TableCell><TableCell>{money(g.deductions)}</TableCell><TableCell className="font-semibold">{money(g.net)}</TableCell>
-                            <TableCell>{money(g.due)}</TableCell><TableCell>{money(g.paid)}</TableCell><TableCell>{money(g.remaining)}</TableCell>
-                          </>
-                        )}
-                      </TableRow>
+                      <PayRow key={`${m.month}|${g.group}`} label={<span dir="ltr">{m.month}</span>} g={g} site={data.payroll.site} group={group} money={money} />
                     )))}
+                    {data.totals.payroll.map((g) => (
+                      <PayRow key={`total|${g.group}`} className={TOTAL} label={t('reports.rangeTotal')} g={g} site={data.payroll.site} group={group} money={money} />
+                    ))}
                   </TableBody>
                 </Table>
               </Card>
@@ -225,6 +234,9 @@ export function ReportsPage() {
                       {data.turnover.flatMap((m) => m.groups.map((g) => (
                         <TableRow key={`${m.month}|${g.group}`}><TableCell dir="ltr" className="text-start">{m.month}</TableCell><TableCell>{group(g.group)}</TableCell><TableCell>{g.hired}</TableCell><TableCell>{g.left}</TableCell></TableRow>
                       )))}
+                      {(data.totals.turnover ?? []).map((g) => (
+                        <TableRow key={`total|${g.group}`} className={TOTAL}><TableCell>{t('reports.rangeTotal')}</TableCell><TableCell>{group(g.group)}</TableCell><TableCell>{g.hired}</TableCell><TableCell>{g.left}</TableCell></TableRow>
+                      ))}
                     </TableBody>
                   </Table>
                 </Card>
@@ -234,5 +246,27 @@ export function ReportsPage() {
         )}
       </Tabs>
     </div>
+  )
+}
+
+/** One payroll row: a month's group, or the range total (no people count: the same person is in every month). */
+function PayRow({ label, g, site, group, money, className }: {
+  label: React.ReactNode; g: Omit<PayGroup, 'people'> & { people: number | null }; site: boolean; group: (g: Group) => string; money: (v: string) => string; className?: string
+}) {
+  const { t } = useTranslation()
+  return (
+    <TableRow className={className}>
+      <TableCell className="text-start">{label}</TableCell>
+      <TableCell>{group(g.group)}{g.estimate && <span className="ms-1 text-xs text-muted-foreground">({t('reports.estimateShort')})</span>}</TableCell>
+      <TableCell>{g.people ?? '—'}</TableCell>
+      {site ? (
+        <TableCell className="font-semibold">{money(g.cost)}</TableCell>
+      ) : (
+        <>
+          <TableCell>{money(g.earnings)}</TableCell><TableCell>{money(g.deductions)}</TableCell><TableCell className="font-semibold">{money(g.net)}</TableCell>
+          <TableCell>{money(g.due)}</TableCell><TableCell>{money(g.paid)}</TableCell><TableCell>{money(g.remaining)}</TableCell>
+        </>
+      )}
+    </TableRow>
   )
 }

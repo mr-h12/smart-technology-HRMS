@@ -24,6 +24,13 @@ const DATA: Reports = {
   },
   payroll: { site: false, months: [{ month: '2026-11', groups: [{ group: 'engineer', estimate: true, included: true, people: 6, earnings: '60000', deductions: '2000', net: '58000', due: '58000', paid: '0', remaining: '58000', cost: '0' }] }] },
   turnover: [{ month: '2026-11', groups: [{ group: 'engineer', hired: 1, left: 0 }] }],
+  totals: {
+    headcount: { months: 1, groups: [{ group: 'engineer', average: '6.00' }], average: '6.00' },
+    attendance: [{ group: 'engineer', work: 120, missing: 3, codes }],
+    leave: [{ group: 'engineer', annual: 2, casual: 1, sick: 0, unpaid: 0 }],
+    payroll: [{ group: 'engineer', estimate: true, included: true, people: null, earnings: '60000', deductions: '2000', net: '58000', due: '58000', paid: '0', remaining: '58000', cost: '0' }],
+    turnover: [{ group: 'engineer', hired: 1, left: 0 }],
+  },
 }
 
 beforeEach(() => {
@@ -92,4 +99,15 @@ test('without the permission the page is not found', () => {
   mockFetch({})
   renderWithAuth(<ReportsPage />, [])
   expect(urls('/reports')).toEqual([])
+})
+
+test('each report ends with the range total, and headcount with the monthly average', async () => {
+  mockFetch({ 'GET /api/v1/reports': () => json(200, { data: DATA }), 'GET /api/v1/sites': () => json(200, { data: [] }) })
+  renderWithAuth(<ReportsPage />, VIEW)
+  const headcount = await screen.findByRole('table', { name: 'عدد الموظفين' })
+  expect(within(headcount).getByRole('row', { name: /متوسط الشهر/ })).toHaveTextContent('6.00')
+  await user.click(screen.getByRole('tab', { name: 'المرتبات' }))
+  const total = within(await screen.findByRole('table', { name: 'المرتبات' })).getByRole('row', { name: /إجمالي الفترة/ })
+  expect(total).toHaveTextContent('تقديري')
+  expect(total).toHaveTextContent('—')   // no people count over months
 })

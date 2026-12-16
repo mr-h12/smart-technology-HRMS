@@ -36,6 +36,10 @@ final class HrReportsExport
             $freeze ??= count($rows) + 1;
             $rows[] = $s['header'];
             array_push($rows, ...$s['rows']);
+            foreach ($s['totals'] as $total) {
+                $bold[] = count($rows);
+                $rows[] = $total;
+            }
         }
 
         return $this->writer->write([['name' => $table['title'], 'rows' => $rows, 'bold' => $bold, 'freeze' => $freeze ?? 1]]);

@@ -9,6 +9,7 @@ use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollSnapshot;
 use App\Modules\Pdf\Domain\Contracts\PdfRendererInterface;
 use App\Modules\Reports\Application\HrReportsPdf;
+use App\Modules\Reports\Application\HrReportTable;
 use App\Modules\Reports\Application\RenderHrReportPdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -80,6 +81,39 @@ class HrReportsTest extends TestCase
         $this->assertSame([$e], array_column($data['leave']['balances'], 'id'));
     }
 
+    public function test_the_range_total_sums_the_months_and_headcount_averages_the_months_with_people(): void
+    {
+        // both start with the October period, so September's open estimate has nobody
+        $a = $this->employee('engineer', '2026-09-26');
+        $b = $this->employee('engineer', '2026-09-26');
+        $this->frozen(Period::startingAt(EmployeeType::Engineer, '2026-09-26'), [
+            $this->line($a, 1, [['2026-10-01', 'work', null, null], ['2026-10-02', 'leave', null, 'annual']], ['salary' => '3000', 'net' => '3000']),
+            $this->line($b, 2, [['2026-10-01', 'work', null, null]], ['salary' => '1000.5', 'net' => '1000.5']),
+        ]);
+        $this->frozen(Period::startingAt(EmployeeType::Engineer, '2026-10-26'), [
+            $this->line($a, 1, [['2026-10-27', 'work', null, null], ['2026-10-28', 'leave', null, 'annual']], ['salary' => '2000', 'net' => '2000']),
+        ]);
+        $this->employee('engineer', '2026-10-05');   // hired in October
+        $this->employee('engineer', '2026-11-02');   // and in November
+
+        // September is in the range but has nobody, so it is not in the average
+        $data = $this->getJson('/api/v1/reports?from=2026-09&to=2026-11&type=engineer')->assertOk()->json('data');
+        $totals = $data['totals'];
+
+        $this->assertSame(['months' => 2, 'groups' => [['group' => 'engineer', 'average' => '1.50']], 'average' => '1.50'], $totals['headcount']);
+        $this->assertSame([3, 2], [$totals['attendance'][0]['work'], $totals['attendance'][0]['codes']['annual']]);
+        $this->assertSame(2, $totals['leave'][0]['annual']);
+        $pay = $totals['payroll'][0];
+        $this->assertSame(['6000.500000', '6000.500000', null, false], [$pay['net'], $pay['earnings'], $pay['people'], $pay['estimate']]);
+        $this->assertSame([4, 0], [$totals['turnover'][0]['hired'], $totals['turnover'][0]['left']]);   // 2 in September, 1 each after
+
+        // Excel and PDF print the same last rows, in bold / shaded
+        $table = HrReportTable::build('payroll', $data, 'ar');
+        $this->assertSame(['إجمالي الفترة', 'مهندس', null], array_slice($table['sections'][0]['totals'][0], 0, 3));
+        $this->assertSame('6,000.50', $table['sections'][0]['totals'][0][5]->display());
+        $this->assertSame('متوسط الشهر', HrReportTable::build('headcount', $data, 'ar')['sections'][0]['totals'][0][0]);
+    }
+
     public function test_turnover_counts_hired_and_left_by_the_type_on_that_date(): void
     {
         $this->employee('engineer', '2026-10-05');
@@ -123,6 +157,8 @@ class HrReportsTest extends TestCase
 
         $this->assertTrue($data['months'][0]['periods'][0]['estimate']);
         $this->assertTrue($data['payroll']['months'][0]['groups'][0]['estimate']);
+        $this->assertTrue($data['totals']['payroll'][0]['estimate']);   // the range total carries «تقديري» too
+        $this->assertStringContainsString('(تقديري)', (string) HrReportTable::build('payroll', $data, 'ar')['sections'][0]['totals'][0][1]);
     }
 
     public function test_the_range_is_checked(): void

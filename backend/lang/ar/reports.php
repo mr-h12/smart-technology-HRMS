@@ -32,6 +32,8 @@ return [
         'range' => 'من :from إلى :to',
         'type' => 'نوع الموظف',
         'site' => 'الموقع',
+        'range_total' => 'إجمالي الفترة',
+        'monthly_average' => 'متوسط الشهر',
         'month' => 'الشهر',
         'group' => 'نوع الموظف',
         'total' => 'الإجمالي',

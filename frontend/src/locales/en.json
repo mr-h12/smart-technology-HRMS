@@ -2880,7 +2880,9 @@
       "payroll": "Payroll",
       "turnover": "Turnover"
     },
-    "estimateTitle": "Estimates"
+    "estimateTitle": "Estimates",
+    "rangeTotal": "Range total",
+    "monthlyAverage": "Monthly average"
   },
   "assets": {
     "title": "Custody items",

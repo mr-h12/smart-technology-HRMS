@@ -44,7 +44,11 @@ Owner answers of 2026-12-16. This page sits beside «ملخص المواقع» (
 ## Export
 - **Excel:** each report has its own button: `GET /api/v1/reports/export?report=headcount|attendance|leave|payroll|turnover` with the same filters. The file has one sheet, with a title line naming the range and the filters.
 - **PDF (#179, owner 2026-12-16):** one PDF per report, in Arabic, no signatures. `POST /api/v1/reports/pdf` with the same report and filters queues it on the `pdf` queue (202, or 200 when the file exists); `GET /api/v1/reports/pdf` reads its state and `GET /api/v1/reports/pdf/download` serves it. The attendance and payroll reports are landscape. Excel and PDF print the same tables (`HrReportTable`); amounts stay decimal strings (`ReportAmount`) until the file edge.
-- **Not built yet:** the range's total row named under "Range" above (each report shows a total per month only); pending the owner's call on which reports get one.
+- **Range total (owner 2026-12-16):** the API answers `totals`, and the screen, Excel and PDF print it as the last rows, «إجمالي الفترة», bold and shaded:
+  - attendance, leave days taken, payroll and turnover: the sum of the months, per group;
+  - payroll: no people count (the same person is in every month), and the total reads «تقديري» when a month with people in it is an estimate;
+  - headcount: «متوسط الشهر», the monthly average per group and overall, over the months of the range that have anyone in them, 2 decimals;
+  - the leave balances table has no total.
 
 ## API
 - `GET /api/v1/reports?from=&to=&type=&site_id=` (`permission:report.view`) returns `{from, to, type, site_id, months: [{month, periods}], headcount, attendance, leave, payroll, turnover}`.
