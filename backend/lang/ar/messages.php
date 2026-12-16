@@ -13,4 +13,10 @@ return [
         'deductions' => 'إجمالي الخصومات: :amount',
         'net' => 'الصافي: :amount',
     ],
+    'payslip_email' => [
+        'subject' => 'مفردات مرتب شهر :month',
+        'male' => 'الأستاذ',
+        'female' => 'الأستاذة',
+        'body' => ":title :name،\n\nمرفق مفردات مرتبك عن شهر :month، من :start إلى :end.\n\nمع التحية،\nإدارة الموارد البشرية\nسمارت تكنولوجي للأنظمة المتكاملة",
+    ],
 ];

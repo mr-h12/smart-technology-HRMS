@@ -11,6 +11,7 @@ use App\Modules\Messages\Application\EmployeeMessages;
 use App\Modules\Messages\Application\PayslipMessages;
 use App\Modules\Messages\Domain\MessageKind;
 use App\Support\Http\ApiEnvelope;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -67,6 +68,22 @@ final class MessageController
         $group = EmployeeType::from((string) $data['group']);
         try {
             $result = $this->payslips->send($group, (string) $data['period_start']);
+        } catch (InvalidArgumentException) {
+            throw ValidationException::withMessages(['period_start' => __('messages.payslip_not_approved')]);
+        }
+
+        return ApiEnvelope::single($request, $result, 201);
+    }
+
+    /** Payslips by email with the PDF (owner 2026-12-16): HR only, like the WhatsApp send, and the payslip issue permission. */
+    public function payslipEmails(Request $request): JsonResponse
+    {
+        if (RequestScope::ownerId($request) !== null) {
+            throw AuthorizationRefused::of('message.send');
+        }
+        $data = $request->validate(['group' => ['required', Rule::enum(EmployeeType::class)], 'period_start' => ['required', 'date_format:Y-m-d']]);
+        try {
+            $result = $this->payslips->email(EmployeeType::from((string) $data['group']), (string) $data['period_start'], $request->user() ?? throw new AuthenticationException);
         } catch (InvalidArgumentException) {
             throw ValidationException::withMessages(['period_start' => __('messages.payslip_not_approved')]);
         }

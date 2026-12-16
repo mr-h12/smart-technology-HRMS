@@ -96,6 +96,7 @@ final class EmployeeRules
             'national_id' => ['nullable', 'digits:14', $unique('national_id')],
             'insurance_no' => ['nullable', 'string'],
             'phone' => ['nullable', 'string', self::MOBILE],
+            'email' => ['nullable', 'string', 'max:255', 'email:rfc'],
             'address' => ['nullable', 'string'],
             'department' => ['nullable', 'string'],
             'residence_id' => ['nullable', 'uuid', Rule::exists('residences', 'id')->whereNull('deleted_at')],

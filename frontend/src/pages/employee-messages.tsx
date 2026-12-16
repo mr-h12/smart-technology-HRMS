@@ -18,7 +18,8 @@ export const NAME_TOKEN = '{الاسم}'
 
 /** A logged message as the API answers it; a send also answers its `wa_url`. */
 export type Message = {
-  id: string; employee_id: string; kind: (typeof MESSAGE_KINDS)[number] | 'payslip'; channel: 'whatsapp'; phone: string; body: string
+  id: string; employee_id: string; kind: (typeof MESSAGE_KINDS)[number] | 'payslip'; channel: 'whatsapp' | 'email'; phone: string | null; body: string
+  email?: string | null; status?: 'queued' | 'sent' | 'failed' | null
   batch_id: string | null; sent_at: string; sent_by: string | null; name_ar?: string; wa_url?: string
 }
 
@@ -81,13 +82,22 @@ export function Messages({ emp, archived }: { emp: Row; archived: boolean }) {
             fields={[
               { header: t('hrMessages.field.kind'), cell: (m) => <Badge variant="info">{t(`hrMessages.kind.${m.kind}`)}</Badge> },
               { header: t('hrMessages.field.sentAt'), cell: (m) => <bdi dir="ltr">{m.sent_at.slice(0, 16).replace('T', ' ')}</bdi> },
-              { header: t('hrMessages.field.to'), cell: (m) => <span><bdi dir="ltr">{m.phone}</bdi>{m.sent_by && <span className="text-muted-foreground"> · {m.sent_by}</span>}</span> },
+              { header: t('hrMessages.field.to'), cell: (m) => <span><bdi dir="ltr">{m.channel === 'email' ? m.email : m.phone}</bdi>{m.sent_by && <span className="text-muted-foreground"> · {m.sent_by}</span>}</span> },
+              { header: t('hrMessages.field.channel'), cell: (m) => <span className="flex flex-wrap gap-1">{t(`hrMessages.channel.${m.channel}`)}{m.status && <EmailStatus status={m.status} />}</span> },
             ]}
           />
         )}
       </CardContent>
     </Card>
   )
+}
+
+const STATUS_VARIANT = { queued: 'info', sent: 'success', failed: 'danger' } as const
+
+/** Where a payslip email stands: queued (waits for its PDF and the mail queue), sent, or failed. */
+export function EmailStatus({ status }: { status: 'queued' | 'sent' | 'failed' }) {
+  const { t } = useTranslation()
+  return <Badge variant={STATUS_VARIANT[status]}>{t(`hrMessages.emailStatus.${status}`)}</Badge>
 }
 
 function SendDialog({ emp }: { emp: Row }) {

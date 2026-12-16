@@ -169,7 +169,8 @@
       "new": "New employee ID",
       "warning": "After the change, Excel attendance templates downloaded earlier and IDs typed or pasted in the day sheet's quick entry will no longer match this employee.",
       "swap": "Swap the two IDs"
-    }
+    },
+    "email": "Employee email"
   },
   "pay": {
     "salary": "Salary",
@@ -2549,7 +2550,8 @@
       "kind": "Kind",
       "body": "Text",
       "sentAt": "Sent at",
-      "to": "To"
+      "to": "To",
+      "channel": "Send by"
     },
     "nameHint": "Write {{token}} to put the employee's name.",
     "noPhone": "This employee has no mobile number; add it to their record first.",
@@ -2584,10 +2586,23 @@
       "open": "Send payslips",
       "period": "Payroll period",
       "pick": "Pick the period.",
-      "confirm": "Each employee of the period gets a message with their own payslip, logged on their file. Then open each chat and press send.",
+      "confirm": "Each employee of the period gets a message with their own payslip, logged on their file.",
       "hint": "Approved periods only. Each employee gets only their own payslip: the rows, the totals and the net.",
       "none": "No approved payroll period yet.",
-      "overridden": "Their net was overridden, so the rows no longer add up and no message was logged. Give them the printed payslip: {{names}}"
+      "overridden": "Their net was overridden, so the rows no longer add up and no message was logged. Give them the printed payslip: {{names}}",
+      "emailHint": "The email goes to each employee who has an email on their record, with the payslip PDF attached. Payslips not issued yet are issued now, a serial each.",
+      "queued": "The emails are queued: each goes out once its PDF is ready. Each one's status shows in the messages on their file.",
+      "noEmail": "No email on their record, so nothing was sent: {{names}}",
+      "whatsappHint": "Then open each WhatsApp chat and press send."
+    },
+    "channel": {
+      "whatsapp": "WhatsApp",
+      "email": "Email"
+    },
+    "emailStatus": {
+      "queued": "Queued",
+      "sent": "Sent",
+      "failed": "Failed"
     }
   },
   "siteCost": {
