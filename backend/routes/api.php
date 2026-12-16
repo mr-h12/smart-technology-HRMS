@@ -40,6 +40,7 @@ use App\Modules\Pdf\Presentation\SignatureController;
 use App\Modules\Performance\Presentation\PerformanceController;
 use App\Modules\Reminders\Presentation\ReminderController;
 use App\Modules\Reports\Presentation\DashboardController;
+use App\Modules\Reports\Presentation\ReportController;
 use App\Modules\Reports\Presentation\SiteCostController;
 use App\Modules\Settings\Presentation\SettingController;
 use App\Modules\Sites\Presentation\FareController;
@@ -349,6 +350,8 @@ Route::middleware('auth')->group(function (): void {
 
     // «ملخص المواقع»: read from frozen payroll snapshots only (design 2026-12-15); HR, the CEO and the developer.
     Route::get('dashboard', [DashboardController::class, 'show'])->middleware('permission:dashboard.view');
+    Route::get('reports', [ReportController::class, 'show'])->middleware('permission:report.view');
+    Route::get('reports/export', [ReportController::class, 'export'])->middleware('permission:report.view');
     Route::get('site-cost', [SiteCostController::class, 'show'])->middleware('permission:site_cost.view');
     Route::get('site-cost/export', [SiteCostController::class, 'export'])->middleware('permission:site_cost.view');
     Route::get('site-cost/pdf', [SiteCostController::class, 'pdfState'])->middleware('permission:site_cost.view');
