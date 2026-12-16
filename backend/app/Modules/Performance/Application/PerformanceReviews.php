@@ -185,7 +185,7 @@ final class PerformanceReviews
     }
 
     /**
-     * @param  array<string, int>  $scores
+     * @param  array<array-key, int>  $scores  criterion id (a UUID) => score
      * @return list<array{criterion_id: string, name_ar: string, name_en: string|null, score: int}> in the criteria's order
      */
     private static function scored(array $scores): array
@@ -196,9 +196,14 @@ final class PerformanceReviews
             throw ValidationException::withMessages(['scores' => __('performance.scores')]);
         }
 
-        return array_values($criteria->map(fn (PerformanceCriterion $c) => [
-            'criterion_id' => (string) $c->id, 'name_ar' => (string) $c->name_ar, 'name_en' => $c->name_en, 'score' => $scores[(string) $c->id],
-        ])->all());
+        $scored = [];
+        foreach ($criteria as $c) {
+            $id = (string) $c->id;
+            $nameEn = $c->name_en;
+            $scored[] = ['criterion_id' => $id, 'name_ar' => (string) $c->name_ar, 'name_en' => $nameEn === null ? null : (string) $nameEn, 'score' => $scores[$id]];
+        }
+
+        return $scored;
     }
 
     /**
