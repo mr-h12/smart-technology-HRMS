@@ -1,16 +1,18 @@
-import { Copy, MessageCircle, Send } from 'lucide-react'
+import { Copy, FileText, MessageCircle, Send } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { type Errs, ErrorBanner, FormDialog, type Row } from '@/components/form'
+import { type Errs, ErrorBanner, FormDialog, type Row, SelectField } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/misc'
+import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
 import { type Message, MessageFields, NAME_TOKEN, openWhatsApp } from './employee-messages'
 
 const TYPES = ['office', 'engineer', 'permanent_worker', 'day_laborer'] as const
-type Result = { batch_id: string; sent: Message[]; skipped: { id: string; name_ar: string }[] }
+type Result = { batch_id: string; sent: Message[]; skipped: { id: string; name_ar: string; reason?: 'no_phone' | 'net_overridden' }[] }
+type ApprovedPeriod = { group: string; start: string; end: string }
 
 const copy = (text: string) => void navigator.clipboard?.writeText(text)
 
@@ -21,6 +23,7 @@ const copy = (text: string) => void navigator.clipboard?.writeText(text)
  */
 export function MessagesPage() {
   const { t } = useTranslation()
+  const { can } = useAuth()
   const [type, setType] = useState('')
   const [site, setSite] = useState('')
   const [picked, setPicked] = useState<Set<string>>(new Set())
@@ -94,30 +97,79 @@ export function MessagesPage() {
         </CardContent>
       </Card>
 
-      {result && (
-        <Card>
-          <CardHeader className="flex-wrap items-center">
-            <CardTitle>{t('hrMessages.group.logged', { count: result.sent.length })}</CardTitle>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" onClick={() => copy(result.sent.map((m) => m.phone).join('\n'))}><Copy aria-hidden />{t('hrMessages.group.copyNumbers')}</Button>
-              <Button type="button" variant="outline" onClick={() => copy(text)}><Copy aria-hidden />{t('hrMessages.group.copyText')}</Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {text.includes(NAME_TOKEN) && <p className="text-sm text-muted-foreground">{t('hrMessages.group.nameInBroadcast', { token: NAME_TOKEN })}</p>}
-            {result.skipped.length > 0 && <p className="text-sm text-warning">{t('hrMessages.group.skipped', { names: result.skipped.map((s) => s.name_ar).join('، ') })}</p>}
-            <ul className="divide-y rounded-md border">
-              {result.sent.map((m) => (
-                <li key={m.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-                  <span className="flex-1">{m.name_ar}</span>
-                  <bdi dir="ltr" className="text-muted-foreground">{m.phone}</bdi>
-                  {m.wa_url && <Button type="button" size="sm" variant="outline" onClick={() => openWhatsApp(m.wa_url!)}><MessageCircle aria-hidden />{t('hrMessages.group.open')}</Button>}
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
+      {result && <ResultCard result={result} text={text} />}
+      {can('payroll.view') && <PayslipCard onSent={(r) => { setText(''); setResult(r) }} />}
     </div>
+  )
+}
+
+/** The logged messages of one send: each chat to open in turn, and copy buttons (the text only when every message shares it). */
+function ResultCard({ result, text }: { result: Result; text: string }) {
+  const { t } = useTranslation()
+  const named = (reason: string) => result.skipped.filter((s) => (s.reason ?? 'no_phone') === reason).map((s) => s.name_ar).join('، ')
+  return (
+    <Card>
+      <CardHeader className="flex-wrap items-center">
+        <CardTitle>{t('hrMessages.group.logged', { count: result.sent.length })}</CardTitle>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={() => copy(result.sent.map((m) => m.phone).join('\n'))}><Copy aria-hidden />{t('hrMessages.group.copyNumbers')}</Button>
+          {text && <Button type="button" variant="outline" onClick={() => copy(text)}><Copy aria-hidden />{t('hrMessages.group.copyText')}</Button>}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {text.includes(NAME_TOKEN) && <p className="text-sm text-muted-foreground">{t('hrMessages.group.nameInBroadcast', { token: NAME_TOKEN })}</p>}
+        {named('no_phone') && <p className="text-sm text-warning">{t('hrMessages.group.skipped', { names: named('no_phone') })}</p>}
+        {named('net_overridden') && <p className="text-sm text-warning">{t('hrMessages.payslips.overridden', { names: named('net_overridden') })}</p>}
+        <ul className="divide-y rounded-md border">
+          {result.sent.map((m) => (
+            <li key={m.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+              <span className="flex-1">{m.name_ar}</span>
+              <bdi dir="ltr" className="text-muted-foreground">{m.phone}</bdi>
+              {m.wa_url && <Button type="button" size="sm" variant="outline" onClick={() => openWhatsApp(m.wa_url!)}><MessageCircle aria-hidden />{t('hrMessages.group.open')}</Button>}
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  )
+}
+
+/**
+ * Payslips «مفردات المرتب» on WhatsApp (owner, 2026-12-16): HR picks an approved period; each of its employees gets a message of their
+ * own payslip rows, logged on the file, then HR opens each chat and presses send. Open periods are not offered.
+ */
+function PayslipCard({ onSent }: { onSent: (r: Result) => void }) {
+  const { t } = useTranslation()
+  const save = useSave()
+  const { data, err } = useApi<{ items: ApprovedPeriod[] }>('/messages/payslips/periods')
+  const periods = data?.items ?? []
+  const label = (p: ApprovedPeriod) => `${t(`enum.type.${p.group}`)}: ${p.start} → ${p.end}`
+  return (
+    <Card>
+      <CardHeader className="flex-wrap items-center">
+        <CardTitle>{t('hrMessages.payslips.title')}</CardTitle>
+        <FormDialog
+          title={t('hrMessages.payslips.title')}
+          description={t('hrMessages.payslips.confirm')}
+          trigger={<Button type="button" variant="outline" disabled={periods.length === 0}><FileText aria-hidden />{t('hrMessages.payslips.open')}</Button>}
+          init={{ period: periods[0] ? `${periods[0].group}|${periods[0].start}` : '' }}
+          footer="hrMessages.group.submit"
+          validate={(f): Errs => (f.period ? {} : { period: t('hrMessages.payslips.pick') })}
+          submit={(f) => {
+            const [group, period_start] = f.period.split('|')
+            return save<Result>('/messages/payslips', { method: 'POST', body: { group, period_start } }, ['/employees/'])
+          }}
+          onDone={onSent}
+          shown={['period', 'group', 'period_start']}
+        >
+          {(f) => <SelectField name="period" label={t('hrMessages.payslips.period')} options={periods.map((p): [string, string] => [`${p.group}|${p.start}`, label(p)])} {...f} />}
+        </FormDialog>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <p className="text-sm text-muted-foreground">{t('hrMessages.payslips.hint')}</p>
+        {data && periods.length === 0 && <p className="text-sm text-muted-foreground">{t('hrMessages.payslips.none')}</p>}
+        <ErrorBanner err={err} shown={[]} />
+      </CardContent>
+    </Card>
   )
 }

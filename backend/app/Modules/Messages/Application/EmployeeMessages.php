@@ -69,6 +69,19 @@ final class EmployeeMessages
         });
     }
 
+    /**
+     * Logs one prepared message per employee under one batch, each with its own text (the payslips), and answers each wa.me link.
+     *
+     * @param  list<array{employee: Employee, body: string}>  $messages
+     * @return array{batch_id: string, sent: list<array<string, mixed>>}
+     */
+    public function logEach(array $messages, string $kind): array
+    {
+        $batch = (string) Str::uuid7();
+
+        return ['batch_id' => $batch, 'sent' => array_map(fn (array $m) => self::sent($this->log($m['employee'], $kind, $m['body'], $batch)), $messages)];
+    }
+
     private function log(Employee $e, string $kind, string $body, ?string $batch): EmployeeMessage
     {
         return EmployeeMessage::create([

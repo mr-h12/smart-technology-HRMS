@@ -2535,7 +2535,8 @@
       "condolence": "Condolence",
       "alert": "Alert",
       "warning": "Warning",
-      "general": "General"
+      "general": "General",
+      "payslip": "Payslip"
     },
     "starter": {
       "congratulation": "مبروك يا {الاسم}، خالص التهاني من إدارة سمارت تكنولوجي.",
@@ -2577,6 +2578,16 @@
       "open": "Open WhatsApp",
       "nameInBroadcast": "The text has {{token}}: a broadcast list sends one text to all, so open the chats one by one for each name.",
       "skipped": "Not logged for (no number or left): {{names}}"
+    },
+    "payslips": {
+      "title": "Send payslips",
+      "open": "Send payslips",
+      "period": "Payroll period",
+      "pick": "Pick the period.",
+      "confirm": "Each employee of the period gets a message with their own payslip, logged on their file. Then open each chat and press send.",
+      "hint": "Approved periods only. Each employee gets only their own payslip: the rows, the totals and the net.",
+      "none": "No approved payroll period yet.",
+      "overridden": "Their net was overridden, so the rows no longer add up and no message was logged. Give them the printed payslip: {{names}}"
     }
   },
   "siteCost": {

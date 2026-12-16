@@ -18,7 +18,7 @@ export const NAME_TOKEN = '{الاسم}'
 
 /** A logged message as the API answers it; a send also answers its `wa_url`. */
 export type Message = {
-  id: string; employee_id: string; kind: (typeof MESSAGE_KINDS)[number]; channel: 'whatsapp'; phone: string; body: string
+  id: string; employee_id: string; kind: (typeof MESSAGE_KINDS)[number] | 'payslip'; channel: 'whatsapp'; phone: string; body: string
   batch_id: string | null; sent_at: string; sent_by: string | null; name_ar?: string; wa_url?: string
 }
 

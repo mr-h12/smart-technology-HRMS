@@ -223,6 +223,9 @@ Route::middleware('auth')->group(function (): void {
     });
     // A group send names its employees: MessageController::group() refuses message.send below `all` scope.
     Route::post('messages/group', [MessageController::class, 'group'])->middleware('permission:message.send');
+    // Payslips «مفردات المرتب» on WhatsApp (owner 2026-12-16): approved periods only, for HR (both permissions, all scope).
+    Route::get('messages/payslips/periods', [MessageController::class, 'payslipPeriods'])->middleware(['permission:message.send', 'permission:payroll.view']);
+    Route::post('messages/payslips', [MessageController::class, 'payslips'])->middleware(['permission:message.send', 'permission:payroll.view']);
 
     // The probation review (Release 3 item 6): HR's decision at the end of the 90-day probation.
     Route::prefix('employees/{employee}/probation')->controller(ProbationController::class)->whereUuid(['employee', 'review'])->group(function (): void {
