@@ -217,7 +217,7 @@ class LeaveRequestsTest extends TestCase
             ->assertJsonPath('data.days', 3)->assertJsonPath('data.status', 'pending')->assertJsonPath('data.note', 'Note-1')
             ->assertJsonPath('data.requested_by', ['id' => $manager->id, 'name' => 'manager'])->assertJsonPath('data.version', 1)
             ->json('data');
-        $this->assertSame(['id', 'employee', 'kind', 'from_date', 'to_date', 'days', 'status', 'note', 'requested_by', 'created_at', 'version'], array_keys($row));
+        $this->assertSame(['id', 'employee', 'kind', 'from_date', 'to_date', 'days', 'status', 'note', 'requested_kind', 'document', 'requested_by', 'created_at', 'version'], array_keys($row));
 
         $this->assertEqualsCanonicalizing([$this->hr[0]->id, $this->hr[1]->id], Notification::pluck('user_id')->all());
         foreach (Notification::all() as $n) {

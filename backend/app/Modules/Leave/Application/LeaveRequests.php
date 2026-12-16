@@ -24,6 +24,7 @@ use App\Modules\Leave\Domain\LeaveStatus;
 use App\Modules\Leave\Infrastructure\Eloquent\LeaveRequest;
 use App\Modules\Leave\Infrastructure\LeaveRequestLock;
 use App\Modules\Notifications\Application\Notifier;
+use App\Modules\Settings\Application\BusinessRules;
 use App\Modules\Sites\Domain\SiteKind;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
 use App\Support\Database\ConcurrencyConflict;
@@ -32,7 +33,13 @@ use DateTimeImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
 
 /** The leave request workflow (leave spec, Workflow). Preview and submit run the same checks, so the dialog shows a refusal before submit. */
 final class LeaveRequests
@@ -45,6 +52,9 @@ final class LeaveRequests
     /** The note prints as the leave form's reason; longer cannot hold the form's one page. */
     public const NOTE_MAX = 360;
 
+    /** The sick leave's medical document (leave decision 2026-12-09): a PDF or a picture. */
+    public const DOC_EXT = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+
     public function __construct(
         private readonly EmployeeRoster $roster,
         private readonly LeaveDays $days,
@@ -53,23 +63,28 @@ final class LeaveRequests
         private readonly PermissionHolders $holders,
         private readonly AttendanceDays $attendance,
         private readonly AuthorizeAction $authorize,
+        private readonly BusinessRules $rules,
     ) {}
 
     /**
      * The counted dates and what they do to the year's balance. $ownerId (own scope) must reach the employee today and on every counted date.
      *
-     * @return array{dates: list<string>, days: int, balance?: ?array<string, ?int>, keep?: int, unpaid?: int, remaining_after?: ?int} own scope: dates and days only
+     * `kind` is what the request files as: an annual request on short notice files as casual (`converted`), or is refused.
+     *
+     * @return array{dates: list<string>, days: int, kind: string, converted: bool, balance?: ?array<string, ?int>, keep?: int, unpaid?: int, remaining_after?: ?int} own scope: no balance
      */
     public function preview(string $employeeId, LeaveKind $kind, string $from, string $to, ?string $ownerId): array
     {
         $dates = $this->check($employeeId, $from, $to, $ownerId);
+        $filed = $this->filedKind($employeeId, $kind, $from, $dates);
+        $shape = ['dates' => $dates, 'days' => count($dates), 'kind' => $filed->value, 'converted' => $filed !== $kind];
         if ($ownerId !== null) {
             // A site manager sees the counted days only: balances, the unpaid split and what remains are HR's (owner, 2026-11-19).
-            return ['dates' => $dates, 'days' => count($dates)];
+            return $shape;
         }
         $balance = $this->balances->forEmployee($employeeId, (int) substr($from, 0, 4), $dates)['balance'];
 
-        return ['dates' => $dates, 'days' => count($dates), 'balance' => $balance, ...LeaveBalance::split($kind, count($dates), $balance)];
+        return [...$shape, 'balance' => $balance, ...LeaveBalance::split($filed, count($dates), $balance)];
     }
 
     /**
@@ -83,12 +98,15 @@ final class LeaveRequests
         $request = DB::transaction(function () use ($input, $by, $ownerId): LeaveRequest {
             LeaveRequestLock::forEmployee($input['employee_id']);
             $dates = $this->check($input['employee_id'], $input['from_date'], $input['to_date'], $ownerId);
+            $asked = LeaveKind::from($input['kind']);
+            $filed = $this->filedKind($input['employee_id'], $asked, $input['from_date'], $dates);
             $request = LeaveRequest::create([
-                'employee_id' => $input['employee_id'], 'kind' => $input['kind'], 'from_date' => $input['from_date'], 'to_date' => $input['to_date'],
+                'employee_id' => $input['employee_id'], 'kind' => $filed->value, 'requested_kind' => $filed === $asked ? null : $asked->value,
+                'from_date' => $input['from_date'], 'to_date' => $input['to_date'],
                 'days' => count($dates), 'note' => $input['note'] ?? null, 'status' => LeaveStatus::Pending->value, 'requested_by' => $by, 'version' => 1,
             ]);
             if ($ownerId !== null) {
-                $data = ['employee_id' => $input['employee_id'], 'request_id' => $request->id, 'kind' => $input['kind'], 'from_date' => $input['from_date'], 'to_date' => $input['to_date'], 'days' => count($dates)];
+                $data = ['employee_id' => $input['employee_id'], 'request_id' => $request->id, 'kind' => $filed->value, 'from_date' => $input['from_date'], 'to_date' => $input['to_date'], 'days' => count($dates)];
                 foreach ($this->holders->userIds('leave.decide.all') as $id) {
                     $this->notifier->notifyOnce($id, 'leave_requested', now('Africa/Cairo')->toDateString(), $data, (string) $request->id);
                 }
@@ -137,7 +155,7 @@ final class LeaveRequests
             ->orderByRaw("status in ('pending', 'escalated') desc")->orderByDesc('created_at')->orderByDesc('id');
         $result = $this->page($query, $perPage, $page);
 
-        return [...$result, 'data' => $this->named($result['data'])];
+        return [...$result, 'data' => $this->named($result['data'], $managerId)];
     }
 
     /**
@@ -161,7 +179,9 @@ final class LeaveRequests
             return $detail;
         }
 
-        return [...$detail, 'approval' => null, ...(in_array(LeaveStatus::from((string) $request->status), [LeaveStatus::Refused, LeaveStatus::Cancelled], true) ? [] : ['decision_reason' => null])];
+        $mine = ($detail['document']['uploaded_by'] ?? null) === $ownerId;
+
+        return [...$detail, 'approval' => null, 'needs_document' => false, 'document' => $mine ? $detail['document'] : null, ...(in_array(LeaveStatus::from((string) $request->status), [LeaveStatus::Refused, LeaveStatus::Cancelled], true) ? [] : ['decision_reason' => null])];
     }
 
     /**
@@ -176,6 +196,9 @@ final class LeaveRequests
     {
         return $this->detail(DB::transaction(function () use ($id, $version, $by, $replaceDates): LeaveRequest {
             $request = $this->forDecision($id, $version, $by, false);
+            if ($this->needsDocument($request)) {
+                throw new LeaveRefused(LeaveRefusal::SickNeedsDocument);
+            }
             $approval = $this->approval($request);
             if ($approval['dates'] === []) {
                 throw new LeaveRefused(LeaveRefusal::NoDays);
@@ -277,6 +300,61 @@ final class LeaveRequests
 
             return $request;
         }));
+    }
+
+    /**
+     * Stores the sick request's medical document, replacing an earlier one, while it waits for a decision. Own scope (a site manager)
+     * only on a request they filed for an employee in reach today; leave.request.all (HR) on any.
+     *
+     * @return array<string, mixed> the show shape
+     */
+    public function uploadDocument(string $id, int $version, UploadedFile $file, Authenticatable $by, ?string $ownerId): array
+    {
+        $mime = (string) $file->getMimeType();
+        $ext = self::DOC_EXT[$mime] ?? throw new LeaveRefused(LeaveRefusal::DocumentType);
+        $docId = (string) Str::uuid7();
+        $path = self::docPath($id, $docId, $ext);
+        $byId = (string) $by->getAuthIdentifier();
+        $this->readable($id, $ownerId, $byId, true);
+        if (Storage::disk('local')->putFileAs(dirname($path), $file, basename($path)) === false) {
+            throw new RuntimeException("Could not store {$path}");
+        }
+        try {
+            return $this->detail(DB::transaction(function () use ($id, $version, $file, $mime, $docId, $byId): LeaveRequest {
+                $request = LeaveRequest::whereKey($id)->lockForUpdate()->firstOrFail();
+                if ($request->version !== $version || ! in_array($request->status, [LeaveStatus::Pending->value, LeaveStatus::Escalated->value], true)) {
+                    throw new ConcurrencyConflict;
+                }
+                if ($request->kind !== LeaveKind::Sick->value) {
+                    throw new LeaveRefused(LeaveRefusal::DocumentNotSick);
+                }
+                $request->fill([
+                    'doc_id' => $docId, 'doc_mime' => $mime, 'doc_original_name' => self::cleanName($file->getClientOriginalName()), 'doc_size_bytes' => $file->getSize(),
+                    'doc_uploaded_by' => $byId, 'doc_uploaded_at' => now(), 'version' => $request->version + 1,
+                ])->save();
+
+                return $request;
+            }));
+        } catch (Throwable $t) {
+            Storage::disk('local')->delete($path);
+            throw $t;
+        }
+    }
+
+    /**
+     * The medical document to stream. Own scope: only the one they uploaded, on a request in reach today (owner, 2026-12-16).
+     *
+     * @return array{path: string, mime: string, name: string}
+     */
+    public function document(string $id, Authenticatable $by, ?string $ownerId): array
+    {
+        $request = $this->readable($id, $ownerId, (string) $by->getAuthIdentifier(), false);
+        if ($request->doc_id === null || $request->doc_mime === null || ($ownerId !== null && $request->doc_uploaded_by !== $ownerId)) {
+            throw new ModelNotFoundException;
+        }
+        $ext = self::DOC_EXT[$request->doc_mime];
+
+        return ['path' => self::docPath($id, $request->doc_id, $ext), 'mime' => $request->doc_mime, 'name' => (Str::beforeLast((string) $request->doc_original_name, '.') ?: 'medical').'.'.$ext];
     }
 
     /** Deleting an employee with a pending or escalated request is refused (D4, 2026-11-04); call inside the delete's transaction. */
@@ -402,6 +480,7 @@ final class LeaveRequests
             'decided_by' => $row['decided_by'] === null ? null : ['id' => $row['decided_by'], 'name' => User::withTrashed()->whereKey($row['decided_by'])->value('name')],
             'decided_at' => $row['decided_at'],
             'approval' => $undecided ? $this->approval($request) : null,
+            'needs_document' => $undecided && $this->needsDocument($request),
         ];
     }
 
@@ -451,17 +530,86 @@ final class LeaveRequests
     }
 
     /**
+     * The leave decision of 2026-12-09, for leave starting on or after the date of `leave_rules_from` whatever its leave year (owner
+     * 2026-12-16; earlier leave HR records late keeps the old rule): an annual request filed less than `leave_annual_notice_days` calendar
+     * days before its start (Cairo today; a past start too) files as casual when the casual balance covers every day, else it is refused.
+     * Every other request files as asked.
+     *
+     * @param  list<string>  $dates
+     */
+    private function filedKind(string $employeeId, LeaveKind $kind, string $from, array $dates): LeaveKind
+    {
+        $rules = $this->rules->all();
+        $year = (int) substr($from, 0, 4);
+        if ($kind !== LeaveKind::Annual || $from < $this->rulesFrom()) {
+            return $kind;
+        }
+        $notice = (int) $rules['leave_annual_notice_days'];
+        $earliest = now('Africa/Cairo')->startOfDay()->addDays($notice)->toDateString();
+        if ($from >= $earliest) {
+            return $kind;
+        }
+        $balance = $this->balances->forEmployee($employeeId, $year, $dates)['balance'];
+        $days = count($dates);
+        if ($balance !== null && ($balance['casual_remaining'] ?? 0) >= $days && ($balance['remaining'] ?? 0) >= $days) {
+            return LeaveKind::Casual;
+        }
+        throw new LeaveRefused(LeaveRefusal::AnnualShortNotice, ['days' => (string) $notice]);
+    }
+
+    /** A sick leave starting on or after the date of `leave_rules_from` is approved only with its medical document (owner, 2026-12-15/16). */
+    private function needsDocument(LeaveRequest $request): bool
+    {
+        return $request->kind === LeaveKind::Sick->value && $request->doc_id === null
+            && substr((string) $request->from_date, 0, 10) >= $this->rulesFrom();
+    }
+
+    /** The first day (Cairo) the decision's notice and medical-document rules bind. */
+    private function rulesFrom(): string
+    {
+        return Carbon::parse((string) $this->rules->all()['leave_rules_from'])->setTimezone('Africa/Cairo')->toDateString();
+    }
+
+    /** The request as show() reaches it; $ownFiled also needs the caller to have filed it (a site manager's upload). */
+    private function readable(string $id, ?string $ownerId, string $byId, bool $ownFiled): LeaveRequest
+    {
+        $request = LeaveRequest::findOrFail($id);
+        if ($ownerId !== null && (! EmployeeReach::reaches((string) $request->employee_id, $ownerId, now('Africa/Cairo')->toDateString())
+            || ($ownFiled && $request->requested_by !== $byId))) {
+            throw new ModelNotFoundException;
+        }
+
+        return $request;
+    }
+
+    private static function docPath(string $requestId, string $docId, string $ext): string
+    {
+        return "leave-documents/{$requestId}/{$docId}.{$ext}";
+    }
+
+    /** Drops control and bidi characters (a U+202E can flip how the extension reads). */
+    private static function cleanName(string $name): string
+    {
+        $clean = mb_substr(preg_replace('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $name) ?? '', 0, 255);
+
+        return $clean === '' ? 'medical' : $clean;
+    }
+
+    /**
+     * $viewer (a site manager) sees only the medical document they uploaded.
+     *
      * @param  list<array<string, mixed>>  $rows  LeaveRequest attributes
      * @return list<array<string, mixed>> in the API row shape, employee and requester named
      */
-    private function named(array $rows): array
+    private function named(array $rows, ?string $viewer = null): array
     {
         $employees = $this->roster->names(array_values(array_unique(array_column($rows, 'employee_id'))));
         $users = User::withTrashed()->whereIn('id', array_unique(array_column($rows, 'requested_by')))->pluck('name', 'id');
 
         return array_map(fn (array $r) => [
             'id' => $r['id'], 'employee' => $employees[$r['employee_id']] ?? null, 'kind' => $r['kind'], 'from_date' => $r['from_date'], 'to_date' => $r['to_date'],
-            'days' => $r['days'], 'status' => $r['status'], 'note' => $r['note'] ?? null,
+            'days' => $r['days'], 'status' => $r['status'], 'note' => $r['note'] ?? null, 'requested_kind' => $r['requested_kind'] ?? null,
+            'document' => ($r['doc_id'] ?? null) === null || ($viewer !== null && $r['doc_uploaded_by'] !== $viewer) ? null : ['name' => $r['doc_original_name'], 'mime' => $r['doc_mime'], 'size_bytes' => $r['doc_size_bytes'], 'uploaded_by' => $r['doc_uploaded_by'], 'uploaded_at' => $r['doc_uploaded_at']],
             'requested_by' => ['id' => $r['requested_by'], 'name' => $users[$r['requested_by']] ?? null], 'created_at' => $r['created_at'], 'version' => $r['version'],
         ], $rows);
     }

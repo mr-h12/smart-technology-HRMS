@@ -26,6 +26,11 @@ enum LeaveRefusal: string
     case CashoutNoDayValue = 'leave_cashout_no_day_value';
     case CashoutOwnRequest = 'leave_cashout_own_request';
     case DaysOverBalance = 'leave_year_days_over_balance';
+    // the company's leave decision of 2026-12-09
+    case AnnualShortNotice = 'leave_annual_short_notice';
+    case SickNeedsDocument = 'leave_sick_needs_document';
+    case DocumentNotSick = 'leave_document_not_sick';
+    case DocumentType = 'leave_document_type';
 
     public function status(): int
     {

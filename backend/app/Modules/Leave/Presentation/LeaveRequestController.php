@@ -12,11 +12,40 @@ use App\Support\Http\ApiEnvelope;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\File;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class LeaveRequestController
 {
+    private const DOC_MAX_KB = 10240;
+
     public function __construct(private readonly LeaveRequests $requests) {}
+
+    /** The sick request's medical document (leave decision 2026-12-09); LeaveRequests checks who may upload it. */
+    public function uploadDocument(Request $request, string $id): JsonResponse
+    {
+        $v = $request->validate([
+            'file' => ['required', File::types(array_values(LeaveRequests::DOC_EXT))->max(self::DOC_MAX_KB)],
+            'version' => ['required', 'integer', 'min:1'],
+        ], ['file.max' => __('errors.document_too_large', ['max' => self::DOC_MAX_KB / 1024])]);
+        $file = $request->file('file');
+        abort_unless($file instanceof UploadedFile, 422);
+        $user = $request->user() ?? throw new AuthenticationException;
+
+        return ApiEnvelope::single($request, $this->requests->uploadDocument($id, (int) $v['version'], $file, $user, RequestScope::ownerId($request)));
+    }
+
+    public function document(Request $request, string $id): StreamedResponse
+    {
+        $user = $request->user() ?? throw new AuthenticationException;
+        $f = $this->requests->document($id, $user, RequestScope::ownerId($request));
+        abort_unless(Storage::disk('local')->exists($f['path']), 404);
+
+        return Storage::disk('local')->response($f['path'], $f['name'], ['Content-Type' => $f['mime'], 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
 
     public function index(Request $request): JsonResponse
     {

@@ -39,7 +39,8 @@ type PayrollNotice = Base & { type: 'payroll_closed' | 'payroll_approved' | 'pay
 // a cash advance installment that is due and unpaid (the ref is the advance); amount is what is still unpaid of it
 type AdvanceCashDue = Base & { type: 'advance_cash_installment_due'; data: { employee_id: string; advance_id: string; due_date: string; amount: string }; employee: Named }
 // a leave cash-out HR asked for (the CEO) and the CEO's decision on it (HR); ids and the year only, never an amount (owner, 2026-12-13)
-type CashoutData = { employee_id: string; decision_id: string; year: number }
+// choice: a carry also waits for the CEO since the leave decision of 2026-12-09; older notices have no choice and are cash-outs
+type CashoutData = { employee_id: string; decision_id: string; year: number; choice?: 'carry' | 'cashout' }
 type LeaveCashoutRequested = Base & { type: 'leave_cashout_requested'; data: CashoutData; employee: Named }
 type LeaveCashoutDecided = Base & { type: 'leave_cashout_decided'; data: CashoutData & { status: 'approved' | 'refused' }; employee: Named }
 // a site manager submitted a review (HR) and HR returned it (the site manager); ids only, never a score (owner, 2026-12-15)
@@ -210,8 +211,8 @@ export const VIEWS: { [K in Notification['type']]: (n: Extract<Notification, { t
       to: n.employee && `/employees/${n.employee.id}?tab=advances`,
     }],
   }),
-  leave_cashout_requested: (n, ctx) => cashoutLine('notifications.leaveCashoutRequested', n, ctx),
-  leave_cashout_decided: (n, ctx) => cashoutLine(n.data.status === 'approved' ? 'notifications.leaveCashoutApproved' : 'notifications.leaveCashoutRefused', n, ctx),
+  leave_cashout_requested: (n, ctx) => cashoutLine(n.data.choice === 'carry' ? 'notifications.leaveCarryRequested' : 'notifications.leaveCashoutRequested', n, ctx),
+  leave_cashout_decided: (n, ctx) => cashoutLine(`notifications.leave${n.data.choice === 'carry' ? 'Carry' : 'Cashout'}${n.data.status === 'approved' ? 'Approved' : 'Refused'}`, n, ctx),
   reminder_contract_end: (n, ctx) => reminderLine('notifications.reminderContractEnd', n, ctx),
   reminder_probation_end: (n, ctx) => reminderLine('notifications.reminderProbationEnd', n, ctx),
   reminder_document_expiry: (n, ctx) => reminderLine('notifications.reminderDocumentExpiry', n, ctx),

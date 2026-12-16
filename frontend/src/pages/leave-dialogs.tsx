@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Search } from 'lucide-react'
+import { Download, Search, Upload } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Alert } from '@/components/common/Alert'
-import { PdfPanel } from '@/components/PdfPanel'
+import { downloadFile, PdfPanel } from '@/components/PdfPanel'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { type Controlled, Dates, ErrorBanner, Field, type FormApi, FormDialog, localName, ltrDates, type Row, SelectField, TextField, useCairoTime } from '@/components/form'
 import type { BadgeVariant } from '@/components/ui/badge'
@@ -15,7 +15,7 @@ import { useDebounced } from '@/hooks/useDebounced'
 import { useAuth } from '@/lib/auth'
 import { useApi, useList, useSave } from '@/lib/query'
 import { cn } from '@/lib/utils'
-import type { LeaveRequest } from './leave'
+import { kindLabel, type LeaveRequest } from './leave'
 
 export const STATUS: Record<string, BadgeVariant> = { pending: 'warning', escalated: 'info', approved: 'success', refused: 'danger', cancelled: 'neutral' }
 
@@ -23,7 +23,13 @@ const KINDS = ['annual', 'casual', 'sick', 'unpaid'] as const
 
 /** `GET /leave/requests/preview`: the server's count and split; the dialog shows these numbers and computes none. */
 // a site manager's preview has the days only: the balance, what remains and the unpaid split are HR's (owner, 2026-11-19)
-type Preview = { days: number; unpaid?: number; remaining_after?: number | null }
+// `converted`: an annual request on short notice files as casual (leave decision 2026-12-09)
+type Preview = { days: number; kind: string; converted: boolean; unpaid?: number; remaining_after?: number | null }
+
+/** The medical document a sick request takes: a PDF or a picture (the server checks the type and the 10 MB limit). */
+export const DOC_ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp'
+
+const toastErr = (e: unknown) => toast.error(e instanceof Error ? e.message : String(e))
 
 const FIELDS = ['employee_id', 'kind', 'from_date', 'to_date', 'note']
 
@@ -31,9 +37,20 @@ const FIELDS = ['employee_id', 'kind', 'from_date', 'to_date', 'note']
 export function RequestDialog({ open, onOpenChange, employee, onCreated }: Required<Controlled> & { employee?: Row; onCreated?: (id: string) => void }) {
   const { t } = useTranslation()
   const send = useSave()
-  const submit = (f: Row) => {
+  // a sick request's medical document, uploaded right after the request is filed
+  const [doc, setDoc] = useState<File>()
+  const submit = async (f: Row) => {
     const body = { employee_id: f.employee_id, kind: f.kind, from_date: f.from_date, to_date: f.to_date, note: f.note.trim() || null }
-    return send('/leave/requests', { body }, ['/leave/requests', `/employees/${f.employee_id}/leave`])
+    const keys = ['/leave/requests', `/employees/${f.employee_id}/leave`]
+    const r = await send('/leave/requests', { body }, keys)
+    if (doc && f.kind === 'sick') {
+      const form = new FormData()
+      form.append('file', doc)
+      form.append('version', String(r.version))
+      // the request is filed either way: a failed upload is said, and the file can be added from the request
+      await send(`/leave/requests/${r.id}/document`, { body: form }, keys).catch((e: unknown) => toast.error(t('leave.document.failed', { error: e instanceof Error ? e.message : String(e) })))
+    }
+    return r
   }
   return (
     <FormDialog
@@ -42,7 +59,7 @@ export function RequestDialog({ open, onOpenChange, employee, onCreated }: Requi
       onOpenChange={onOpenChange}
       init={{ employee_id: employee?.id ?? '', kind: 'annual', from_date: '', to_date: '', note: '' }}
       submit={submit}
-      onDone={(r) => { toast.success(t('leave.request.sent')); onCreated?.(r.id) }}
+      onDone={(r) => { setDoc(undefined); toast.success(t('leave.request.sent')); onCreated?.(r.id) }}
       shown={FIELDS}
       footer="leave.request.submit"
       clearErrOnEdit
@@ -56,6 +73,13 @@ export function RequestDialog({ open, onOpenChange, employee, onCreated }: Requi
             <TextField name="to_date" label={t('leave.request.to')} type="date" {...f} />
           </div>
           <PreviewLine values={f.values} />
+          {f.values.kind === 'sick' && (
+            <div className="grid gap-1.5">
+              <label htmlFor="leave-doc" className="text-sm font-medium">{t('leave.document.label')}</label>
+              <Input id="leave-doc" type="file" accept={DOC_ACCEPT} onChange={(e) => setDoc(e.target.files?.[0])} />
+              <p className="text-xs text-muted-foreground">{t('leave.document.hint')}</p>
+            </div>
+          )}
           <Field name="note" id="note" label={t('leave.request.note')} errs={f.errs}>
             {(props) => <Textarea {...props} value={f.values.note} onChange={(e) => f.set('note', e.target.value)} />}
           </Field>
@@ -77,6 +101,7 @@ function PreviewLine({ values: v }: { values: Row }) {
   if (!p) return null
   return (
     <>
+      {p.converted && <Alert tone="info">{t('leave.request.converted')}</Alert>}
       <p role="status" className="text-sm">
         {t('leave.request.days', { count: p.days })} {t('leave.request.excluded')}
         {/* ltr: in Arabic text a leading minus would otherwise land after the digits */}
@@ -211,6 +236,8 @@ export function EmployeeCombobox({ name, label, values, set, errs, archived = fa
 
 /** `GET /leave/requests/{id}`: the list row, the decision so far, and while pending or escalated the approval the server would make now. */
 type Shown = LeaveRequest & {
+  /** a sick leave from the decision's go-live day waits for its medical document before it can be approved */
+  needs_document: boolean
   decision_reason: string | null
   decided_by: { id: string; name: string } | null
   decided_at: string | null
@@ -246,6 +273,7 @@ function DecideBody({ id, close, busy, setBusy }: { id: string; close: () => voi
   const [asking, setAsking] = useState<Action>()
   // the dates HR ticked to replace: a reload listing other dates leaves the tick off
   const [ticked, setTicked] = useState<string>()
+  const docInput = useRef<HTMLInputElement>(null)
   if (!r) return <DialogBody>{loadErr ? <ErrorBanner err={loadErr} shown={[]} /> : <Skeleton className="h-40" />}</DialogBody>
 
   const a = r.approval
@@ -274,6 +302,14 @@ function DecideBody({ id, close, busy, setBusy }: { id: string; close: () => voi
   }
   const kind = t(`attendance.leaveName.${r.kind}`)
   const label = LABELS[r.status] ?? LABELS.decided
+  // the requester (a site manager on their own request) or HR (leave.request.all) adds or replaces the medical document while undecided
+  const uploadDoc = undecided && r.kind === 'sick' && ((!!me && r.requested_by?.id === me.id) || can('leave.request.all'))
+  const upload = (file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    body.append('version', String(r.version))
+    send(`${path}/document`, { body }, ['/leave/requests']).then(() => toast.success(t('leave.document.saved'))).catch(toastErr)
+  }
 
   return (
     <>
@@ -281,7 +317,7 @@ function DecideBody({ id, close, busy, setBusy }: { id: string; close: () => voi
         <ErrorBanner err={err} shown={[]} />
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
           <Item label={t('employee.employee')}>{r.employee ? <>{localName(r.employee, i18n.language)} (<bdi dir="ltr">{r.employee.code}</bdi>)</> : '—'}</Item>
-          <Item label={t('leave.requests.kind')}>{kind}</Item>
+          <Item label={t('leave.requests.kind')}>{kindLabel(t, r)}</Item>
           <Item label={t('leave.requests.dates')}>{ltrDates(t('leave.requests.range', { from: r.from_date, to: r.to_date }))}</Item>
           <Item label={t('leave.requests.days')}>{a?.days ?? r.days}</Item>
           <Item label={t('leave.decide.requestedBy')}>{r.requested_by?.name ?? '—'}</Item>
@@ -297,7 +333,31 @@ function DecideBody({ id, close, busy, setBusy }: { id: string; close: () => voi
           {r.decided_at && <Item label={t(label.at)}>{time(r.decided_at)}</Item>}
           {r.note && <Item label={t('leave.request.note')} wide>{r.note}</Item>}
           {r.decision_reason && <Item label={t(label.reason)} wide>{r.decision_reason}</Item>}
+          {(r.document || uploadDoc) && (
+            <Item label={t('leave.document.label')} wide>
+              <span className="flex flex-wrap items-center gap-2">
+                {r.document ? (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => void downloadFile(`${path}/document`, r.document?.name ?? 'medical').catch(toastErr)}>
+                    <Download aria-hidden />
+                    <bdi>{r.document.name}</bdi>
+                  </Button>
+                ) : (
+                  <span className="text-muted-foreground">{t('leave.document.none')}</span>
+                )}
+                {uploadDoc && (
+                  <>
+                    <input ref={docInput} type="file" accept={DOC_ACCEPT} className="sr-only" aria-label={t(r.document ? 'leave.document.replace' : 'leave.document.upload')} onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = '' }} />
+                    <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => docInput.current?.click()}>
+                      <Upload aria-hidden />
+                      {t(r.document ? 'leave.document.replace' : 'leave.document.upload')}
+                    </Button>
+                  </>
+                )}
+              </span>
+            </Item>
+          )}
         </dl>
+        {r.needs_document && <Alert tone="warning">{t('leave.document.needed')}</Alert>}
         {a && a.unpaid > 0 && (
           <Alert tone="warning">
             <p className="font-semibold">{t('leave.decide.split', { keep: a.keep, kind, unpaid: a.unpaid })}</p>
@@ -331,7 +391,7 @@ function DecideBody({ id, close, busy, setBusy }: { id: string; close: () => voi
           {cancellable && <Button type="button" variant="outline" className="text-destructive hover:text-destructive sm:me-auto" disabled={busy} onClick={() => setAsking('cancel')}>{t('leave.decide.cancel.action')}</Button>}
           {actions.map((action) =>
             action === 'approve' ? (
-              <Button key={action} type="button" disabled={busy || (!!replaceDates.length && !replace)} onClick={() => run('approve')}>{t('leave.decide.approve.action')}</Button>
+              <Button key={action} type="button" disabled={busy || r.needs_document || (!!replaceDates.length && !replace)} onClick={() => run('approve')}>{t('leave.decide.approve.action')}</Button>
             ) : (
               <Button key={action} type="button" variant="outline" disabled={busy} onClick={() => setAsking(action)}>{t(`leave.decide.${action}.action`)}</Button>
             ),

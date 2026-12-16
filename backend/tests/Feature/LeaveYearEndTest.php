@@ -50,6 +50,15 @@ class LeaveYearEndTest extends TestCase
         )]);
     }
 
+    /** The CEO approves the employee's pending carry or cash-out of $year, then HR is back at the keyboard. */
+    private function approveAsCeo(string $employeeId, int $year): void
+    {
+        $d = DB::table('leave_year_decisions')->where(['employee_id' => $employeeId, 'year' => $year])->whereNull('deleted_at')->first();
+        $this->actingAs($this->ceo, 'api');
+        $this->postJson(self::BASE."/decisions/{$d->id}/approve", ['version' => $d->version])->assertOk()->assertJsonPath('data.cashout_status', 'approved');
+        $this->actingAs($this->hr, 'api');
+    }
+
     private function balance(string $employeeId, int $year): TestResponse
     {
         return $this->getJson("/api/v1/employees/{$employeeId}/leave?year={$year}");
@@ -96,14 +105,18 @@ class LeaveYearEndTest extends TestCase
     {
         $e = $this->employee('office', '2020-01-01');
         $this->annualDay($e, '2027-03-02');
-        $this->decide(2027, [$e => 'carry'])->assertOk()->assertJsonPath('data.decisions.0.choice', 'carry')->assertJsonPath('data.decisions.0.days', 20);
+        $this->decide(2027, [$e => 'carry'])->assertOk()->assertJsonPath('data.decisions.0.choice', 'carry')->assertJsonPath('data.decisions.0.days', 20)
+            ->assertJsonPath('data.decisions.0.cashout_status', 'pending');
+        $this->balance($e, 2028)->assertJsonPath('data.balance.carried_in', 0);   // the CEO has not approved it yet
+        $this->approveAsCeo($e, 2027);
 
         $this->balance($e, 2028)->assertJsonPath('data.balance.carried_in', 20)->assertJsonPath('data.balance.entitlement', 21)->assertJsonPath('data.balance.remaining', 41)
-            ->assertJsonPath('data.balance.casual_remaining', 6);   // the casual cap stays the year's own
+            ->assertJsonPath('data.balance.casual_remaining', 7);   // the casual cap stays the year's own (7 from 2027, the leave decision)
 
         $this->cairo('2028-12-20 12:00');
         $this->annualDay($e, '2028-03-02');
         $this->decide(2028, [$e => 'carry'])->assertOk()->assertJsonPath('data.decisions.0.days', 40);   // no cap
+        $this->approveAsCeo($e, 2028);
         $this->balance($e, 2029)->assertJsonPath('data.balance.carried_in', 40)->assertJsonPath('data.balance.remaining', 61);
     }
 
@@ -131,13 +144,41 @@ class LeaveYearEndTest extends TestCase
         $this->decideDays(2027, $e, 'carry', 7)->assertOk()
             ->assertJsonPath('data.decisions.0.days', 7)->assertJsonPath('data.decisions.0.balance_days', 20);
         $this->assertFalse($this->row($e)['stale']);
+        $this->approveAsCeo($e, 2027);
         $this->balance($e, 2028)->assertJsonPath('data.balance.carried_in', 7)->assertJsonPath('data.balance.remaining', 28);   // 21 + 7; 13 lapsed
 
         // the whole balance is the most; with no number typed the whole balance moves, as before
-        $this->decideDays(2027, $e, 'carry', 21)->assertStatus(422)->assertJsonPath('error.code', 'leave_year_days_over_balance');
-        $this->assertSame(7, DB::table('leave_year_decisions')->where('employee_id', $e)->value('days'));
-        $this->decideDays(2027, $e, 'carry', 20)->assertOk()->assertJsonPath('data.decisions.0.days', 20);
-        $this->decideDays(2027, $e, 'carry', null)->assertOk()->assertJsonPath('data.decisions.0.days', 20);
+        // an approved carry is locked, as an approved cash-out
+        $this->decideDays(2027, $e, 'carry', 20)->assertStatus(409)->assertJsonPath('error.code', 'leave_decision_locked');
+        $other = $this->employee('office', '2020-01-01');
+        $this->decideDays(2027, $other, 'carry', 22)->assertStatus(422)->assertJsonPath('error.code', 'leave_year_days_over_balance');
+        $this->decideDays(2027, $other, 'carry', 21)->assertOk()->assertJsonPath('data.decisions.0.days', 21);
+        $this->decideDays(2027, $other, 'carry', null)->assertOk()->assertJsonPath('data.decisions.0.days', 21);
+    }
+
+    public function test_a_carry_waits_for_the_ceo_who_may_refuse_it(): void
+    {
+        $e = $this->employee('office', '2020-01-01');
+        $this->decide(2027, [$e => 'carry'])->assertOk()->assertJsonPath('data.decisions.0.cashout_status', 'pending');
+        $n = Notification::where('type', 'leave_cashout_requested')->sole();
+        $this->assertEquals(['employee_id' => $e, 'decision_id' => $n->ref, 'year' => 2027, 'choice' => 'carry'], $n->data);
+        $this->getJson(self::BASE.'/2027')->assertJsonPath('data.pending_cashouts', 1);
+        $this->postJson(self::BASE.'/2027/close', ['version' => null])->assertStatus(409)->assertJsonPath('error.code', 'leave_year_pending_cashouts');
+
+        $this->actingAs($this->ceo, 'api');
+        $this->postJson(self::BASE."/decisions/{$n->ref}/refuse", ['version' => 1, 'reason' => 'Reason-1'])->assertOk()
+            ->assertJsonPath('data.cashout_status', 'refused')->assertJsonPath('data.payroll_period_start', null);
+        $this->balance($e, 2028)->assertJsonPath('data.balance.carried_in', 0);
+        $this->assertSame(['choice' => 'carry', 'status' => 'refused'], array_intersect_key(Notification::where('type', 'leave_cashout_decided')->sole()->data, ['choice' => 1, 'status' => 1]));
+
+        // a carry with nothing to move has nothing to approve
+        $this->actingAs($this->hr, 'api');
+        $used = $this->employee('office', '2020-01-01');
+        foreach (['2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04', '2027-03-07', '2027-03-08', '2027-03-09', '2027-03-10', '2027-03-11', '2027-03-14',
+            '2027-03-15', '2027-03-16', '2027-03-17', '2027-03-18', '2027-03-21', '2027-03-22', '2027-03-23', '2027-03-24', '2027-03-25', '2027-03-28', '2027-03-29'] as $date) {
+            $this->annualDay($used, $date);
+        }
+        $this->decide(2027, [$used => 'carry'])->assertOk()->assertJsonPath('data.decisions.0.days', 0)->assertJsonPath('data.decisions.0.cashout_status', null);
     }
 
     public function test_days_are_refused_with_dont_carry_and_must_be_at_least_one(): void
@@ -187,7 +228,7 @@ class LeaveYearEndTest extends TestCase
         $id = $this->decide(2027, [$e => 'cashout'])->assertOk()->json('data.decisions.0.id');
         $n = Notification::where('type', 'leave_cashout_requested')->sole();
         $this->assertSame([$this->ceo->id, $id], [$n->user_id, $n->ref]);
-        $this->assertEquals(['employee_id' => $e, 'decision_id' => $id, 'year' => 2027], $n->data);   // no amount
+        $this->assertEquals(['employee_id' => $e, 'decision_id' => $id, 'year' => 2027, 'choice' => 'cashout'], $n->data);   // no amount
 
         $this->actingAs($this->ceo, 'api');
         $this->decide(2027, [$e => 'none'])->assertForbidden();   // the CEO decides cash-outs, not choices
@@ -243,7 +284,7 @@ class LeaveYearEndTest extends TestCase
 
         // a refused cash-out leaves HR free to choose again
         $this->actingAs($this->hr, 'api');
-        $this->decide(2027, [$e => 'carry'])->assertOk()->assertJsonPath('data.decisions.0.cashout_status', null)->assertJsonPath('data.decisions.0.amount', null);
+        $this->decide(2027, [$e => 'carry'])->assertOk()->assertJsonPath('data.decisions.0.cashout_status', 'pending')->assertJsonPath('data.decisions.0.amount', null);
     }
 
     public function test_a_closed_year_is_read_only_until_hr_reopens_it_with_a_reason(): void

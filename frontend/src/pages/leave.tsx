@@ -1,5 +1,6 @@
 import { CalendarDays, CalendarPlus, ClipboardList, Scale } from 'lucide-react'
 import { useState } from 'react'
+import { type TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { DataList, type Field } from '@/components/common/DataList'
@@ -32,15 +33,25 @@ export type LeaveRequest = {
   days: number
   status: string
   note: string | null
+  /** the kind asked for when the short-notice rule filed an annual request as casual (leave decision 2026-12-09) */
+  requested_kind: string | null
+  /** a sick request's medical document; a site manager receives only the one they uploaded */
+  document: { name: string; mime: string; size_bytes: number; uploaded_by: string; uploaded_at: string } | null
   requested_by: { id: string; name: string } | null
   created_at: string
   version: number
 }
 
+/** The filed kind, and the kind asked for when the short-notice rule changed it. */
+export function kindLabel(t: TFunction, r: Pick<LeaveRequest, 'kind' | 'requested_kind'>): string {
+  const kind = t(`attendance.leaveName.${r.kind}`)
+  return r.requested_kind ? t('leave.request.convertedFrom', { kind, asked: t(`attendance.leaveName.${r.requested_kind}`) }) : kind
+}
+
 /** The columns a leave request row shows wherever it is listed (`GET /leave/requests`); every number is the server's. */
 export function useRequestColumns() {
   const { t } = useTranslation()
-  const kind = { header: t('leave.requests.kind'), cell: (r: LeaveRequest) => t(`attendance.leaveName.${r.kind}`) }
+  const kind = { header: t('leave.requests.kind'), cell: (r: LeaveRequest) => kindLabel(t, r) }
   const fields: Field<LeaveRequest>[] = [
     { header: t('leave.requests.dates'), cell: (r) => ltrDates(t('leave.requests.range', { from: r.from_date, to: r.to_date })) },
     { header: t('leave.requests.days'), numeric: true, cell: (r) => r.days },

@@ -129,7 +129,7 @@ function Rows({ year, rows, status, loading, listErr, manage, approve, write }: 
   const [ticked, setTicked] = useState<string[]>([])
   const [refusing, setRefusing] = useState<YearEndRow | null>(null)
   const editable = manage && !status.closed
-  // an approved cash-out is final; every other row can be chosen again
+  // an approved carry or cash-out is final; every other row can be chosen again
   const open = (r: YearEndRow) => editable && r.decision?.cashout_status !== 'approved'
   // no days: the whole remaining balance moves (the bulk buttons, and a new choice on one row)
   const decide = async (choice: Choice, targets: YearEndRow[], days?: number) => {
@@ -163,7 +163,7 @@ function Rows({ year, rows, status, loading, listErr, manage, approve, write }: 
             <TableHead>{t('leave.remaining')}</TableHead>
             <TableHead>{t('yearEnd.serviceYears')}</TableHead>
             <TableHead>{t('yearEnd.choiceLabel')}</TableHead>
-            <TableHead>{t('yearEnd.cashout')}</TableHead>
+            <TableHead>{t('yearEnd.approval')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -203,7 +203,7 @@ function Rows({ year, rows, status, loading, listErr, manage, approve, write }: 
                   {d?.cashout_status ? (
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge variant={CASHOUT[d.cashout_status]} label={t(`yearEnd.status.${d.cashout_status}`)} />
-                      <span>{money(d.amount)}</span>
+                      {d.amount !== null && <span>{money(d.amount)}</span>}
                       {approve && d.cashout_status === 'pending' && (
                         <>
                           <Button type="button" size="sm" onClick={() => void write(`decisions/${d.id}/approve`, { version: d.version }, 'yearEnd.approved')}>{t('yearEnd.approve')}</Button>
