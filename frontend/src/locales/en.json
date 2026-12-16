@@ -20,7 +20,11 @@
     "saved": "Changes saved.",
     "status": "Status",
     "cancel": "Cancel",
-    "undo": "Undo"
+    "undo": "Undo",
+    "pdf": "Export PDF",
+    "pdfRetry": "Build the PDF again",
+    "pdfBuilding": "Building the PDF…",
+    "pdfFailed": "Building the PDF failed. Try again."
   },
   "app": {
     "name": "Smart Technology HRMS",
@@ -2585,11 +2589,7 @@
     "kind": {
       "unrecorded": "Unrecorded days",
       "unallocated": "Not allocated to a site"
-    },
-    "pdf": "Export PDF",
-    "pdfRetry": "Build the PDF again",
-    "pdfBuilding": "Building the PDF…",
-    "pdfFailed": "Building the PDF failed. Try again."
+    }
   },
   "jobs": {
     "list": "Jobs",

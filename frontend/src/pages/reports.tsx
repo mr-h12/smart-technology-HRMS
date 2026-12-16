@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Alert } from '@/components/common/Alert'
 import { FilterSelect } from '@/components/common/Filters'
 import { PageHeader } from '@/components/common/PageHeader'
+import { QueuedPdfButton } from '@/components/common/QueuedPdfButton'
 import { cairoToday, ErrorBanner, localName, type Row, useMoney } from '@/components/form'
 import { TableSkeleton } from '@/components/layout/PageSkeleton'
 import { Button } from '@/components/ui/button'
@@ -49,7 +50,7 @@ const shiftMonth = (month: string, by: number) => {
 /**
  * «التقارير» (design 2026-12-16-hr-reports): headcount, attendance, leave, payroll and turnover for a month-to-month range (12 months at
  * most), by the month's payroll periods; an open period is an estimate. Filters: type and work site (who worked there). Each report
- * downloads as Excel. URL state `?from=&to=&type=&site=&tab=`.
+ * downloads as Excel or as a PDF rendered on the `pdf` queue. URL state `?from=&to=&type=&site=&tab=`.
  */
 export function ReportsPage() {
   const { t, i18n } = useTranslation()
@@ -121,9 +122,12 @@ export function ReportsPage() {
           <TabsList className="h-auto max-w-full flex-wrap">
             {shown.map((r) => <TabsTrigger key={r} value={r}>{t(`reports.tab.${r}`)}</TabsTrigger>)}
           </TabsList>
-          <Button type="button" variant="outline" disabled={busy || !data} onClick={() => void download(tab)}>
-            <Download aria-hidden /> {t('reports.export')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" disabled={busy || !data} onClick={() => void download(tab)}>
+              <Download aria-hidden /> {t('reports.export')}
+            </Button>
+            {data && <QueuedPdfButton key={`${tab}?${query}`} path="/reports/pdf" query={String(new URLSearchParams({ report: tab, ...Object.fromEntries(query) }))} fileName={`${tab}-${from}-${to}.pdf`} />}
+          </div>
         </div>
         {loading || !data ? (
           !err && <TableSkeleton rows={6} />
