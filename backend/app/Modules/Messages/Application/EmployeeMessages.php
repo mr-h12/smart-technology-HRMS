@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Messages\Application;
 
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
+use App\Modules\Messages\Domain\MessageKind;
 use App\Modules\Messages\Domain\WhatsAppLink;
 use App\Modules\Messages\Infrastructure\Eloquent\EmployeeMessage;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -82,6 +84,29 @@ final class EmployeeMessages
         return ['batch_id' => $batch, 'sent' => array_map(fn (array $m) => self::sent($this->log($m['employee'], $kind, $m['body'], $batch)), $messages)];
     }
 
+    /**
+     * Logs one payslip email per employee under one batch, queued, and queues each send (it waits for its PDF to render).
+     *
+     * @param  list<array{employee: Employee, body: string, export_id: string}>  $emails
+     * @return array{batch_id: string, sent: list<array<string, mixed>>}
+     */
+    public function logEmails(array $emails): array
+    {
+        $batch = (string) Str::uuid7();
+        $sent = [];
+        foreach ($emails as $m) {
+            $e = $m['employee'];
+            $row = EmployeeMessage::create([
+                'employee_id' => $e->id, 'kind' => MessageKind::Payslip->value, 'channel' => 'email', 'email' => (string) $e->email,
+                'body' => $m['body'], 'batch_id' => $batch, 'status' => 'queued', 'export_id' => $m['export_id'],
+            ])->setRelation('employee', $e)->load('creator:id,name');
+            Bus::dispatch(new SendPayslipEmail((string) $row->id));
+            $sent[] = [...self::row($row), 'name_ar' => $e->name_ar];
+        }
+
+        return ['batch_id' => $batch, 'sent' => $sent];
+    }
+
     private function log(Employee $e, string $kind, string $body, ?string $batch): EmployeeMessage
     {
         return EmployeeMessage::create([
@@ -100,7 +125,8 @@ final class EmployeeMessages
     private static function row(EmployeeMessage $m): array
     {
         return [
-            'id' => $m->id, 'employee_id' => $m->employee_id, 'kind' => $m->kind, 'channel' => $m->channel, 'phone' => $m->phone, 'body' => $m->body,
+            'id' => $m->id, 'employee_id' => $m->employee_id, 'kind' => $m->kind, 'channel' => $m->channel, 'phone' => $m->phone, 'email' => $m->email,
+            'status' => $m->status, 'failure' => $m->failure, 'body' => $m->body,
             'batch_id' => $m->batch_id, 'sent_at' => Carbon::parse((string) $m->getAttribute('created_at'))->toIso8601String(), 'sent_by' => $m->creator?->name,
         ];
     }

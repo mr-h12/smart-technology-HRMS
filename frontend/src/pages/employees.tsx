@@ -46,7 +46,7 @@ const WORKERS = ['permanent_worker', 'day_laborer'] // a worker belongs to a hom
 const SITED = [...WORKERS, 'office'] // an office employee's site only lists them at it in HR's filter; they keep a manager too
 const GENDERS = ['male', 'female']
 const PAY_METHODS = ['cash', 'bank']
-const IDENTITY = ['name_ar', 'name_en', 'fingerprint_name', 'gender', 'national_id', 'insurance_no', 'phone', 'address', 'department', 'residence_id', 'pay_method', 'bank_account', 'hire_date', 'contract_end_date', 'termination_date', 'termination_reason', 'hr_notes']
+const IDENTITY = ['name_ar', 'name_en', 'fingerprint_name', 'gender', 'national_id', 'insurance_no', 'phone', 'email', 'address', 'department', 'residence_id', 'pay_method', 'bank_account', 'hire_date', 'contract_end_date', 'termination_date', 'termination_reason', 'hr_notes']
 const PAY = ['salary', 'raise', 'insured_basic', 'daily_wage', 'shift_start', 'shift_end']
 
 
@@ -419,6 +419,7 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
             {has('national_id') && <TextField name="national_id" label={t('employee.national_id')} inputMode="numeric" {...f} />}
             {has('insurance_no') && <TextField name="insurance_no" label={t('employee.insurance_no')} inputMode="numeric" dir="ltr" {...f} />}
             <TextField name="phone" label={t('employee.phone')} inputMode="numeric" autoComplete="tel" maxLength={11} {...f} />
+            <TextField name="email" ns="emp-" label={t('employee.email')} type="email" dir="ltr" autoComplete="email" maxLength={255} {...f} />
             <TextField name="address" label={t('employee.address')} {...f} />
           </>
         ))}

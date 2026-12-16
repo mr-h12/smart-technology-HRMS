@@ -12,9 +12,16 @@ use App\Modules\Payroll\Application\PayslipSource;
 use App\Modules\Payroll\Domain\Money;
 use App\Modules\Payroll\Domain\PayrollRefused;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
+use App\Modules\Pdf\Application\PayslipBundle;
+use App\Modules\Pdf\Application\PayslipIssuer;
+use App\Modules\Pdf\Application\RenderPdf;
 use App\Modules\Pdf\Application\Types\PayslipRows;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use stdClass;
 
 /**
  * The payslip «مفردات المرتب» as a WhatsApp message (owner, 2026-12-16): for an approved period only, one message per employee in its
@@ -27,7 +34,12 @@ final class PayslipMessages
     /** How many approved periods the page offers. */
     private const PERIODS = 24;
 
-    public function __construct(private readonly PayslipSource $source, private readonly EmployeeMessages $messages) {}
+    public function __construct(
+        private readonly PayslipSource $source,
+        private readonly EmployeeMessages $messages,
+        private readonly PayslipBundle $bundle,
+        private readonly PayslipIssuer $issuer,
+    ) {}
 
     /** @return list<array{group: string, start: string, end: string}> the approved periods, newest first */
     public function periods(): array
@@ -72,6 +84,75 @@ final class PayslipMessages
 
             return [...$this->messages->logEach($prepared, MessageKind::Payslip->value), 'skipped' => $skipped];
         });
+    }
+
+    /**
+     * The payslip of every employee of the approved period who has an email, by email, the issued payslip PDF attached (owner,
+     * 2026-12-16). An employee whose payslip of the current snapshot is not issued yet gets it issued here (a serial each, rendered on
+     * the pdf queue); the send waits for the render. No email, or an overridden net (no payslip PDF), is skipped and named.
+     *
+     * @return array{batch_id: string, sent: list<array<string, mixed>>, skipped: list<array{id: string, name_ar: string, reason: string}>}
+     */
+    public function email(EmployeeType $group, string $start, Authenticatable $actor): array
+    {
+        $period = Period::startingAt($group, $start);
+        $current = $this->source->current($period) ?? throw ValidationException::withMessages(['period_start' => __('messages.payslip_not_approved')]);
+        $lines = $this->source->currentLines($current['id']) ?? throw ValidationException::withMessages(['period_start' => __('messages.payslip_not_approved')]);
+
+        return DB::transaction(function () use ($group, $period, $current, $lines, $actor): array {
+            $issued = collect($this->bundle->rowsOf($current['id'], $current['number']))->keyBy(fn (stdClass $row) => (string) $row->employee_id);
+            $ids = array_map(fn (array $l) => (string) $l['employee']['id'], $lines);
+            $employees = Employee::whereIn('id', $ids)->get(['id', 'name_ar', 'gender', 'email'])->keyBy('id');
+            $version = (int) PayrollPeriod::whereKey($current['id'])->value('version');
+            $prepared = $skipped = [];
+            foreach ($lines as $line) {
+                $e = $employees->get((string) $line['employee']['id']);
+                if ($e === null) {
+                    continue;
+                }
+                $id = (string) $e->id;
+                if (! filled($e->email)) {
+                    $skipped[] = ['id' => $id, 'name_ar' => (string) $e->name_ar, 'reason' => 'no_email'];
+
+                    continue;
+                }
+                try {
+                    PayslipRows::of($group->value, $line['components']);
+                } catch (PayrollRefused) {
+                    $skipped[] = ['id' => $id, 'name_ar' => (string) $e->name_ar, 'reason' => 'net_overridden'];
+
+                    continue;
+                }
+                $export = $issued->get($id) ?? $this->issue($period, $version, $id, $actor);
+                $prepared[] = ['employee' => $e, 'body' => self::emailText($e, $period), 'export_id' => (string) $export->id];
+            }
+
+            return [...$this->messages->logEmails($prepared), 'skipped' => $skipped];
+        });
+    }
+
+    /** Issues one employee's payslip of the current snapshot and queues its render. */
+    private function issue(Period $period, int $version, string $employeeId, Authenticatable $actor): stdClass
+    {
+        [$rows] = $this->issuer->issue($period, $version, $employeeId, (string) Str::uuid7(), $actor, null);
+        $row = $rows[0];
+        if ($row->status === 'pending') {
+            Bus::dispatch(new RenderPdf((string) $row->id));
+        }
+
+        return $row;
+    }
+
+    /** The email's text: a greeting by gender, the month and its dates, and HR's signature line. */
+    public static function emailText(Employee $e, Period $period): string
+    {
+        [$year, $month] = explode('-', $period->end);
+        $date = fn (string $d) => str_replace('-', '/', $d);
+
+        return (string) __('messages.payslip_email.body', [
+            'title' => __('messages.payslip_email.'.($e->gender === 'female' ? 'female' : 'male'), [], 'ar'), 'name' => (string) $e->name_ar,
+            'month' => (int) $month.'/'.$year, 'start' => $date($period->start), 'end' => $date($period->end),
+        ], 'ar');
     }
 
     /**

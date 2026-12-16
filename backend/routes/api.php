@@ -226,6 +226,7 @@ Route::middleware('auth')->group(function (): void {
     // Payslips «مفردات المرتب» on WhatsApp (owner 2026-12-16): approved periods only, for HR (both permissions, all scope).
     Route::get('messages/payslips/periods', [MessageController::class, 'payslipPeriods'])->middleware(['permission:message.send', 'permission:payroll.view']);
     Route::post('messages/payslips', [MessageController::class, 'payslips'])->middleware(['permission:message.send', 'permission:payroll.view']);
+    Route::post('messages/payslips/email', [MessageController::class, 'payslipEmails'])->middleware(['permission:message.send', 'permission:payroll.view', 'permission:hr_forms.generate']);
 
     // The probation review (Release 3 item 6): HR's decision at the end of the 90-day probation.
     Route::prefix('employees/{employee}/probation')->controller(ProbationController::class)->whereUuid(['employee', 'review'])->group(function (): void {

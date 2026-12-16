@@ -75,3 +75,26 @@ test('without payroll access the payslip section is not shown', async () => {
   await screen.findByRole('checkbox', { name: 'منى مثال' })
   expect(screen.queryByRole('button', { name: 'إرسال المفردات' })).toBeNull()
 })
+
+test('HR emails the payslips: the email route, queued statuses and those without an email named', async () => {
+  const user = userEvent.setup()
+  const post = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { batch_id: 'b3', sent: [{ id: 'm3', kind: 'payslip', channel: 'email', name_ar: 'منى مثال', phone: null, email: 'mona@example.test', status: 'queued' }], skipped: [{ id: 'e4', name_ar: 'سامي', reason: 'no_email' }] } }))
+  mockFetch({
+    'GET /api/v1/sites': () => json(200, { data: [] }),
+    'GET /api/v1/employees': () => json(200, { data: [emp] }),
+    'GET /api/v1/messages/payslips/periods': () => json(200, { data: { items: [{ group: 'engineer', start: '2026-09-26', end: '2026-10-25' }] } }),
+    'POST /api/v1/messages/payslips/email': post,
+  })
+  renderWithAuth(<MessagesPage />, ['message.send.all', 'payroll.view.all'])
+  await user.click(await screen.findByRole('button', { name: 'إرسال المفردات' }))
+  const dialog = await screen.findByRole('dialog', { name: 'إرسال مفردات المرتب' })
+  await user.selectOptions(within(dialog).getByRole('combobox', { name: 'طريقة الإرسال' }), 'email')
+  expect(within(dialog).getByText(/ومعاه ملف المفردات/)).toBeInTheDocument()
+  await user.click(within(dialog).getByRole('button', { name: 'سجّل الرسائل' }))
+  await vi.waitFor(() => expect(post).toHaveBeenCalled())
+  expect(await screen.findByText('mona@example.test')).toBeInTheDocument()
+  expect(screen.getByText('في الانتظار')).toBeInTheDocument()
+  expect(screen.getByText(/ما لهمش إيميل/)).toHaveTextContent('سامي')
+  expect(screen.queryByRole('button', { name: 'نسخ الأرقام' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'فتح واتساب' })).toBeNull()
+})

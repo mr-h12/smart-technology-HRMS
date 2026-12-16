@@ -12,7 +12,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** @property string|null $gender null only for a day laborer a site manager added, until HR completes the record */
+/**
+ * @property string|null $gender null only for a day laborer a site manager added, until HR completes the record
+ * @property string|null $email optional; the payslip email goes to it (owner, 2026-12-16)
+ */
 class Employee extends Model
 {
     use Audited;

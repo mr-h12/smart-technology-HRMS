@@ -5,10 +5,16 @@ namespace Tests\Feature;
 use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
+use App\Modules\Messages\Application\PayslipMail;
+use App\Modules\Messages\Application\SendPayslipEmail;
 use App\Modules\Payroll\Application\PayrollClose;
 use App\Modules\Payroll\Application\PayrollSheet;
+use App\Modules\Pdf\Application\RenderPdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Tests\PayoutFixtures;
 use Tests\TestCase;
 
@@ -79,5 +85,86 @@ final class PayslipMessagesTest extends TestCase
         $this->postJson('/api/v1/messages/payslips', ['group' => 'engineer', 'period_start' => self::START])->assertForbidden();
         $this->actingAs($this->managerOf($this->workSite()), 'api');
         $this->postJson('/api/v1/messages/payslips', ['group' => 'engineer', 'period_start' => self::START])->assertForbidden();
+    }
+
+    private const EMAIL = '/api/v1/messages/payslips/email';
+
+    /** Renders the export as the pdf worker would: a file on the local disk and status ready. */
+    private function rendered(string $exportId): void
+    {
+        $path = (string) DB::table('hr_form_exports')->where('id', $exportId)->value('storage_path');
+        Storage::disk('local')->put($path, '%PDF-1.7 payslip');
+        DB::table('hr_form_exports')->where('id', $exportId)->update(['status' => 'ready', 'sha256' => hash('sha256', '%PDF-1.7 payslip'), 'size_bytes' => 16]);
+    }
+
+    public function test_hr_emails_each_payslip_with_its_pdf_issuing_the_missing_ones(): void
+    {
+        Queue::fake();
+        Mail::fake();
+        Storage::fake('local');
+        $mona = $this->employee('engineer', '2026-01-01', ['email' => 'mona@example.test', 'gender' => 'female']);
+        $this->employee('engineer');   // no email
+        $this->approve();
+
+        $res = $this->postJson(self::EMAIL, ['group' => 'engineer', 'period_start' => self::START])->assertCreated()
+            ->assertJsonCount(1, 'data.sent')->assertJsonPath('data.sent.0.channel', 'email')->assertJsonPath('data.sent.0.status', 'queued')
+            ->assertJsonPath('data.sent.0.email', 'mona@example.test')->assertJsonPath('data.skipped.0.reason', 'no_email');
+        $this->assertStringContainsString('الأستاذة Engineer-1', (string) $res->json('data.sent.0.body'));
+        $message = (string) $res->json('data.sent.0.id');
+        $export = (string) DB::table('employee_messages')->where('id', $message)->value('export_id');
+        $this->assertSame($mona, DB::table('hr_form_exports')->where('id', $export)->value('employee_id'));
+        Queue::assertPushed(RenderPdf::class, fn (RenderPdf $job) => $job->exportId === $export);
+        Queue::assertPushed(SendPayslipEmail::class, fn (SendPayslipEmail $job) => $job->messageId === $message);
+
+        (new SendPayslipEmail($message))->handle();   // still rendering: it waits
+        $this->assertSame('queued', DB::table('employee_messages')->where('id', $message)->value('status'));
+        Mail::assertNothingSent();
+
+        $this->rendered($export);
+        (new SendPayslipEmail($message))->handle();
+        (new SendPayslipEmail($message))->handle();   // a replay sends nothing more
+        Mail::assertSent(PayslipMail::class, 1);
+        Mail::assertSent(PayslipMail::class, fn (PayslipMail $m) => $m->hasTo('mona@example.test') && $m->subjectLine === 'مفردات مرتب شهر 10/2026'
+            && $m->filename === 'payslip-2026-10.pdf' && $m->pdf === '%PDF-1.7 payslip');
+        $this->assertSame('sent', DB::table('employee_messages')->where('id', $message)->value('status'));
+        $this->getJson("/api/v1/employees/{$mona}/messages")->assertJsonPath('data.items.0.status', 'sent');
+
+        // A second send reuses the issued payslip: no new serial, no new render.
+        $serials = DB::table('hr_form_exports')->count();
+        $this->postJson(self::EMAIL, ['group' => 'engineer', 'period_start' => self::START])->assertCreated();
+        $this->assertSame($serials, DB::table('hr_form_exports')->count());
+        Queue::assertPushed(RenderPdf::class, 1);
+    }
+
+    public function test_a_failed_pdf_or_send_marks_the_email_failed(): void
+    {
+        Queue::fake();
+        Mail::fake();
+        $this->employee('engineer', '2026-01-01', ['email' => 'a@example.test']);
+        $this->approve();
+        $message = (string) $this->postJson(self::EMAIL, ['group' => 'engineer', 'period_start' => self::START])->json('data.sent.0.id');
+        DB::table('hr_form_exports')->update(['status' => 'failed', 'failure_code' => 'render_failed']);
+
+        (new SendPayslipEmail($message))->handle();
+        $this->assertSame(['failed', 'pdf_failed'], array_values((array) DB::table('employee_messages')->where('id', $message)->first(['status', 'failure'])));
+        Mail::assertNothingSent();
+
+        DB::table('employee_messages')->where('id', $message)->update(['status' => 'queued', 'failure' => null]);
+        (new SendPayslipEmail($message))->failed(null);
+        $this->assertSame('send_failed', DB::table('employee_messages')->where('id', $message)->value('failure'));
+    }
+
+    public function test_only_hr_emails_payslips_and_the_email_field_is_checked(): void
+    {
+        $id = $this->employee('engineer');
+        $this->patchJson("/api/v1/employees/{$id}", ['email' => 'not an email'])->assertStatus(422);
+        $this->patchJson("/api/v1/employees/{$id}", ['email' => 'ok@example.test'])->assertOk()->assertJsonPath('data.email', 'ok@example.test');
+        $this->postJson(self::EMAIL, ['group' => 'engineer', 'period_start' => self::START])->assertStatus(422);   // not approved
+
+        $this->signIn('ceo');
+        $this->postJson(self::EMAIL, ['group' => 'engineer', 'period_start' => self::START])->assertForbidden();
+        $this->actingAs($this->managerOf($this->workSite()), 'api');
+        $this->postJson(self::EMAIL, ['group' => 'engineer', 'period_start' => self::START])->assertForbidden();
+        $this->getJson("/api/v1/employees/{$id}")->assertJsonMissingPath('data.email');
     }
 }
