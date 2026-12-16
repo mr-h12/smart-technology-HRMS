@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Modules\Identity\Infrastructure\Eloquent\Permission;
 use App\Modules\Identity\Infrastructure\Eloquent\Role;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -43,5 +44,18 @@ abstract class TestCase extends BaseTestCase
         $this->actingAs($user, 'api');
 
         return $user;
+    }
+
+    /** A user of a new role holding exactly these `resource.action.scope` grants. */
+    protected function holderOf(string ...$triples): User
+    {
+        $slug = 'synthetic-'.Str::lower(Str::random(6));
+        $role = Role::create(['slug' => $slug, 'name' => $slug, 'name_ar' => "اختبار {$slug}"]);
+        foreach ($triples as $triple) {
+            [$resource, $action, $scope] = explode('.', $triple);
+            $role->permissions()->attach(Permission::firstOrCreate(compact('resource', 'action', 'scope'))->getKey());
+        }
+
+        return $this->makeUser($role->slug);
     }
 }

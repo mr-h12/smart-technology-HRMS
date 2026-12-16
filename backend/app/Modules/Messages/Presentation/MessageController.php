@@ -58,32 +58,34 @@ final class MessageController
         return ApiEnvelope::single($request, ['items' => $this->payslips->periods()]);
     }
 
-    /** One payslip message per employee of an approved period (owner 2026-12-16): HR only, so a holder below `all` scope is refused. */
+    /** One payslip message per employee of an approved period (owner 2026-12-16): HR only, so a holder below `all` scope on either permission is refused. */
     public function payslips(Request $request): JsonResponse
     {
-        if (RequestScope::ownerId($request) !== null) {
-            throw AuthorizationRefused::of('message.send');
-        }
-        $data = $request->validate(['group' => ['required', Rule::enum(EmployeeType::class)], 'period_start' => ['required', 'date_format:Y-m-d']]);
-        $group = EmployeeType::from((string) $data['group']);
-        try {
-            $result = $this->payslips->send($group, (string) $data['period_start']);
-        } catch (InvalidArgumentException) {
-            throw ValidationException::withMessages(['period_start' => __('messages.payslip_not_approved')]);
-        }
-
-        return ApiEnvelope::single($request, $result, 201);
+        return $this->payslipSend($request, ['message.send', 'payroll.view'],
+            fn (EmployeeType $group, string $start, string $key) => $this->payslips->send($group, $start, $key, (string) ($request->user()?->getAuthIdentifier() ?? throw new AuthenticationException)));
     }
 
     /** Payslips by email with the PDF (owner 2026-12-16): HR only, like the WhatsApp send, and the payslip issue permission. */
     public function payslipEmails(Request $request): JsonResponse
     {
-        if (RequestScope::ownerId($request) !== null) {
-            throw AuthorizationRefused::of('message.send');
+        return $this->payslipSend($request, ['message.send', 'payroll.view', 'hr_forms.generate'],
+            fn (EmployeeType $group, string $start, string $key) => $this->payslips->email($group, $start, $key, $request->user() ?? throw new AuthenticationException));
+    }
+
+    /**
+     * @param  non-empty-list<string>  $abilities  every permission of the route, each needed at `all` scope
+     * @param  callable(EmployeeType, string, string): array<string, mixed>  $send
+     */
+    private function payslipSend(Request $request, array $abilities, callable $send): JsonResponse
+    {
+        if (RequestScope::narrowestOwnerId($request, ...$abilities) !== null) {
+            throw AuthorizationRefused::of($abilities[0]);
         }
-        $data = $request->validate(['group' => ['required', Rule::enum(EmployeeType::class)], 'period_start' => ['required', 'date_format:Y-m-d']]);
+        $data = $request->validate([
+            'group' => ['required', Rule::enum(EmployeeType::class)], 'period_start' => ['required', 'date_format:Y-m-d'], 'idempotency_key' => ['required', 'uuid'],
+        ]);
         try {
-            $result = $this->payslips->email(EmployeeType::from((string) $data['group']), (string) $data['period_start'], $request->user() ?? throw new AuthenticationException);
+            $result = $send(EmployeeType::from((string) $data['group']), (string) $data['period_start'], (string) $data['idempotency_key']);
         } catch (InvalidArgumentException) {
             throw ValidationException::withMessages(['period_start' => __('messages.payslip_not_approved')]);
         }

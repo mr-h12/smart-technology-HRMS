@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Reports\Application;
 
 use App\Modules\Payroll\Domain\Money;
+use App\Modules\Reports\Domain\ReportAmount;
 use App\Modules\Reports\Infrastructure\XlsxReportWriter;
 
 /**
@@ -63,8 +64,8 @@ final class SiteLaborCostExport
     }
 
     /** @param  numeric-string  $v */
-    private static function amount(string $v): float
+    private static function amount(string $v): ReportAmount
     {
-        return (float) Money::round2($v);
+        return new ReportAmount(Money::round2($v));
     }
 }

@@ -75,11 +75,11 @@ final class EmployeeMessages
      * Logs one prepared message per employee under one batch, each with its own text (the payslips), and answers each wa.me link.
      *
      * @param  list<array{employee: Employee, body: string}>  $messages
+     * @param  string  $batch  the batch id, from the request's idempotency key
      * @return array{batch_id: string, sent: list<array<string, mixed>>}
      */
-    public function logEach(array $messages, string $kind): array
+    public function logEach(array $messages, string $kind, string $batch): array
     {
-        $batch = (string) Str::uuid7();
 
         return ['batch_id' => $batch, 'sent' => array_map(fn (array $m) => self::sent($this->log($m['employee'], $kind, $m['body'], $batch)), $messages)];
     }
@@ -90,9 +90,8 @@ final class EmployeeMessages
      * @param  list<array{employee: Employee, body: string, export_id: string}>  $emails
      * @return array{batch_id: string, sent: list<array<string, mixed>>}
      */
-    public function logEmails(array $emails): array
+    public function logEmails(array $emails, string $batch): array
     {
-        $batch = (string) Str::uuid7();
         $sent = [];
         foreach ($emails as $m) {
             $e = $m['employee'];
@@ -113,6 +112,17 @@ final class EmployeeMessages
             'employee_id' => $e->id, 'kind' => $kind, 'channel' => 'whatsapp', 'phone' => (string) $e->phone,
             'body' => str_replace(self::NAME, (string) $e->name_ar, $body), 'batch_id' => $batch,
         ])->setRelation('employee', $e)->load('creator:id,name');
+    }
+
+    /**
+     * The messages of one batch as its send answered them (a replayed request gets them back).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function batch(string $batch): array
+    {
+        return array_values(EmployeeMessage::with(['employee:id,name_ar', 'creator:id,name'])->where('batch_id', $batch)->orderBy('id')->get()
+            ->map(fn (EmployeeMessage $m) => $m->channel === 'whatsapp' ? self::sent($m) : [...self::row($m), 'name_ar' => $m->employee?->name_ar])->all());
     }
 
     /** @return array<string, mixed> */

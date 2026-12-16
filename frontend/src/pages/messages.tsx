@@ -1,5 +1,5 @@
 import { Copy, FileText, MessageCircle, Send } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type Errs, ErrorBanner, FormDialog, type Row, SelectField } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
@@ -146,6 +146,9 @@ function ResultCard({ result, text }: { result: Result; text: string }) {
 function PayslipCard({ onSent }: { onSent: (r: Result) => void }) {
   const { t } = useTranslation()
   const save = useSave()
+  // One key per send: a retry after a lost answer reuses it (the server answers the first result); a new choice or a done send gets a new one.
+  const key = useRef<{ of: string; id: string } | undefined>(undefined)
+  const keyFor = (of: string) => (key.current?.of === of ? key.current : (key.current = { of, id: crypto.randomUUID() })).id
   const { data, err } = useApi<{ items: ApprovedPeriod[] }>('/messages/payslips/periods')
   const periods = data?.items ?? []
   const label = (p: ApprovedPeriod) => `${t(`enum.type.${p.group}`)}: ${p.start} → ${p.end}`
@@ -162,10 +165,11 @@ function PayslipCard({ onSent }: { onSent: (r: Result) => void }) {
           validate={(f): Errs => (f.period ? {} : { period: t('hrMessages.payslips.pick') })}
           submit={(f) => {
             const [group, period_start] = f.period.split('|')
-            return save<Result>(f.channel === 'email' ? '/messages/payslips/email' : '/messages/payslips', { method: 'POST', body: { group, period_start } }, ['/employees/'])
+            const idempotency_key = keyFor(`${f.period}|${f.channel}`)
+            return save<Result>(f.channel === 'email' ? '/messages/payslips/email' : '/messages/payslips', { method: 'POST', body: { group, period_start, idempotency_key } }, ['/employees/'])
           }}
-          onDone={onSent}
-          shown={['period', 'channel', 'group', 'period_start']}
+          onDone={(r) => { key.current = undefined; onSent(r) }}
+          shown={['period', 'channel', 'group', 'period_start', 'idempotency_key']}
         >
           {(f) => (
             <>

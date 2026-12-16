@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Reports\Application;
 
 use App\Modules\Pdf\Infrastructure\FilePdfAssets;
+use App\Modules\Reports\Domain\ReportAmount;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -98,12 +99,12 @@ final class HrReportsPdf
         Cache::forget(self::pendingKey($key));
     }
 
-    /** @param  array{title: string, scope: list<string>, note: ?string, sections: list<array{heading: ?string, header: list<string>, rows: list<list<string|int|float|null>>}>}  $table */
+    /** @param  array{title: string, scope: list<string>, note: ?string, sections: list<array{heading: ?string, header: list<string>, rows: list<list<string|int|ReportAmount|null>>}>}  $table */
     public function html(string $report, array $table): string
     {
-        $cell = fn (string|int|float|null $v) => match (true) {
+        $cell = fn (string|int|ReportAmount|null $v) => match (true) {
             $v === null => '—',
-            is_float($v) => number_format($v, 2),
+            $v instanceof ReportAmount => $v->display(),
             default => (string) $v,
         };
 
@@ -121,7 +122,7 @@ final class HrReportsPdf
             'sections' => array_map(fn (array $s) => [
                 'heading' => $s['heading'],
                 'header' => $s['header'],
-                'rows' => array_map(fn (array $r) => array_map(fn (string|int|float|null $v) => ['text' => $cell($v), 'num' => ! is_string($v)], $r), $s['rows']),
+                'rows' => array_map(fn (array $r) => array_map(fn (string|int|ReportAmount|null $v) => ['text' => $cell($v), 'num' => ! is_string($v)], $r), $s['rows']),
             ], $table['sections']),
             'logo' => FilePdfAssets::asset('letterhead/logo.png', 'image/png'),
             ...FilePdfAssets::fonts(),
@@ -130,7 +131,7 @@ final class HrReportsPdf
 
     /**
      * @param  array{0: string, 1: string, 2: ?string, 3: ?string}  $filters
-     * @return array{title: string, scope: list<string>, note: ?string, sections: list<array{heading: ?string, header: list<string>, rows: list<list<string|int|float|null>>}>}
+     * @return array{title: string, scope: list<string>, note: ?string, sections: list<array{heading: ?string, header: list<string>, rows: list<list<string|int|ReportAmount|null>>}>}
      */
     private function table(string $report, array $filters): array
     {
