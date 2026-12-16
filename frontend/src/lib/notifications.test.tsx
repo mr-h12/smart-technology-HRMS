@@ -29,3 +29,7 @@ test('the cash-installment date and amount are left-to-right isolates inside the
   const ltr = [...container.querySelectorAll('bdi[dir="ltr"]')].map((b) => b.textContent)
   expect(ltr).toEqual(['500.00', '2026-12-15'])
 })
+
+test('every type the filter offers has its own label in both languages', () => {
+  for (const lng of ['ar', 'en']) for (const k of Object.keys(VIEWS)) expect(i18n.exists(`notifications.types.${k}`, { lng }), `${lng} ${k}`).toBe(true)
+})

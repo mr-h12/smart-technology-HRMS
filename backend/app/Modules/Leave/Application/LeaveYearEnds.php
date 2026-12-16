@@ -44,6 +44,17 @@ final class LeaveYearEnds
     ) {}
 
     /**
+     * The year-end decision ids among $ids whose cash-out still waits for approval: the inbox's overdue check.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>
+     */
+    public function cashoutStillPending(array $ids): array
+    {
+        return array_values(LeaveYearDecision::whereKey($ids)->where('cashout_status', CashoutStatus::Pending->value)->pluck('id')->map(fn (mixed $id) => (string) $id)->all());
+    }
+
+    /**
      * The year's close status and the rules the screen applies.
      *
      * @return array<string, mixed>

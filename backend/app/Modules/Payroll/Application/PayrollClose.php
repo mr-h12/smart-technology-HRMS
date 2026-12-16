@@ -63,6 +63,20 @@ final class PayrollClose
     }
 
     /** The CEO approves a closed period; the snapshot stays current. HR is notified. */
+    /**
+     * The snapshot ids among $ids still waiting for approval: their period is `closed` and each is its period's latest snapshot. The inbox's overdue check.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>
+     */
+    public function stillAwaitingApproval(array $ids): array
+    {
+        return array_values(PayrollSnapshot::query()->from('payroll_snapshots as s')->join('payroll_periods as p', 'p.id', '=', 's.payroll_period_id')
+            ->whereIn('s.id', $ids)->where('p.state', 'closed')
+            ->whereRaw('s.number = (select max(x.number) from payroll_snapshots x where x.payroll_period_id = s.payroll_period_id)')
+            ->pluck('s.id')->map(fn (mixed $id) => (string) $id)->all());
+    }
+
     public function approve(Period $p, int $version): void
     {
         $this->decide($p, $version, 'closed', 'approved', PayrollAuditEvents::APPROVED, 'approved', false, null, 'payroll_approved');
