@@ -25,6 +25,8 @@ return [
         'future_month' => 'A month that has not started cannot be shown.',
     ],
     'hr' => [
+        'leave_taken' => 'Leave taken',
+        'empty' => 'Nothing for this choice.',
         'too_long' => 'Pick 1 to :max months, with the first month before the last.',
         'future_month' => 'A month that has not started cannot be shown.',
         'range' => 'from :from to :to',

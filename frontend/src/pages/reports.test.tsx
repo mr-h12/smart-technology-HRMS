@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { queryClient } from '@/lib/query'
@@ -40,7 +40,7 @@ test('opens on the last three months and shows each report in its tab, with the 
   mockFetch({ 'GET /api/v1/reports': () => json(200, { data: DATA }), 'GET /api/v1/sites': () => json(200, { data: [] }) })
   renderWithAuth(<ReportsPage />, VIEW)
   const head = await screen.findByRole('table', { name: 'عدد الموظفين' })
-  expect(urls('/reports')).toEqual(['/api/v1/reports?from=2026-09&to=2026-11'])
+  expect(urls('/reports?')).toEqual(['/api/v1/reports?from=2026-09&to=2026-11'])
   expect(within(head).getByRole('row', { name: /2026-11/ })).toHaveTextContent('2026-1166')
   expect(screen.getByText(/أرقام تقديرية لفترات لسه مفتوحة/)).toHaveTextContent('أرقام تقديرية لفترات لسه مفتوحة: 2026-11')
 
@@ -63,10 +63,29 @@ test('a site hides turnover and the type filter goes to the query', async () => 
   await screen.findByRole('table', { name: 'عدد الموظفين' })
   await user.selectOptions(screen.getByRole('combobox', { name: 'الموقع' }), 's1')
   await user.selectOptions(screen.getByRole('combobox', { name: 'نوع الموظف' }), 'engineer')
-  expect(urls('/reports').at(-1)).toBe('/api/v1/reports?from=2026-09&to=2026-11&type=engineer&site_id=s1')
+  expect(urls('/reports?').at(-1)).toBe('/api/v1/reports?from=2026-09&to=2026-11&type=engineer&site_id=s1')
   expect(screen.queryByRole('tab', { name: 'دوران الموظفين' })).not.toBeInTheDocument()
   await user.click(screen.getByRole('tab', { name: 'المرتبات' }))
   expect(screen.getByRole('columnheader', { name: 'تكلفة الموقع' })).toBeInTheDocument()
+})
+
+test('the open tab downloads as a PDF of the same filters', async () => {
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }))
+  mockFetch({
+    'GET /api/v1/reports': () => json(200, { data: DATA }),
+    'GET /api/v1/sites': () => json(200, { data: [] }),
+    'GET /api/v1/reports/pdf': () => json(200, { data: { status: 'ready' } }),
+    'POST /api/v1/reports/pdf': () => json(200, { data: { status: 'ready' } }),
+    'GET /api/v1/reports/pdf/download': () => new Response('%PDF'),
+  })
+  renderWithAuth(<ReportsPage />, VIEW)
+  await screen.findByRole('table', { name: 'عدد الموظفين' })
+  await user.click(screen.getByRole('tab', { name: 'الحضور' }))
+  await user.click(screen.getByRole('button', { name: 'تصدير PDF' }))
+  await waitFor(() => expect(urls('/reports/pdf/download')).toEqual(['/api/v1/reports/pdf/download?report=attendance&from=2026-09&to=2026-11']))
+  expect(click).toHaveBeenCalled()
+  click.mockRestore()
 })
 
 test('without the permission the page is not found', () => {

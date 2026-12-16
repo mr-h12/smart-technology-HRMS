@@ -1,11 +1,11 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Download, FileText, MapPin } from 'lucide-react'
-import { Fragment, useEffect, useState } from 'react'
+import { ChevronDown, ChevronLeft, ChevronRight, Download, MapPin } from 'lucide-react'
+import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { Alert } from '@/components/common/Alert'
-import { downloadFile } from '@/components/PdfPanel'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
+import { QueuedPdfButton } from '@/components/common/QueuedPdfButton'
 import { PeriodArrows, type PeriodRange } from '@/components/common/PeriodArrows'
 import { cairoToday, ErrorBanner, ltrDates, SelectField, useMoney } from '@/components/form'
 import { TableSkeleton } from '@/components/layout/PageSkeleton'
@@ -15,7 +15,7 @@ import { Card } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { apiBlob } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { useApi, useSave } from '@/lib/query'
+import { useApi } from '@/lib/query'
 import { cn } from '@/lib/utils'
 import { NotFoundPage } from './pages'
 
@@ -117,7 +117,7 @@ export function SiteCostPage() {
           </>
         )}
         <div className="ms-auto flex flex-wrap items-center gap-2">
-          {query && data && data.rows.length > 0 && <PdfButton query={String(query)} fileName={mode === 'month' ? `site-cost-${month}.pdf` : `site-cost-${group}-${start}.pdf`} />}
+          {query && data && data.rows.length > 0 && <QueuedPdfButton path="/site-cost/pdf" query={String(query)} fileName={mode === 'month' ? `site-cost-${month}.pdf` : `site-cost-${group}-${start}.pdf`} />}
           <Button type="button" variant="outline" disabled={busy || !data || !data.rows.length} onClick={() => void download()}>
             <Download aria-hidden /> {t('siteCost.export')}
           </Button>
@@ -186,58 +186,5 @@ export function SiteCostPage() {
         </Card>
       )}
     </div>
-  )
-}
-
-/**
- * The report as a PDF (design 2026-12-15, "PDF"): asks for it, and when the file of these figures is not stored yet, waits for the
- * `pdf` queue (polling its state every 3 s) and downloads it once ready. A failed render says so and offers a retry.
- */
-function PdfButton({ query, fileName }: { query: string; fileName: string }) {
-  const { t } = useTranslation()
-  const save = useSave()
-  const { data, reload } = useApi<{ status: 'none' | 'pending' | 'ready' | 'failed' }>(`/site-cost/pdf?${query}`)
-  const [waiting, setWaiting] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<Error>()
-  const status = data?.status
-  const polling = waiting || status === 'pending'
-  const fetchFile = () => downloadFile(`/site-cost/pdf/download?${query}`, fileName)
-
-  useEffect(() => {
-    if (!polling) return
-    const timer = window.setInterval(reload, 3000)
-    return () => window.clearInterval(timer)
-  }, [polling, reload])
-  useEffect(() => {
-    if (!waiting || (status !== 'ready' && status !== 'failed')) return
-    setWaiting(false)
-    if (status === 'ready') void fetchFile().catch(setError)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchFile only closes over query and fileName
-  }, [waiting, status])
-
-  async function build() {
-    setBusy(true)
-    setError(undefined)
-    try {
-      const res = await save<{ status: 'ready' | 'pending' }>(`/site-cost/pdf?${query}`, {}, [`/site-cost/pdf?${query}`])
-      if (res.status === 'ready') await fetchFile()
-      else setWaiting(true)
-    } catch (e) {
-      setError(e as Error)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <>
-      {polling && <p role="status" className="text-sm text-muted-foreground">{t('siteCost.pdfBuilding')}</p>}
-      {status === 'failed' && !waiting && <p role="alert" className="text-sm text-destructive">{t('siteCost.pdfFailed')}</p>}
-      {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
-      <Button type="button" variant="outline" disabled={busy || polling} onClick={() => void build()}>
-        <FileText aria-hidden /> {t(status === 'failed' ? 'siteCost.pdfRetry' : 'siteCost.pdf')}
-      </Button>
-    </>
   )
 }

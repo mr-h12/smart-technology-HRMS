@@ -7,8 +7,13 @@ use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollSnapshot;
+use App\Modules\Pdf\Domain\Contracts\PdfRendererInterface;
+use App\Modules\Reports\Application\HrReportsPdf;
+use App\Modules\Reports\Application\RenderHrReportPdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\AttendanceFixtures;
 use Tests\TestCase;
@@ -137,6 +142,59 @@ class HrReportsTest extends TestCase
                 ->assertDownload("{$report}-2026-10-2026-10.xlsx");
         }
         $this->get('/api/v1/reports/export?report=nothing&from=2026-10&to=2026-10')->assertStatus(422);
+    }
+
+    public function test_a_report_pdf_is_queued_once_then_ready_and_new_figures_make_a_new_file(): void
+    {
+        Queue::fake();
+        Storage::fake('local');
+        $this->employee('engineer', '2026-10-05');
+        $q = 'report=turnover&from=2026-10&to=2026-10';
+
+        $this->getJson("/api/v1/reports/pdf?{$q}")->assertOk()->assertJsonPath('data.status', 'none');
+        $this->postJson("/api/v1/reports/pdf?{$q}")->assertStatus(202)->assertJsonPath('data.status', 'pending');
+        $this->postJson("/api/v1/reports/pdf?{$q}")->assertStatus(202);   // a second click adds no job
+        Queue::assertPushed(RenderHrReportPdf::class, 1);
+        $this->get("/api/v1/reports/pdf/download?{$q}")->assertNotFound();
+
+        $html = null;
+        $renderer = $this->createMock(PdfRendererInterface::class);
+        $renderer->expects($this->once())->method('pdf')->willReturnCallback(function (string $h) use (&$html) {
+            $html = $h;
+
+            return '%PDF-1.7 fake';
+        });
+        Queue::pushed(RenderHrReportPdf::class)->first()->handle($renderer, app(HrReportsPdf::class));
+
+        // Arabic, the range, the table, and no signature line
+        $this->assertStringContainsString('دوران الموظفين', $html);
+        $this->assertStringContainsString('2026-10', $html);
+        $this->assertStringContainsString('مهندس', $html);
+        $this->assertStringNotContainsString('توقيع', $html);
+        $this->getJson("/api/v1/reports/pdf?{$q}")->assertJsonPath('data.status', 'ready');
+        $this->postJson("/api/v1/reports/pdf?{$q}")->assertOk()->assertJsonPath('data.status', 'ready');
+        $this->get("/api/v1/reports/pdf/download?{$q}")->assertOk()->assertHeader('content-type', 'application/pdf')
+            ->assertDownload('turnover-2026-10-2026-10.pdf');
+
+        // one more hire changes the figures: the old file is never answered
+        $this->employee('engineer', '2026-10-20');
+        $this->getJson("/api/v1/reports/pdf?{$q}")->assertJsonPath('data.status', 'none');
+        $this->get("/api/v1/reports/pdf/download?{$q}")->assertNotFound();
+    }
+
+    public function test_a_failed_pdf_reads_failed_until_asked_again(): void
+    {
+        Queue::fake();
+        Storage::fake('local');
+        $q = 'report=headcount&from=2026-10&to=2026-10';
+        $this->postJson("/api/v1/reports/pdf?{$q}")->assertStatus(202);
+        Queue::pushed(RenderHrReportPdf::class)->first()->failed(null);
+        $this->getJson("/api/v1/reports/pdf?{$q}")->assertJsonPath('data.status', 'failed');
+        $this->postJson("/api/v1/reports/pdf?{$q}")->assertStatus(202)->assertJsonPath('data.status', 'pending');
+        Queue::assertPushed(RenderHrReportPdf::class, 2);
+        $this->getJson('/api/v1/reports/pdf?report=nothing&from=2026-10&to=2026-10')->assertStatus(422);
+        $this->signIn('manager');
+        $this->postJson("/api/v1/reports/pdf?{$q}")->assertForbidden();
     }
 
     public function test_hr_and_the_ceo_read_the_reports_and_a_site_manager_does_not(): void

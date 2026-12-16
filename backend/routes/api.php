@@ -352,6 +352,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('dashboard', [DashboardController::class, 'show'])->middleware('permission:dashboard.view');
     Route::get('reports', [ReportController::class, 'show'])->middleware('permission:report.view');
     Route::get('reports/export', [ReportController::class, 'export'])->middleware('permission:report.view');
+    Route::get('reports/pdf', [ReportController::class, 'pdfState'])->middleware('permission:report.view');
+    Route::post('reports/pdf', [ReportController::class, 'pdfRequest'])->middleware('permission:report.view');
+    Route::get('reports/pdf/download', [ReportController::class, 'pdfDownload'])->middleware('permission:report.view');
     Route::get('site-cost', [SiteCostController::class, 'show'])->middleware('permission:site_cost.view');
     Route::get('site-cost/export', [SiteCostController::class, 'export'])->middleware('permission:site_cost.view');
     Route::get('site-cost/pdf', [SiteCostController::class, 'pdfState'])->middleware('permission:site_cost.view');
