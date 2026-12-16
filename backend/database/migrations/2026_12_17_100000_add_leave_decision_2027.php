@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
  * The company's leave decision of 2026-12-09 «قرار إداري بشأن تنظيم رصيد الإجازات» (owner, 2026-12-15/16;
  * docs/superpowers/specs/2026-12-16-leave-decision-2027-design.md), from the 2027 leave year:
  * - entitlement 15 days under 1 year of service on Jan 1, 21 from 1 year, 7 of them casual (the 2026 settings stay for 2026 and earlier);
+ * and, for every request filed from the moment this migration runs (`leave_rules_from`; owner 2026-12-16, whatever the leave year):
  * - an annual leave request filed less than 3 calendar days before its start becomes casual, or is refused;
  * - a sick leave request is approved only with its medical document, and a sick day goes through a request;
  * - a carry-over waits for the CEO as a cash-out does: `cashout_status` now also holds a carry's approval.
@@ -33,6 +34,8 @@ return new class extends Migration
         foreach (self::SETTINGS as $key => $value) {
             DB::table('settings')->insert(['id' => (string) Str::uuid7(), 'key' => $key, 'value' => $value, 'created_at' => $now, 'updated_at' => $now]);
         }
+        // the notice and medical-document rules bind what is filed from now on; requests filed before keep the old rules (owner, 2026-12-16)
+        DB::table('settings')->insert(['id' => (string) Str::uuid7(), 'key' => 'leave_rules_from', 'value' => $now->toIso8601String(), 'created_at' => $now, 'updated_at' => $now]);
         BusinessRules::forgetCache();
 
         Schema::table('leave_requests', function (Blueprint $t): void {
@@ -67,7 +70,7 @@ return new class extends Migration
             $t->dropConstrainedForeignId('doc_uploaded_by');
             $t->dropColumn(['doc_id', 'doc_mime', 'doc_original_name', 'doc_size_bytes', 'doc_uploaded_at', 'requested_kind']);
         });
-        DB::table('settings')->whereIn('key', array_keys(self::SETTINGS))->delete();
+        DB::table('settings')->whereIn('key', [...array_keys(self::SETTINGS), 'leave_rules_from'])->delete();
         BusinessRules::forgetCache();
     }
 };

@@ -34,6 +34,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -518,9 +519,10 @@ final class LeaveRequests
     }
 
     /**
-     * The leave decision of 2026-12-09, from its first year: an annual request filed less than `leave_annual_notice_days` calendar days
-     * before its start (Cairo today; a past start too, owner 2026-12-16) files as casual when the casual balance covers every day, else
-     * it is refused. Every other request files as asked.
+     * The leave decision of 2026-12-09, for leave starting on or after the date of `leave_rules_from` whatever its leave year (owner
+     * 2026-12-16; earlier leave HR records late keeps the old rule): an annual request filed less than `leave_annual_notice_days` calendar
+     * days before its start (Cairo today; a past start too) files as casual when the casual balance covers every day, else it is refused.
+     * Every other request files as asked.
      *
      * @param  list<string>  $dates
      */
@@ -528,7 +530,7 @@ final class LeaveRequests
     {
         $rules = $this->rules->all();
         $year = (int) substr($from, 0, 4);
-        if ($kind !== LeaveKind::Annual || $year < (int) $rules['leave_decision_first_year']) {
+        if ($kind !== LeaveKind::Annual || $from < $this->rulesFrom()) {
             return $kind;
         }
         $notice = (int) $rules['leave_annual_notice_days'];
@@ -544,11 +546,17 @@ final class LeaveRequests
         throw new LeaveRefused(LeaveRefusal::AnnualShortNotice, ['days' => (string) $notice]);
     }
 
-    /** A sick request from the decision's first year is approved only with its medical document (owner, 2026-12-15). */
+    /** A sick leave starting on or after the date of `leave_rules_from` is approved only with its medical document (owner, 2026-12-15/16). */
     private function needsDocument(LeaveRequest $request): bool
     {
         return $request->kind === LeaveKind::Sick->value && $request->doc_id === null
-            && (int) substr((string) $request->from_date, 0, 4) >= (int) $this->rules->all()['leave_decision_first_year'];
+            && substr((string) $request->from_date, 0, 10) >= $this->rulesFrom();
+    }
+
+    /** The first day (Cairo) the decision's notice and medical-document rules bind. */
+    private function rulesFrom(): string
+    {
+        return Carbon::parse((string) $this->rules->all()['leave_rules_from'])->setTimezone('Africa/Cairo')->toDateString();
     }
 
     /** The request as show() reaches it; $ownFiled also needs the caller to have filed it (a site manager's upload). */

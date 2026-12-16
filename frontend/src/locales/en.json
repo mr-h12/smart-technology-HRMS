@@ -1475,7 +1475,7 @@
       "after": ", balance after: <n/>",
       "unpaid_one": "{{count}} day unpaid",
       "unpaid_other": "{{count}} days unpaid",
-      "converted": "The request is under the notice period before it starts, so it files as casual leave (2027 leave decision).",
+      "converted": "The request is under the notice period before it starts, so it files as casual leave (company leave decision).",
       "convertedFrom": "{{kind}} (asked as {{asked}})"
     },
     "decide": {

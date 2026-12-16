@@ -24,6 +24,7 @@ use App\Support\Database\ConcurrencyConflict;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -345,9 +346,10 @@ final class AttendanceDays
             throw new ConcurrencyConflict;
         }
         if (! $leaveDay && $site?->leave_code === LeaveCode::Sick->value && ! $sameCode
-            && (int) substr($date, 0, 4) >= (int) ($settings ?? $this->rules->all())['leave_decision_first_year']) {
+            && $date >= Carbon::parse((string) ($settings ?? $this->rules->all())['leave_rules_from'])->setTimezone('Africa/Cairo')->toDateString()) {
             // The company's leave decision (2026-12-09): a sick day needs its medical document, which only a sick leave request holds
-            // (owner, 2026-12-16), for every writer; a day already stored as sick can be resubmitted.
+            // (owner, 2026-12-16), for every writer, on a day from `leave_rules_from` on (earlier days and imports keep the old rule);
+            // a day already stored as sick can be resubmitted.
             throw AttendanceRefused::because(AttendanceRefusal::SickNeedsRequest);
         }
         if ($ownerId !== null) {

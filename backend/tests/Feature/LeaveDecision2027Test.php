@@ -113,15 +113,25 @@ class LeaveDecision2027Test extends TestCase
         $this->submit($e, '2027-01-11', '2027-01-19')->assertCreated()->assertJsonPath('data.kind', 'annual');
     }
 
-    public function test_the_rules_start_with_the_2027_leave_year(): void
+    /** Owner 2026-12-16: the notice and document rules bind leave from the day they go live, whatever the leave year. */
+    public function test_the_notice_and_document_rules_bind_leave_from_the_day_they_go_live(): void
     {
+        DB::table('settings')->where('key', 'leave_rules_from')->update(['value' => '2026-12-19T22:00:00+00:00']);   // 2026-12-20 in Cairo
+        BusinessRules::forgetCache();
         $this->cairo('2026-12-20 12:00');
         $e = $this->employee('engineer', '2020-01-01');
-        $this->submit($e, '2026-12-21', '2026-12-21')->assertCreated()->assertJsonPath('data.kind', 'annual');
-        $id = $this->submit($e, '2026-12-22', '2026-12-22', 'sick')->assertCreated()->json('data.id');
-        $this->approve($id)->assertOk();
-        // a 2026 sick day is still written from the attendance screen
+
+        // leave before the go-live day, recorded late, keeps the old rules
+        $this->submit($e, '2026-12-17', '2026-12-17')->assertCreated()->assertJsonPath('data.kind', 'annual');
+        $old = $this->submit($e, '2026-12-16', '2026-12-16', 'sick')->assertCreated()->json('data.id');
+        $this->approve($old)->assertOk();
         $this->putDay($e, '2026-12-19', ['site_id' => $this->leave['sick']])->assertOk();
+
+        // from that day, in 2026 too: short notice files as casual, sick needs its document and goes through a request
+        $this->submit($e, '2026-12-21', '2026-12-21')->assertCreated()->assertJsonPath('data.kind', 'casual')->assertJsonPath('data.requested_kind', 'annual');
+        $new = $this->submit($e, '2026-12-22', '2026-12-22', 'sick')->assertCreated()->json('data.id');
+        $this->approve($new)->assertStatus(422)->assertJsonPath('error.code', 'leave_sick_needs_document');
+        $this->putDay($e, '2026-12-20', ['site_id' => $this->leave['sick']])->assertStatus(422)->assertJsonPath('error.code', 'sick_needs_request');
     }
 
     public function test_a_sick_request_is_approved_only_with_its_medical_document(): void

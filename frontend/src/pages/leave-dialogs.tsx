@@ -236,7 +236,7 @@ export function EmployeeCombobox({ name, label, values, set, errs, archived = fa
 
 /** `GET /leave/requests/{id}`: the list row, the decision so far, and while pending or escalated the approval the server would make now. */
 type Shown = LeaveRequest & {
-  /** a sick request from 2027 waits for its medical document before it can be approved */
+  /** a sick leave from the decision's go-live day waits for its medical document before it can be approved */
   needs_document: boolean
   decision_reason: string | null
   decided_by: { id: string; name: string } | null
