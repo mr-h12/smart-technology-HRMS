@@ -76,6 +76,7 @@ final class SettingController
         'reminder_days_probation_end' => self::INTEGER,
         'reminder_days_document_expiry' => self::INTEGER,
         'probation_days' => self::INTEGER,
+        'notification_overdue_working_days' => self::INTEGER,
         'company_insurance_number' => self::DIGITS,
         'overtime_needs_approval_engineer' => self::SWITCH,
         'overtime_needs_approval_permanent_worker' => self::SWITCH,

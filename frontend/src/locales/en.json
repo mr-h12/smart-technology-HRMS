@@ -579,6 +579,7 @@
     "leave_cashout_day_value_engineer": "Leave day value for cash-out — engineers",
     "leave_cashout_day_value_permanent_worker": "Leave day value for cash-out — permanent workers",
     "missed_punch_deduction_days": "Forgot-to-punch deduction (days)",
+    "notification_overdue_working_days": "Working days before a waiting request is overdue",
     "leave_days_under_one_year_2027": "Leave days under 1 year of service (from 2027)",
     "leave_days_one_year_plus_2027": "Leave days from 1 year of service (from 2027)",
     "leave_days_casual_2027": "Casual leave days (from 2027)",
@@ -677,7 +678,8 @@
       "absent": "Absent",
       "sick": "Sick",
       "leave": "Leave",
-      "missing": "Missing"
+      "missing": "Missing",
+      "print": "Print attendance sheet"
     },
     "tab": {
       "grid": "Period grid",
@@ -1168,7 +1170,11 @@
       "reminder_document_expiry": "Document expiring",
       "wage_proposed": "Proposed daily wage",
       "wage_approved": "Daily wage approved",
-      "wage_refused": "Daily wage refused"
+      "wage_refused": "Daily wage refused",
+      "leave_cashout_requested": "Year-end balance cash-out request",
+      "leave_cashout_decided": "Year-end balance cash-out decision",
+      "performance_submitted": "Performance review awaiting approval",
+      "performance_returned": "Performance review returned"
     },
     "pageTitle": "Notifications",
     "viewAll": "View all",
@@ -1292,6 +1298,18 @@
       "unknown": "A performance review of yours was returned"
     },
     "performanceDetail": "Open the performance reviews",
+    "tabs": {
+      "label": "Notification sections",
+      "all": "All",
+      "action": "Needs your decision",
+      "overdue": "Overdue",
+      "daily": "Daily alerts",
+      "upcoming": "Upcoming reminders",
+      "decisions": "Decisions",
+      "unread": "unread",
+      "items": "items",
+      "noneOverdue": "Nothing is overdue"
+    },
     "leaveCarryRequested": {
       "line": "A leave carry-over awaits your approval: <name/> (<code/>)",
       "unknown": "A leave carry-over awaits your approval"

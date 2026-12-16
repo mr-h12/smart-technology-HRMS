@@ -20,6 +20,8 @@
     tr.off td { background: #eee; }
     tr.none td { color: #555; }
     .totals { display: flex; justify-content: space-between; gap: 4mm; margin-top: 3mm; font-size: 12.5pt; break-inside: avoid; }
+    .summary { display: flex; flex-wrap: wrap; gap: 1.5mm 6mm; margin-top: 2mm; font-size: 12pt; break-inside: avoid; }
+    .summary b { font-weight: bold; }
 @endsection
 
 @section('document')
@@ -27,6 +29,7 @@
     $date = fn (string $value): string => str_replace('-', '/', $value);
     $num = fn (?int $minutes): string => $minutes ? (string) $minutes : '—';
     $totals = $snapshot['totals'];
+    $summary = $snapshot['summary'] ?? null;   // a sheet printed before the summary has none
 @endphp
 <h1>{{ $title }}</h1>
 <div class="dates">من <bdi>{{ $date($snapshot['period_start']) }}</bdi> إلى <bdi>{{ $date($snapshot['period_end']) }}</bdi></div>
@@ -60,5 +63,22 @@
     <span>إجمالي التأخير/ <bdi>{{ $totals['late'] }}</bdi> دقيقة</span>
     <span>إجمالي الإضافي/ <bdi>{{ $totals['ot'] }}</bdi> دقيقة</span>
 </div>
+@if ($summary)
+<div class="summary">
+    <span>أيام التأخير/ <bdi>{{ $summary['late_days'] }}</bdi></span>
+    @foreach ($summary['leave'] as $leave)<span>{{ $dayTypes[$leave['code']] ?? $leave['code'] }}/ <bdi>{{ $leave['days'] }}</bdi></span>@endforeach
+</div>
+@if ($summary['sites'] !== [])
+<div class="summary"><b>أيام كل موقع:</b>
+    @foreach ($summary['sites'] as $site)<span><bdi>{{ $site['name'] }}</bdi>/ <bdi>{{ $site['days'] }}</bdi></span>@endforeach
+</div>
+@endif
+@if ($summary['balance'])
+<div class="summary">
+    <span>رصيد الإجازات المتبقي لسنة <bdi>{{ $summary['balance']['year'] }}</bdi>/ <bdi>{{ $summary['balance']['remaining'] }}</bdi> يوم</span>
+    @if ($summary['balance']['casual_remaining'] !== null)<span>منه عارضة/ <bdi>{{ $summary['balance']['casual_remaining'] }}</bdi></span>@endif
+</div>
+@endif
+@endif
 <div class="serial">الرقم المسلسل <bdi>{{ $serial }}</bdi></div>
 @endsection

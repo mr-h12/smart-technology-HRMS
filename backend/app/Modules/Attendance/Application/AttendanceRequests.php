@@ -67,6 +67,17 @@ final class AttendanceRequests
         return AttendanceRequest::where('status', self::PENDING)->count();
     }
 
+    /**
+     * The ids among $ids still pending: the inbox's overdue check.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>
+     */
+    public function stillPending(array $ids): array
+    {
+        return array_values(AttendanceRequest::whereKey($ids)->where('status', self::PENDING)->pluck('id')->map(fn (mixed $id) => (string) $id)->all());
+    }
+
     /** @return array<string, mixed> */
     public function show(string $id): array
     {

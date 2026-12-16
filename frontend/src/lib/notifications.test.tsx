@@ -30,6 +30,10 @@ test('the cash-installment date and amount are left-to-right isolates inside the
   expect(ltr).toEqual(['500.00', '2026-12-15'])
 })
 
+test('every type the filter offers has its own label in both languages', () => {
+  for (const lng of ['ar', 'en']) for (const k of Object.keys(VIEWS)) expect(i18n.exists(`notifications.types.${k}`, { lng }), `${lng} ${k}`).toBe(true)
+})
+
 test('a year-end request names a carry-over or a cash-out by its choice; an older notice without one is a cash-out', () => {
   const emp = { id: 'e1', code: 7, name_ar: 'أحمد علي', name_en: null }
   const text = (n: Notification) => render(<>{view(n, { t: i18n.t, lang: 'ar' }).lines[0]?.text}</>).container.textContent

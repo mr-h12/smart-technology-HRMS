@@ -6,6 +6,7 @@ namespace App\Modules\Notifications\Presentation;
 
 use App\Modules\Notifications\Application\NotificationInbox;
 use App\Modules\Notifications\Application\PendingCounts;
+use App\Modules\Notifications\Domain\NotificationCategories;
 use App\Modules\Notifications\Domain\NotificationTypes;
 use App\Support\Http\ApiEnvelope;
 use Illuminate\Auth\AuthenticationException;
@@ -25,10 +26,13 @@ final class NotificationController
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'unread' => ['sometimes', 'nullable', 'boolean'],
             'type' => ['sometimes', 'nullable', 'string', Rule::in(NotificationTypes::KNOWN)],
+            'tabs' => ['sometimes', 'nullable', 'boolean'],
+            'category' => ['sometimes', 'nullable', 'string', Rule::in(NotificationCategories::names())],
         ]);
-        $page = $this->inbox->list(self::reader($request), (int) ($data['per_page'] ?? 20), (bool) ($data['unread'] ?? false), $data['type'] ?? null);
+        $category = $data['category'] ?? null;
+        $page = $this->inbox->list(self::reader($request), (int) ($data['per_page'] ?? 20), (bool) ($data['unread'] ?? false), $data['type'] ?? null, (bool) ($data['tabs'] ?? false) || $category !== null, $category);
 
-        return ApiEnvelope::collection($request, $page['data'], $page['pagination'], ['unread_count' => $page['unread_count']]);
+        return ApiEnvelope::collection($request, $page['data'], $page['pagination'], ['unread_count' => $page['unread_count'], ...(isset($page['counts']) ? ['counts' => $page['counts']] : [])]);
     }
 
     /** Live counts of the requests waiting on this account's decision; a kind it cannot decide is absent, not 0. */

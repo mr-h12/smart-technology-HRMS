@@ -1,10 +1,11 @@
-import { screen, waitFor } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router-dom'
 import { expect, test, vi } from 'vitest'
 import { queryClient } from '@/lib/query'
 import { json, mockFetch, pagination, renderWithAuth } from '@/test-utils'
-import { NotificationsPage } from './notifications'
+import { CATEGORIES, NotificationsPage } from './notifications'
 
 const row = { id: 'n1', type: 'attendance_missing_days', date: '2026-10-20', ref: null, read_at: null, data: { date: '2026-10-20', groups: [{ group: 'engineer', period_start: '2026-09-26', period_end: '2026-10-25', missing: 22 }] } }
 function Where() {
@@ -87,4 +88,32 @@ test('every card has its own route and no card means no strip', async () => {
   renderWithAuth(<NotificationsPage />, [])
   await screen.findAllByRole('button', { name: /المهندسون: 22/ })
   expect(screen.queryByRole('group', { name: 'طلبات بانتظار قرارك' })).not.toBeInTheDocument()
+})
+
+test('the tabs are the server\'s categories, type for type', () => {
+  const php = readFileSync('../backend/app/Modules/Notifications/Domain/NotificationCategories.php', 'utf8')
+  const block = php.slice(php.indexOf('TYPES = ['), php.indexOf('DATED_REMINDERS'))
+  const server = Object.fromEntries([...block.matchAll(/'([a-z]+)' => \[([^\]]*)\]/g)].map((m) => [m[1], [...(m[2] ?? '').matchAll(/'([a-z_]+)'/g)].map((x) => x[1])]))
+  expect(server).toEqual(CATEGORIES)
+})
+
+test('a tab shows its count, asks the server for its category, narrows the type filter and marks an overdue row', async () => {
+  const urls: string[] = []
+  mockFetch({ 'GET /api/v1/notifications': (url: string) => {
+    urls.push(url)
+    return json(200, { data: [{ ...row, overdue: true }], meta: { pagination, unread_count: 1, counts: { action: 3, daily: 1, upcoming: 0, decisions: 0, overdue: 2 } } })
+  } })
+  renderWithAuth(<><NotificationsPage /><Where /></>, [], { path: '/notifications?type=leave_requested&page=2' })
+  const overdueTab = await screen.findByRole('tab', { name: /متأخر/ })
+  await waitFor(() => expect(overdueTab).toHaveTextContent('2'))
+  expect(screen.getByRole('tab', { name: /الكل/ })).toHaveAttribute('data-state', 'active')
+  expect(urls.at(-1)).toContain('tabs=1')
+  expect(urls.at(-1)).not.toContain('category=')
+  expect(screen.getAllByText('متأخر').length).toBeGreaterThan(1)   // the tab and the row's badge
+
+  await userEvent.click(screen.getByRole('tab', { name: /تنبيهات يومية/ }))
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('/notifications?tab=daily'))   // page and type cleared
+  expect(urls.at(-1)).toContain('category=daily')
+  const types = within(screen.getByRole('combobox', { name: 'النوع' })).getAllByRole('option').map((o) => o.getAttribute('value'))
+  expect(types).toEqual(['', 'attendance_missing_days', 'attendance_past_edit', 'attendance_signed'])
 })

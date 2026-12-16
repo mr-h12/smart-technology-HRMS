@@ -269,6 +269,17 @@ final class DayCrew
         return $this->pendingProposals()->count();
     }
 
+    /**
+     * The proposal ids among $ids still pending: the inbox's overdue check.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>
+     */
+    public function stillPending(array $ids): array
+    {
+        return array_values($this->pendingProposals()->whereKey($ids)->pluck('id')->map(fn (mixed $id) => (string) $id)->all());
+    }
+
     /** @return Builder<EmployeeWageProposal> */
     private function pendingProposals(): Builder
     {

@@ -12,6 +12,7 @@ import { SITES, useApi, useList } from '@/lib/query'
 import { cn, FOCUS } from '@/lib/utils'
 import { type Day, STATE_KEY } from './attendance'
 import { DayEditor } from './attendance-day'
+import { AttendancePrint } from './payroll-attendance-print'
 
 /** `GET /attendance/employees/{id}/period`: the employee's own payroll period; no wage is sent. */
 type EmployeePeriod = {
@@ -85,6 +86,11 @@ export function EmployeeAttendance({ emp, readOnly = false }: { emp: Row; readOn
             <ChevronRight className="rtl:-scale-x-100" aria-hidden />
           </Button>
           {p?.is_locked && <StatusBadge variant="neutral" label={t('attendance.locked')} />}
+          {p && can('hr_forms.generate.all') && can('hr_forms.view.all') && can('payroll.view') && (
+            <div className="ms-auto">
+              <AttendancePrint key={p.start} path={`/payroll/${p.group}/${p.start}`} employeeId={String(emp.id)} name={localName(emp, i18n.language)} label={t('attendance.employeeTab.print')} />
+            </div>
+          )}
         </div>
         {!!(err ?? sitesErr) && (
           <div className="border-b p-4">

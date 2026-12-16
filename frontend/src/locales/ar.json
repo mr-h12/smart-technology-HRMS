@@ -583,6 +583,7 @@
     "leave_cashout_day_value_engineer": "قيمة يوم الإجازة للصرف — مهندسين",
     "leave_cashout_day_value_permanent_worker": "قيمة يوم الإجازة للصرف — عمال مثبتين",
     "missed_punch_deduction_days": "خصم نسي البصمة (يوم)",
+    "notification_overdue_working_days": "أيام العمل قبل ما الطلب المستني يبقى «متأخر»",
     "leave_days_under_one_year_2027": "أيام الإجازة لمن خدمته أقل من سنة (من 2027)",
     "leave_days_one_year_plus_2027": "أيام الإجازة لمن أتم سنة أو أكثر (من 2027)",
     "leave_days_casual_2027": "أيام الإجازة العارضة (من 2027)",
@@ -681,7 +682,8 @@
       "absent": "غائب",
       "sick": "مرضي",
       "leave": "إجازة",
-      "missing": "غير مسجل"
+      "missing": "غير مسجل",
+      "print": "طباعة كشف الحضور"
     },
     "tab": {
       "grid": "جدول الفترة",
@@ -1191,7 +1193,11 @@
       "reminder_document_expiry": "قرب انتهاء مستند",
       "wage_proposed": "أجر يومي مقترح",
       "wage_approved": "الموافقة على أجر يومي",
-      "wage_refused": "رفض أجر يومي"
+      "wage_refused": "رفض أجر يومي",
+      "leave_cashout_requested": "طلب صرف رصيد آخر السنة",
+      "leave_cashout_decided": "قرار في صرف رصيد آخر السنة",
+      "performance_submitted": "تقييم أداء مستني الاعتماد",
+      "performance_returned": "تقييم أداء راجع للمراجعة"
     },
     "pageTitle": "التنبيهات",
     "viewAll": "عرض الكل",
@@ -1315,6 +1321,18 @@
       "unknown": "رجع لك تقييم أداء للمراجعة"
     },
     "performanceDetail": "افتح تقييم الأداء",
+    "tabs": {
+      "label": "أقسام التنبيهات",
+      "all": "الكل",
+      "action": "محتاج قرارك",
+      "overdue": "متأخر",
+      "daily": "تنبيهات يومية",
+      "upcoming": "تذكيرات جاية",
+      "decisions": "القرارات",
+      "unread": "غير مقروء",
+      "items": "بند",
+      "noneOverdue": "مفيش حاجة متأخرة"
+    },
     "leaveCarryRequested": {
       "line": "طلب ترحيل رصيد إجازات ينتظر اعتمادك: <name/> (<code/>)",
       "unknown": "طلب ترحيل رصيد إجازات ينتظر اعتمادك"

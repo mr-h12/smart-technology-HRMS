@@ -125,6 +125,17 @@ final class LeaveRequests
     }
 
     /**
+     * The ids among $ids still waiting on that step's decision (`pending`, or `escalated` with $escalated): the inbox's overdue check.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>
+     */
+    public function stillAwaiting(array $ids, bool $escalated): array
+    {
+        return array_values(LeaveRequest::whereKey($ids)->where('status', ($escalated ? LeaveStatus::Escalated : LeaveStatus::Pending)->value)->pluck('id')->map(fn (mixed $id) => (string) $id)->all());
+    }
+
+    /**
      * Pending and escalated first, then newest. $managerId narrows to the employees in their reach today. Without $employeeId, an archived
      * employee's decided requests are left out and their open ones kept until decided (owner, 2026-11-11); a deleted employee's list as before.
      *
