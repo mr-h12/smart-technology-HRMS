@@ -47,3 +47,31 @@ test('the group page sends to the picked employees and skips those without a num
   expect(await screen.findByText('سُجّلت رسالة واحدة')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'فتح واتساب' })).toBeInTheDocument()
 })
+
+test('HR sends the payslips of an approved period, and an overridden net is named', async () => {
+  const user = userEvent.setup()
+  const post = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { batch_id: 'b2', sent: [{ id: 'm2', kind: 'payslip', name_ar: 'منى مثال', phone: '01012345678', wa_url: 'https://wa.me/y' }], skipped: [{ id: 'e3', name_ar: 'كريم', reason: 'net_overridden' }] } }))
+  mockFetch({
+    'GET /api/v1/sites': () => json(200, { data: [] }),
+    'GET /api/v1/employees': () => json(200, { data: [emp] }),
+    'GET /api/v1/messages/payslips/periods': () => json(200, { data: { items: [{ group: 'engineer', start: '2026-09-26', end: '2026-10-25' }] } }),
+    'POST /api/v1/messages/payslips': post,
+  })
+  renderWithAuth(<MessagesPage />, ['message.send.all', 'payroll.view.all'])
+  await user.click(await screen.findByRole('button', { name: 'إرسال المفردات' }))
+  const dialog = await screen.findByRole('dialog', { name: 'إرسال مفردات المرتب' })
+  expect(within(dialog).getByRole('combobox', { name: 'فترة المرتبات' })).toHaveTextContent('2026-09-26 → 2026-10-25')
+  await user.click(within(dialog).getByRole('button', { name: 'سجّل الرسائل' }))
+  await vi.waitFor(() => expect(post).toHaveBeenCalled())
+  expect(JSON.parse(String(post.mock.calls[0]?.[1]?.body))).toEqual({ group: 'engineer', period_start: '2026-09-26' })
+  expect(await screen.findByText('سُجّلت رسالة واحدة')).toBeInTheDocument()
+  expect(screen.getByText(/الصافي متعدّل يدوياً/)).toHaveTextContent('كريم')
+  expect(screen.queryByRole('button', { name: 'نسخ النص' })).toBeNull()   // each payslip has its own text
+})
+
+test('without payroll access the payslip section is not shown', async () => {
+  mockFetch({ 'GET /api/v1/sites': () => json(200, { data: [] }), 'GET /api/v1/employees': () => json(200, { data: [emp] }) })
+  renderWithAuth(<MessagesPage />, ['message.send.all'])
+  await screen.findByRole('checkbox', { name: 'منى مثال' })
+  expect(screen.queryByRole('button', { name: 'إرسال المفردات' })).toBeNull()
+})

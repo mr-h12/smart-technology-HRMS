@@ -4,19 +4,23 @@ declare(strict_types=1);
 
 namespace App\Modules\Messages\Presentation;
 
+use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Identity\Domain\Rbac\AuthorizationRefused;
 use App\Modules\Identity\Presentation\RequestScope;
 use App\Modules\Messages\Application\EmployeeMessages;
+use App\Modules\Messages\Application\PayslipMessages;
 use App\Modules\Messages\Domain\MessageKind;
 use App\Support\Http\ApiEnvelope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 /** HR's messages to employees: logged on the file and opened in WhatsApp through wa.me; the CEO reads the log. */
 final class MessageController
 {
-    public function __construct(private readonly EmployeeMessages $messages) {}
+    public function __construct(private readonly EmployeeMessages $messages, private readonly PayslipMessages $payslips) {}
 
     public function index(Request $request, string $employee): JsonResponse
     {
@@ -47,9 +51,32 @@ final class MessageController
         return ApiEnvelope::single($request, $this->messages->sendGroup($ids, (string) $data['kind'], (string) $data['body']), 201);
     }
 
+    /** The approved periods whose payslips can be sent. */
+    public function payslipPeriods(Request $request): JsonResponse
+    {
+        return ApiEnvelope::single($request, ['items' => $this->payslips->periods()]);
+    }
+
+    /** One payslip message per employee of an approved period (owner 2026-12-16): HR only, so a holder below `all` scope is refused. */
+    public function payslips(Request $request): JsonResponse
+    {
+        if (RequestScope::ownerId($request) !== null) {
+            throw AuthorizationRefused::of('message.send');
+        }
+        $data = $request->validate(['group' => ['required', Rule::enum(EmployeeType::class)], 'period_start' => ['required', 'date_format:Y-m-d']]);
+        $group = EmployeeType::from((string) $data['group']);
+        try {
+            $result = $this->payslips->send($group, (string) $data['period_start']);
+        } catch (InvalidArgumentException) {
+            throw ValidationException::withMessages(['period_start' => __('messages.payslip_not_approved')]);
+        }
+
+        return ApiEnvelope::single($request, $result, 201);
+    }
+
     /** @return array<string, list<mixed>> */
     private static function rules(): array
     {
-        return ['kind' => ['required', Rule::enum(MessageKind::class)], 'body' => ['required', 'string', 'min:2', 'max:'.EmployeeMessages::MAX_BODY]];
+        return ['kind' => ['required', Rule::enum(MessageKind::class)->except(MessageKind::Payslip)], 'body' => ['required', 'string', 'min:2', 'max:'.EmployeeMessages::MAX_BODY]];
     }
 }

@@ -1,13 +1,6 @@
 @props(['snapshot', 'serial', 'feminine'])
 @php
-    // Labels of the payslip's own rows: the template's wording first, the payroll components after it.
-    $labels = [
-        'insured_basic' => 'الراتب الأساسي', 'incentives' => 'حوافز', 'travel' => 'بدل سفر', 'overtime' => 'وقت أضافى', 'transport' => 'بدل انتقالات',
-        'outside' => 'خارج الإسكندرية', 'lateness' => 'تأخير', 'advances' => 'سلفه', 'absence' => 'غياب',
-        'wages' => 'اليوميات', 'allowance' => 'بدل', 'tower' => 'بدل انتقالات البرج', 'bonus' => 'مكافأة', 'leave_cashout' => 'صرف نقدي للإجازات', 'unpaid_leave' => 'إجازة بدون أجر',
-        'sick_cut' => 'خصم الإجازة المرضية', 'not_employed' => 'أيام خارج فترة العمل', 'deduction' => 'خصم', 'negligence' => 'خصم الإهمال',
-        'insurance_employee' => 'التأمينات (حصة الموظف)', 'income_tax' => 'ضريبة كسب العمل',
-    ];
+    $labels = \App\Modules\Pdf\Application\Types\PayslipRows::LABELS;
     $money = fn (string $value): string => \App\Modules\Payroll\Domain\Money::round2($value);
     $date = fn (string $value): string => str_replace('-', '/', $value);
     [$endYear, $endMonth] = explode('-', $snapshot['period_end']);
