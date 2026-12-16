@@ -8,7 +8,7 @@ use App\Modules\Audit\Infrastructure\Audited;
 use App\Support\Database\HasStandardColumns;
 use Illuminate\Database\Eloquent\Model;
 
-/** One item an employee holds, from the day it was handed over to the day it came back (null while still held). */
+/** One item an employee holds, from the day it was handed over to the day it was closed (null while held or in repair); `status` says how it stands. */
 class CustodyItem extends Model
 {
     use Audited;

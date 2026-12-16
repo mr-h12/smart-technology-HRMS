@@ -4,7 +4,7 @@ import { DataList } from '@/components/common/DataList'
 import { EmptyState } from '@/components/common/EmptyState'
 import { cairoToday, ErrorBanner, Field, FormDialog, localName, type Row, SelectField, TextField } from '@/components/form'
 import { canUsePdf, PdfPanel } from '@/components/PdfPanel'
-import { Badge } from '@/components/ui/badge'
+import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -12,22 +12,39 @@ import { Textarea } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/misc'
 import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
+import { EmployeeCombobox } from './leave-dialogs'
 
 /** A custody kind from HR's list in Settings; `mobile_line` is the built-in code with its own field (the line number). */
 export type CustodyKind = { id: string; code: string; name_ar: string; name_en: string | null; active: boolean; version: number }
 export const CUSTODY_KINDS_PATH = '/custody-kinds'
 
-/** A custody item as `GET /employees/{id}/custody` returns it; `returned_on` null while the employee still holds it. */
+/** Where an item stands (assets, design 2026-12-16): `held` and `in_repair` are open, the other three close it on `returned_on`. */
+export type CustodyStatus = 'held' | 'in_repair' | 'returned' | 'lost' | 'retired'
+export const CUSTODY_STATUSES: CustodyStatus[] = ['held', 'in_repair', 'returned', 'lost', 'retired']
+const CLOSING: CustodyStatus[] = ['returned', 'lost', 'retired']
+const STATUS_VARIANT: Record<CustodyStatus, BadgeVariant> = { held: 'warning', in_repair: 'info', returned: 'success', lost: 'danger', retired: 'neutral' }
+
+/** A custody item as `GET /employees/{id}/custody` returns it; `returned_on` null while it is open (held or in repair). */
 export type CustodyItem = {
   id: string; kind: string; kind_name_ar: string | null; kind_name_en: string | null; description: string; identifier: string | null
-  handed_on: string; returned_on: string | null; return_note: string | null; note: string | null; version: number
+  handed_on: string; status: CustodyStatus; returned_on: string | null; return_note: string | null; note: string | null; version: number
+}
+
+/** The item's status, with the day it closed. */
+export function CustodyStatusBadge({ item }: { item: Pick<CustodyItem, 'status' | 'returned_on'> }) {
+  const { t } = useTranslation()
+  return (
+    <Badge variant={STATUS_VARIANT[item.status]}>
+      {t(`custody.status.${item.status}`)}{item.returned_on && <> <bdi dir="ltr">{item.returned_on}</bdi></>}
+    </Badge>
+  )
 }
 
 const pathOf = (emp: string) => `/employees/${emp}/custody`
 
 /**
- * The employee's custody (عهدة, Release 3 item 5): what they hold and what came back. HR hands items, records returns (after the
- * employee left too), corrects and removes a wrong entry; the CEO reads. A mobile line prints its receipt «استلام خط موبايل».
+ * The employee's custody (عهدة, Release 3 item 5): what they hold and what was closed. HR hands items, sends one to repair, closes it
+ * as returned, lost or retired (after the employee left too), corrects and removes a wrong entry; the CEO reads. A mobile line prints its receipt «استلام خط موبايل».
  * Clearance waits until every item is back.
  */
 export function Custody({ emp, archived }: { emp: Row; archived: boolean }) {
@@ -59,16 +76,12 @@ export function Custody({ emp, archived }: { emp: Row; archived: boolean }) {
               fields={[
                 { header: t('custody.field.kind'), cell: (i) => localName({ name_ar: i.kind_name_ar ?? i.kind, name_en: i.kind_name_en }, i18n.language) },
                 { header: t('custody.field.handedOn'), cell: (i) => <bdi dir="ltr">{i.handed_on}</bdi> },
-                {
-                  header: t('common.status'),
-                  cell: (i) => i.returned_on === null
-                    ? <Badge variant="warning">{t('custody.held')}</Badge>
-                    : <Badge variant="success">{t('custody.returnedOn')} <bdi dir="ltr">{i.returned_on}</bdi></Badge>,
-                },
+                { header: t('common.status'), cell: (i) => <CustodyStatusBadge item={i} /> },
               ]}
               actions={(i) => (
                 <div className="flex flex-wrap justify-end gap-1">
                   {i.kind === 'mobile_line' && canUsePdf(can, 'view', 'mobile_line_receipt') && <ReceiptButton item={i} name={String(emp.name_ar)} />}
+                  {manage && i.returned_on === null && <RepairDialog emp={emp.id} item={i} />}
                   {manage && i.returned_on === null && <ReturnDialog emp={emp.id} item={i} />}
                   {manage && i.returned_on !== null && <UndoReturnDialog emp={emp.id} item={i} />}
                   {manage && <EditDialog emp={emp.id} item={i} />}
@@ -83,9 +96,10 @@ export function Custody({ emp, archived }: { emp: Row; archived: boolean }) {
   )
 }
 
+/** Every write refreshes the employee's tab and the «العهد» page. */
 function useWrite(emp: string) {
   const save = useSave()
-  return (tail: string, method: string, body: unknown) => save<Row>(`${pathOf(emp)}${tail}`, { method, body }, [pathOf(emp)])
+  return (tail: string, method: string, body: unknown) => save<Row>(`${pathOf(emp)}${tail}`, { method, body }, [pathOf(emp), '/custody'])
 }
 
 /** The kinds a new item may take (the active ones), plus the item's own kind when HR stopped it since. */
@@ -120,19 +134,29 @@ const validate = (t: (k: string) => string) => (f: Row) => ({
   ...(f.kind === 'mobile_line' && !f.identifier.trim() ? { identifier: t('custody.error.lineNumber') } : {}),
 })
 
-function HandDialog({ emp }: { emp: string }) {
+/**
+ * Hands a new item: to this employee on their tab (its own trigger), or, from the «العهد» page (no `emp`), to the employee HR picks
+ * first, opened by the page header's main action.
+ */
+export function HandDialog({ emp, open, onClose }: { emp?: string; open?: boolean; onClose?: () => void }) {
   const { t } = useTranslation()
-  const write = useWrite(emp)
+  const save = useSave()
+  const check = validate(t)
   return (
     <FormDialog
       title={t('custody.hand.title')}
-      trigger={<Button type="button" variant="outline">{t('custody.hand.open')}</Button>}
-      init={{ kind: 'mobile_line', description: '', identifier: '', handed_on: cairoToday(), note: '' }}
-      validate={validate(t)}
-      submit={(f) => write('', 'POST', clean(f))}
-      shown={SHOWN}
+      {...(onClose ? { open, onOpenChange: (o: boolean) => !o && onClose() } : { trigger: <Button type="button" variant="outline">{t('custody.hand.open')}</Button> })}
+      init={{ employee: emp ?? '', kind: 'mobile_line', description: '', identifier: '', handed_on: cairoToday(), note: '' }}
+      validate={(f) => ({ ...(f.employee ? {} : { employee: t('custody.error.employee') }), ...check(f) })}
+      submit={(f) => save<Row>(pathOf(f.employee), { body: clean(f) }, [pathOf(f.employee), '/custody'])}
+      shown={emp ? SHOWN : ['employee', ...SHOWN]}
     >
-      {(f) => <ItemFields ns="hand-" f={f} />}
+      {(f) => (
+        <>
+          {!emp && <EmployeeCombobox name="employee" label={t('employee.employee')} {...f} />}
+          <ItemFields ns="hand-" f={f} />
+        </>
+      )}
     </FormDialog>
   )
 }
@@ -155,6 +179,7 @@ function EditDialog({ emp, item }: { emp: string; item: CustodyItem }) {
   )
 }
 
+/** Closes an open item: it came back, was lost or damaged, or was retired; the last two need HR's reason (owner 2026-12-16). */
 function ReturnDialog({ emp, item }: { emp: string; item: CustodyItem }) {
   const { t } = useTranslation()
   const write = useWrite(emp)
@@ -163,19 +188,43 @@ function ReturnDialog({ emp, item }: { emp: string; item: CustodyItem }) {
       title={t('custody.return.title')}
       description={item.description}
       trigger={<Button type="button" variant="outline" size="sm">{t('custody.return.open')}</Button>}
-      init={{ returned_on: cairoToday(), return_note: '' }}
+      init={{ status: 'returned', returned_on: cairoToday(), return_note: '' }}
       reloadKey={item.version}
-      submit={(f) => write(`/${item.id}/return`, 'POST', { returned_on: f.returned_on, return_note: f.return_note.trim() || null, version: item.version })}
-      shown={['returned_on', 'return_note']}
+      validate={(f): Record<string, string> => (f.status !== 'returned' && !f.return_note.trim() ? { return_note: t('custody.error.reason') } : {})}
+      submit={(f) => write(`/${item.id}/return`, 'POST', { status: f.status, returned_on: f.returned_on, return_note: f.return_note.trim() || null, version: item.version })}
+      shown={['status', 'returned_on', 'return_note']}
     >
       {({ values, set, errs }) => (
         <>
+          <SelectField name="status" label={t('custody.field.status')} options={CLOSING.map((s) => [s, t(`custody.status.${s}`)])} values={values} set={set} errs={errs} />
           <TextField name="returned_on" ns={`ret-${item.id}-`} type="date" label={t('custody.field.returnedOn')} values={values} set={set} errs={errs} />
-          <Field name="return_note" id={`ret-${item.id}-note`} label={t('custody.field.returnNote')} errs={errs}>
+          <Field name="return_note" id={`ret-${item.id}-note`} label={t(values.status === 'returned' ? 'custody.field.returnNote' : 'custody.field.reason')} errs={errs}>
             {(p) => <Textarea {...p} maxLength={500} value={values.return_note} onChange={(e) => set('return_note', e.target.value)} />}
           </Field>
         </>
       )}
+    </FormDialog>
+  )
+}
+
+/** Sends an open item to repair or takes it back; it stays on the employee either way. */
+function RepairDialog({ emp, item }: { emp: string; item: CustodyItem }) {
+  const { t } = useTranslation()
+  const write = useWrite(emp)
+  const to = item.status === 'held'
+  const key = to ? 'custody.repair.send' : 'custody.repair.back'
+  return (
+    <FormDialog
+      title={t(key)}
+      description={t('custody.repair.description')}
+      trigger={<Button type="button" variant="ghost" size="sm">{t(key)}</Button>}
+      init={{}}
+      reloadKey={item.version}
+      footer={key}
+      submit={() => write(`/${item.id}/repair`, 'POST', { in_repair: to, version: item.version })}
+      shown={[]}
+    >
+      {() => null}
     </FormDialog>
   )
 }

@@ -167,6 +167,69 @@ final class CustodyRegisterTest extends TestCase
         }
     }
 
+    public function test_an_item_goes_to_repair_and_back_and_stays_open(): void
+    {
+        $item = $this->postJson($this->path(), ['kind' => 'laptop', 'description' => 'لابتوب', 'handed_on' => '2026-06-01'])
+            ->assertJsonPath('data.status', 'held')->json('data');
+        $this->postJson($this->path($item['id']).'/repair', ['in_repair' => true, 'version' => 1])->assertOk()
+            ->assertJsonPath('data.status', 'in_repair')->assertJsonPath('data.returned_on', null);
+        $this->postJson($this->path($item['id']).'/repair', ['in_repair' => true, 'version' => 2])->assertStatus(409);   // in repair already
+
+        // in repair, the employee still answers for it
+        $this->patchJson("/api/v1/employees/{$this->emp}", ['termination_date' => '2026-12-05'])->assertStatus(409)
+            ->assertJsonPath('error.code', 'employee_has_open_items');
+        $this->postJson($this->path($item['id']).'/repair', ['in_repair' => false, 'version' => 2])->assertOk()->assertJsonPath('data.status', 'held');
+    }
+
+    public function test_a_lost_or_retired_item_closes_with_a_reason_and_no_longer_holds_back_the_leaving_date(): void
+    {
+        $item = $this->postJson($this->path(), ['kind' => 'mobile_phone', 'description' => 'موبايل', 'handed_on' => '2026-06-01'])->json('data');
+        $this->postJson($this->path($item['id']).'/return', ['status' => 'lost', 'returned_on' => '2026-12-01', 'version' => 1])->assertStatus(422)
+            ->assertJsonPath('error.details.0.field', 'return_note');
+        $this->postJson($this->path($item['id']).'/return', ['status' => 'held', 'returned_on' => '2026-12-01', 'version' => 1])->assertStatus(422);
+        $this->postJson($this->path($item['id']).'/return', ['status' => 'lost', 'returned_on' => '2026-12-01', 'return_note' => 'اتسرق من الموقع', 'version' => 1])
+            ->assertOk()->assertJsonPath('data.status', 'lost')->assertJsonPath('data.returned_on', '2026-12-01');
+        $this->postJson($this->path($item['id']).'/repair', ['in_repair' => true, 'version' => 2])->assertStatus(409);   // closed
+
+        $this->patchJson("/api/v1/employees/{$this->emp}", ['termination_date' => '2026-12-05'])->assertOk();
+        DB::table('employees')->where('id', $this->emp)->update(['termination_date' => null]);
+
+        // reopened by mistake: held again
+        $this->deleteJson($this->path($item['id']).'/return', ['version' => 2])->assertOk()->assertJsonPath('data.status', 'held');
+        $other = $this->postJson($this->path(), ['kind' => 'tool', 'description' => 'عدة', 'handed_on' => '2026-06-01'])->json('data');
+        $this->postJson($this->path($other['id']).'/return', ['status' => 'retired', 'returned_on' => '2026-12-01', 'return_note' => 'خربانة', 'version' => 1])
+            ->assertOk()->assertJsonPath('data.status', 'retired');
+        $this->postJson($this->path($item['id']).'/return', ['returned_on' => '2026-12-01', 'version' => 3])->assertOk()->assertJsonPath('data.status', 'returned');
+    }
+
+    public function test_the_assets_page_lists_every_item_with_filters_and_counts(): void
+    {
+        $other = $this->employee('engineer', '2026-01-01', ['name_ar' => 'كريم مثال']);
+        $laptop = $this->postJson($this->path(), ['kind' => 'laptop', 'description' => 'لابتوب ديل', 'identifier' => 'SN-77', 'handed_on' => '2026-06-01'])->json('data');
+        $this->postJson("/api/v1/employees/{$other}/custody", ['kind' => 'mobile_line', 'description' => 'خط', 'identifier' => '01009998887', 'handed_on' => '2026-07-01'])->assertCreated();
+        $tool = $this->postJson($this->path(), ['kind' => 'tool', 'description' => 'شنطة عدة', 'handed_on' => '2026-02-01'])->json('data');
+        $this->postJson($this->path($tool['id']).'/return', ['status' => 'lost', 'returned_on' => '2026-03-01', 'return_note' => 'ضاعت', 'version' => 1])->assertOk();
+
+        $all = $this->getJson('/api/v1/custody')->assertOk()->assertJsonCount(3, 'data')
+            ->assertJsonPath('meta.counts', ['held' => 2, 'in_repair' => 0, 'returned' => 0, 'lost' => 1, 'retired' => 0])
+            ->assertJsonPath('data.2.status', 'lost');   // open ones first
+        $this->assertSame('كريم مثال', $all->json('data.0.employee.name_ar'));
+        $this->getJson('/api/v1/custody?status=lost')->assertJsonCount(1, 'data')->assertJsonPath('meta.counts.held', 2);
+        $this->getJson('/api/v1/custody?kind=laptop')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $laptop['id']);
+        $this->getJson('/api/v1/custody?q=SN-77')->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/custody?q='.urlencode('كريم'))->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/custody?status=nothing')->assertStatus(422);
+
+        // an archived employee's items stay listed
+        DB::table('employees')->where('id', $other)->update(['termination_date' => '2026-11-30']);
+        $this->getJson('/api/v1/custody')->assertJsonCount(3, 'data');
+
+        $this->signIn('ceo');
+        $this->getJson('/api/v1/custody')->assertOk();
+        $this->actingAs($this->managerOf($this->workSite()), 'api');
+        $this->getJson('/api/v1/custody')->assertForbidden();
+    }
+
     private function path(?string $item = null): string
     {
         return "/api/v1/employees/{$this->emp}/custody".($item === null ? '' : "/{$item}");
