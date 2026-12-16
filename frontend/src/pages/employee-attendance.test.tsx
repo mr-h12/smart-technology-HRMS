@@ -210,3 +210,18 @@ test('in English the labels, the month and the site name are English', async () 
   const items = within(screen.getByRole('list', { name: 'Colour key' })).getAllByRole('listitem')
   expect(items.map((li) => li.textContent)).toEqual(['Present 15', 'Absent 1', 'Sick 1', 'Leave 1', 'Missing 2'])
 })
+
+test('HR prints the attendance sheet of the period on screen; without the print permissions there is no button', async () => {
+  const post = vi.fn(() => json(202, { data: { id: 'x1', type: 'attendance_sheet', status: 'pending', file_name: 'a.pdf' } }))
+  mockFetch({ ...routes(), 'POST /api/v1/payroll/engineer/2026-09-26/employees/e1/attendance-pdf': post, 'GET /api/v1/hr-form-exports/x1': () => json(200, { data: { id: 'x1', status: 'pending', file_name: 'a.pdf' } }) })
+  const first = renderWithAuth(<EmployeeAttendance emp={emp} />, ['attendance.view.all'], { router: false })
+  await screen.findByRole('button', { name: 'السبت 2026-09-26: خارج فترة العمل' })
+  expect(screen.queryByRole('button', { name: /طباعة/ })).toBeNull()
+  first.unmount()
+
+  renderWithAuth(<EmployeeAttendance emp={emp} />, ['attendance.view.all', 'hr_forms.generate.all', 'hr_forms.view.all', 'payroll.view.all'], { router: false })
+  const button = await screen.findByRole('button', { name: 'طباعة حضور أحمد في الفترة' })
+  expect(button).toHaveTextContent('طباعة كشف الحضور')
+  await user.click(button)
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+})
