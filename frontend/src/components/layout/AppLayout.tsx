@@ -31,6 +31,7 @@ import {
   Users,
   type LucideIcon,
   BarChart3,
+  Package,
 } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -60,6 +61,7 @@ export const NAV: { group: string; items: { path: string; key: string; icon: Luc
       { path: '/candidates', key: 'nav.candidates', icon: UserPlus, abilities: ['candidate.view'] },
       { path: '/performance', key: 'nav.performance', icon: Star, abilities: ['performance.view', 'performance.rate'] },
       { path: '/training', key: 'nav.training', icon: GraduationCap, abilities: ['training.view'] },
+      { path: '/assets', key: 'nav.assets', icon: Package, abilities: ['custody.view'] },
       { path: '/attendance', key: 'nav.attendance', icon: CalendarCheck, abilities: ['attendance.view'] },
       { path: '/site-day', key: 'nav.siteDay', icon: ClipboardCheck, abilities: ['attendance.record'] },
       { path: '/site-sign-off', key: 'nav.siteSignoff', icon: PenLine, abilities: ['attendance.record.own'] },

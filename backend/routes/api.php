@@ -142,12 +142,16 @@ Route::middleware('auth')->group(function (): void {
         Route::patch('{kind}', 'update')->middleware('permission:custody.manage');
     });
 
+    // Assets «العهد» (Release 4 item 4): every custody item across employees, read only.
+    Route::get('custody', [CustodyController::class, 'all'])->middleware('permission:custody.view');
+
     // The custody register (عهدة, Release 3 item 5): a return and its correction are allowed after the employee left.
     Route::prefix('employees/{employee}/custody')->controller(CustodyController::class)->whereUuid(['employee', 'item'])->group(function (): void {
         Route::get('/', 'index')->middleware(['permission:custody.view', 'employee.scope']);
         Route::post('/', 'store')->middleware(['permission:custody.manage', 'employee.scope']);
         Route::put('{item}', 'update')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
         Route::post('{item}/return', 'giveBack')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
+        Route::post('{item}/repair', 'repair')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
         Route::delete('{item}/return', 'undoReturn')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
         Route::delete('{item}', 'destroy')->middleware(['permission:custody.manage', 'employee.scope:archived_ok']);
     });

@@ -267,6 +267,7 @@ _Avoid_: month, payroll run
 
 **Custody** (عهدة):
 An item the company has handed to an employee, such as a mobile line or a device.
+Its status is held, in repair, returned, lost or damaged, or retired; the first two are open (owner 2026-12-16). «العهد» is the page listing every custody item.
 _Avoid_: asset (for a held item)
 
 **Clearance** (إخلاء طرف):

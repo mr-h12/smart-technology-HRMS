@@ -68,7 +68,8 @@
     "reports": "Reports",
     "dashboard": "CEO dashboard",
     "performance": "Performance",
-    "training": "Training"
+    "training": "Training",
+    "assets": "Custody items"
   },
   "toggle": {
     "language": "Language",
@@ -2234,18 +2235,18 @@
     "title": "Custody",
     "empty": "No custody recorded for this employee",
     "heldCount": "Holds {{count}} item(s) not returned yet",
-    "allBack": "Every item is back",
-    "held": "Held",
-    "returnedOn": "Returned on",
+    "allBack": "Every item is closed",
     "field": {
       "kind": "Kind",
       "description": "Description",
       "identifier": "Number or serial",
       "lineNumber": "Line number",
       "handedOn": "Handed over on",
-      "returnedOn": "Returned on",
+      "returnedOn": "Closed on",
       "returnNote": "Return note (condition)",
-      "note": "Note"
+      "note": "Note",
+      "status": "Status",
+      "reason": "Reason"
     },
     "hand": {
       "title": "Hand over an item",
@@ -2256,13 +2257,13 @@
       "open": "Edit"
     },
     "return": {
-      "title": "Record the return",
-      "open": "Record return"
+      "title": "Close the item",
+      "open": "Close item"
     },
     "undo": {
-      "title": "Undo the return",
-      "open": "Undo return",
-      "description": "The item counts as held again."
+      "title": "Reopen the item",
+      "open": "Reopen",
+      "description": "The item counts as held by the employee again."
     },
     "remove": {
       "title": "Remove the item",
@@ -2271,7 +2272,21 @@
     },
     "error": {
       "description": "Enter the item's description.",
-      "lineNumber": "Enter the line number."
+      "lineNumber": "Enter the line number.",
+      "reason": "Write the reason.",
+      "employee": "Pick the employee."
+    },
+    "status": {
+      "held": "With the employee",
+      "in_repair": "In repair",
+      "returned": "Returned",
+      "lost": "Lost or damaged",
+      "retired": "Retired"
+    },
+    "repair": {
+      "send": "Send to repair",
+      "back": "Back from repair",
+      "description": "The item stays on the employee while in repair."
     }
   },
   "custodyKinds": {
@@ -2840,5 +2855,16 @@
       "turnover": "Turnover"
     },
     "estimateTitle": "Estimates"
+  },
+  "assets": {
+    "title": "Custody items",
+    "subtitle": "Every custody item held by employees, by status",
+    "search": "Search the description, number or employee",
+    "allKinds": "All kinds",
+    "allStatuses": "All statuses",
+    "kind": "Kind",
+    "status": "Status",
+    "employee": "Employee",
+    "empty": "No custody for this choice"
   }
 }
