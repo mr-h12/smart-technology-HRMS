@@ -24,6 +24,7 @@ const SiteSignoffPage = page(() => import('@/pages/site-signoff'), 'SiteSignoffP
 const MyWageProposalsPage = page(() => import('@/pages/my-wage-proposals'), 'MyWageProposalsPage')
 const PayrollPage = page(() => import('@/pages/payroll'), 'PayrollPage')
 const SiteCostPage = page(() => import('@/pages/site-cost'), 'SiteCostPage')
+const ReportsPage = page(() => import('@/pages/reports'), 'ReportsPage')
 const OpenAdvancesPage = page(() => import('@/pages/open-advances'), 'OpenAdvancesPage')
 const RemindersPage = page(() => import('@/pages/reminders'), 'RemindersPage')
 const CandidatesPage = page(() => import('@/pages/candidates'), 'CandidatesPage')
@@ -73,6 +74,7 @@ export function AppRoutes() {
         <Route path="payroll" element={nav('/payroll', <PayrollPage />)} />
         <Route path="dashboard" element={nav('/dashboard', <DashboardPage />)} />
         <Route path="site-cost" element={nav('/site-cost', <SiteCostPage />)} />
+        <Route path="reports" element={nav('/reports', <ReportsPage />)} />
         <Route path="advances" element={nav('/advances', <OpenAdvancesPage />)} />
         <Route path="reminders" element={nav('/reminders', <RemindersPage />)} />
         <Route path="notifications" element={<NotificationsPage />} />

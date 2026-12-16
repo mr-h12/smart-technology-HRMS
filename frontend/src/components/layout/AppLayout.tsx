@@ -30,6 +30,7 @@ import {
   GraduationCap,
   Users,
   type LucideIcon,
+  BarChart3,
 } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -73,6 +74,7 @@ export const NAV: { group: string; items: { path: string; key: string; icon: Luc
       { path: '/payroll', key: 'nav.payroll', icon: Banknote, abilities: ['payroll.view'] },
       { path: '/advances', key: 'nav.advances', icon: HandCoins, abilities: ['payroll.view'] },
       { path: '/site-cost', key: 'nav.siteCost', icon: MapPin, abilities: ['site_cost.view'] },
+      { path: '/reports', key: 'nav.reports', icon: BarChart3, abilities: ['report.view'] },
       { path: '/reminders', key: 'nav.reminders', icon: BellRing, abilities: ['reminder.view'] },
       { path: '/messages', key: 'nav.messages', icon: MessageCircle, abilities: ['message.send.all'] },
     ],
