@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Modules\Reports\Application;
 
 use App\Modules\Payroll\Domain\Money;
+use App\Modules\Reports\Domain\ReportAmount;
 use App\Modules\Sites\Domain\LeaveCode;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
 
 /**
  * One report of «التقارير» as labelled tables (design 2026-12-16), in a given language: the Excel file and the PDF print the same
- * figures. An amount is a float rounded to 2 decimals; a count stays an int.
+ * figures. An amount is a ReportAmount (a decimal string rounded to 2 decimals); a count stays an int.
  */
 final class HrReportTable
 {
@@ -18,14 +19,14 @@ final class HrReportTable
 
     /**
      * @param  array<string, mixed>  $data  HrReports::show()
-     * @return array{title: string, scope: list<string>, note: ?string, sections: list<array{heading: ?string, header: list<string>, rows: list<list<string|int|float|null>>}>}
+     * @return array{title: string, scope: list<string>, note: ?string, sections: list<array{heading: ?string, header: list<string>, rows: list<list<string|int|ReportAmount|null>>}>}
      */
     public static function build(string $report, array $data, string $locale): array
     {
         $t = fn (string $key, array $args = []) => (string) __("reports.hr.{$key}", $args, $locale);
         $group = fn (string $g) => (string) __("errors.employee_type.{$g}", [], $locale);
         $leaveName = fn (string $c) => (string) __("attendance.leave_name.{$c}", [], $locale);
-        $amount = fn (string $v) => (float) Money::round2(SiteLaborCost::num($v));
+        $amount = fn (string $v) => new ReportAmount(Money::round2(SiteLaborCost::num($v)));
         $en = $locale === 'en';
         /** @var list<string> $groups */
         $groups = $data['groups'];

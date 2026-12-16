@@ -1,6 +1,5 @@
 @props(['snapshot', 'serial', 'feminine'])
 @php
-    $labels = \App\Modules\Pdf\Application\Types\PayslipRows::LABELS;
     $money = fn (string $value): string => \App\Modules\Payroll\Domain\Money::round2($value);
     $date = fn (string $value): string => str_replace('-', '/', $value);
     [$endYear, $endMonth] = explode('-', $snapshot['period_end']);
@@ -17,7 +16,7 @@
 <tbody>
 @foreach ($snapshot['rows'] as $row)
 <tr>
-<td class="item">{{ $labels[$row['key']] ?? $row['key'] }}</td>
+<td class="item">{{ \App\Modules\Pdf\Application\Types\PayslipRows::label($row['key']) }}</td>
 <td class="n"><bdi>{{ $row['kind'] === 'add' ? $money($row['amount']) : '' }}</bdi></td>
 <td class="n"><bdi>{{ $row['kind'] === 'deduct' ? $money($row['amount']) : '' }}</bdi></td>
 {{-- The row's net is signed, so the column adds up to the total (the Excel sheet printed a deduction as a plus). --}}

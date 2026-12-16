@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Messages\Application;
 
+use App\Modules\Messages\Domain\Contracts\PayslipMailer;
 use App\Modules\Messages\Infrastructure\Eloquent\EmployeeMessage;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -35,7 +35,7 @@ final class SendPayslipEmail implements ShouldQueue
         $this->afterCommit();
     }
 
-    public function handle(): void
+    public function handle(PayslipMailer $mailer): void
     {
         $m = EmployeeMessage::find($this->messageId);
         if ($m === null || $m->status !== 'queued') {
@@ -59,7 +59,7 @@ final class SendPayslipEmail implements ShouldQueue
             return;
         }
         $month = substr((string) DB::table('payroll_periods')->where('id', $export->payroll_period_id)->value('period_end'), 0, 7);
-        Mail::to((string) $m->email)->send(new PayslipMail(__('messages.payslip_email.subject', ['month' => $this->month($month)], 'ar'), (string) $m->body, $pdf, "payslip-{$month}.pdf"));
+        $mailer->send((string) $m->email, (string) __('messages.payslip_email.subject', ['month' => $this->month($month)], 'ar'), (string) $m->body, $pdf, "payslip-{$month}.pdf");
         $this->mark($m, 'sent', null);
     }
 

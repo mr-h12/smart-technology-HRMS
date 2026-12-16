@@ -13,6 +13,8 @@ use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Identity\Infrastructure\BearerSessionResolver;
 use App\Modules\Identity\Infrastructure\RolePermissions;
 use App\Modules\Leave\Application\LeaveRequests;
+use App\Modules\Messages\Domain\Contracts\PayslipMailer;
+use App\Modules\Messages\Infrastructure\Mail\LaravelPayslipMailer;
 use App\Modules\Payroll\Application\AdvanceDayPlans;
 use App\Modules\Payroll\Application\AdvanceLedger;
 use App\Modules\Payroll\Application\AdvanceWrites;
@@ -36,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(PdfRendererInterface::class, BrowsershotPdfRenderer::class);
+        $this->app->bind(PayslipMailer::class, LaravelPayslipMailer::class);
         $this->app->bind(PunchFileReaderInterface::class, XlsxPunchFileReader::class);
         $this->app->bind(PunchSourceInterface::class, ZkTecoPunchSource::class);
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Reports\Infrastructure;
 
+use App\Modules\Reports\Domain\ReportAmount;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\EmptyCell;
 use OpenSpout\Common\Entity\Cell\NumericCell;
@@ -18,12 +19,12 @@ use Throwable;
 
 /**
  * A report as a right-to-left .xlsx: each sheet a list of rows already worded by the caller. A string is a text cell (never a
- * formula), a float an amount with 2 decimals shown, an int a count, null an empty cell; rows listed in `bold` are bold.
+ * formula), a ReportAmount an amount with 2 decimals shown (a number only in the file: xlsx stores numbers as doubles), an int a count, null an empty cell; rows listed in `bold` are bold.
  */
 final class XlsxReportWriter
 {
     /**
-     * @param  non-empty-list<array{name: string, rows: list<list<string|float|int|null>>, bold: list<int>, freeze: int<0, max>}>  $sheets
+     * @param  non-empty-list<array{name: string, rows: list<list<string|ReportAmount|int|null>>, bold: list<int>, freeze: int<0, max>}>  $sheets
      * @return string the path of a temp file; the caller deletes it
      */
     public function write(array $sheets): string
@@ -41,7 +42,7 @@ final class XlsxReportWriter
                 $widths = [];
                 foreach ($s['rows'] as $row) {
                     foreach ($row as $c => $v) {
-                        $widths[$c] = max($widths[$c] ?? 8, min(40, mb_strlen(is_float($v) ? number_format($v, 2) : (string) $v) + 3));
+                        $widths[$c] = max($widths[$c] ?? 8, min(40, mb_strlen($v instanceof ReportAmount ? $v->display() : (string) $v) + 3));
                     }
                 }
                 foreach ($widths as $c => $w) {
@@ -49,7 +50,7 @@ final class XlsxReportWriter
                 }
                 foreach ($s['rows'] as $r => $row) {
                     $bold = in_array($r, $s['bold'], true);
-                    $writer->addRow(new Row(array_map(fn (string|float|int|null $v) => self::cell($v, $bold), $row)));
+                    $writer->addRow(new Row(array_map(fn (string|ReportAmount|int|null $v) => self::cell($v, $bold), $row)));
                 }
             }
             $writer->close();
@@ -67,11 +68,11 @@ final class XlsxReportWriter
         return $path;
     }
 
-    private static function cell(string|float|int|null $v, bool $bold): Cell
+    private static function cell(string|ReportAmount|int|null $v, bool $bold): Cell
     {
         return match (true) {
             $v === null || $v === '' => new EmptyCell(null, new Style(fontBold: $bold)),
-            is_float($v) => new NumericCell($v, new Style(fontBold: $bold, format: '#,##0.00')),
+            $v instanceof ReportAmount => new NumericCell((float) $v->value, new Style(fontBold: $bold, format: '#,##0.00')),
             is_int($v) => new NumericCell($v, new Style(fontBold: $bold, format: '0')),
             default => new StringCell($v, new Style(fontBold: $bold, format: '@')),
         };

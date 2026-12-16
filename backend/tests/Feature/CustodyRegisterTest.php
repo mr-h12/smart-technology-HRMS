@@ -253,4 +253,10 @@ final class CustodyRegisterTest extends TestCase
 
         return $html;
     }
+
+    public function test_the_custody_list_refuses_a_holder_below_all_scope(): void
+    {
+        $this->actingAs($this->holderOf('custody.view.own'), 'api');
+        $this->getJson('/api/v1/custody')->assertForbidden();
+    }
 }

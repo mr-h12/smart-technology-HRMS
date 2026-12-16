@@ -20,14 +20,13 @@ final class PayslipRows
 
     private const DEDUCTIONS = ['lateness', 'advances', 'absence'];
 
-    /** The Arabic label of each printed row: the template's wording first, the payroll components after it (the PDF and the WhatsApp message). */
-    public const LABELS = [
-        'insured_basic' => 'الراتب الأساسي', 'incentives' => 'حوافز', 'travel' => 'بدل سفر', 'overtime' => 'وقت أضافى', 'transport' => 'بدل انتقالات',
-        'outside' => 'خارج الإسكندرية', 'lateness' => 'تأخير', 'advances' => 'سلفه', 'absence' => 'غياب',
-        'wages' => 'اليوميات', 'allowance' => 'بدل', 'tower' => 'بدل انتقالات البرج', 'bonus' => 'مكافأة', 'leave_cashout' => 'صرف نقدي للإجازات', 'unpaid_leave' => 'إجازة بدون أجر',
-        'sick_cut' => 'خصم الإجازة المرضية', 'not_employed' => 'أيام خارج فترة العمل', 'deduction' => 'خصم', 'negligence' => 'خصم الإهمال',
-        'insurance_employee' => 'التأمينات (حصة الموظف)', 'income_tax' => 'ضريبة كسب العمل',
-    ];
+    /** A row's Arabic label (lang/ar/payslip.php), or its key when it has none: the PDF and the WhatsApp message print the same. */
+    public static function label(string $key): string
+    {
+        $label = __("payslip.rows.{$key}", [], 'ar');
+
+        return is_string($label) && $label !== "payslip.rows.{$key}" ? $label : $key;
+    }
 
     /** Never an extra row: split into the first two rows, a company cost, or the result. */
     private const NEVER = ['salary', 'net', 'insurance_company', 'incentives', 'insured_basic'];

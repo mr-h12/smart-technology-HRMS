@@ -42,7 +42,9 @@ Owner answers of 2026-12-16. This page sits beside «ملخص المواقع» (
 5. **Turnover «دوران الموظفين»:** counts only, no rate (owner). For each month: the people hired (hire date in the month) and the people who left (termination date in the month), per group by the type in force on that date. Not shown with a site.
 
 ## Export
-Excel only for now (owner). Each report has its own button: `GET /api/v1/reports/export?report=headcount|attendance|leave|payroll|turnover` with the same filters. The file has one sheet, with a title line naming the range and the filters. A PDF comes later, in its own PR.
+- **Excel:** each report has its own button: `GET /api/v1/reports/export?report=headcount|attendance|leave|payroll|turnover` with the same filters. The file has one sheet, with a title line naming the range and the filters.
+- **PDF (#179, owner 2026-12-16):** one PDF per report, in Arabic, no signatures. `POST /api/v1/reports/pdf` with the same report and filters queues it on the `pdf` queue (202, or 200 when the file exists); `GET /api/v1/reports/pdf` reads its state and `GET /api/v1/reports/pdf/download` serves it. The attendance and payroll reports are landscape. Excel and PDF print the same tables (`HrReportTable`); amounts stay decimal strings (`ReportAmount`) until the file edge.
+- **Not built yet:** the range's total row named under "Range" above (each report shows a total per month only); pending the owner's call on which reports get one.
 
 ## API
 - `GET /api/v1/reports?from=&to=&type=&site_id=` (`permission:report.view`) returns `{from, to, type, site_id, months: [{month, periods}], headcount, attendance, leave, payroll, turnover}`.

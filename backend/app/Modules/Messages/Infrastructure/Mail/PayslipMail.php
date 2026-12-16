@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Messages\Application;
+namespace App\Modules\Messages\Infrastructure\Mail;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Attachment;

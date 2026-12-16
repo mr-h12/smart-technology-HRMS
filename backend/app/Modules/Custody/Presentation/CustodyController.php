@@ -6,6 +6,8 @@ namespace App\Modules\Custody\Presentation;
 
 use App\Modules\Custody\Application\CustodyRegister;
 use App\Modules\Custody\Domain\CustodyStatus;
+use App\Modules\Identity\Domain\Rbac\AuthorizationRefused;
+use App\Modules\Identity\Presentation\RequestScope;
 use App\Support\Http\ApiEnvelope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,6 +45,10 @@ final class CustodyController
     /** Every item across employees («العهد»), with counts by status over the kind and search filters. */
     public function all(Request $request): JsonResponse
     {
+        // Every employee's items: a holder below `all` scope (a future `.own` grant) is refused rather than shown everything.
+        if (RequestScope::ownerId($request) !== null) {
+            throw AuthorizationRefused::of('custody.view');
+        }
         /** @var array{kind?: string|null, status?: string|null, q?: string|null, page?: int|null, per_page?: int|null} $filters */
         $filters = $request->validate([
             'kind' => ['nullable', 'string', 'max:40'],

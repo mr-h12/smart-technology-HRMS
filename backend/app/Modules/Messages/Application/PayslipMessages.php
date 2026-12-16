@@ -8,6 +8,7 @@ use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Messages\Domain\MessageKind;
+use App\Modules\Messages\Infrastructure\Eloquent\EmployeeMessage;
 use App\Modules\Payroll\Application\PayslipSource;
 use App\Modules\Payroll\Domain\Money;
 use App\Modules\Payroll\Domain\PayrollRefused;
@@ -16,11 +17,14 @@ use App\Modules\Pdf\Application\PayslipBundle;
 use App\Modules\Pdf\Application\PayslipIssuer;
 use App\Modules\Pdf\Application\RenderPdf;
 use App\Modules\Pdf\Application\Types\PayslipRows;
+use App\Support\Database\ConcurrencyConflict;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Ramsey\Uuid\Uuid;
 use stdClass;
 
 /**
@@ -52,13 +56,12 @@ final class PayslipMessages
     /**
      * @return array{batch_id: string, sent: list<array<string, mixed>>, skipped: list<array{id: string, name_ar: string, reason: string}>}
      */
-    public function send(EmployeeType $group, string $start): array
+    public function send(EmployeeType $group, string $start, string $key, string $actorId): array
     {
         $period = Period::startingAt($group, $start);
-        $id = $this->source->current($period)['id'] ?? throw ValidationException::withMessages(['period_start' => __('messages.payslip_not_approved')]);
-        $lines = $this->source->currentLines($id) ?? throw ValidationException::withMessages(['period_start' => __('messages.payslip_not_approved')]);
+        [, $lines] = $this->approved($period);
 
-        return DB::transaction(function () use ($group, $period, $lines): array {
+        return $this->once($key, $actorId, ['whatsapp', $group->value, $start], function (string $batch) use ($group, $period, $lines): array {
             $ids = array_map(fn (array $l) => (string) $l['employee']['id'], $lines);
             $employees = Employee::whereIn('id', $ids)->get(['id', 'name_ar', 'phone'])->keyBy('id');
             $prepared = $skipped = [];
@@ -82,24 +85,23 @@ final class PayslipMessages
                 $prepared[] = ['employee' => $e, 'body' => self::text((string) $e->name_ar, $period, $rows)];
             }
 
-            return [...$this->messages->logEach($prepared, MessageKind::Payslip->value), 'skipped' => $skipped];
+            return [...$this->messages->logEach($prepared, MessageKind::Payslip->value, $batch), 'skipped' => $skipped];
         });
     }
 
     /**
      * The payslip of every employee of the approved period who has an email, by email, the issued payslip PDF attached (owner,
-     * 2026-12-16). An employee whose payslip of the current snapshot is not issued yet gets it issued here (a serial each, rendered on
+     * 2026-12-16). An employee whose payslip of the current snapshot is not issued yet, or failed to render, gets it issued here (a serial each, rendered on
      * the pdf queue); the send waits for the render. No email, or an overridden net (no payslip PDF), is skipped and named.
      *
      * @return array{batch_id: string, sent: list<array<string, mixed>>, skipped: list<array{id: string, name_ar: string, reason: string}>}
      */
-    public function email(EmployeeType $group, string $start, Authenticatable $actor): array
+    public function email(EmployeeType $group, string $start, string $key, Authenticatable $actor): array
     {
         $period = Period::startingAt($group, $start);
-        $current = $this->source->current($period) ?? throw ValidationException::withMessages(['period_start' => __('messages.payslip_not_approved')]);
-        $lines = $this->source->currentLines($current['id']) ?? throw ValidationException::withMessages(['period_start' => __('messages.payslip_not_approved')]);
+        [$current, $lines] = $this->approved($period);
 
-        return DB::transaction(function () use ($group, $period, $current, $lines, $actor): array {
+        return $this->once($key, (string) $actor->getAuthIdentifier(), ['email', $group->value, $start], function (string $batch) use ($group, $period, $current, $lines, $actor): array {
             $issued = collect($this->bundle->rowsOf($current['id'], $current['number']))->keyBy(fn (stdClass $row) => (string) $row->employee_id);
             $ids = array_map(fn (array $l) => (string) $l['employee']['id'], $lines);
             $employees = Employee::whereIn('id', $ids)->get(['id', 'name_ar', 'gender', 'email'])->keyBy('id');
@@ -123,12 +125,62 @@ final class PayslipMessages
 
                     continue;
                 }
-                $export = $issued->get($id) ?? $this->issue($period, $version, $id, $actor);
+                // A payslip whose render failed is issued again (a new serial that supersedes it), so HR's next send recovers.
+                $export = $issued->get($id);
+                $export = $export !== null && $export->status !== 'failed' ? $export : $this->issue($period, $version, $id, $actor);
                 $prepared[] = ['employee' => $e, 'body' => self::emailText($e, $period), 'export_id' => (string) $export->id];
             }
 
-            return [...$this->messages->logEmails($prepared), 'skipped' => $skipped];
+            return [...$this->messages->logEmails($prepared, $batch), 'skipped' => $skipped];
         });
+    }
+
+    /**
+     * The approved snapshot of the period, or a 422 when it is not approved.
+     *
+     * @return array{0: array{id: string, number: int}, 1: list<array<string, mixed>>}
+     */
+    private function approved(Period $period): array
+    {
+        $refused = fn () => ValidationException::withMessages(['period_start' => __('messages.payslip_not_approved')]);
+        $current = $this->source->current($period) ?? throw $refused();
+
+        return [$current, $this->source->currentLines($current['id']) ?? throw $refused()];
+    }
+
+    /**
+     * Runs a send once per idempotency key (coding standards §8): the batch id is derived from the key and the actor, so a retried
+     * request answers the first send's result (its skipped list too, for a day) instead of logging and sending again. The same key for
+     * another channel or period is a conflict.
+     *
+     * @param  list<string>  $request  channel, group, period start
+     * @param  callable(string): array{batch_id: string, sent: list<array<string, mixed>>, skipped: list<array{id: string, name_ar: string, reason: string}>}  $make
+     * @return array{batch_id: string, sent: list<array<string, mixed>>, skipped: list<array{id: string, name_ar: string, reason: string}>}
+     */
+    private function once(string $key, string $actorId, array $request, callable $make): array
+    {
+        $batch = (string) Uuid::uuid5($key, $actorId);
+
+        return DB::transaction(function () use ($batch, $actorId, $request, $make): array {
+            DB::table('users')->where('id', $actorId)->lockForUpdate()->first();
+            $cached = Cache::get(self::cacheKey($batch));
+            if (is_array($cached)) {
+                /** @var array{request: list<string>, result: array{batch_id: string, sent: list<array<string, mixed>>, skipped: list<array{id: string, name_ar: string, reason: string}>}} $cached */
+                return $cached['request'] === $request ? $cached['result'] : throw new ConcurrencyConflict;
+            }
+            if (EmployeeMessage::where('batch_id', $batch)->exists()) {
+                return ['batch_id' => $batch, 'sent' => $this->messages->batch($batch), 'skipped' => []];
+            }
+            $result = $make($batch);
+            DB::afterCommit(fn () => Cache::put(self::cacheKey($batch), ['request' => $request, 'result' => $result], now()->addDay()));
+
+            return $result;
+        });
+    }
+
+    private static function cacheKey(string $batch): string
+    {
+        return "payslip-send:{$batch}";
     }
 
     /** Issues one employee's payslip of the current snapshot and queues its render. */
@@ -172,7 +224,7 @@ final class PayslipMessages
                 $lines[] = '';
                 $lines[] = $t($head);
                 foreach ($items as $r) {
-                    $lines[] = '• '.(PayslipRows::LABELS[$r['key']] ?? $r['key']).': '.Money::round2($r['amount']);
+                    $lines[] = '• '.PayslipRows::label($r['key']).': '.Money::round2($r['amount']);
                 }
             }
         }

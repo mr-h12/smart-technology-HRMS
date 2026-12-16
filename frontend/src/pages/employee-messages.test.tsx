@@ -63,7 +63,7 @@ test('HR sends the payslips of an approved period, and an overridden net is name
   expect(within(dialog).getByRole('combobox', { name: 'فترة المرتبات' })).toHaveTextContent('2026-09-26 → 2026-10-25')
   await user.click(within(dialog).getByRole('button', { name: 'سجّل الرسائل' }))
   await vi.waitFor(() => expect(post).toHaveBeenCalled())
-  expect(JSON.parse(String(post.mock.calls[0]?.[1]?.body))).toEqual({ group: 'engineer', period_start: '2026-09-26' })
+  expect(JSON.parse(String(post.mock.calls[0]?.[1]?.body))).toEqual({ group: 'engineer', period_start: '2026-09-26', idempotency_key: expect.stringMatching(/^[0-9a-f-]{36}$/) })
   expect(await screen.findByText('سُجّلت رسالة واحدة')).toBeInTheDocument()
   expect(screen.getByText(/الصافي متعدّل يدوياً/)).toHaveTextContent('كريم')
   expect(screen.queryByRole('button', { name: 'نسخ النص' })).toBeNull()   // each payslip has its own text
