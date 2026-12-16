@@ -32,6 +32,8 @@ return [
         'range' => 'from :from to :to',
         'type' => 'Employee type',
         'site' => 'Site',
+        'range_total' => 'Range total',
+        'monthly_average' => 'Monthly average',
         'month' => 'Month',
         'group' => 'Employee type',
         'total' => 'Total',

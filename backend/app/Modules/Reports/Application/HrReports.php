@@ -62,7 +62,7 @@ final class HrReports
             $months[] = $this->month($month, $groups, $siteId, $people);
         }
 
-        return [
+        $report = [
             'from' => $from, 'to' => $to, 'type' => $type, 'site_id' => $siteId,
             'groups' => array_map(fn (EmployeeType $g) => $g->value, $groups),
             'months' => array_map(fn (array $m) => ['month' => $m['month'], 'periods' => $m['periods']], $months),
@@ -75,6 +75,82 @@ final class HrReports
             ],
             'payroll' => ['site' => $siteId !== null, 'months' => array_map(fn (array $m) => ['month' => $m['month'], 'groups' => $m['payroll']], $months)],
             'turnover' => $siteId === null ? array_map(fn (string $m) => ['month' => $m, 'groups' => self::turnover($m, $groups)], self::months($from, $to)) : null,
+        ];
+        $report['totals'] = self::totals($report);
+
+        return $report;
+    }
+
+    /**
+     * The range's total of each report (owner 2026-12-16): the sum of the months per group for attendance, leave days taken, payroll
+     * and turnover (payroll's total is an estimate when a month with people in it is); for headcount, the monthly average over the months that
+     * have anyone in them, 2 decimals. Payroll has no people total: the same person is in every month.
+     *
+     * @param  array<string, mixed>  $report
+     * @return array<string, mixed>
+     */
+    private static function totals(array $report): array
+    {
+        /** @var list<string> $groups */
+        $groups = $report['groups'];
+        $sum = function (array $months, callable $add) use ($groups): array {
+            $out = [];
+            foreach ($groups as $g) {
+                $total = null;
+                foreach ($months as $m) {
+                    foreach ($m['groups'] as $row) {
+                        if ($row['group'] === $g) {
+                            $total = $total === null ? $row : $add($total, $row);
+                        }
+                    }
+                }
+                if ($total !== null) {
+                    $out[] = $total;
+                }
+            }
+
+            return $out;
+        };
+        $ints = fn (array $keys) => function (array $a, array $b) use ($keys): array {
+            foreach ($keys as $k) {
+                $a[$k] = (int) $a[$k] + (int) $b[$k];
+            }
+
+            return $a;
+        };
+
+        $counted = array_values(array_filter($report['headcount'], fn (array $m) => $m['total'] > 0));
+        $average = fn (array $counts) => $counted === [] ? null : Money::round2(Money::div((string) array_sum($counts), (string) count($counted)));
+
+        return [
+            'headcount' => [
+                'months' => count($counted),
+                'groups' => array_map(fn (string $g) => ['group' => $g, 'average' => $average(array_map(
+                    fn (array $m) => (int) (array_column($m['groups'], 'count', 'group')[$g] ?? 0), $counted))], $groups),
+                'average' => $average(array_column($counted, 'total')),
+            ],
+            'attendance' => $sum($report['attendance'], function (array $a, array $b): array {
+                $a['work'] += $b['work'];
+                $a['missing'] += $b['missing'];
+                foreach ($b['codes'] as $code => $n) {
+                    $a['codes'][$code] = ($a['codes'][$code] ?? 0) + $n;
+                }
+
+                return $a;
+            }),
+            'leave' => $sum($report['leave']['months'], $ints(self::LEAVE_KINDS)),
+            // an open month with nobody in it does not make the total an estimate
+            'payroll' => array_map(fn (array $g) => [...$g, 'people' => null], $sum(array_map(fn (array $m) => [...$m, 'groups' => array_map(
+                fn (array $g) => [...$g, 'estimate' => $g['estimate'] && $g['people'] > 0], $m['groups'])], $report['payroll']['months']), function (array $a, array $b): array {
+                    foreach (['earnings', 'deductions', 'net', 'due', 'paid', 'remaining', 'cost'] as $k) {
+                        $a[$k] = Money::round6(Money::add($a[$k], $b[$k]));
+                    }
+                    $a['estimate'] = $a['estimate'] || $b['estimate'];
+                    $a['included'] = $a['included'] || $b['included'];
+
+                    return $a;
+                })),
+            'turnover' => $report['turnover'] === null ? null : $sum($report['turnover'], $ints(['hired', 'left'])),
         ];
     }
 

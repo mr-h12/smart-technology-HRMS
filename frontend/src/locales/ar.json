@@ -2955,7 +2955,9 @@
       "payroll": "المرتبات",
       "turnover": "دوران الموظفين"
     },
-    "estimateTitle": "أرقام تقديرية"
+    "estimateTitle": "أرقام تقديرية",
+    "rangeTotal": "إجمالي الفترة",
+    "monthlyAverage": "متوسط الشهر"
   },
   "assets": {
     "title": "العهد",

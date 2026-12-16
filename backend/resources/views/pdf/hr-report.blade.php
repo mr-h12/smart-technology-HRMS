@@ -26,6 +26,7 @@
     th, td { border: 0.6pt solid #000; padding: 2pt 4pt; text-align: right; }
     th { background: #e6e6e6; }
     .num { text-align: center; direction: ltr; white-space: nowrap; }
+    tr.total td { font-weight: 700; background: #eef1f4; }
     .empty { font-size: 11pt; }
 </style>
 </head>
@@ -55,6 +56,9 @@
     <tbody>
 @foreach ($s['rows'] as $row)
         <tr>@foreach ($row as $c)<td @class(['num' => $c['num']])><bdi>{{ $c['text'] }}</bdi></td>@endforeach</tr>
+@endforeach
+@foreach ($s['totals'] as $row)
+        <tr class="total">@foreach ($row as $c)<td @class(['num' => $c['num']])><bdi>{{ $c['text'] }}</bdi></td>@endforeach</tr>
 @endforeach
     </tbody>
 </table>
