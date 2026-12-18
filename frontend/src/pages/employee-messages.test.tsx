@@ -82,14 +82,16 @@ test('HR emails the payslips: the email route, queued statuses and those without
   mockFetch({
     'GET /api/v1/sites': () => json(200, { data: [] }),
     'GET /api/v1/employees': () => json(200, { data: [emp] }),
-    'GET /api/v1/messages/payslips/periods': () => json(200, { data: { items: [{ group: 'engineer', start: '2026-09-26', end: '2026-10-25' }] } }),
+    'GET /api/v1/messages/payslips/periods': () => json(200, { data: { items: [{ group: 'engineer', start: '2026-09-26', end: '2026-10-25', emailed: 3 }] } }),
     'POST /api/v1/messages/payslips/email': post,
   })
   renderWithAuth(<MessagesPage />, ['message.send.all', 'payroll.view.all'])
   await user.click(await screen.findByRole('button', { name: 'إرسال المفردات' }))
   const dialog = await screen.findByRole('dialog', { name: 'إرسال مفردات المرتب' })
+  expect(within(dialog).queryByRole('alert')).toBeNull()   // WhatsApp: no warning
   await user.selectOptions(within(dialog).getByRole('combobox', { name: 'طريقة الإرسال' }), 'email')
   expect(within(dialog).getByText(/ومعاه ملف المفردات/)).toBeInTheDocument()
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('اتبعتت قبل كده لـ 3 موظف')
   await user.click(within(dialog).getByRole('button', { name: 'سجّل الرسائل' }))
   await vi.waitFor(() => expect(post).toHaveBeenCalled())
   expect(await screen.findByText('mona@example.test')).toBeInTheDocument()

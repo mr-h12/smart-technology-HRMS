@@ -56,7 +56,7 @@ final class PayslipMessagesTest extends TestCase
         $net = app(PayrollSheet::class)->employee($p, $sami)['components']['net']['final'];
 
         $this->getJson('/api/v1/messages/payslips/periods')->assertOk()
-            ->assertJsonPath('data.items', [['group' => 'engineer', 'start' => self::START, 'end' => '2026-10-25']]);
+            ->assertJsonPath('data.items', [['group' => 'engineer', 'start' => self::START, 'end' => '2026-10-25', 'emailed' => 0]]);
         $res = $this->postJson('/api/v1/messages/payslips', ['group' => 'engineer', 'period_start' => self::START, 'idempotency_key' => (string) Str::uuid()])->assertCreated()
             ->assertJsonCount(1, 'data.sent')->assertJsonPath('data.skipped.0.reason', 'no_phone')->assertJsonPath('data.sent.0.kind', 'payslip');
         $body = (string) $res->json('data.sent.0.body');
@@ -132,11 +132,14 @@ final class PayslipMessagesTest extends TestCase
         $this->assertSame('sent', DB::table('employee_messages')->where('id', $message)->value('status'));
         $this->getJson("/api/v1/employees/{$mona}/messages")->assertJsonPath('data.items.0.status', 'sent');
 
+        // The page warns before a second send (owner, 2026-12-18): how many of the period's employees an email already went to.
+        $this->getJson('/api/v1/messages/payslips/periods')->assertJsonPath('data.items.0.emailed', 1);
         // A second send reuses the issued payslip: no new serial, no new render.
         $serials = DB::table('hr_form_exports')->count();
         $this->postJson(self::EMAIL, ['group' => 'engineer', 'period_start' => self::START, 'idempotency_key' => (string) Str::uuid()])->assertCreated();
         $this->assertSame($serials, DB::table('hr_form_exports')->count());
         Queue::assertPushed(RenderPdf::class, 1);
+        $this->getJson('/api/v1/messages/payslips/periods')->assertJsonPath('data.items.0.emailed', 1);   // employees, not emails
     }
 
     public function test_a_failed_pdf_or_send_marks_the_email_failed(): void
@@ -155,6 +158,7 @@ final class PayslipMessagesTest extends TestCase
         DB::table('employee_messages')->where('id', $message)->update(['status' => 'queued', 'failure' => null]);
         (new SendPayslipEmail($message))->failed(null);
         $this->assertSame('send_failed', DB::table('employee_messages')->where('id', $message)->value('failure'));
+        $this->getJson('/api/v1/messages/payslips/periods')->assertJsonPath('data.items.0.emailed', 0);   // a failed email does not count
 
         // The next send issues the failed payslip again instead of reusing it.
         $failed = (string) DB::table('employee_messages')->where('id', $message)->value('export_id');

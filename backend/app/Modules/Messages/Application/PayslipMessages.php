@@ -45,12 +45,25 @@ final class PayslipMessages
         private readonly PayslipIssuer $issuer,
     ) {}
 
-    /** @return list<array{group: string, start: string, end: string}> the approved periods, newest first */
+    /**
+     * The approved periods, newest first, each with how many of its employees a payslip email already went to (queued or sent, not
+     * failed), so the page warns before a second send emails them again (owner, 2026-12-18).
+     *
+     * @return list<array{group: string, start: string, end: string, emailed: int}>
+     */
     public function periods(): array
     {
-        return array_values(PayrollPeriod::where('state', 'approved')->orderByDesc('period_end')->orderBy('employee_type')->limit(self::PERIODS)
-            ->get(['employee_type', 'period_start', 'period_end'])
-            ->map(fn (PayrollPeriod $p) => ['group' => (string) $p->employee_type, 'start' => self::day($p->period_start), 'end' => self::day($p->period_end)])->all());
+        $periods = PayrollPeriod::where('state', 'approved')->orderByDesc('period_end')->orderBy('employee_type')->limit(self::PERIODS)
+            ->get(['id', 'employee_type', 'period_start', 'period_end']);
+        $emailed = EmployeeMessage::query()->join('hr_form_exports', 'hr_form_exports.id', '=', 'employee_messages.export_id')
+            ->whereIn('hr_form_exports.payroll_period_id', $periods->pluck('id'))
+            ->where(['employee_messages.channel' => 'email', 'employee_messages.kind' => MessageKind::Payslip->value])->where('employee_messages.status', '!=', 'failed')
+            ->groupBy('hr_form_exports.payroll_period_id')->selectRaw('hr_form_exports.payroll_period_id as period_id, count(distinct employee_messages.employee_id) as n')
+            ->pluck('n', 'period_id');
+
+        return array_values($periods->map(fn (PayrollPeriod $p) => [
+            'group' => (string) $p->employee_type, 'start' => self::day($p->period_start), 'end' => self::day($p->period_end), 'emailed' => (int) ($emailed[(string) $p->id] ?? 0),
+        ])->all());
     }
 
     /**
