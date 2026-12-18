@@ -1291,6 +1291,10 @@
       "line": "Leave cash-out approved: <name/> (<code/>)",
       "unknown": "Leave cash-out approved"
     },
+    "leaveCashoutApprovedUnpaid": {
+      "line": "Leave cash-out approved, but the employee's last payroll period is closed: pay it in the settlement: <name/> (<code/>)",
+      "unknown": "Leave cash-out approved, but the employee's last payroll period is closed: pay it in the settlement"
+    },
     "leaveCashoutRefused": {
       "line": "Leave cash-out refused: <name/> (<code/>)",
       "unknown": "Leave cash-out refused"

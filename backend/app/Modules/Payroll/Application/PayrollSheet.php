@@ -333,8 +333,8 @@ final class PayrollSheet
         $inputs = $this->inputs->forPeriod($p, $employees, $settings);
         $rates = $this->inputs->rates($p->group, $settings);
         $advances = $this->advances->dueForPeriod($p, $employees);
-        // approved leave cash-outs land on the type's first period of the next year (calculations §7, "Year end"); day laborers have none
-        $cashouts = $p->group->isMonthly() ? $this->yearEnds->approvedCashouts($p->group, $p->start, array_map('strval', $ids)) : [];
+        // approved leave cash-outs land on the sheet the employee is on from Jan 26 of the next year (calculations §7, "Year end")
+        $cashouts = $this->yearEnds->approvedCashouts($p, $employees);
 
         $lines = [];
         foreach ($employees as $e) {

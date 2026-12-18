@@ -11,7 +11,7 @@ final class DayLaborerEngine
 {
     /**
      * @param  list<DayInput>  $days
-     * @param  array{bonus?: numeric-string|null, deduction?: numeric-string|null, advances?: numeric-string|null}  $entry  HR's inputs for the period and the advances the ledger deducts in it; blank = 0
+     * @param  array{bonus?: numeric-string|null, leave_cashout?: numeric-string|null, deduction?: numeric-string|null, advances?: numeric-string|null}  $entry  HR's inputs for the period and the advances the ledger deducts in it; blank = 0
      */
     public static function compute(array $days, Rates $r, array $entry): Line
     {
@@ -27,13 +27,15 @@ final class DayLaborerEngine
             $dayLines[] = new DayLine($d->date, $d->siteId, array_map(Money::round6(...), $parts), Money::round6($dayCost), $flags);
         }
 
-        // §4: net = Σ wage + Σ allowance + Σ transport + Σ OT + bonuses − Σ lateness − advances − deductions (Line::net).
+        // §4: net = Σ wage + Σ allowance + Σ transport + Σ OT + bonuses + leave cash-out − Σ lateness − advances − deductions (Line::net).
         return Line::computed([
             Component::Wages->value => $sum['wages'],
             Component::Allowance->value => $sum['allowance'],
             Component::Transport->value => $sum['transport'],
             Component::Overtime->value => $sum['overtime'],
             Component::Bonus->value => $entry['bonus'] ?? '0',
+            // a leave cash-out of someone who became a day laborer (owner, 2026-12-18; calculations §7)
+            Component::LeaveCashout->value => $entry['leave_cashout'] ?? '0',
             Component::Lateness->value => $sum['lateness'],
             Component::Advances->value => $entry['advances'] ?? '0',
             Component::Deduction->value => $entry['deduction'] ?? '0',

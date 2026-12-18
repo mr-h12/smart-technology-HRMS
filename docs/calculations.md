@@ -223,7 +223,7 @@ Each day records a site, arrival and departure (§2 defaults and hints), OT and 
 | Day total | wage + allowance + transport + OT − lateness |
 
 ```
-Net = Σ wage + Σ allowance + Σ transport + Σ OT + bonuses
+Net = Σ wage + Σ allowance + Σ transport + Σ OT + bonuses + leave cash-out (§7, only for someone who became a day laborer)
       − Σ lateness − advance installments (§6) − deductions
 ```
 Day laborers have no social insurance and no leave balance.
@@ -287,7 +287,7 @@ Spec: `docs/superpowers/specs/2026-11-03-leave-design.md`. Attendance is the led
 - Carry: the days moved, with **no cap** besides the balance. They enter Y + 1 as their own line «رصيد مُرحَّل» (carried in), add to its remaining balance (not to the casual cap) and can be carried again, since they are part of the remaining balance. The remaining balance HR chose against is stored with the choice; if the balance of Y changes after, the row is flagged and HR chooses again; the stored days are what carries. ⚑ [default]
 - Cash-out: allowed only with ≥ `leave_cashout_min_years` (**3**) full years of service on Dec 31 of Y ⚑ [default ≥ 3], a remaining balance above 0, and a day value set for the employee's type. Amount = days moved × `leave_cashout_day_value_<type>` (office, engineer, permanent worker; HR edits it; seeded 0, which refuses a cash-out), exact at scale 6. All remaining days count, annual and casual alike ⚑ [default].
 - HR's cash-out request, and from the leave decision of 2026-12-09 HR's carry of 1 day or more, waits for the CEO (`leave_year_end.approve`), who approves or refuses it with a reason; the requester can never decide their own (a developer holding both is refused). Holders of the approve permission are notified of each request, and the requester of each decision; the notification carries ids and the year, never an amount.
-- Once approved, the amount is the payroll component `leave_cashout` (an addition, counted in the net and printed on the payslip) on the employee's first payroll period starting in Y + 1 for the type they held in Y: Jan 26 for every monthly type, since office runs 26th → 25th from Dec 2026 ⚑ [default]. Approval is refused when that period is already closed or approved. An approved cash-out is final: the choice cannot change.
+- Once approved, the amount is the payroll component `leave_cashout` (an addition, counted in the net and printed on the payslip), on the sheet the employee is on in the period starting Jan 26 of Y + 1, whatever their type then (owner, 2026-12-18); the amount keeps the day value of the type held in Y. A day laborer on Jan 26 is paid on the first day-laborer period starting after Jan 25 (Feb 1–15). Someone who leaves before that period is paid on the period of their last day. The landing is read from the employee as they are when the sheet is computed, so a type change or a termination recorded after the approval moves it; both are refused inside a closed period, so a paid cash-out never moves. Approval is refused when the landing period is already closed or approved, except a leaver's: it is approved, no sheet pays it, and HR (the requester) is notified to pay it in the settlement. An approved cash-out is final: the choice cannot change.
 - A refused carry or cash-out leaves HR free to choose again; an approved carry is final too. Every choice, decision, close and reopen is audited.
 - HR closes a year (refused while a carry or a cash-out waits for the CEO); a closed year refuses every choice (423) until HR reopens it with a reason.
 
