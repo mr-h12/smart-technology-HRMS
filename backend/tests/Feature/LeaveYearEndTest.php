@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Modules\Attendance\Application\AttendanceDays;
+use App\Modules\Employees\Application\EmployeeService;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Modules\Notifications\Infrastructure\Eloquent\Notification;
+use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
 use App\Modules\Settings\Application\BusinessRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -265,6 +267,61 @@ class LeaveYearEndTest extends TestCase
         $id = $this->decide(2027, [$e => 'cashout'])->json('data.decisions.0.id');
         $this->actingAs($this->ceo, 'api');
         $this->postJson(self::BASE."/decisions/{$id}/approve", ['version' => 1])->assertOk()->assertJsonPath('data.payroll_period_start', '2028-01-26');
+    }
+
+    /** The approved amount of $e's cash-out of 2027 on the sheet of $type starting $start (as HR, in Feb 2028). */
+    private function cashoutOn(string $e, string $type, string $start): TestResponse
+    {
+        $this->cairo('2028-02-27 12:00');
+        $this->actingAs($this->hr, 'api');
+
+        return $this->getJson("/api/v1/payroll/{$type}/{$start}/employees/{$e}");
+    }
+
+    /** Owner, 2026-12-18: an approved cash-out is paid on whatever sheet the employee is on in the period starting Jan 26. */
+    public function test_a_cash_out_follows_a_type_change_made_after_approval(): void
+    {
+        $e = $this->employee('office', '2020-01-01');
+        $this->approveAsCeo($this->decide(2027, [$e => 'cashout'])->assertOk()->json('data.decisions.0.employee_id'), 2027);
+        $this->postJson("/api/v1/employees/{$e}/type-changes", ['type' => 'engineer', 'effective_from' => '2028-01-26'])->assertCreated();
+
+        $this->cashoutOn($e, 'engineer', '2028-01-26')->assertOk()->assertJsonPath('data.components.leave_cashout.final', '6310.500000');   // 21 × 300.5, the office day value of 2027
+        $this->cashoutOn($e, 'office', '2028-01-26')->assertNotFound();
+    }
+
+    /** Owner, 2026-12-18 (1أ): a leaver before Jan 26 is paid on their last payroll period while it is open. */
+    public function test_a_leaver_before_january_26_is_paid_on_their_last_period(): void
+    {
+        $e = $this->employee('office', '2020-01-01');
+        $this->approveAsCeo($this->decide(2027, [$e => 'cashout'])->assertOk()->json('data.decisions.0.employee_id'), 2027);
+        app(EmployeeService::class)->update($e, ['termination_date' => '2028-01-10']);
+
+        $this->cashoutOn($e, 'office', '2027-12-26')->assertOk()->assertJsonPath('data.components.leave_cashout.final', '6310.500000');
+        $this->cashoutOn($e, 'office', '2028-01-26')->assertNotFound();
+    }
+
+    /** …and when that period is already closed at approval, the cash-out is approved, paid by no sheet, and HR is alerted. */
+    public function test_a_leaver_whose_last_period_is_closed_is_approved_unpaid_and_hr_is_alerted(): void
+    {
+        $e = $this->employee('office', '2020-01-01', ['termination_date' => '2027-11-30']);
+        $id = $this->decide(2027, [$e => 'cashout'])->assertOk()->json('data.decisions.0.id');
+        PayrollPeriod::create(['employee_type' => 'office', 'period_start' => '2027-11-26', 'period_end' => '2027-12-25', 'state' => 'closed']);
+        $this->actingAs($this->ceo, 'api');
+        $this->postJson(self::BASE."/decisions/{$id}/approve", ['version' => 1])->assertOk()
+            ->assertJsonPath('data.cashout_status', 'approved')->assertJsonPath('data.payroll_period_start', null);
+        $n = Notification::where('type', 'leave_cashout_decided')->sole();
+        $this->assertSame([$this->hr->id, true], [$n->user_id, $n->data['unpaid'] ?? null]);
+    }
+
+    /** Owner, 2026-12-18 (2أ): a day laborer before Jan 26 is paid on the first day-laborer period starting after Jan 25. */
+    public function test_a_cash_out_of_someone_who_became_a_day_laborer_lands_on_february_1(): void
+    {
+        $e = $this->employee('engineer', '2020-01-01');
+        $this->approveAsCeo($this->decide(2027, [$e => 'cashout'])->assertOk()->json('data.decisions.0.employee_id'), 2027);
+        $this->postJson("/api/v1/employees/{$e}/type-changes", ['type' => 'day_laborer', 'effective_from' => '2028-01-01'])->assertCreated();
+
+        $this->cashoutOn($e, 'day_laborer', '2028-02-01')->assertOk()->assertJsonPath('data.components.leave_cashout.final', '8400.000000');   // 21 × 400
+        $this->cashoutOn($e, 'day_laborer', '2028-01-16')->assertOk()->assertJsonPath('data.components.leave_cashout.final', '0.000000');
     }
 
     public function test_the_requester_cannot_approve_their_own_cash_out(): void

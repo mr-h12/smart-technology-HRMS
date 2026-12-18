@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Leave\Application;
 
+use App\Modules\Attendance\Domain\Employment;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
@@ -170,9 +171,12 @@ final class LeaveYearEnds
             }
             $start = null;
             if ($d->choice === YearEndChoice::Cashout->value) {
-                $period = self::firstPeriodOf(EmployeeType::from((string) $d->employee_type), $d->year + 1);
-                PayrollGuard::assertOpen($period);
-                $start = $period->start;
+                [$period, $leaver] = self::landing($this->roster->find((string) $d->employee_id, true) ?? throw new ModelNotFoundException, $d->year);
+                PayrollGuard::shared($period);
+                if (! $leaver || ! PayrollGuard::isFrozen($period)) {
+                    PayrollGuard::assertOpen($period);   // refused while the period is closed, except a leaver's: approved unpaid, HR alerted
+                    $start = $period->start;
+                }
             }
             $d->fill(['cashout_status' => CashoutStatus::Approved->value, 'payroll_period_start' => $start, 'decided_by' => $by->getAuthIdentifier(), 'decided_at' => now(), 'version' => $d->version + 1])->save();
             $this->notifyDecided($d);
@@ -232,16 +236,57 @@ final class LeaveYearEnds
     }
 
     /**
-     * Approved cash-outs to add to a payroll period: those approved for that type and that period start.
+     * Approved cash-outs to add to a payroll period: those whose landing() is this period for the employee as they are now, so a type
+     * change or a termination recorded after the approval moves it (both are refused inside a closed period, so a paid one stays put).
+     * A cash-out approved with no period (a leaver whose last period was already closed) is paid by no sheet.
      *
-     * @param  list<string>  $employeeIds
+     * @param  list<array<string, mixed>>  $employees  EmployeeRoster rows
      * @return array<string, numeric-string> amount by employee id
      */
-    public function approvedCashouts(EmployeeType $group, string $periodStart, array $employeeIds): array
+    public function approvedCashouts(Period $p, array $employees): array
     {
-        return LeaveYearDecision::whereIn('employee_id', $employeeIds)
-            ->where(['employee_type' => $group->value, 'payroll_period_start' => $periodStart, 'cashout_status' => CashoutStatus::Approved->value])
-            ->pluck('amount', 'employee_id')->map(fn (mixed $a) => Decimal::of((string) $a, 'leave_cashout'))->all();
+        $byId = array_column($employees, null, 'id');
+        $rows = LeaveYearDecision::whereIn('employee_id', array_map('strval', array_keys($byId)))
+            ->where(['choice' => YearEndChoice::Cashout->value, 'cashout_status' => CashoutStatus::Approved->value])->whereNotNull('payroll_period_start')
+            ->get(['employee_id', 'year', 'amount']);
+        $due = [];
+        foreach ($rows as $r) {
+            $id = (string) $r->employee_id;
+            [$land] = self::landing($byId[$id], $r->year);
+            if ($land->group === $p->group && $land->start === $p->start) {
+                $due[$id] = bcadd($due[$id] ?? '0', Decimal::of((string) $r->amount, 'leave_cashout'), 6);
+            }
+        }
+
+        return $due;
+    }
+
+    /**
+     * The payroll period an approved cash-out of $year is paid on (owner, 2026-12-18; calculations §7, "Year end"): the sheet the
+     * employee is on in the period starting Jan 26 of $year + 1, whatever their type; a day laborer then, the first day-laborer period
+     * starting after Jan 25 (Feb 1–15); someone who leaves before that period, the period of their last day (true).
+     *
+     * @param  array<string, mixed>  $employee  EmployeeRoster row
+     * @return array{Period, bool}
+     */
+    private static function landing(array $employee, int $year): array
+    {
+        $jan26 = sprintf('%04d-01-26', $year + 1);
+        $last = $employee['termination_date'] ?? null;
+        $type = Employment::typeOn($employee, $jan26);
+        $period = $type === null ? null : Period::containing($type, $jan26);
+        if ($period !== null && $period->start < $jan26) {
+            $period = $period->next();   // a day laborer's half holding Jan 26 starts on the 16th: the next one, Feb 1
+        }
+        if ($period === null || ($last !== null && $last < $period->start)) {
+            $on = $last ?? $jan26;
+
+            return [Period::containing(Employment::typeOn($employee, $on) ?? EmployeeType::from(end($employee['types'])['type']), $on), true];
+        }
+        // a day laborer made a permanent worker on Feb 1 is on the monthly sheet holding it
+        $then = Employment::typeOn($employee, $period->start);
+
+        return [$then === null || $then === $period->group ? $period : Period::containing($then, $period->start), false];
     }
 
     /**
@@ -326,7 +371,9 @@ final class LeaveYearEnds
 
     private function notifyDecided(LeaveYearDecision $d): void
     {
-        $this->notifier->notifyOnce((string) $d->requested_by, 'leave_cashout_decided', now('Africa/Cairo')->toDateString(), [...$this->notice($d), 'status' => $d->cashout_status], (string) $d->getKey());
+        // an approved cash-out no sheet pays (a leaver whose last period was closed): HR pays it in the settlement (owner, 2026-12-18)
+        $unpaid = $d->choice === YearEndChoice::Cashout->value && $d->cashout_status === CashoutStatus::Approved->value && $d->payroll_period_start === null;
+        $this->notifier->notifyOnce((string) $d->requested_by, 'leave_cashout_decided', now('Africa/Cairo')->toDateString(), [...$this->notice($d), 'status' => $d->cashout_status, ...($unpaid ? ['unpaid' => true] : [])], (string) $d->getKey());
     }
 
     /** @return array{employee_id: string, decision_id: string, year: int, choice: string} ids, the year and the choice only, never an amount (§9) */
@@ -375,14 +422,6 @@ final class LeaveYearEnds
         if ($year < $first) {
             throw new LeaveRefused(LeaveRefusal::YearBeforeFirst, ['year' => (string) $first]);
         }
-    }
-
-    /** The type's first payroll period that starts in $year: Jan 26 for every monthly type (office runs 26th → 25th since Dec 2026). */
-    private static function firstPeriodOf(EmployeeType $type, int $year): Period
-    {
-        $period = Period::containing($type, sprintf('%04d-01-01', $year));
-
-        return $period->start < sprintf('%04d-01-01', $year) ? $period->next() : $period;
     }
 
     /** @return array<string, mixed> */

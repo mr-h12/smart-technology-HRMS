@@ -140,6 +140,7 @@ class DayLaborerEngineTest extends TestCase
             'transport' => '70.000000',
             'overtime' => '94.687500',      // 61.875 + 30 × 350 ÷ 480 × 1.5
             'bonus' => '200.000000',
+            'leave_cashout' => '0.000000',
             'lateness' => '6.875000',
             'advances' => '150.000000',
             'deduction' => '75.000000',
