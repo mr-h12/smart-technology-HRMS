@@ -38,6 +38,11 @@ final class HrReportsPdf
      */
     public function state(string $report, array $filters): array
     {
+        // the page polls every 3 s while pending: answer that from the key the request computed, not by computing the report again
+        $asked = Cache::get(self::askedKey($report, $filters));
+        if (is_string($asked) && Cache::has(self::pendingKey($asked))) {
+            return ['status' => 'pending'];
+        }
         $key = $this->key($report, $filters);
 
         return ['status' => match (true) {
@@ -64,6 +69,7 @@ final class HrReportsPdf
         if (Cache::add(self::pendingKey($key), true, self::PENDING_SECONDS)) {
             RenderHrReportPdf::dispatch($report, $filters, $key);
         }
+        Cache::put(self::askedKey($report, $filters), $key, self::PENDING_SECONDS);
 
         return ['status' => 'pending'];
     }
@@ -161,6 +167,16 @@ final class HrReportsPdf
     public static function pendingKey(string $key): string
     {
         return "hr-report-pdf:pending:{$key}";
+    }
+
+    /**
+     * The file key the last request of this report and these filters computed, while it renders.
+     *
+     * @param  array{0: string, 1: string, 2: ?string, 3: ?string}  $filters
+     */
+    private static function askedKey(string $report, array $filters): string
+    {
+        return 'hr-report-pdf:asked:'.sha1(json_encode([self::LAYOUT, $report, $filters], JSON_THROW_ON_ERROR));
     }
 
     public static function failedKey(string $key): string

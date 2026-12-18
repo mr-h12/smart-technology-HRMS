@@ -191,6 +191,12 @@ class HrReportsTest extends TestCase
         $this->postJson("/api/v1/reports/pdf?{$q}")->assertStatus(202)->assertJsonPath('data.status', 'pending');
         $this->postJson("/api/v1/reports/pdf?{$q}")->assertStatus(202);   // a second click adds no job
         Queue::assertPushed(RenderHrReportPdf::class, 1);
+        // the page's poll while it renders reads the cache, never the report again (review 2026-12-18)
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->getJson("/api/v1/reports/pdf?{$q}")->assertOk()->assertJsonPath('data.status', 'pending');
+        $this->assertSame([], array_filter(DB::getQueryLog(), fn (array $l) => str_contains($l['query'], 'employees')));
+        DB::disableQueryLog();
         $this->get("/api/v1/reports/pdf/download?{$q}")->assertNotFound();
 
         $html = null;
