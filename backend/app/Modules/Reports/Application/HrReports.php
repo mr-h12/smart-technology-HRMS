@@ -33,9 +33,6 @@ final class HrReports
 
     private const TYPE_ON_LEFT = '(select t.type from employee_type_changes t where t.employee_id = employees.id and t.deleted_at is null and t.effective_from <= employees.termination_date order by t.effective_from desc limit 1)';
 
-    /** @var array<string, array{group: string, start: string, end: string, state: string, included: bool, estimate: bool, lines: list<array<string, mixed>>}> */
-    private array $loaded = [];
-
     public function __construct(private readonly SiteLaborCost $cost, private readonly LeaveBalances $balances) {}
 
     /** @return list<string> the months from $from to $to, both YYYY-MM */
@@ -163,7 +160,8 @@ final class HrReports
     {
         $values = array_map(fn (EmployeeType $g) => $g->value, $groups);
         $periods = array_values(array_filter(CeoDashboard::monthPeriods($month), fn (Period $p) => in_array($p->group->value, $values, true)));
-        $loaded = array_map(fn (Period $p) => $this->loaded[$p->group->value.'|'.$p->start] ??= $this->cost->load($p, true), $periods);
+        // one month's periods at a time, never kept: a year of lines with their days is ~216 MB at 300 people (review 2026-12-18)
+        $loaded = array_map(fn (Period $p) => $this->cost->load($p, true), $periods);
 
         /** @var array<string, array<string, true>> $seen */
         $seen = [];
