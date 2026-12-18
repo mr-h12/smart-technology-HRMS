@@ -13,7 +13,7 @@ return [
         'advances' => 'سلفه',
         'absence' => 'غياب',
         'wages' => 'اليوميات',
-        'allowance' => 'بدل',
+        'allowance' => 'بدل الموقع',
         'tower' => 'بدل انتقالات البرج',
         'bonus' => 'مكافأة',
         'leave_cashout' => 'صرف نقدي للإجازات',

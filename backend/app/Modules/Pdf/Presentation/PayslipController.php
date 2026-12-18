@@ -79,10 +79,10 @@ final class PayslipController
         ]);
     }
 
-    /** The route's group, a monthly one, and a period start; a date that does not start one of its periods is a 422, as on the payroll routes. */
+    /** The route's group (day laborers too since 2026-12-18) and a period start; a date that does not start one of its periods is a 422, as on the payroll routes. */
     private function period(string $group, string $start): Period
     {
-        Validator::make(['group' => $group], ['group' => [Rule::enum(EmployeeType::class)->only([EmployeeType::Office, EmployeeType::Engineer, EmployeeType::PermanentWorker])]])->validate();
+        Validator::make(['group' => $group], ['group' => [Rule::enum(EmployeeType::class)]])->validate();
 
         return $this->grid->periodAt(EmployeeType::from($group), $start);
     }

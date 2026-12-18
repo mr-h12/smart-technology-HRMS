@@ -89,22 +89,35 @@ final class RenderPdf implements ShouldQueue
         }
         $snapshot = json_decode((string) $export->snapshot, true, flags: JSON_THROW_ON_ERROR);
         // Each signed line's own image, the version it was signed with (design 2026-12-14-system-signing).
-        $stamps = [];
-        foreach (PdfExports::stamps($export) as $line => $stamp) {
+        $stamps = self::stampImages(PdfExports::stamps($export));
+        [$view, $data] = PdfExports::document($type)->view($snapshot);
+
+        return view($view, [
+            'snapshot' => $snapshot, 'serial' => $export->serial_number, 'stamps' => $stamps,
+            'feminine' => ($snapshot['gender'] ?? null) === 'female',
+            ...FilePdfAssets::fonts(),
+            ...$data,
+        ])->render();
+    }
+
+    /**
+     * The data URL of each stamped line's image, checked against its stored checksum.
+     *
+     * @param  array<string, array{signature_image_id: string}>  $stamps
+     * @return array{hr: ?string, ceo: ?string}
+     */
+    public static function stampImages(array $stamps): array
+    {
+        $images = [];
+        foreach ($stamps as $line => $stamp) {
             $image = DB::table('hr_signature_images')->where('id', $stamp['signature_image_id'])->firstOrFail();
             $bytes = Storage::disk('local')->get((string) $image->storage_path);
             if ($bytes === null || ! hash_equals((string) $image->checksum, hash('sha256', $bytes))) {
                 throw new RuntimeException('Signature file unavailable.');
             }
-            $stamps[$line] = FilePdfAssets::dataUrl((string) $image->mime_type, $bytes);
+            $images[$line] = FilePdfAssets::dataUrl((string) $image->mime_type, $bytes);
         }
-        [$view, $data] = PdfExports::document($type)->view($snapshot);
 
-        return view($view, [
-            'snapshot' => $snapshot, 'serial' => $export->serial_number, 'stamps' => ['hr' => $stamps['hr'] ?? null, 'ceo' => $stamps['ceo'] ?? null],
-            'feminine' => ($snapshot['gender'] ?? null) === 'female',
-            ...FilePdfAssets::fonts(),
-            ...$data,
-        ])->render();
+        return ['hr' => $images['hr'] ?? null, 'ceo' => $images['ceo'] ?? null];
     }
 }

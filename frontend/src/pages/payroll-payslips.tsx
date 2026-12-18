@@ -13,9 +13,9 @@ import type { PayslipList, PayslipRun } from '@/lib/payslips'
 import { queryKey, useApi, useSave } from '@/lib/query'
 import { type PayrollStatus, staleToast } from './payroll-close'
 
-/** The payslip UI exists for an approved monthly group, for who may issue them and read the payroll. */
-export const payslipsOn = (can: (a: string) => boolean, group: string, state: string | undefined) =>
-  state === 'approved' && group !== 'day_laborer' && can('hr_forms.generate') && can('payroll.view')
+/** The payslip UI exists for an approved period of any group (day laborers too, owner 2026-12-18), for who may issue them and read the payroll. */
+export const payslipsOn = (can: (a: string) => boolean, state: string | undefined) =>
+  state === 'approved' && can('hr_forms.generate') && can('payroll.view')
 
 /** The period's current payslip rows and bundle state (one cache entry for the page and its row actions). */
 export const usePayslips = (path: string | null, on: boolean) => useApi<PayslipList>(on && path ? `${path}/payslips` : null)
@@ -68,7 +68,7 @@ export function PayslipActions({ group, start, path, payroll }: { group: string;
   const { can } = useAuth()
   const qc = useQueryClient()
   const save = useSave()
-  const on = payslipsOn(can, group, payroll.state)
+  const on = payslipsOn(can, payroll.state)
   const { data, reload } = usePayslips(path, on)
   const { data: sheet } = useApi<{ lines: { employee: Row }[] }>(on ? path : null)
   const key = useRef<string>(undefined)
