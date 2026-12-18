@@ -12,7 +12,8 @@ import { EmailStatus, type Message, MessageFields, NAME_TOKEN, openWhatsApp } fr
 
 const TYPES = ['office', 'engineer', 'permanent_worker', 'day_laborer'] as const
 type Result = { batch_id: string; sent: Message[]; skipped: { id: string; name_ar: string; reason?: 'no_phone' | 'no_email' | 'net_overridden' }[] }
-type ApprovedPeriod = { group: string; start: string; end: string }
+// emailed: how many of the period's employees a payslip email already went to (queued or sent), for the warning before a second send
+type ApprovedPeriod = { group: string; start: string; end: string; emailed: number }
 const CHANNELS = ['whatsapp', 'email'] as const
 
 const copy = (text: string) => void navigator.clipboard?.writeText(text)
@@ -152,6 +153,7 @@ function PayslipCard({ onSent }: { onSent: (r: Result) => void }) {
   const { data, err } = useApi<{ items: ApprovedPeriod[] }>('/messages/payslips/periods')
   const periods = data?.items ?? []
   const label = (p: ApprovedPeriod) => `${t(`enum.type.${p.group}`)}: ${p.start} → ${p.end}`
+  const emailed = (period: string) => periods.find((p) => `${p.group}|${p.start}` === period)?.emailed
   return (
     <Card>
       <CardHeader className="flex-wrap items-center">
@@ -176,6 +178,8 @@ function PayslipCard({ onSent }: { onSent: (r: Result) => void }) {
               <SelectField name="period" label={t('hrMessages.payslips.period')} options={periods.map((p): [string, string] => [`${p.group}|${p.start}`, label(p)])} {...f} />
               <SelectField name="channel" label={t('hrMessages.field.channel')} options={CHANNELS.map((c): [string, string] => [c, t(`hrMessages.channel.${c}`)])} {...f} />
               <p className="text-xs text-muted-foreground">{t(f.values.channel === 'email' ? 'hrMessages.payslips.emailHint' : 'hrMessages.payslips.whatsappHint')}</p>
+              {/* a second email send goes to everyone again: say so first, with the count (owner, 2026-12-18) */}
+              {f.values.channel === 'email' && (emailed(f.values.period) ?? 0) > 0 && <p role="alert" className="text-sm text-warning">{t('hrMessages.payslips.alreadyEmailed', { count: emailed(f.values.period) })}</p>}
             </>
           )}
         </FormDialog>

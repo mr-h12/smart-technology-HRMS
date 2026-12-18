@@ -2590,6 +2590,7 @@
       "hint": "Approved periods only. Each employee gets only their own payslip: the rows, the totals and the net.",
       "none": "No approved payroll period yet.",
       "overridden": "Their net was overridden, so the rows no longer add up and no message was logged. Give them the printed payslip: {{names}}",
+      "alreadyEmailed": "This period's payslips were already emailed to {{count}} employees. If you go on, they get them again, with everyone else.",
       "emailHint": "The email goes to each employee who has an email on their record, with the payslip PDF attached. Payslips not issued yet are issued now, a serial each.",
       "queued": "The emails are queued: each goes out once its PDF is ready. Each one's status shows in the messages on their file.",
       "noEmail": "No email on their record, so nothing was sent: {{names}}",
