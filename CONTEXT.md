@@ -204,7 +204,7 @@ One group's payroll for one period: a line per employee who holds the group's ty
 _Avoid_: payroll run, payslip (that is one employee's PDF)
 
 **Payslip** (مفردات مرتب):
-The PDF of one employee's pay for one approved payroll period, with its own serial. Frozen at generation from the approved snapshot: it prints no live data and never recomputes.
+The PDF of one employee's pay for one approved payroll period, with its own serial. Frozen at generation from the approved snapshot: it prints no live data and never recomputes. Every type gets one (a day laborer's is a half month, with its days); each carries the stamps of the HR who closed the period and the CEO who approved it (owner, 2026-12-18).
 _Avoid_: payroll sheet (that is a whole group's period)
 
 **Payroll close** (إغلاق المرتبات):

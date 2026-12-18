@@ -7,5 +7,5 @@
 @endsection
 
 @section('document')
-<x-pdf.payslip-sheet :snapshot="$snapshot" :serial="$serial" :feminine="$feminine" />
+<x-pdf.payslip-sheet :snapshot="$snapshot" :serial="$serial" :feminine="$feminine" :stamps="$stamps ?? ['hr' => null, 'ceo' => null]" />
 @endsection

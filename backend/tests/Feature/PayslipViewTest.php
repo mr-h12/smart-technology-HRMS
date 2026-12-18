@@ -182,14 +182,15 @@ final class PayslipViewTest extends TestCase
         $this->assertStringContainsString('استلام نقدي بتاريخ 2026/12/03', $text);
     }
 
-    public function test_no_hr_or_ceo_signature_line(): void
+    /** HR and the CEO sign every payslip beside the employee (owner, 2026-12-18); with no stamp each line prints blank. */
+    public function test_hr_and_ceo_signature_lines_beside_the_employees(): void
     {
         $text = $this->text(self::snapshot('engineer'));
 
         $this->assertStringContainsString('توقيع الموظف/', $text);
-        $this->assertStringNotContainsString('مدير الشركة', $text);
-        $this->assertStringNotContainsString('الموارد البشرية', $text);
-        $this->assertSame(1, substr_count($text, 'توقيع'));
+        $this->assertStringContainsString('توقيع مدير الشركة', $text);
+        $this->assertStringContainsString('توقيع الموارد البشرية', $text);
+        $this->assertSame(3, substr_count($text, 'توقيع'));
     }
 
     public function test_company_insurance_number_comes_from_the_snapshot_not_a_literal(): void

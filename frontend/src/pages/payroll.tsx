@@ -138,8 +138,8 @@ function GroupSheet() {
   const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n })
   const toggleAll = () => setSelected(allTicked ? new Set() : new Set(visible.map((l) => l.employee.id)))
   // the payslip column: the period's current rows by employee, only once the list has answered
-  const slips = usePayslips(path, payslipsOn(can, group, state))
-  const slip = payslipsOn(can, group, state) && sheet ? { rows: new Map((slips.data?.rows ?? []).map((r) => [r.employee_id, r])), loaded: !!slips.data, version: sheet.payroll.version } : undefined
+  const slips = usePayslips(path, payslipsOn(can, state))
+  const slip = payslipsOn(can, state) && sheet ? { rows: new Map((slips.data?.rows ?? []).map((r) => [r.employee_id, r])), loaded: !!slips.data, version: sheet.payroll.version } : undefined
   const shown = sheet ? (state === 'approved' ? filterLines(sheet.lines, payoutFilter) : sheet.lines) : []
 
   return (
