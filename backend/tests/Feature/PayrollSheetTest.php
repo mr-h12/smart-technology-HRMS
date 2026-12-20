@@ -246,7 +246,7 @@ class PayrollSheetTest extends TestCase
     {
         $id = $this->employee('office', '2026-01-01', ['insured_basic' => '5000']);
         AttendanceDay::create(['employee_id' => $id, 'date' => '2026-10-01', 'in_time' => '09:40', 'out_time' => '17:00', 'source' => 'entered', 'version' => 1]);
-        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
 
         $line = $this->sheet()->saveEntry($p, $id, ['negligence' => '100', 'ot_minutes' => 120], null);
 

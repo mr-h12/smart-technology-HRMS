@@ -83,6 +83,6 @@ class PayrollComputeServeTest extends TestCase
 
     private function period(EmployeeType $t): Period
     {
-        return Period::startingAt($t, $t === EmployeeType::Office || $t === EmployeeType::DayLaborer ? '2026-10-01' : '2026-09-26');
+        return Period::startingAt($t, $t === EmployeeType::DayLaborer ? '2026-10-01' : '2026-09-26');
     }
 }

@@ -175,7 +175,7 @@ class AdvanceApiTest extends TestCase
     public function test_an_installment_in_a_closed_period_is_refused(): void
     {
         $e = $this->employee('office');
-        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
         app(AttendanceLocks::class)->lock($p->group, $p->start, true);
         app(PayrollClose::class)->close($p, null);
 
@@ -187,13 +187,13 @@ class AdvanceApiTest extends TestCase
     {
         $e = $this->employee('office');
         $a = $this->advance($e, '90', 3);
-        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
         app(AttendanceLocks::class)->lock($p->group, $p->start, true);
         app(PayrollClose::class)->close($p, null);
 
         $r = $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a, 'installments' => 2, 'version' => 1])
             ->assertStatus(423)->assertJsonPath('error.code', 'payroll_period_closed');
-        $this->assertStringContainsString('2026-10-01', json_encode($r->json('error.details')));
+        $this->assertStringContainsString('2026-09-26', json_encode($r->json('error.details')));
     }
 
     public function test_open_lists_who_owes_with_the_next_installment_searchable_and_paginated(): void
@@ -208,7 +208,7 @@ class AdvanceApiTest extends TestCase
             ->assertJsonPath('meta.pagination.total', 2)
             ->assertJsonPath('data.0.employee.id', $one)
             ->assertJsonPath('data.0.balance', '30.000000')
-            ->assertJsonPath('data.0.next_installment', ['period_group' => 'office', 'period_start' => '2026-12-01', 'period_end' => '2026-12-25', 'amount' => '30.000000'])
+            ->assertJsonPath('data.0.next_installment', ['period_group' => 'office', 'period_start' => '2026-11-26', 'period_end' => '2026-12-25', 'amount' => '30.000000'])
             ->json('data');
         $this->assertSame(['employee', 'balance', 'next_installment', 'cash_repayment'], array_keys($rows[0]));
 

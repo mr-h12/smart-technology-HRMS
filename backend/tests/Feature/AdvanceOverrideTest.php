@@ -19,7 +19,7 @@ class AdvanceOverrideTest extends TestCase
     use AttendanceFixtures;
     use RefreshDatabase;
 
-    private const OCTOBER = '/api/v1/payroll/office/2026-10-01/employees/';
+    private const OCTOBER = '/api/v1/payroll/office/2026-09-26/employees/';
 
     protected function setUp(): void
     {
@@ -68,7 +68,7 @@ class AdvanceOverrideTest extends TestCase
         $e = $this->owing('100', 3);
         $this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '10', 'reason' => 'Tight month'])->assertCreated();
 
-        $due = app(AdvanceLedger::class)->dueForPeriod(Period::startingAt(EmployeeType::Office, '2026-11-01'), [app(EmployeeRoster::class)->find($e)]);
+        $due = app(AdvanceLedger::class)->dueForPeriod(Period::startingAt(EmployeeType::Office, '2026-10-26'), [app(EmployeeRoster::class)->find($e)]);
 
         $this->assertSame('45.000000', $due[$e]);
     }

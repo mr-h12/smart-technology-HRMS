@@ -121,7 +121,7 @@ final class PayslipSourceTest extends TestCase
 
     public function test_empty_group_returns_no_lines(): void
     {
-        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
         app(AttendanceLocks::class)->lock($p->group, $p->start, true);
         app(PayrollClose::class)->close($p, null);
         app(PayrollClose::class)->approve($p, $this->periodVersion($p));

@@ -266,7 +266,7 @@ class HrSiteFilterTest extends TestCase
         $this->employee('office');
 
         $this->assertSame([$worked, $here], $this->gridIds("group=all&period_start=2026-09-26&site_id={$this->s1}"));
-        $this->assertSame([$here], $this->gridIds("group=office&period_start=2026-10-01&site_id={$this->s1}"));
+        $this->assertSame([$here], $this->gridIds("group=office&period_start=2026-09-26&site_id={$this->s1}"));
         $this->assertSame([], $this->gridIds("group=engineer&period_start=2026-09-26&site_id={$this->s1}"));
     }
 

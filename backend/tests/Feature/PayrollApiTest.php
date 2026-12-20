@@ -20,7 +20,7 @@ class PayrollApiTest extends TestCase
 
     /** Each type's sheet for the period that holds October 2026. */
     private const PERIOD = [
-        'office' => '/api/v1/payroll/office/2026-10-01',
+        'office' => '/api/v1/payroll/office/2026-09-26',
         'engineer' => '/api/v1/payroll/engineer/2026-09-26',
         'permanent_worker' => '/api/v1/payroll/permanent_worker/2026-09-26',
         'day_laborer' => '/api/v1/payroll/day_laborer/2026-10-01',
@@ -289,7 +289,7 @@ class PayrollApiTest extends TestCase
     {
         $id = $this->employee('engineer');
 
-        foreach (['engineer/2026-10-01', 'engineer/2026-02-30', 'engineer/26-09-2026', 'office/2026-09-26', 'day_laborer/2026-10-02'] as $path) {
+        foreach (['engineer/2026-10-01', 'engineer/2026-02-30', 'engineer/26-09-2026', 'office/2026-10-01', 'day_laborer/2026-10-02'] as $path) {
             $this->refused($this->getJson("/api/v1/payroll/{$path}"), 'period_start');
         }
         $this->refused($this->getJson('/api/v1/payroll/manager/2026-10-01'), 'group');

@@ -362,7 +362,7 @@ class LeaveBalancesTest extends TestCase
         $service->addTypeChange($becameMonthly, ['type' => 'day_laborer', 'effective_from' => '2026-03-01']);
         $becameDaily = $this->employee('office', '2020-01-01');
         $service->addTypeChange($becameDaily, ['type' => 'day_laborer', 'effective_from' => '2025-07-01']);
-        $service->addTypeChange($becameDaily, ['type' => 'office', 'effective_from' => '2026-03-01']);
+        $service->addTypeChange($becameDaily, ['type' => 'office', 'effective_from' => '2026-02-26']);
 
         $this->assertSame([$becameMonthly], $this->listed('?year=2025'));
         $this->assertSame([$becameDaily], $this->listed());

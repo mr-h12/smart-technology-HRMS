@@ -149,7 +149,7 @@ final class AttendanceSheetPdfTest extends TestCase
     public function test_office_and_permanent_worker_groups_work_too(): void
     {
         $this->signIn('hr');
-        foreach (['office' => '2026-11-01', 'permanent_worker' => self::ENGINEER_PERIOD] as $group => $start) {
+        foreach (['office' => '2026-10-26', 'permanent_worker' => self::ENGINEER_PERIOD] as $group => $start) {
             $this->print($group, $start, $this->employee($group))->assertStatus(202);
         }
     }
@@ -205,7 +205,7 @@ final class AttendanceSheetPdfTest extends TestCase
         $late = $this->employee('engineer', '2026-12-01');   // hired after the period
         $this->signIn('hr');
 
-        $this->print('office', '2026-11-01', $engineer)->assertNotFound();
+        $this->print('office', '2026-10-26', $engineer)->assertNotFound();
         $this->print('engineer', self::ENGINEER_PERIOD, $office)->assertNotFound();
         $this->print('engineer', self::ENGINEER_PERIOD, $late)->assertNotFound();
         $this->print('engineer', self::ENGINEER_PERIOD, (string) Str::uuid())->assertNotFound();

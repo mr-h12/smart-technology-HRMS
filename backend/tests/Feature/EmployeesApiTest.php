@@ -153,7 +153,7 @@ class EmployeesApiTest extends TestCase
     {
         $id = $this->make();
         // No pay row is in force before 2026-01-01, so nothing is kept and an office employee needs a salary.
-        $this->postJson("/api/v1/employees/$id/type-changes", ['type' => 'office', 'effective_from' => '2025-12-01'])->assertCreated();
+        $this->postJson("/api/v1/employees/$id/type-changes", ['type' => 'office', 'effective_from' => '2025-11-26'])->assertCreated();
         $this->postJson("/api/v1/employees/$id/pay-changes", ['effective_from' => '2025-12-15', 'daily_wage' => '200'])
             ->assertStatus(422)->assertJsonPath('error.details.0.field', 'salary');
         // The office row in force on 05-01 has no daily wage, and a day laborer needs one.
@@ -216,8 +216,8 @@ class EmployeesApiTest extends TestCase
             ->assertJsonPath('data.pay_changes.1.shift_start', '10:00:00')
             ->assertJsonPath('data.pay_changes.1.shift_end', '18:00:00');
         // And back: a monthly row does not keep the daily wage.
-        $this->postJson("/api/v1/employees/$id/type-changes", ['type' => 'office', 'effective_from' => '2026-06-01'])->assertCreated();
-        $this->postJson("/api/v1/employees/$id/pay-changes", ['effective_from' => '2026-06-01', 'salary' => '9500'])->assertCreated()
+        $this->postJson("/api/v1/employees/$id/type-changes", ['type' => 'office', 'effective_from' => '2026-05-26'])->assertCreated();
+        $this->postJson("/api/v1/employees/$id/pay-changes", ['effective_from' => '2026-05-26', 'salary' => '9500'])->assertCreated()
             ->assertJsonPath('data.pay_changes.2.salary', '9500.000000')
             ->assertJsonPath('data.pay_changes.2.daily_wage', null)
             ->assertJsonPath('data.pay_changes.2.shift_start', '10:00:00');

@@ -118,7 +118,7 @@ final class PayslipRowsTest extends TestCase
         $this->cairo('2026-11-05 10:00');
         $this->signIn('hr');
         $this->leaveTypes();
-        foreach (['office' => '2026-11-01', 'engineer' => '2026-10-26', 'permanent_worker' => '2026-10-26'] as $type => $start) {
+        foreach (['office' => '2026-10-26', 'engineer' => '2026-10-26', 'permanent_worker' => '2026-10-26'] as $type => $start) {
             $id = $this->employee($type, '2026-01-01', ['insured_basic' => '2500']);
             $p = Period::startingAt(EmployeeType::from($type), $start);
             app(PayrollSheet::class)->saveEntry($p, $id, ['bonus' => '120', 'income_tax' => '33.5', 'insurance_employee' => '210'], null);

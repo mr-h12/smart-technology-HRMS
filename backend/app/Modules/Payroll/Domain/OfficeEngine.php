@@ -6,7 +6,7 @@ namespace App\Modules\Payroll\Domain;
 
 use App\Modules\Attendance\Domain\DayRules;
 
-/** An office employee's line for one attendance period (calendar month until Nov 2026, then 26th → 25th): calculations §1, lateness §0a, leave pay §7, §10. */
+/** An office employee's line for one attendance period (26th → 25th): calculations §1, lateness §0a, leave pay §7, §10. */
 final class OfficeEngine
 {
     /**

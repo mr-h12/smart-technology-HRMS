@@ -73,7 +73,7 @@ class AdvanceOctoberTest extends TestCase
             if ($advances !== null && bccomp($advances, '0', 6) > 0) {
                 EmployeeAdvance::create(['employee_id' => $id, 'source' => 'manual', 'date' => '2026-10-01', 'amount' => $advances, 'installments' => 1, 'version' => 1]);
             }
-            $due = app(AdvanceLedger::class)->dueForPeriod(Period::startingAt(EmployeeType::Office, '2026-10-01'), [app(EmployeeRoster::class)->find($id)]);
+            $due = app(AdvanceLedger::class)->dueForPeriod(Period::startingAt(EmployeeType::Office, '2026-09-26'), [app(EmployeeRoster::class)->find($id)]);
             $this->assertSame(0, bccomp($advances ?? '0', $due[$id], 6), $p['label']);
             $checked++;
         }

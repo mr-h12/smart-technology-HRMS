@@ -93,23 +93,23 @@ class AdvanceCashRepaymentTest extends TestCase
     public function test_the_shortcut_off_leaves_closed_periods_alone_and_makes_the_later_rows_cash(): void
     {
         $e = $this->employee('office');
-        $a = $this->add($e, ['date' => '2026-10-02', 'amount' => '90', 'installments' => 3, 'due_date' => '2026-10-20'])->json('data.advances.0');   // 30 on 20 Oct, 1 Nov, 1 Dec
-        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        $a = $this->add($e, ['date' => '2026-10-02', 'amount' => '90', 'installments' => 3, 'due_date' => '2026-10-20'])->json('data.advances.0');   // 30 on 20 Oct, 26 Oct, 26 Nov
+        $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
         app(AttendanceLocks::class)->lock($p->group, $p->start, true);
         app(PayrollClose::class)->close($p, null);
 
         $r = $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a['id'], 'installments' => 3, 'version' => $a['version'], 'deduct_from_salary' => false])->assertOk();
 
         $this->assertSame([true, false, false], array_column($r->json('data.advances.0.installments_schedule'), 'deduct_from_salary'));
-        $this->assertSame(['30.000000', '0', '0', '0'], array_map(fn ($s) => $this->due($e, EmployeeType::Office, $s), ['2026-10-01', '2026-11-01', '2026-12-01', '2026-12-26']));
-        $this->assertSame('2026-11-01', $r->json('data.advances.0.next_due'));
+        $this->assertSame(['30.000000', '0', '0', '0'], array_map(fn ($s) => $this->due($e, EmployeeType::Office, $s), ['2026-09-26', '2026-10-26', '2026-11-26', '2026-12-26']));
+        $this->assertSame('2026-10-26', $r->json('data.advances.0.next_due'));
     }
 
     public function test_flipping_a_row_in_a_closed_period_is_423(): void
     {
         $e = $this->employee('office');
         $a = $this->add($e, ['date' => '2026-10-02', 'amount' => '90', 'installments' => 3, 'due_date' => '2026-10-20'])->json('data.advances.0');
-        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
         app(AttendanceLocks::class)->lock($p->group, $p->start, true);
         app(PayrollClose::class)->close($p, null);
 

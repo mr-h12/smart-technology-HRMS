@@ -121,7 +121,7 @@ class FingerprintImportTest extends TestCase
     public function test_a_locked_period_and_a_non_office_employee_are_listed_and_skipped(): void
     {
         $this->employee('engineer', '2026-01-01', ['fingerprint_name' => 'MonaAdel']);
-        $this->postJson('/api/v1/attendance/locks', ['group' => 'office', 'period_start' => '2026-09-01', 'confirm_missing' => true])->assertCreated();
+        $this->postJson('/api/v1/attendance/locks', ['group' => 'office', 'period_start' => '2026-09-26', 'confirm_missing' => true])->assertCreated();
 
         $data = $this->preview()->json('data');
         $this->assertSame([5, 1, 0], [$data['summary']['locked'], $data['summary']['not_office'], $data['summary']['unmatched']]);
