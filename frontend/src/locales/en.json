@@ -88,6 +88,12 @@
     "title": "Page not found",
     "back": "Back to employees"
   },
+  "pageError": {
+    "title": "This page could not be shown",
+    "body": "Something unexpected went wrong while showing this page. Try again, or reload the page.",
+    "retry": "Try again",
+    "reload": "Reload page"
+  },
   "skip": "Skip to content",
   "employee": {
     "add": "Add employee",

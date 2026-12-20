@@ -56,11 +56,11 @@ export function AppRoutes() {
       <Route path="login" element={<LoginPage />} />
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route index element={<Home />} />
-        <Route path="employees" element={<EmployeesPage />} />
+        <Route path="employees" element={nav('/employees', <EmployeesPage />)} />
         <Route path="employees/new" element={<Gate abilities={['employee.create']}><EmployeeRoute /></Gate>} />
-        <Route path="employees/:id" element={<EmployeeRoute />} />
+        <Route path="employees/:id" element={nav('/employees', <EmployeeRoute />)} />
         <Route path="attendance" element={<AttendancePage />} />
-        <Route path="leave" element={<LeavePage />} />
+        <Route path="leave" element={nav('/leave', <LeavePage />)} />
         <Route path="leave-year-end" element={nav('/leave-year-end', <LeaveYearEndPage />)} />
         <Route path="attendance-requests" element={nav('/attendance-requests', <AttendanceRequestsPage />)} />
         <Route path="site-day" element={<SiteDayPage />} />

@@ -4,7 +4,7 @@ Started 2026-12-20 on branch `audit/frontend` (from `main` 84843942). Scope: eve
 
 Evidence labels: **E1** read in the code (file:line), **E2** run here (command or browser), **E3** seen on the real server. A finding marked E1 only is not yet confirmed in the running app.
 
-Status: Phases 1–2 done (architecture, inventory, baseline gates). Phases 3–8 (per-module review in the browser, fixes, regression, final report) are pending; see "Plan" at the end.
+Status: Phases 1–2 done (architecture, inventory, baseline gates). First fixes made: F1, F2, F3 (see `FRONTEND_FIXES.md`). Phases 3–8 (per-module review in the browser, fixes, regression, final report) are pending; see "Plan" at the end.
 
 ## 1. Architecture (Phase 1)
 
@@ -55,9 +55,9 @@ Pages with no test file: `messages.tsx`, `sites.tsx` (top-level), and the parts 
 
 | # | Severity | Finding | Evidence |
 |---|---|---|---|
-| F1 | High | No React error boundary. A render error in any page replaces the whole app, menu included, with a blank screen; the user has to reload and loses unsaved work on the page. | E1: no `ErrorBoundary`, `errorElement` or `componentDidCatch` in `src` |
-| F2 | Medium | `/employees`, `/employees/:id` and `/leave` have no route gate. A user without the permission reaches the page by URL and sees a reduced page instead of Not Found; the data itself is filtered by the server. Behaviour to confirm per role. | E1: `App.tsx:51,53`; `employees.tsx:100`; `leave.tsx:74` |
-| F3 | Medium | The Settings menu item is shown for `attendance.view` alone, while the page filters its tabs per ability: a user with only that permission may open a near-empty Settings page. | E1: `AppLayout.tsx:89`, `settings.tsx:148` |
+| F1 | High | **Fixed (FX1).** No React error boundary. A render error in any page replaces the whole app, menu included, with a blank screen; the user has to reload and loses unsaved work on the page. | E1: no `ErrorBoundary`, `errorElement` or `componentDidCatch` in `src` |
+| F2 | Medium | **Fixed (FX2).** `/employees`, `/employees/:id` and `/leave` have no route gate. A user without the permission reaches the page by URL and sees a reduced page instead of Not Found; the data itself is filtered by the server. Behaviour to confirm per role. | E1: `App.tsx:51,53`; `employees.tsx:100`; `leave.tsx:74` |
+| F3 | Low | **Corrected, then fixed (FX3).** Not as first read: `attendance.view` alone opens the holidays tab, so Settings is not empty. The real gap was the other way: the custody-kinds (`custody.view.all`) and warning-templates (`warning.view.all`) tabs were missing from the menu item's abilities, so a user with only one of those had no Settings link and no route to a tab they may use. No role is in that case today. | E1: `AppLayout.tsx:89`, `settings.tsx:134-141` |
 | F4 | Low | Lists joined with the Arabic comma «، » also in English. | E1: `payroll-payout.tsx:291`, `employee-offboarding.tsx:81`, `site-day-picker.tsx:43`, `messages.tsx:112`, `site-day.tsx:211` |
 | F5 | Low | Import cycle: `attendance-sheet-rows.tsx:13` imports `MoveSiteDialog` from the employees page. In development a hot reload then fails (`Cannot access 'QUICK' before initialization`); production and tests are unaffected. | E2: browser console after a branch switch |
 | F6 | Low | `components/ui/select.tsx` (Radix Select) is unused; pages use a native `<select>` with `selectCls`. Two select styles live side by side. | E1: imported only by `mobile.test.tsx` |
