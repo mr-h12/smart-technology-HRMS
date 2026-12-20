@@ -10,7 +10,7 @@ Checks run during the frontend audit. E2 = run here, E3 = seen on the real serve
 | Lint | `npm run lint` | 1 known warning, `site-day.tsx:137` (E2) |
 | Unit and component tests | `npx vitest run` | 73 files, 1335 passed (E2) |
 | Production build | `npm run build` | OK; main chunk 796 kB / 248 kB gzip (E2) |
-| Browser walk | built-in browser, per role | attendance, site manager and employees done; other modules pending |
+| Browser walk | built-in browser, per role | attendance, site manager, employees and leave done; other modules pending |
 | End-to-end (Playwright) | `npm run e2e` | not run |
 
 ## After FX1–FX3 (2026-12-20, branch `audit/frontend`)
@@ -60,3 +60,13 @@ Checks run during the frontend audit. E2 = run here, E3 = seen on the real serve
 | `npm run build` | OK (E2) |
 | Browser | site cost and the training tab show the new wording (E2) |
 | Not checked | every one of the changed messages on screen; the tests cover the ones they quote |
+
+## Module: leave and year end (2026-12-20)
+
+| Check | Result |
+|---|---|
+| Browser, HR, 426 px | requests, request details, refusal without a reason, empty new request, balances, year end 2027: as expected (E2) |
+| Browser, English | no untranslated text (data only) (E2) |
+| Console | no new errors (E2) |
+| Code | no change in this module, so the gates of FX7 stand: 1344 tests, tsc 0, lint known only, build OK (E2) |
+| Not checked | approving, refusing, cancelling or escalating a request, choosing or closing a year end (all writes; covered by `leave.test.tsx` and `leave-year-end.test.tsx`), the CEO's cash-out approval screen |

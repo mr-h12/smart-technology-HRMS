@@ -93,6 +93,23 @@ Worked (E2): every tab opens with no error; the empty save is refused by the ser
 | F18 | Low | **Fixed (FX6).** A refused save on the add/edit employee form (a long page, Save at its foot) left focus where it was, so the first refused field could be off screen. | E2: after the empty save, focus stayed on the page body |
 | F19 | Info | The add-employee page has no «إلغاء»; leaving is by the breadcrumb or the menu. A design choice, noted only. | E2 |
 
+### Module: leave and year end (2026-12-20, E2 in the browser, as HR)
+
+Walked: `/leave` requests (filters by status and year, 4 requests), a request's details (balance before and after, casual left, the leave form), the refusal dialog, the new-request form submitted empty, the balances tab; `/leave-year-end` (2027) with its choices per row and in bulk. At phone width (426 px) and in English.
+
+Worked (E2):
+- A refusal with no reason is stopped before anything is sent («اكتب سبب الرفض.») and the cursor moves to the reason box.
+- The empty new request is refused field by field (employee, from, to) and the cursor moves to the first.
+- The 2027 figures follow the 2027 rule: Engineer-1 (hired 2026-01-01) shows 21 days with 7 casual; a request filed on short notice shows as «إجازة عارضة (طُلبت إجازة اعتيادية)».
+- Year end opens on 2027, the first year anything carries; cash-out is disabled for every row that is not eligible (3+ full years).
+- No horizontal overflow (the year-end table scrolls inside its card); no untranslated text in English (only names and notes typed as data); no new console errors.
+
+No new finding. One data note, not a screen defect:
+
+| # | Severity | Finding | Evidence |
+|---|---|---|---|
+| F20 | Info | In the local database, Engineer-2's 2027 year-end row is «ترحيل» with a cash-out waiting for the CEO, a state the screen cannot produce (a cash-out row has choice `cashout`). It was written directly on 2026-12-15 (version 1, never edited), so it is test data; the screen shows it faithfully. | E2: `leave_year_decisions`, created_at 2026-12-15 23:06 UTC |
+
 Positive (E1): permissions are checked by name only, never by role; every menu item has a route; no `console.*`, no `@ts-ignore`, no TODO; one `any` alias (`Row`); every string goes through i18n with key parity tested; lazy pages; loading skeletons and server field errors are shared components.
 
 ## 5. Open questions ⚑ (need the owner)
