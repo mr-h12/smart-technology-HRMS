@@ -123,7 +123,7 @@ export function EmployeesPage() {
     <div className="space-y-6">
       <PageHeader
         title={t('page.employees')}
-        description={t('employee.subtitle')}
+        description={t(office ? 'employee.subtitle' : 'employee.subtitleOwn')}
         actions={
           can('employee.create') && (
             <Button asChild>

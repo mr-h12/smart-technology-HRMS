@@ -162,6 +162,13 @@ test('without notes in the response there is no notes column', async () => {
   expect(screen.queryByRole('columnheader', { name: 'ملاحظات الموارد البشرية' })).toBeNull()
 })
 
+test('a site manager reads that the list holds the people they look after, not every employee', async () => {
+  mockFetch({ 'GET /api/v1/employees': () => json(200, { data: [row1], meta: { pagination } }) })
+  renderWithAuth(<EmployeesPage />, ['employee.view.own'])
+  expect(await screen.findByText('من تتابعهم: عمال مواقعك والمهندسون التابعون لك.')).toBeInTheDocument()
+  expect(screen.queryByText('سجل موظفي الشركة وعمالها بجميع أنواعهم.')).toBeNull()
+})
+
 test('the phone box turns Arabic digits into ASCII and stops at 11 digits', async () => {
   mockFetch({ 'GET /api/v1/residences': residences })
   renderWithAuth(<MemoryRouter initialEntries={['/employees/new']}><Routes><Route path="employees/new" element={<EmployeeFormPage />} /></Routes></MemoryRouter>, ALL, { router: false })

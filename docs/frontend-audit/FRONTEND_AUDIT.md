@@ -67,6 +67,19 @@ Pages with no test file: `messages.tsx`, `sites.tsx` (top-level), and the parts 
 | F10 | Info | The auth token is in `localStorage`, readable by any injected script. Known and documented in the code; moving to an httpOnly cookie is a backend and security decision. | E1: `api.ts:32-41` |
 | F11 | Low | `messages.tsx` (group messages and payslip emails) and `sites.tsx` (sites, residences, fares, leave types) have no tests. | E1 |
 
+### Module: attendance (HR) and the site manager screens (2026-12-20, E2 in the browser)
+
+Walked: `/attendance` (day sheet, period grid, «لم يبصم», Excel import), `/attendance-requests`, `/wage-proposals`, `/team-fares` as the Developer at 1440 px in English; `/site-day`, `/site-sign-off`, `/my-wage-proposals`, `/employees`, `/leave`, `/notifications` as the site manager at 375 px in English, and `/site-day` in Arabic. Each page: its heading, horizontal overflow, Arabic text left untranslated in English, new console errors.
+
+Worked (E2): every page renders with no new console error, no untranslated text and no horizontal overflow at 375 px; RTL in Arabic. On the day sheet, choosing a site for Engineer-1 recorded the day («1 recorded» toast, period totals updated) and «Undo» put it back («Undone: Set site Engineer-1», totals back). An engineer's «Present» is disabled until a site is chosen, with the reason «No site» as its title and description.
+
+| # | Severity | Finding | Evidence |
+|---|---|---|---|
+| F12 | Low | **Fixed (FX4).** On «توقيع الحضور» each group button was announced twice («عمال اليومية عمال اليومية»): its visible text was not `aria-hidden`, unlike the six other `SegmentedControl` callers. | E2: accessible name in the browser; `site-signoff.tsx:62` |
+| F13 | Low | **Fixed (FX5).** The employee list told a site manager «سجل موظفي الشركة وعمالها بجميع أنواعهم» while it holds only the people they reach. | E2: as the site manager, 2 rows under that sentence |
+| F14 | Low | The notifications type filter lists every type to everyone, the site manager included (hire anniversary, payroll and the like they never receive). Which types reach which role is the backend's rule: not changed. | E2: `/notifications` as the site manager; `notifications.tsx:77` |
+| F15 | Low | The «لم يبصم» date box is a native date input and shows the browser's format (`20/12/2026`), while the rest of the app shows ISO dates (`2026-12-20`). | E2: screenshot at 1440 px |
+
 Positive (E1): permissions are checked by name only, never by role; every menu item has a route; no `console.*`, no `@ts-ignore`, no TODO; one `any` alias (`Row`); every string goes through i18n with key parity tested; lazy pages; loading skeletons and server field errors are shared components.
 
 ## 5. Open questions ⚑ (need the owner)
