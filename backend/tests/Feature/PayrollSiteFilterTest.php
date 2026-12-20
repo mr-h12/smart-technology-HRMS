@@ -100,7 +100,7 @@ class PayrollSiteFilterTest extends TestCase
     {
         $office = $this->employee('office');
         $this->homeSite($office, $this->a, '2026-10-01');
-        $url = '/api/v1/payroll/office/2026-10-01';
+        $url = '/api/v1/payroll/office/2026-09-26';
         $ids = fn (string $q) => array_column(array_column($this->getJson($url.$q)->assertOk()->json('data.lines'), 'employee'), 'id');
 
         $this->assertContains($office, $ids(''));

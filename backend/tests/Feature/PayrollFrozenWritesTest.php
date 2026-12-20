@@ -21,7 +21,7 @@ class PayrollFrozenWritesTest extends TestCase
     use AttendanceFixtures;
     use RefreshDatabase;
 
-    private const OCTOBER = '/api/v1/payroll/office/2026-10-01/employees/';
+    private const OCTOBER = '/api/v1/payroll/office/2026-09-26/employees/';
 
     protected function setUp(): void
     {
@@ -31,7 +31,7 @@ class PayrollFrozenWritesTest extends TestCase
         $this->leaveTypes();
     }
 
-    private function period(string $start = '2026-10-01', EmployeeType $type = EmployeeType::Office): Period
+    private function period(string $start = '2026-09-26', EmployeeType $type = EmployeeType::Office): Period
     {
         return Period::startingAt($type, $start);
     }
@@ -44,7 +44,7 @@ class PayrollFrozenWritesTest extends TestCase
         $approve && app(PayrollClose::class)->approve($p, PayrollPeriod::sole()->version);
     }
 
-    private function refusedClosed(TestResponse $r, string $period = 'office 2026-10-01'): void
+    private function refusedClosed(TestResponse $r, string $period = 'office 2026-09-26'): void
     {
         $r->assertStatus(423)->assertJsonPath('error.code', 'payroll_period_closed')->assertJsonPath('error.details.0.message', $period);
     }
@@ -104,7 +104,7 @@ class PayrollFrozenWritesTest extends TestCase
     {
         $e = $this->employee('office');
         $this->employee('engineer');
-        $this->freeze($this->period('2026-09-01'));
+        $this->freeze($this->period('2026-08-26'));
         $this->freeze($this->period('2026-09-26', EmployeeType::Engineer));
 
         $this->putJson(self::OCTOBER."{$e}/entry", ['version' => null, 'bonus' => '10'])->assertOk();
@@ -113,9 +113,9 @@ class PayrollFrozenWritesTest extends TestCase
     public function test_advances_override_that_changes_a_later_frozen_period_is_refused_naming_it_and_rolls_back(): void
     {
         $e = $this->owing('100', 3);
-        $this->freeze($this->period('2026-11-01'));
+        $this->freeze($this->period('2026-10-26'));
 
-        $this->refusedClosed($this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '10', 'reason' => 'Tight']), 'office 2026-11-01');
+        $this->refusedClosed($this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '10', 'reason' => 'Tight']), 'office 2026-10-26');
         $this->assertSame(0, PayrollOverride::count());
     }
 
@@ -123,16 +123,16 @@ class PayrollFrozenWritesTest extends TestCase
     {
         $e = $this->owing('100', 3);
         $id = $this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '10', 'reason' => 'Tight'])->assertCreated()->json('data.components.advances.override.id');
-        $this->freeze($this->period('2026-11-01'));
+        $this->freeze($this->period('2026-10-26'));
 
-        $this->refusedClosed($this->deleteJson(self::OCTOBER."{$e}/overrides/{$id}", ['reason' => 'Undo']), 'office 2026-11-01');
+        $this->refusedClosed($this->deleteJson(self::OCTOBER."{$e}/overrides/{$id}", ['reason' => 'Undo']), 'office 2026-10-26');
         $this->assertSame(1, PayrollOverride::count());
     }
 
     public function test_advances_override_that_changes_no_other_period_is_allowed_while_a_later_period_is_frozen(): void
     {
         $e = $this->owing('100', 1);
-        $this->freeze($this->period('2026-11-01'));
+        $this->freeze($this->period('2026-10-26'));
 
         $this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '100', 'reason' => 'Settle'])->assertCreated();
     }

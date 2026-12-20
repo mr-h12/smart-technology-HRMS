@@ -72,7 +72,7 @@ class PayrollFrozenAdvancesTest extends TestCase
     public function test_ledger_writes_refused_when_the_altered_period_is_payroll_frozen(string $how): void
     {
         [$e, $a, $r] = $this->owing();
-        $this->freeze('2026-10-01');
+        $this->freeze('2026-09-26');
         $url = self::BASE."/employees/{$e}";
         $plain = EmployeeAdvance::where('note', 'plain')->value('id');
         $before = [EmployeeAdvance::count(), AdvanceRepayment::count()];
@@ -85,7 +85,7 @@ class PayrollFrozenAdvancesTest extends TestCase
             'deleteRepayment' => $this->deleteJson("{$url}/repayments/{$r}", ['reason' => 'x', 'version' => 1]),
         };
 
-        $this->refusedClosed($res, 'office 2026-10-01');
+        $this->refusedClosed($res, 'office 2026-09-26');
         $this->assertSame($before, [EmployeeAdvance::count(), AdvanceRepayment::count()]);
         $this->assertSame([3, 1], [EmployeeAdvance::find($a)->installments, EmployeeAdvance::find($a)->version]);
     }
@@ -94,7 +94,7 @@ class PayrollFrozenAdvancesTest extends TestCase
     {
         $e = $this->employee('office');
         $a = app(AdvanceWrites::class)->addAdvance($e, '2026-10-10', '90', 3, null)['advances'][0]['id'];
-        app(AttendanceLocks::class)->lock(EmployeeType::Office, '2026-10-01', true);
+        app(AttendanceLocks::class)->lock(EmployeeType::Office, '2026-09-26', true);
 
         $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a, 'installments' => 2, 'version' => 1])->assertOk();
     }
@@ -103,7 +103,7 @@ class PayrollFrozenAdvancesTest extends TestCase
     {
         $e = $this->employee('office');
         $a = app(AdvanceWrites::class)->addAdvance($e, '2026-10-10', '90', 3, null)['advances'][0]['id'];
-        $p = $this->freeze('2026-10-01');
+        $p = $this->freeze('2026-09-26');
         app(PayrollClose::class)->withdraw($p, PayrollPeriod::sole()->version, null);
 
         $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a, 'installments' => 2, 'version' => 1])->assertOk();

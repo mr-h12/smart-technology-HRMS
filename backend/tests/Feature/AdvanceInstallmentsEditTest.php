@@ -70,7 +70,7 @@ class AdvanceInstallmentsEditTest extends TestCase
     public function test_a_row_changed_removed_or_added_in_a_closed_period_is_423_and_an_unchanged_one_passes(): void
     {
         [$e, $a] = $this->advance('office', '2026-10-02', '90', 3, '2026-10-20');   // 30 on 20 Oct, 1 Nov, 1 Dec
-        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
         app(AttendanceLocks::class)->lock($p->group, $p->start, true);
         app(PayrollClose::class)->close($p, null);
 
@@ -96,7 +96,7 @@ class AdvanceInstallmentsEditTest extends TestCase
     {
         $e = $this->employee('office');
         $a = $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => '2026-10-02', 'amount' => '90', 'installments' => 1])->assertCreated()->json('data.advances.0.id');
-        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
         app(AttendanceLocks::class)->lock($p->group, $p->start, true);
         app(PayrollClose::class)->close($p, null);
 
@@ -107,7 +107,7 @@ class AdvanceInstallmentsEditTest extends TestCase
     {
         $e = $this->employee('office');
         $a = $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => '2026-10-02', 'amount' => '90', 'installments' => 3, 'due_date' => '2026-10-20', 'deduct_from_salary' => false])->assertCreated()->json('data.advances.0');
-        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
         app(AttendanceLocks::class)->lock($p->group, $p->start, true);
         app(PayrollClose::class)->close($p, null);
 

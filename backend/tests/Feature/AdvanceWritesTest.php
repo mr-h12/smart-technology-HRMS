@@ -266,7 +266,7 @@ class AdvanceWritesTest extends TestCase
     /** Locks October's attendance and closes its payroll: the ledger's freeze is the payroll lock. */
     private function freezeOctober(): void
     {
-        $p = Period::startingAt(EmployeeType::Office, '2026-10-01');
+        $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
         app(AttendanceLocks::class)->lock($p->group, $p->start, true);
         app(PayrollClose::class)->close($p, null);
     }

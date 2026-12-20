@@ -36,9 +36,9 @@ class AdvanceTerminationTest extends TestCase
     public function test_a_balance_after_the_last_period_blocks_the_date_and_the_refusal_lists_it(): void
     {
         $e = $this->employee('office');
-        $a = $this->advance($e, '90', 3);   // 30 a month from October
+        $a = $this->advance($e, '90', 3);   // 30 a period from 26 Sep–25 Oct
 
-        $this->terminate($e, '2026-10-31')->assertStatus(409)->assertJsonPath('error.code', 'employee_has_open_items')
+        $this->terminate($e, '2026-10-25')->assertStatus(409)->assertJsonPath('error.code', 'employee_has_open_items')
             ->assertJsonPath('error.items', [['kind' => 'advance_balance', 'id' => $a, 'amount' => '60.000000']]);
         $this->assertNull(Employee::whereKey($e)->value('termination_date'));
     }
@@ -50,7 +50,7 @@ class AdvanceTerminationTest extends TestCase
         $this->terminate($one, '2026-10-31')->assertOk();
 
         $two = $this->employee('office');
-        $this->advance($two, '60', 2);   // October 30, November 30: the November one comes out of the final pay
+        $this->advance($two, '60', 2);   // 30 in the period to 25 Oct, 30 in the one to 25 Nov: that one comes out of the final pay
         $this->terminate($two, '2026-11-15')->assertOk();
     }
 
@@ -58,12 +58,12 @@ class AdvanceTerminationTest extends TestCase
     {
         $e = $this->employee('office');
         $a = $this->advance($e, '90', 3);
-        $this->terminate($e, '2026-11-30')->assertStatus(409)->assertJsonPath('error.items.0.amount', '30.000000');
+        $this->terminate($e, '2026-11-25')->assertStatus(409)->assertJsonPath('error.items.0.amount', '30.000000');
 
         // Owed on the 20th: 90 less October's 30. A repayment in November lowers November's installment itself, so nothing is left.
         app(AdvanceWrites::class)->addRepayment($e, $a, null, '2026-11-20', '60', 'Cash');
 
-        $this->terminate($e, '2026-11-30')->assertOk();
+        $this->terminate($e, '2026-11-25')->assertOk();
     }
 
     public function test_an_override_of_the_final_period_counts(): void
@@ -71,7 +71,7 @@ class AdvanceTerminationTest extends TestCase
         $e = $this->employee('office');
         $this->advance($e, '90', 3);
 
-        $this->postJson("/api/v1/payroll/office/2026-10-01/employees/{$e}/overrides", ['component' => 'advances', 'amount' => '90', 'reason' => 'Took it all'])->assertCreated();
+        $this->postJson("/api/v1/payroll/office/2026-09-26/employees/{$e}/overrides", ['component' => 'advances', 'amount' => '90', 'reason' => 'Took it all'])->assertCreated();
 
         $this->terminate($e, '2026-10-31')->assertOk();
     }

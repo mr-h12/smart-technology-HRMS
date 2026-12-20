@@ -167,7 +167,7 @@ class AttendanceSignoffTest extends TestCase
 
         $unsigned = $this->getJson('/api/v1/payroll/day_laborer/'.self::START)->assertOk()->json('data.unsigned');
         $this->assertSame([[$this->l2, (string) $this->m1->id], [$nobodys, null]], array_map(fn (array $u) => [$u['employee']['id'], $u['manager']['id'] ?? null], $unsigned));
-        $this->assertSame([], $this->getJson('/api/v1/payroll/office/2026-10-01')->assertOk()->json('data.unsigned'));
+        $this->assertSame([], $this->getJson('/api/v1/payroll/office/2026-09-26')->assertOk()->json('data.unsigned'));
     }
 
     /** HR records every non-Friday day of the period from its start to $to at Site-1, with both times. */

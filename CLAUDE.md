@@ -31,7 +31,7 @@ Employee types, each with its own payroll cycle:
 
 | Type | Arabic | Pay basis | Period |
 |---|---|---|---|
-| office | موظفين مثبتين شركة | monthly salary + fingerprint lateness | 26th → 25th (calendar month until Nov 2026; bridge 1–25 Dec 2026) |
+| office | موظفين مثبتين شركة | monthly salary + fingerprint lateness | 26th → 25th (owner, 2026-12-20: in every month) |
 | engineer | مهندسين | monthly salary, daily site timesheet | 26th → 25th |
 | permanent_worker | عمال مثبتين | monthly salary, daily site timesheet | 26th → 25th |
 | day_laborer | عمال باليومية | the worker's daily wage + site allowance | 1–15, 16–end |

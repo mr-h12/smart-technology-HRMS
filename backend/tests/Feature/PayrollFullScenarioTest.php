@@ -29,7 +29,7 @@ class PayrollFullScenarioTest extends TestCase
     use AttendanceFixtures;
     use RefreshDatabase;
 
-    private const OFFICE = '2026-11-01';
+    private const OFFICE = '2026-10-26';
 
     private const FIELD = '2026-10-26';
 

@@ -157,10 +157,10 @@ class LeaveRequestsTest extends TestCase
     public function test_saturday_stops_counting_from_a_change_to_office(): void
     {
         $e = $this->employee('engineer', '2020-01-01');
-        app(EmployeeService::class)->addTypeChange($e, ['type' => 'office', 'effective_from' => '2026-11-01']);
+        app(EmployeeService::class)->addTypeChange($e, ['type' => 'office', 'effective_from' => '2026-10-26']);   // office starts on the 26th too
         $this->assertSame(
-            ['2026-10-29', '2026-10-31', '2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-08'],
-            $this->dates($e, '2026-10-29', '2026-11-08'),
+            ['2026-10-22', '2026-10-24', '2026-10-25', '2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-11-01'],   // Sat 24 counts, Sat 31 not
+            $this->dates($e, '2026-10-22', '2026-11-01'),
         );
     }
 

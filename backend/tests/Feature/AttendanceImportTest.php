@@ -32,7 +32,7 @@ class AttendanceImportTest extends TestCase
     use AttendanceFixtures;
     use RefreshDatabase;
 
-    private const STARTS = ['engineer' => '2026-09-26', 'permanent_worker' => '2026-09-26', 'office' => '2026-10-01'];
+    private const STARTS = ['engineer' => '2026-09-26', 'permanent_worker' => '2026-09-26', 'office' => '2026-09-26'];
 
     /** @var array<string, string> */
     private array $leave;
@@ -154,7 +154,7 @@ class AttendanceImportTest extends TestCase
         $this->upload('preview', $file, 'office')->assertOk()->assertJsonPath('data.changes.0.to', 'حاضر')->assertJsonPath('data.changes.1.to', 'حاضر');
         $this->upload('confirm', $file, 'office')->assertOk()->assertJsonPath('data.applied', 2)
             ->assertJsonPath('data.errors', [[
-                'row' => 4, 'column' => 'C', 'code' => (int) $this->code($c), 'date' => '2026-10-01', 'error' => 'unknown_site', 'message' => 'الموقع أو نوع اليوم غير موجود.',
+                'row' => 4, 'column' => 'H', 'code' => (int) $this->code($c), 'date' => '2026-10-01', 'error' => 'unknown_site', 'message' => 'الموقع أو نوع اليوم غير موجود.',
             ]]);
         foreach ([$a, $b] as $id) {
             $day = AttendanceDay::where(['employee_id' => $id, 'date' => '2026-10-01'])->sole();

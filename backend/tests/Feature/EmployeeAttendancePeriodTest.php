@@ -39,7 +39,7 @@ class EmployeeAttendancePeriodTest extends TestCase
     public function test_each_type_reads_its_own_period_holding_today_by_default(): void
     {
         $periods = [
-            'office' => ['2026-10-01', '2026-10-31', '2026-09-30', 31],
+            'office' => ['2026-09-26', '2026-10-25', '2026-09-25', 30],
             'engineer' => ['2026-09-26', '2026-10-25', '2026-09-25', 30],
             'permanent_worker' => ['2026-09-26', '2026-10-25', '2026-09-25', 30],
             'day_laborer' => ['2026-10-16', '2026-10-31', '2026-10-15', 16],

@@ -47,7 +47,7 @@ class PayrollSummaryTest extends TestCase
 
         $this->assertSame('2026-10', $data['month']);
         $this->assertSame(
-            [['office', '2026-10-01', '2026-10-31'], ['engineer', '2026-09-26', '2026-10-25'], ['permanent_worker', '2026-09-26', '2026-10-25'], ['day_laborer', '2026-10-01', '2026-10-15'], ['day_laborer', '2026-10-16', '2026-10-31']],
+            [['office', '2026-09-26', '2026-10-25'], ['engineer', '2026-09-26', '2026-10-25'], ['permanent_worker', '2026-09-26', '2026-10-25'], ['day_laborer', '2026-10-01', '2026-10-15'], ['day_laborer', '2026-10-16', '2026-10-31']],
             array_map(fn (array $p) => [$p['group'], $p['period_start'], $p['period_end']], $data['periods']),
         );
         foreach ($data['periods'] as $p) {
@@ -93,11 +93,11 @@ class PayrollSummaryTest extends TestCase
         $this->getJson('/api/v1/payroll/summary?month=2026-13')->assertUnprocessable();
     }
 
-    public function test_the_december_bridge_ends_in_december_for_office(): void
+    public function test_the_office_period_ending_in_december_starts_on_26_november(): void
     {
         $office = array_values(array_filter($this->summary('month=2026-12')['periods'], fn (array $p) => $p['group'] === 'office'));
 
-        $this->assertSame([['2026-12-01', '2026-12-25']], array_map(fn (array $p) => [$p['period_start'], $p['period_end']], $office));
+        $this->assertSame([['2026-11-26', '2026-12-25']], array_map(fn (array $p) => [$p['period_start'], $p['period_end']], $office));
     }
 
     public function test_a_site_manager_is_forbidden(): void

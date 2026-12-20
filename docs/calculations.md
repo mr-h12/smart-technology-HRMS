@@ -22,7 +22,7 @@ For a day laborer, the day rate is the worker's own daily wage (section 4), not 
 
 Payroll reads S or the daily wage from the pay row in force on each day, and only the wage fields of the type held that day (monthly staff: salary + raise; a day laborer: the daily wage), since an imported pay row may hold the other type's fields. A day with no such wage (no pay row in force, or no salary or daily wage on it) counts its wage as 0 and is flagged `no_wage`: any employed day of monthly staff, a worked day of a day laborer.
 
-The divisor is always **30**, in every month (February and 31-day months included), and the periods are: engineers and permanent workers the 26th → the 25th, office the same since December 2026 (a calendar month before; the bridge 1–25 December 2026 is paid as a full month, owner 2026-12-14), day laborers 1–15 and 16 → the end. Both match every October formula (R26, 2026-11-06); the few Excel cells that divide by 31 are pasted values (`excel-system-analysis.md` error #7).
+The divisor is always **30**, in every month (February and 31-day months included), and the periods are: engineers, permanent workers and office the 26th → the 25th of the next month, in every month (owner, 2026-12-20; this replaces the calendar months and the 1–25 December 2026 bridge of 2026-12-14), day laborers 1–15 and 16 → the end. Both match every October formula (R26, 2026-11-06); the few Excel cells that divide by 31 are pasted values (`excel-system-analysis.md` error #7).
 
 Setting `night_shift_window_minutes` (seeded **240**, whole minutes 0–720, HR, Settings → time group; owner 2026-12-06, client question 28): how many minutes before its start an arrival still belongs to a shift that crosses midnight (§2c). It is read through `Rates` and the `SiteDay` payload.
 
@@ -50,7 +50,7 @@ lateness deduction      = chargeable late minutes × wage ÷ divisor × multipli
 - No rounding inside the formula (as everywhere), and none on the payable amount either: the net is paid as computed, shown to 2 decimals (owner, 2026-11-09, question 12). HR may override a net with a reason.
 - ⚠️ Changes from the Excel: field types had no grace, and the permanent-worker template charged late **hours** × hour rate × 2 from the scheduled start. Both can move the October fixture; every difference goes in the Excel-difference report with its reason. Do not edit the fixture to make a test pass. (The 2026-11-03 rule of a multiplier per employee is withdrawn: 2026-11-06, R27.)
 
-## 1. Office staff (موظفين مثبتين شركة): 26th → 25th (calendar month until November 2026)
+## 1. Office staff (موظفين مثبتين شركة): 26th → 25th (owner, 2026-12-20: in every month)
 
 **Salary parts**
 - Salary = basic + raise. The raise is paid (this fixes Excel error #2).

@@ -118,13 +118,13 @@ class OfficeEngineTest extends TestCase
         $this->assertSame('0.000000', $line->days[0]->dayCost);
     }
 
-    public function test_the_25_day_bridge_period_pays_a_full_salary(): void
+    public function test_the_december_period_is_26_november_to_25_december_and_pays_a_full_salary(): void
     {
-        // Owner 2026-12-14: 1–25 December 2026 is office staff's first 26th→25th period, paid as one whole month.
+        // Owner 2026-12-20: office runs the 26th to the 25th in every month, so December is 26 Nov–25 Dec (30 days), no bridge.
         $days = array_map(fn (string $d): DayInput => $this->day((int) substr($d, 8)), Period::containing(EmployeeType::Office, '2026-12-10')->days());
         $line = $this->office($days);
 
-        $this->assertCount(25, $line->days);
+        $this->assertCount(30, $line->days);
         $this->assertSame('9000.000000', $this->component($line, Component::Salary));
         $this->assertSame('0.000000', $this->component($line, Component::NotEmployed));
         $this->assertSame('9000.000000', $this->component($line, Component::Net));
