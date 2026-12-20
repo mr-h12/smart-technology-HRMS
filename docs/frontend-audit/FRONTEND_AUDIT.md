@@ -1,0 +1,91 @@
+# Frontend audit
+
+Started 2026-12-20 on branch `audit/frontend` (from `main` 84843942). Scope: everything under `frontend/src`. The backend is read, not changed.
+
+Evidence labels: **E1** read in the code (file:line), **E2** run here (command or browser), **E3** seen on the real server. A finding marked E1 only is not yet confirmed in the running app.
+
+Status: Phases 1–2 done (architecture, inventory, baseline gates). Phases 3–8 (per-module review in the browser, fixes, regression, final report) are pending; see "Plan" at the end.
+
+## 1. Architecture (Phase 1)
+
+| Area | What the code does | Where |
+|---|---|---|
+| Stack | React 19, Vite 8, TypeScript 6, Tailwind 4, shadcn/Radix primitives, lucide icons, sonner toasts | `frontend/package.json` |
+| Routing | react-router 7. Every page is `lazy()`; the shell is `RequireAuth` → `AppLayout` → `<Outlet>` in a `Suspense` with `TableSkeleton` | `src/App.tsx:8,50-95`, `AppLayout.tsx:422-424` |
+| Access | `can(ability)` from `useAuth()`, built on `canDo`: `resource.action` matches any scope, `resource.action.scope` is exact. No role-name checks anywhere | `src/lib/auth.tsx:26-34` |
+| Route guard | `Gate` renders Not Found unless one of the abilities passes; `nav(path)` takes them from the menu table, so a menu item and its route cannot disagree | `App.tsx:41-45`, `AppLayout.tsx:58-103` |
+| Data | TanStack Query through `useList` / `useApi` / `useSave`; 4xx is final, other errors retry once; `staleTime` 30 s | `src/lib/query.ts:8` |
+| API client | `fetch` wrapper; throws `ApiError` (code, status, details); bearer token in `localStorage` (`hrms.auth.token.v1`) | `src/lib/api.ts:32-82` |
+| Session | A 401 on the current token clears it and the query cache and sends the user to `/login`; sign-out syncs across tabs; site-day drafts survive a 401 | `api.ts:76-79`, `auth.tsx:40-79` |
+| i18n | react-i18next; `ar.json` (146 kB) and `en.json` (111 kB) with the same keys (a test enforces it); Arabic RTL by default | `src/i18n.ts:3-4`, `locales.test.ts` |
+| Forms | `components/form.tsx`: `useForm`, `Field`, `FormDialog`, `ErrorBanner` (server field errors shown inline), money and 12-hour time helpers | `form.tsx:12-60` |
+| Shared UI | `PageHeader` (26 pages), `StatusBadge` (25), `DataList` (23), `Alert` (23), `TableSkeleton` (17), `Filters` (16), `EmptyState` (15), `PdfPanel` (13) | `src/components/**` |
+
+## 2. Inventory (Phase 2)
+
+113 files in `src/pages` (about 60 pages and their parts), 40 routes. Modules and their main pages:
+
+| Module | Pages | Route guard |
+|---|---|---|
+| Attendance | `attendance` (grid, day sheet, import, «لم يبصم»), `attendance-day`, `attendance-import`, `attendance-site-workbook`, `fingerprint-import`, `fingerprint-device`, `missed-punch`, `holidays`, `attendance-requests`, `employee-attendance` | in-page `can('attendance.view')`, else Not Found |
+| Site manager | `site-day` (+ add, row, picker), `site-signoff`, `my-wage-proposals`, `team-fares` | in-page for `site-day` and `team-fares`; `nav` for the rest |
+| Employees | `employees` (list, profile and its tabs: documents, messages, warnings, onboarding, offboarding, advances, custody, training, leave, attendance), `warning-templates`, `wage-proposals` | **none on the list and the profile** (server scope decides) |
+| Leave | `leave`, `leave-dialogs`, `leave-year-end`, `employee-leave` | **none on `/leave`** (in-page `can`) |
+| Payroll | `payroll` (+ all, close, payout, payslips, attendance print), `open-advances`, `advance-dialogs` | `nav` (`payroll.view`) |
+| Forms / PDFs | `hr-forms` (issued forms, my signature), `PdfPanel` | `nav` |
+| Custody | `assets`, `custody-kinds`, `employee-custody` | `nav` |
+| Reports | `dashboard`, `reports`, `site-cost` | `nav` |
+| Recruitment / performance / training | `candidates`, `performance`, `training` | `nav` |
+| Messages, reminders, notifications | `messages`, `reminders`, `notifications`, `NotificationBell` | `nav`; notifications for everyone |
+| Settings and admin | `settings` (and `sites` tabs: sites, residences, fares, leave types), `console` (accounts, roles), `audit`, `logs` | `nav` |
+| Auth | `login`, Not Found | public |
+
+There are no separate "shifts" or "departments and positions" pages: the shift is a field on the pay row and the department is a field on the employee (`docs/hrms-module-plan.md`). Those prompt items are reviewed inside the employee profile, not as modules.
+
+Pages with no test file: `messages.tsx`, `sites.tsx` (top-level), and the parts `advance-dialogs`, `attendance-sheet-rows`, `attendance-sheet-command`, `holidays`, `payroll-close`, `payroll-attendance-print`, `site-day-add`, `site-day-picker` (several are covered through their parent page's tests).
+
+## 3. Baseline gates (E2, 2026-12-20, `main` 84843942)
+
+- `npx tsc -b`: 0 errors
+- `npm run lint`: 1 warning (`site-day.tsx:137`, known)
+- `npx vitest run`: 73 files, 1335 tests passed
+- `npm run build`: OK; main chunk `index-*.js` 796 kB (248 kB gzip), above Vite's 500 kB warning
+
+## 4. Initial findings (from reading; to be confirmed in the browser)
+
+| # | Severity | Finding | Evidence |
+|---|---|---|---|
+| F1 | High | No React error boundary. A render error in any page replaces the whole app, menu included, with a blank screen; the user has to reload and loses unsaved work on the page. | E1: no `ErrorBoundary`, `errorElement` or `componentDidCatch` in `src` |
+| F2 | Medium | `/employees`, `/employees/:id` and `/leave` have no route gate. A user without the permission reaches the page by URL and sees a reduced page instead of Not Found; the data itself is filtered by the server. Behaviour to confirm per role. | E1: `App.tsx:51,53`; `employees.tsx:100`; `leave.tsx:74` |
+| F3 | Medium | The Settings menu item is shown for `attendance.view` alone, while the page filters its tabs per ability: a user with only that permission may open a near-empty Settings page. | E1: `AppLayout.tsx:89`, `settings.tsx:148` |
+| F4 | Low | Lists joined with the Arabic comma «، » also in English. | E1: `payroll-payout.tsx:291`, `employee-offboarding.tsx:81`, `site-day-picker.tsx:43`, `messages.tsx:112`, `site-day.tsx:211` |
+| F5 | Low | Import cycle: `attendance-sheet-rows.tsx:13` imports `MoveSiteDialog` from the employees page. In development a hot reload then fails (`Cannot access 'QUICK' before initialization`); production and tests are unaffected. | E2: browser console after a branch switch |
+| F6 | Low | `components/ui/select.tsx` (Radix Select) is unused; pages use a native `<select>` with `selectCls`. Two select styles live side by side. | E1: imported only by `mobile.test.tsx` |
+| F7 | Low | Two pages draw a raw `<table>` instead of `ui/table`. | E1: `dashboard.tsx:161`, `site-signoff.tsx:83` |
+| F8 | Low | Both locale files are loaded up front (257 kB raw) though one language is used at a time; the main chunk is 796 kB, mostly react-dom, react-router and TanStack Query. | E2: build output and sourcemap |
+| F9 | Low | Very large files mix list, profile, tabs and dialogs: `employees.tsx` 1114 lines (one 600-character tab-filter line at `:476`), `sites.tsx` 561, `payroll.tsx` 544, `AppLayout.tsx` 442. | E1 |
+| F10 | Info | The auth token is in `localStorage`, readable by any injected script. Known and documented in the code; moving to an httpOnly cookie is a backend and security decision. | E1: `api.ts:32-41` |
+| F11 | Low | `messages.tsx` (group messages and payslip emails) and `sites.tsx` (sites, residences, fares, leave types) have no tests. | E1 |
+
+Positive (E1): permissions are checked by name only, never by role; every menu item has a route; no `console.*`, no `@ts-ignore`, no TODO; one `any` alias (`Row`); every string goes through i18n with key parity tested; lazy pages; loading skeletons and server field errors are shared components.
+
+## 5. Open questions ⚑ (need the owner)
+
+- ⚑ Test accounts for every role: the local database has HR and one site manager (Engineer-1). The walk needs a CEO and a Developer account too, created the same way, on the local database only.
+- ⚑ Ownership: many page files are Youssef's (`CLAUDE.md`: one feature = one PR, the other developer reviews). Fixes go in small PRs per module for his review; shared files (`App.tsx`, `AppLayout.tsx`, locales, `components/ui/*`) are on the owner's side.
+- ⚑ Visual changes: the brand (colors, fonts, tokens) stays. Any change to layout or a design token is shown in the browser and approved before it is pushed.
+
+## 6. Plan (Phases 3–8)
+
+One module per step, each with the browser walk (wide and phone width, Arabic and English, every role that reaches it), console errors, and the module's tests:
+
+1. Error boundary (F1) and the route gates (F2, F3), since they touch every page.
+2. Attendance (HR) and the site manager screens (site day, sign-off, wage proposals, team fares).
+3. Employees and the profile tabs.
+4. Leave and year end.
+5. Payroll, payout, payslips, advances.
+6. Forms/PDFs, custody, messages, reminders, notifications.
+7. Reports, dashboard, site cost; recruitment, performance, training.
+8. Settings, sites, console (accounts, roles), audit and logs, login.
+
+Each step adds its findings here, its fixes to `FRONTEND_FIXES.md` and its checks to `FRONTEND_TEST_REPORT.md`.
