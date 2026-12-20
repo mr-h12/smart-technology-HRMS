@@ -91,14 +91,14 @@ test('the jobs tab lists hires against openings and HR closes a job', async () =
   const patch = vi.fn((_url: string, _init?: RequestInit) => json(200, { data: { ...job, status: 'closed' } }))
   mockFetch({ [JOBS]: () => json(200, { data: { items: [job, closedJob] } }), 'PATCH /api/v1/jobs/j1': patch })
   renderWithAuth(<CandidatesPage />, HR, { path: '/candidates?tab=jobs' })
-  expect(await screen.findByText('اتعيّن 1 من 2')).toBeInTheDocument()
+  expect(await screen.findByText('عُيّن 1 من 2')).toBeInTheDocument()
   await user.click(within(row('محاسبة')).getByRole('button', { name: 'الإجراءات' }))
   expect(screen.queryByRole('menuitem', { name: 'حذف الوظيفة' })).toBeNull()   // it has candidates
   await user.click(await screen.findByRole('menuitem', { name: 'قفل الوظيفة' }))
   await vi.waitFor(() => expect(patch).toHaveBeenCalled())
   expect(JSON.parse(String(patch.mock.calls[0]?.[1]?.body))).toEqual({ status: 'closed', version: 1 })
   await user.click(within(row('سائق')).getByRole('button', { name: 'الإجراءات' }))
-  expect(await screen.findByRole('menuitem', { name: 'فتح الوظيفة تاني' })).toBeInTheDocument()
+  expect(await screen.findByRole('menuitem', { name: 'إعادة فتح الوظيفة' })).toBeInTheDocument()
   expect(screen.getByRole('menuitem', { name: 'حذف الوظيفة' })).toBeInTheDocument()
 })
 

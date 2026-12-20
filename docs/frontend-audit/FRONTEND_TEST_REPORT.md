@@ -49,3 +49,14 @@ Checks run during the frontend audit. E2 = run here, E3 = seen on the real serve
 | `npx vitest run` | 74 files, 1344 passed (E2) |
 | `npm run build` | OK (E2) |
 | Not checked | creating, editing or archiving a real employee (writes; covered by `employees.test.tsx`), document upload, the actions inside each tab (each tab's own tests cover them) |
+
+## FX7: formal Arabic wording (2026-12-20)
+
+| Check | Result |
+|---|---|
+| `npx vitest run` | 74 files, 1344 passed, including the locale key-parity and no-Latin tests (E2) |
+| `npx tsc -b` | 0 errors (E2) |
+| `npm run lint` | the 1 known warning only (E2) |
+| `npm run build` | OK (E2) |
+| Browser | site cost and the training tab show the new wording (E2) |
+| Not checked | every one of the changed messages on screen; the tests cover the ones they quote |

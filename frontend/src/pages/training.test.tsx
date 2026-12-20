@@ -92,7 +92,7 @@ test('before the start only removing is offered, and the CEO and the profile tab
   await user.click(within(await screen.findByRole('row', { name: /إكسل متقدم/ })).getByRole('button', { name: 'الإجراءات' }))
   await user.click(await screen.findByRole('menuitem', { name: 'المتدربين' }))
   const dialog = await screen.findByRole('dialog', { name: 'إكسل متقدم' })
-  expect(await within(dialog).findByText('النتيجة بتتسجل من يوم بداية الدورة.')).toBeInTheDocument()
+  expect(await within(dialog).findByText('تُسجَّل النتيجة بدءًا من يوم بداية الدورة.')).toBeInTheDocument()
   await user.click(within(within(dialog).getByRole('listitem')).getByRole('button', { name: 'الإجراءات' }))
   expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent)).toEqual(['شيله من الدورة'])
   unmount()

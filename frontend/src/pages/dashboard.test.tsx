@@ -56,7 +56,7 @@ test('opens on the current month: headcount, payroll against last month, the est
   const head = await screen.findByRole('group', { name: 'عدد الموظفين' })
   expect(urls('/dashboard')).toEqual(['/api/v1/dashboard?month=2026-11'])
   expect(head).toHaveTextContent('+25% عن الشهر السابق')
-  expect(within(head).getByText('اتعيّنوا').parentElement).toHaveTextContent(/^اتعيّنوا2$/)
+  expect(within(head).getByText('عُيّنوا').parentElement).toHaveTextContent(/^عُيّنوا2$/)
   const pay = screen.getByRole('group', { name: 'صافي المرتبات' })
   expect(pay).toHaveTextContent(fmt(100000))
   expect(pay).toHaveTextContent('المهندسون (تقديري)')
@@ -80,7 +80,7 @@ test('a site asks for that site and shows who worked there, without the top site
   expect(urls('/dashboard')).toContain('/api/v1/dashboard?month=2026-11&site_id=s1')
   expect(screen.queryByText('أعلى المواقع تكلفة')).not.toBeInTheDocument()
   expect(screen.getByText('اشتغلوا في الموقع')).toBeInTheDocument()
-  expect(screen.queryByText('اتعيّنوا')).not.toBeInTheDocument()
+  expect(screen.queryByText('عُيّنوا')).not.toBeInTheDocument()
 })
 
 test('an earlier month has no today and the next arrow stops at the current month', async () => {

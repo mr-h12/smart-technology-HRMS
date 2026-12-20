@@ -46,7 +46,7 @@ test('the site manager rates the employees they reach and sends the draft to HR'
   })
   renderWithAuth(<PerformancePage />, ['performance.rate.own'])
 
-  expect(await screen.findByText('اتقيّم من حد تاني')).toBeInTheDocument()
+  expect(await screen.findByText('قيّمه شخص آخر')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'فتح دورة' })).toBeNull()
   expect(await menu('عامل مسودة')).toEqual(['عرض التقييم', 'تعديل التقييم', 'إرسال للموارد البشرية'])
   await user.click(screen.getByRole('menuitem', { name: 'إرسال للموارد البشرية' }))
