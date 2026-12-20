@@ -71,11 +71,23 @@ Positive (E1): permissions are checked by name only, never by role; every menu i
 
 ## 5. Open questions ⚑ (need the owner)
 
-- ⚑ Test accounts for every role: the local database has HR and one site manager (Engineer-1). The walk needs a CEO and a Developer account too, created the same way, on the local database only.
 - ⚑ Ownership: many page files are Youssef's (`CLAUDE.md`: one feature = one PR, the other developer reviews). Fixes go in small PRs per module for his review; shared files (`App.tsx`, `AppLayout.tsx`, locales, `components/ui/*`) are on the owner's side.
 - ⚑ Visual changes: the brand (colors, fonts, tokens) stays. Any change to layout or a design token is shown in the browser and approved before it is pushed.
 
-## 6. Plan (Phases 3–8)
+## 6. Test accounts (local database only, 2026-12-20)
+
+One account per role, all with the public test password `E2eSeeder::PASSWORD` (`backend/database/seeders/E2eSeeder.php:31`). None exists on the server.
+
+| Role | Email | How it was made |
+|---|---|---|
+| Developer | `developer-review@smart.test` | `User::create` in tinker, as `E2eSeeder` does (HR cannot create a Developer, and no Developer existed) |
+| CEO | `ceo-review@smart.test` | the Developer, from «حسابات المستخدمين» → «إضافة حساب» |
+| HR | `claude-review@smart.test`, `hr-review@smart.test` | earlier |
+| Site manager | `manager-review@smart.test` (Engineer-1, Site-1) | HR, from the employee's page → «تعيين كمدير موقع» |
+
+Checked (E2): each signs in through `POST /api/v1/auth/login`; `/auth/me` gives developer 62 permissions, CEO 25.
+
+## 7. Plan (Phases 3–8)
 
 One module per step, each with the browser walk (wide and phone width, Arabic and English, every role that reaches it), console errors, and the module's tests:
 
