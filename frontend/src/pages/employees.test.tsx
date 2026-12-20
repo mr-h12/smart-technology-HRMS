@@ -405,6 +405,18 @@ test('create form shows a server field error under its field', async () => {
   expect(err).toBeInTheDocument()
 })
 
+test('a refused save puts the cursor on the first field the server marked, so the error is never out of sight', async () => {
+  mockFetch({
+    'GET /api/v1/residences': residences,
+    'POST /api/v1/employees': () =>
+      json(422, { error: { code: 'validation_failed', message: 'Invalid', details: [{ field: 'national_id', code: 'unique', message: 'الرقم القومي مستخدم' }, { field: 'effective_from', code: 'required', message: 'التاريخ مطلوب' }] } }),
+  })
+  createForm()
+  await userEvent.type(screen.getByLabelText('الاسم بالعربية'), 'أحمد')
+  await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(screen.getByLabelText('الرقم القومي')).toHaveFocus())
+})
+
 const createForm = () =>
   renderWithAuth(<MemoryRouter initialEntries={['/employees/new']}><Routes><Route path="employees/new" element={<EmployeeFormPage />} /></Routes></MemoryRouter>, ALL, { router: false })
 

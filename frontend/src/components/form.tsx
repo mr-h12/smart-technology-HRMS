@@ -269,6 +269,16 @@ export function SelectField({ name, label, values, set, errs, options, groups, b
   )
 }
 
+/**
+ * After a refused save, moves focus to the first field the refusal marked invalid inside `ref` (and so scrolls it into view), so a
+ * Save at the foot of a long form never refuses out of sight. A refusal with no field error leaves focus alone: ErrorBanner shows it.
+ */
+export function useFocusFirstInvalid(ref: React.RefObject<HTMLElement | null>, err: unknown) {
+  useEffect(() => {
+    if (err) ref.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+  }, [ref, err])
+}
+
 export function useForm(initial: Row = {}) {
   const [form, setForm] = useState<Row>(initial)
   return { form, setForm, set: (k: string, v: string | string[]) => setForm((f) => ({ ...f, [k]: v })) }

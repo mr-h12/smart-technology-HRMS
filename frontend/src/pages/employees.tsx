@@ -21,7 +21,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTi
 import { Textarea } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { accountLabel, cairoToday, ErrorBanner, Field, type Errs, FormDialog, type FormApi, formatTime, localName, ltrDates, type Row, SelectField, stopAtMissingPeriod, TextField, toErrs, useForm, useMoney } from '@/components/form'
+import { accountLabel, cairoToday, ErrorBanner, Field, type Errs, FormDialog, type FormApi, formatTime, localName, ltrDates, type Row, SelectField, stopAtMissingPeriod, TextField, toErrs, useFocusFirstInvalid, useForm, useMoney } from '@/components/form'
 import { useDebounced } from '@/hooks/useDebounced'
 import { ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -364,6 +364,8 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
   const { data: residences = [], err: residencesErr } = useApi<Row[]>(RESIDENCES)
   const send = useSave() // refreshes every employees list and summary, and the detail
   const [err, setErr] = useState<unknown>()
+  const formRef = useRef<HTMLFormElement>(null)
+  useFocusFirstInvalid(formRef, err)
   const errs = toErrs(err)
   // An own-scoped (manager) record comes without the sensitive identity and pay fields; never render or send what was not received.
   const has = (k: string) => !emp || k in emp
@@ -407,7 +409,7 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
     </Card>
   )
   const profile = (
-    <form onSubmit={save} className="space-y-6">
+    <form ref={formRef} onSubmit={save} className="space-y-6">
       <ErrorBanner err={err ?? residencesErr} shown={shown} />
       <fieldset disabled={!editable} className="min-w-0 space-y-6">
         {section('employee.identity', (

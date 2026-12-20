@@ -80,6 +80,19 @@ Worked (E2): every page renders with no new console error, no untranslated text 
 | F14 | Low | The notifications type filter lists every type to everyone, the site manager included (hire anniversary, payroll and the like they never receive). Which types reach which role is the backend's rule: not changed. | E2: `/notifications` as the site manager; `notifications.tsx:77` |
 | F15 | Low | The «لم يبصم» date box is a native date input and shows the browser's format (`20/12/2026`), while the rest of the app shows ISO dates (`2026-12-20`). | E2: screenshot at 1440 px |
 
+### Module: employees and the profile tabs (2026-12-20, E2 in the browser, as HR)
+
+Walked: the list (10 employees) with search (`q=Engineer` → 3), the type filter (`day_laborer` → 1), the archive (empty), a search with no match («لا توجد نتائج» and «مسح عوامل التصفية»); the add-employee form submitted empty; all 13 profile tabs of Engineer-1 at 1440 px in Arabic, at 375 px (no overflow on any tab) and in English (no untranslated text: the only Arabic left is data, residence names and custody descriptions, which have no English field).
+
+Worked (E2): every tab opens with no error; the empty save is refused by the server and each refused field shows its message (`aria-invalid`, described by the message), nothing saved.
+
+| # | Severity | Finding | Evidence |
+|---|---|---|---|
+| F16 | Low | An employee hired from recruitment with a future start date (code 10, starts 2027-01-03) shows «—» as type on the list and counts in «إجمالي الموظفين» but in no type tile (10 vs 2+3+3+1). Correct by the data (no type before the start date), but «—» does not say why; «يبدأ 2027-01-03» would. | E2: list rows; the type history in the database |
+| F17 | Medium ⚑ | About 30 Arabic strings are colloquial Egyptian («اللي», «مش», «عشان», «اتسجل», «السيستم», «ده»), mostly on the newer screens (performance, training, recruitment, payslip emails, fares, late and early-leave permissions), while the rest of the interface is formal Arabic. The tone of the interface is the owner's choice: not changed. | E1: `ar.json` lines 558, 594, 1037, 1618, 1637-1642, 1977, 2048, 2060, 2067, 2595, 2678-2680, 2703-2704, 2769, 2774, 2798, 2806, 2819, 2826-2827, 2878, 2887, 2896 |
+| F18 | Low | **Fixed (FX6).** A refused save on the add/edit employee form (a long page, Save at its foot) left focus where it was, so the first refused field could be off screen. | E2: after the empty save, focus stayed on the page body |
+| F19 | Info | The add-employee page has no «إلغاء»; leaving is by the breadcrumb or the menu. A design choice, noted only. | E2 |
+
 Positive (E1): permissions are checked by name only, never by role; every menu item has a route; no `console.*`, no `@ts-ignore`, no TODO; one `any` alias (`Row`); every string goes through i18n with key parity tested; lazy pages; loading skeletons and server field errors are shared components.
 
 ## 5. Open questions ⚑ (need the owner)
