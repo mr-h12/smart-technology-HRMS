@@ -26,6 +26,7 @@ return [
     'due_date_before_advance' => 'تاريخ الاستحقاق لا يسبق تاريخ السلفة.',
     'due_date_required_for_cash' => 'يلزم تاريخ استحقاق لسداد السلفة نقدًا حتى تُحفظ أقساطها.',
     'installments_sum' => 'يجب أن يساوي مجموع الأقساط مبلغ السلفة.',
+    'day_amount_day_advance_only' => 'يُعدَّل مبلغ اليوم لسلفة يوم فقط.',
     'installment_date_taken' => 'لا يجوز أن يتشارك قسطان في التاريخ نفسه.',
     'repayment_exceeds_balance' => 'مبلغ السداد أكبر من رصيد السلفة في هذا التاريخ.',
     'advance_removed_from_day' => 'حُذفت السلفة من اليوم',

@@ -26,6 +26,7 @@ return [
     'due_date_before_advance' => 'The due date cannot be before the advance date.',
     'due_date_required_for_cash' => 'A due date is required to repay an advance in cash, so its installments can be stored.',
     'installments_sum' => 'The installments must add up to the advance amount.',
+    'day_amount_day_advance_only' => 'Only a day advance takes a day amount.',
     'installment_date_taken' => 'Two installments cannot share a date.',
     'repayment_exceeds_balance' => 'The repayment is more than what is still owed on that date.',
     'advance_removed_from_day' => 'Advance removed from the day',

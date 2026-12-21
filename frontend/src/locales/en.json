@@ -2087,7 +2087,8 @@
       "remove": "Remove installment {{n}}",
       "total": "Total",
       "fromSalary": "Installment {{n}} from salary",
-      "mismatch": "The installments must add up to {{amount}} before you can save."
+      "mismatch": "The installments must add up to {{amount}} before you can save.",
+      "dayAmount": "The day's advance amount"
     },
     "repay": {
       "open": "Record repayment",

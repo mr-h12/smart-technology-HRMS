@@ -185,22 +185,32 @@ export function DeleteDialog({ employeeId, row, kind }: { employeeId: string; ro
 // 1500.000000 is typed as 1500, 33.330000 as 33.33
 const typed = (x: string) => (x.includes('.') ? x.replace(/\.?0+$/, '') : x)
 
-/** HR's own date and amount for every installment of an advance that has stored ones; the total must equal the advance's amount before it saves. */
+/**
+ * HR's own date and amount for every installment of an advance that has stored ones; the total must equal the advance's amount before it saves.
+ * A day advance also takes the day's amount here (#187): the day write refuses another amount while rows are stored, so HR changes both at once.
+ */
 export function ScheduleDialog({ employeeId, advance: a }: { employeeId: string; advance: Advance & { id: string } }) {
   const { t } = useTranslation()
   const money = useMoney()
   const write = useWrite(employeeId)
   const rows = a.installments_schedule ?? []
   const amountsOf = (f: Row) => (f.amounts as string[]).map((x) => asciiDigits(x).trim())
+  const isDay = a.source === 'day'
+  // The amount the rows must add up to: the day amount HR typed (a day advance), else the advance's own.
+  const targetOf = (f: Row) => (isDay ? asciiDigits(f.dayAmount as string).trim() : a.amount)
   return (
     <FormDialog
       title={t('advances.scheduleEdit.title')}
       description={t('advances.scheduleEdit.description')}
       trigger={<Button type="button" variant="outline" size="sm">{t('advances.scheduleEdit.open')}</Button>}
-      init={{ dates: rows.map((r) => r.date), amounts: rows.map((r) => typed(r.amount)), salary: rows.map((r) => (r.deduct_from_salary ? 'y' : '')) }}
+      init={{ dayAmount: typed(a.amount), dates: rows.map((r) => r.date), amounts: rows.map((r) => typed(r.amount)), salary: rows.map((r) => (r.deduct_from_salary ? 'y' : '')) }}
       reloadKey={a.version ?? 0}
-      disableSave={(f) => !addsUp(amountsOf(f), a.amount) || (f.dates as string[]).some((d) => !d)}
-      submit={(f: Row) => write(`/advances/${a.id}/installments`, 'PUT', { version: a.version, installments: (f.dates as string[]).map((due_date, i) => ({ due_date, amount: amountsOf(f)[i], deduct_from_salary: (f.salary as string[])[i] === 'y' })) })}
+      disableSave={(f) => !addsUp(amountsOf(f), targetOf(f)) || (f.dates as string[]).some((d) => !d)}
+      submit={(f: Row) => write(`/advances/${a.id}/installments`, 'PUT', {
+        version: a.version,
+        installments: (f.dates as string[]).map((due_date, i) => ({ due_date, amount: amountsOf(f)[i], deduct_from_salary: (f.salary as string[])[i] === 'y' })),
+        ...(isDay && !addsUp([targetOf(f)], a.amount) ? { day_amount: targetOf(f) } : {}),
+      })}
       shown={[]}
     >
       {({ values, set }) => {
@@ -208,9 +218,16 @@ export function ScheduleDialog({ employeeId, advance: a }: { employeeId: string;
         const amounts = values.amounts as string[]
         const salary = values.salary as string[]
         const sum = sumMoney(amountsOf(values))
-        const ok = addsUp(amountsOf(values), a.amount)
+        const target = targetOf(values)
+        const ok = addsUp(amountsOf(values), target)
         return (
           <div className="grid gap-2">
+            {isDay && (
+              <label className="grid gap-1 text-sm">
+                {t('advances.scheduleEdit.dayAmount')}
+                <Input inputMode="decimal" dir="ltr" value={values.dayAmount as string} onChange={(e) => set('dayAmount', e.target.value)} />
+              </label>
+            )}
             {dates.map((d, i) => (
               <div key={i} className="flex items-center gap-2">
                 <Input type="date" dir="ltr" aria-label={t('advances.scheduleEdit.date', { n: i + 1 })} value={d} onChange={(e) => set('dates', dates.map((x, j) => (j === i ? e.target.value : x)))} />
@@ -229,11 +246,11 @@ export function ScheduleDialog({ employeeId, advance: a }: { employeeId: string;
               {t('advances.scheduleEdit.add')}
             </Button>
             <p className="text-sm" data-testid="schedule-total">
-              {t('advances.scheduleEdit.total')}: <bdi dir="ltr">{sum === null ? '—' : money(sum)}</bdi> / <bdi dir="ltr">{money(a.amount)}</bdi>
+              {t('advances.scheduleEdit.total')}: <bdi dir="ltr">{sum === null ? '—' : money(sum)}</bdi> / <bdi dir="ltr">{sumMoney([target]) === null ? '—' : money(target)}</bdi>
             </p>
             {!ok && (
               <p role="alert" className="text-[13px] text-destructive">
-                {t('advances.scheduleEdit.mismatch', { amount: money(a.amount) })}
+                {t('advances.scheduleEdit.mismatch', { amount: sumMoney([target]) === null ? '—' : money(target) })}
               </p>
             )}
           </div>
