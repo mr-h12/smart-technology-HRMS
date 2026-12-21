@@ -58,7 +58,7 @@ class OfficialHolidaysTest extends TestCase
         $this->postJson('/api/v1/attendance/holidays', ['date' => '2026-10-07', 'end_date' => '2026-10-10', 'name' => 'Holiday-1'])->assertCreated();
         $holiday = 'official_holiday';
         $want = ['2026-10-06' => null, '2026-10-07' => $holiday, '2026-10-08' => $holiday, '2026-10-09' => $holiday, '2026-10-10' => $holiday, '2026-10-11' => null];
-        foreach (['engineer' => '2026-09-26', 'office' => '2026-10-01'] as $group => $start) {
+        foreach (['engineer' => '2026-09-26', 'office' => '2026-09-26'] as $group => $start) {
             $days = array_column($this->getJson("/api/v1/attendance/grid?group={$group}&period_start={$start}")->assertOk()->json('data.0.days'), 'leave_code', 'date');
             $this->assertSame($want, array_intersect_key($days, $want), $group);
         }
@@ -152,9 +152,9 @@ class OfficialHolidaysTest extends TestCase
     public function test_a_holiday_is_refused_when_any_groups_period_containing_it_is_locked(): void
     {
         $this->postJson('/api/v1/attendance/locks', ['group' => 'engineer', 'period_start' => '2026-09-26', 'confirm_missing' => true]);
-        $this->postJson('/api/v1/attendance/holidays', ['date' => '2026-10-24', 'name' => 'Holiday-1'])->assertStatus(423); // office October is open
+        $this->postJson('/api/v1/attendance/holidays', ['date' => '2026-10-24', 'name' => 'Holiday-1'])->assertStatus(423); // office's period to 10-25 is open
         $this->postJson('/api/v1/attendance/holidays', ['date' => '2026-10-28', 'name' => 'Holiday-2'])->assertCreated();
-        $this->postJson('/api/v1/attendance/locks', ['group' => 'office', 'period_start' => '2026-10-01', 'confirm_missing' => true]);
+        $this->postJson('/api/v1/attendance/locks', ['group' => 'office', 'period_start' => '2026-10-26', 'confirm_missing' => true]);
         $this->postJson('/api/v1/attendance/holidays', ['date' => '2026-10-29', 'name' => 'Holiday-3'])->assertStatus(423); // engineers' 10-26 period is open
     }
 }

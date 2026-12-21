@@ -177,7 +177,7 @@ final class EffectiveDays
         // Field types; for engineers and day laborers a hint only: payroll reads their stored minutes (calculations §2).
         if ($type !== EmployeeType::Office && $day['site_id'] !== null && $day['leave_code'] === null && $day['in_time'] !== null && $day['out_time'] !== null) {
             $shift = self::fieldShift($employee, $day['date'], $s);
-            $m = DayRules::workerMinutes($day['scheduled_in'] ?? $shift['start'], $day['scheduled_out'] ?? $shift['end'], $day['in_time'], $day['out_time']);
+            $m = DayRules::shiftMinutes($day['scheduled_in'] ?? $shift['start'], $day['scheduled_out'] ?? $shift['end'], $day['in_time'], $day['out_time'], (int) $s['night_shift_window_minutes']);
 
             return ['late_minutes' => $m['late'], 'ot_minutes' => $m['ot']];
         }

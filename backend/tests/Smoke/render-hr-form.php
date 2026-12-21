@@ -6,11 +6,17 @@ use App\Modules\Employees\Application\EmployeeService;
 use App\Modules\Identity\Infrastructure\Eloquent\Role;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Modules\Leave\Application\LeaveRequests;
+use App\Modules\Payroll\Domain\Component;
+use App\Modules\Pdf\Application\PayslipBundle;
 use App\Modules\Pdf\Application\PdfExports;
 use App\Modules\Pdf\Application\RenderPdf;
 use App\Modules\Pdf\Application\SignatureImages;
+use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
 use App\Modules\Pdf\Application\Types\ExperienceCertificatePdf;
 use App\Modules\Pdf\Application\Types\LeaveRequestPdf;
+use App\Modules\Pdf\Application\Types\OvertimeRequestPdf;
+use App\Modules\Pdf\Application\Types\PayslipPdf;
+use App\Modules\Pdf\Domain\Contracts\PdfRendererInterface;
 use App\Modules\Pdf\Domain\PdfType;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
 use Illuminate\Contracts\Console\Kernel;
@@ -30,10 +36,11 @@ $app->make(Kernel::class)->bootstrap();
 // fresh database. A case without an approved twin says 'twin' => false: with HRMS_SMOKE_GOLDENS set, every other case must have one.
 const DEFAULTS = [
     'twin' => true, 'gender' => 'female', 'kind' => 'annual', 'archived' => false, 'escalate' => false, 'national_id' => '12345678901234', 'today' => '2026-11-17', 'long' => null,
-    'hired' => '2022-01-01',
+    'hired' => '2022-01-01', 'type' => 'office', 'salary' => '9000', 'amount' => '250.5', 'code' => null, 'minutes' => 95,
     'values' => [
         'name_ar' => 'سارة مثال للاختبار', 'department' => 'اختبار', 'reason' => 'سبب تجريبي', 'job_title' => 'مهندسة اختبار',
         'notification_method' => 'الهاتف', 'manager_opinion' => 'رأي تجريبي', 'substitute' => 'بديل تجريبي',
+        'repayment_method' => 'cash', 'previous_advance' => false, 'finance_remarks' => 'Synthetic finance remarks',
     ],
 ];
 const MALE = ['name_ar' => 'أحمد مثال للاختبار', 'job_title' => 'مهندس اختبار'];
@@ -79,10 +86,50 @@ const CASES = [
         // the national ID beside it is always 14 digits.
         'halves-full' => ['twin' => false, 'today' => '2026-11-18', 'values' => ['name_ar' => 'سارة عبد الرحمن محمود عبد العزيز إبراهيم محمود']],
     ],
-    'overtime-request' => ['female' => ['twin' => false]],
-    'advance-request' => ['female' => ['twin' => false]],
-    // The site manager's copy: a permanent worker in a real manager's reach, created at the manager's own scope, without the salary.
-    'advance-request-no-pay' => ['female' => ['twin' => false]],
+    'overtime-request' => [
+        'female' => [],
+        'male' => ['gender' => 'male', 'values' => MALE],
+        'empty' => ['values' => ['department' => null]],
+        // Every value at its printable limit, the name and the department at their columns' 255, the duration with the most words
+        // (61 minutes, «ساعة واحدة ودقيقة واحدة») and the largest code.
+        'long' => ['gender' => 'male', 'values' => MALE, 'minutes' => 61, 'code' => 2147483647, 'long' => [
+            'name_ar' => 'أحمد عبد الرحمن محمود مثال للاختبار ', 'department' => 'إدارة المشروعات والتشغيل (Site 2) ',
+            'job_title' => 'QA/QC Engineer (Site) مهندس جودة ', 'reason' => 'ظروف عائلية تتطلب السفر إلى القاهرة (Cairo 2026) لإنهاء إجراءات رسمية ',
+        ]],
+    ],
+    // Two runs of one request: HR's copy (hr) and the copy without the salary of a site manager of the worker's home site (manager).
+    'advance-request' => [
+        'female' => ['type' => 'permanent_worker'],
+        'male' => ['type' => 'permanent_worker', 'gender' => 'male', 'values' => MALE],
+        'day-laborer' => ['type' => 'day_laborer'],
+        'empty' => ['type' => 'permanent_worker', 'hired' => null,
+            'values' => ['department' => null, 'previous_advance' => null, 'finance_remarks' => '']],
+        // Every value at its printable limit, the widest amount and salary of a money column, and the largest code.
+        'long' => ['type' => 'permanent_worker', 'gender' => 'male', 'values' => MALE,
+            'salary' => '888888888888.88', 'amount' => '999999999999.99', 'code' => 2147483647, 'long' => [
+                'name_ar' => 'أحمد عبد الرحمن محمود مثال للاختبار ', 'department' => 'إدارة المشروعات والتشغيل (Site 2) ',
+                'job_title' => 'QA/QC Engineer (Site) مهندس جودة ', 'reason' => 'ظروف عائلية تتطلب السفر إلى القاهرة (Cairo 2026) لإنهاء إجراءات رسمية ',
+                'finance_remarks' => 'لا مانع بشرط تسليم الأعمال الجارية (Report 12) ',
+            ]],
+    ],
+    // The payslip is rendered from a synthetic snapshot line (the issuer, and the approved period behind it, are PHPUnit's): 'pay' is the
+    // employee's pay method, 'paid' the one payment of the period ('bank_transfer', 'cash' or none), 'extras' the non-zero extra rows.
+    'payslip' => [
+        'office' => ['twin' => false, 'type' => 'office', 'gender' => 'male', 'values' => MALE, 'pay' => 'bank', 'paid' => null],
+        'engineer' => ['twin' => false, 'type' => 'engineer', 'gender' => 'male', 'values' => MALE, 'pay' => 'cash', 'paid' => null, 'extras' => ['bonus' => '75.5', 'income_tax' => '12.25']],
+        'permanent-worker' => ['twin' => false, 'type' => 'permanent_worker', 'gender' => 'male', 'values' => MALE, 'pay' => 'cash', 'paid' => 'cash'],
+        'female' => ['twin' => false, 'type' => 'engineer', 'pay' => 'bank', 'paid' => 'bank_transfer'],
+        'unpaid-bank' => ['twin' => false, 'type' => 'office', 'pay' => 'bank', 'paid' => null],
+        'unpaid-cash' => ['twin' => false, 'type' => 'office', 'pay' => 'cash', 'paid' => null],
+        'paid-bank' => ['twin' => false, 'type' => 'office', 'pay' => 'bank', 'paid' => 'bank_transfer'],
+        'paid-cash' => ['twin' => false, 'type' => 'office', 'pay' => 'cash', 'paid' => 'cash'],
+        // The longest values: a 255-character name and bank account, 12 non-zero extra rows, both payment lines.
+        'long' => ['twin' => false, 'type' => 'engineer', 'gender' => 'male', 'pay' => 'bank', 'paid' => 'both', 'longest' => true, 'values' => ['name_ar' => 'أحمد عبد الرحمن محمود مثال للاختبار '],
+            'extras' => ['travel' => '12.34', 'wages' => '12.34', 'allowance' => '12.34', 'tower' => '12.34', 'bonus' => '12.34', 'unpaid_leave' => '12.34', 'sick_cut' => '12.34',
+                'not_employed' => '12.34', 'deduction' => '12.34', 'negligence' => '12.34', 'insurance_employee' => '12.34', 'income_tax' => '12.34']],
+    ],
+    // The combined payslip PDF: 'rows' payslips (every other one female) through the bundle's own HTML and the real renderer with its 240 s timeout.
+    'payslip-bundle' => ['bundle' => ['twin' => false, 'rows' => 3], 'bundle60' => ['twin' => false, 'rows' => 60]],
 ];
 
 $form = getenv('HRMS_SMOKE_FORM') ?: 'experience-certificate';
@@ -96,10 +143,21 @@ $case = [...DEFAULTS, ...$entry, 'values' => [...DEFAULTS['values'], ...$entry['
 $values = $case['values'];
 $run = getenv('HRMS_SMOKE_RUN') ?: '.';
 $leave = $form === 'leave-request';
-if ($case['long'] !== null && $run !== '.') {
-    $share = (float) str_replace('-wrap', '', $run);
+$advance = $form === 'advance-request';
+$overtime = $form === 'overtime-request';
+$payslip = $form === 'payslip';
+if ($case['long'] !== null && ($run !== '.' || $overtime)) {
+    // A request form's runs are its copies, each at share 1; the overtime has one run, the case's folder.
+    $share = $advance || $overtime ? 1.0 : (float) str_replace('-wrap', '', $run);
     $patterns = [...$case['long'], ...(str_ends_with($run, '-wrap') ? ['reason' => $case['long']['wrap']] : [])];
-    foreach ($leave ? LeaveRequestPdf::LIMITS : ExperienceCertificatePdf::LIMITS as $key => $limit) {
+    $limits = match (true) {
+        $advance => AdvanceRequestPdf::LIMITS,
+        // The record values have no limit below their columns.
+        $overtime => ['name_ar' => 255, 'department' => 255, ...OvertimeRequestPdf::LIMITS],
+        $leave => LeaveRequestPdf::LIMITS,
+        default => ExperienceCertificatePdf::LIMITS,
+    };
+    foreach ($limits as $key => $limit) {
         [$lead, $pattern] = is_array($patterns[$key]) ? $patterns[$key] : ['', $patterns[$key]];
         $value = mb_substr($lead.str_repeat($pattern, 40), 0, (int) floor($limit * $share));
         // The approved certificate runs were trimmed, as the API trims what it stores; the approved leave runs were not.
@@ -107,50 +165,116 @@ if ($case['long'] !== null && $run !== '.') {
     }
 }
 Carbon::setTestNow(Carbon::parse((getenv('HRMS_SMOKE_TODAY') ?: $case['today']).' 12:00', 'Africa/Cairo'));
-$noPay = $form === 'advance-request-no-pay';
-$advance = $noPay || $form === 'advance-request';
-$overtime = $form === 'overtime-request';
 $ceo = fn (): User => User::firstOrCreate(['email' => 'ceo@synthetic.test'], ['name' => 'ceo', 'password' => Str::random(24), 'role_id' => Role::where('slug', 'ceo')->value('id'), 'is_active' => true]);
 try {
-    if ($argv[1] === 'runs') {
+    if ($argv[1] === 'rows') {
+        echo $case['rows'];
+    } elseif ($argv[1] === 'bundle') {
+        // N employees with one payslip row each (consecutive serials), rendered as the job does; the seconds go to stderr.
+        $hr = User::firstOrCreate(['email' => 'hr@synthetic.test'], ['name' => 'hr', 'password' => Str::random(24), 'role_id' => Role::where('slug', 'hr')->value('id'), 'is_active' => true]);
+        $periodId = (string) Str::uuid7();
+        DB::table('payroll_periods')->insert(['id' => $periodId, 'employee_type' => 'engineer', 'period_start' => '2026-10-26', 'period_end' => '2026-11-25',
+            'state' => 'approved', 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $finals = ['salary' => '9000', 'insured_basic' => '2700', 'incentives' => '6300', 'overtime' => '150.5', 'lateness' => '35.25', 'advances' => '500', 'absence' => '0', 'transport' => '300', 'outside' => '80'];
+        $net = '0';
+        foreach ($finals as $key => $value) {
+            $net = bcadd($net, bcmul($value, (string) Component::from($key)->sign(), 6), 6);
+        }
+        $components = array_map(fn (string $v) => ['computed' => $v, 'override' => null, 'final' => $v], [...$finals, 'net' => $net]);
+        for ($i = 1; $i <= $case['rows']; $i++) {
+            $employee = app(EmployeeService::class)->create([
+                'name_ar' => "موظف رقم {$i} للاختبار", 'gender' => $i % 2 ? 'male' : 'female', 'type' => 'engineer', 'effective_from' => '2022-01-01', 'hire_date' => '2022-01-01',
+                'salary' => '9000', 'national_id' => (string) (12345678901234 + $i), 'insurance_no' => '7782'.$i, 'pay_method' => 'cash',
+            ])['id'];
+            [, $snapshot] = app(PayslipPdf::class)->snapshot($employee, [
+                'line' => ['employee' => ['id' => $employee, 'code' => (string) $i], 'components' => $components],
+                'period' => ['id' => $periodId, 'group' => 'engineer', 'start' => '2026-10-26', 'end' => '2026-11-25', 'number' => 1],
+                'payments' => [], 'company_insurance_number' => '2836522',
+            ], null, true);
+            app(PdfExports::class)->storeUnsigned(PdfType::Payslip, $employee, $hr->id, (string) Str::uuid7(), $snapshot, null, $periodId, $i);
+        }
+        $html = app(PayslipBundle::class)->html(DB::table('hr_form_exports')->where('payroll_period_id', $periodId)->orderBy('serial_number')->get()->all());
+        $started = microtime(true);
+        echo app(PdfRendererInterface::class)->pdf($html, 240);
+        fwrite(STDERR, sprintf("render_seconds=%.1f\n", microtime(true) - $started));
+    } elseif ($argv[1] === 'runs') {
         // The runs of the case, each rendered into its own folder under the case's ("." is the case's folder itself). The long
         // runs are the top of every value-size step (the leave's 16 pt one is the longest reason it takes), in the approved order;
         // the leave's each have a -wrap copy.
         $shares = [LeaveRequestPdf::REASON_AT_16[1] / LeaveRequestPdf::LIMITS['reason'], ...array_column(LeaveRequestPdf::SIZES, 0)];
         echo match (true) {
-            $case['long'] === null => '.',
+            $advance => 'hr manager',
+            $overtime, $payslip, $case['long'] === null => '.',
             $leave => implode(' ', array_merge(...array_map(fn (float $share): array => [$share, "{$share}-wrap"], $shares))),
             default => implode(' ', array_column(ExperienceCertificatePdf::SIZES, 0)),
         };
     } elseif ($argv[1] === 'twin') {
         echo $case['twin'] ? 'yes' : 'no';
+    } elseif ($argv[1] === 'salary') {
+        // The gender and the salary text HR's advance copy prints; the smoke requires both on hr and forbids them on manager.
+        echo $case['gender'].' '.($case['type'] === 'day_laborer' ? 'غير متاح' : bcround($case['salary'], 2));
+    } elseif ($argv[1] === 'setup' && $advance && $run === 'manager') {
+        $request = DB::table('attendance_requests')->where('type', 'advance')->sole();
+        $manager = User::where('email', 'manager@synthetic.test')->firstOrFail();
+        [$row] = app(PdfExports::class)->create(PdfType::AdvanceRequest, $request->id, (string) Str::uuid7(),
+            array_intersect_key($values, array_flip(['job_title', 'reason', 'repayment_method', 'previous_advance', 'finance_remarks'])), $manager, $manager->id);
+        RenderPdf::dispatch($row->id);
+        echo $row->id;
     } elseif ($argv[1] === 'setup') {
         $employee = app(EmployeeService::class)->create([
-            'name_ar' => $values['name_ar'], 'gender' => $case['gender'], 'type' => $noPay ? 'permanent_worker' : 'office', 'effective_from' => $case['hired'],
-            'hire_date' => $case['hired'], 'salary' => '9000',
+            'name_ar' => $values['name_ar'], 'gender' => $case['gender'], 'type' => $case['type'], 'effective_from' => $case['hired'] ?? '2022-01-01',
+            'hire_date' => $case['hired'], ...($case['type'] === 'day_laborer' ? ['daily_wage' => '330'] : ['salary' => $case['salary']]),
             // The runs of one case share a database: a run takes its own approved ID, else the next ID (the leave prints none).
             'national_id' => is_array($case['national_id']) ? $case['national_id'][$run]
                 : (string) ((int) $case['national_id'] + DB::table('employees')->count()), 'department' => $values['department'],
             ...($case['archived'] ? ['termination_date' => now('Africa/Cairo')->subMonth()->toDateString()] : []),
+            ...($payslip ? ['insurance_no' => '77820297', 'pay_method' => $case['pay'], 'bank_account' => $case['pay'] === 'bank' ? ($case['longest'] ?? false ? str_repeat('1234567890', 25).'12345' : '101366820') : null] : []),
         ])['id'];
+        // The service issues the code itself.
+        if ($case['code'] !== null) {
+            DB::table('employees')->where('id', $employee)->update(['code' => $case['code']]);
+        }
         $hr = User::firstOrCreate(['email' => 'hr@synthetic.test'], ['name' => 'hr', 'password' => Str::random(24), 'role_id' => Role::where('slug', 'hr')->value('id'), 'is_active' => true]);
-        if ($advance || $overtime) {
+        if ($payslip) {
+            $name = ($case['longest'] ?? false) ? rtrim(mb_substr(str_repeat($values['name_ar'], 40), 0, 255)) : $values['name_ar'];
+            DB::table('employees')->where('id', $employee)->update(['name_ar' => $name]);
+            $group = $case['type'];
+            $monthly = $group !== 'office';
+            [$start, $end] = $monthly ? ['2026-10-26', '2026-11-25'] : ['2026-11-01', '2026-11-30'];
+            $periodId = (string) Str::uuid7();
+            DB::table('payroll_periods')->insert(['id' => $periodId, 'employee_type' => $group, 'period_start' => $start, 'period_end' => $end,
+                'state' => 'approved', 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            // The net is the sum of the signed components, as the engines make it.
+            $finals = ['salary' => '9000', 'insured_basic' => '2700', 'incentives' => '6300', 'overtime' => '150.5', 'lateness' => '35.25', 'advances' => '500', 'absence' => '0',
+                ...($monthly ? ['transport' => '300', 'outside' => '80'] : ['travel' => '200', 'tower' => '120']), ...($case['extras'] ?? [])];
+            $net = '0';
+            foreach ($finals as $key => $value) {
+                $net = bcadd($net, bcmul($value, (string) Component::from($key)->sign(), 6), 6);
+            }
+            $components = array_map(fn (string $v) => ['computed' => $v, 'override' => null, 'final' => $v], [...$finals, 'net' => $net]);
+            $paid = $case['paid'] === 'both' ? ['bank_transfer', 'cash'] : array_filter([$case['paid']]);
+            [, $snapshot] = app(PayslipPdf::class)->snapshot($employee, [
+                'line' => ['employee' => ['id' => $employee, 'code' => '1'], 'components' => $components],
+                'period' => ['id' => $periodId, 'group' => $group, 'start' => $start, 'end' => $end, 'number' => 1],
+                'payments' => [$employee => array_map(fn (string $method, int $i) => ['method' => $method, 'paid_on' => '2026-12-0'.($i + 1)], array_values($paid), array_keys(array_values($paid)))],
+                'company_insurance_number' => '2836522',
+            ], null, true);
+            $row = app(PdfExports::class)->storeUnsigned(PdfType::Payslip, $employee, $hr->id, (string) Str::uuid7(), $snapshot, null, $periodId);
+        } elseif ($advance || $overtime) {
             $id = (string) Str::uuid7();
             $site = Site::create(['name_ar' => 'موقع تجريبي', 'kind' => 'work']);
-            [$actor, $scope] = [$hr, null];
-            if ($noPay) {
+            $requestedBy = $hr;
+            if ($advance) {
+                // The worker is homed on the site, in reach of its manager, who logged the advance as the site-day save does.
                 app(EmployeeService::class)->assignSite($employee, ['site_id' => $site->id, 'effective_from' => '2022-01-01']);
-                $actor = User::create(['name' => 'manager', 'email' => 'manager@synthetic.test', 'password' => Str::random(24), 'role_id' => Role::where('slug', 'manager')->value('id'), 'is_active' => true]);
-                DB::table('manager_sites')->insert(['manager_id' => $actor->id, 'site_id' => $site->id]);
-                $scope = $actor->id;
+                $requestedBy = User::create(['name' => 'manager', 'email' => 'manager@synthetic.test', 'password' => Str::random(24), 'role_id' => Role::where('slug', 'manager')->value('id'), 'is_active' => true]);
+                DB::table('manager_sites')->insert(['manager_id' => $requestedBy->id, 'site_id' => $site->id]);
             }
             DB::table('attendance_requests')->insert(['id' => $id, 'employee_id' => $employee, 'site_id' => $site->id,
-                'date' => now('Africa/Cairo')->toDateString(), 'type' => $advance ? 'advance' : 'overtime', 'requested_by' => $actor->id,
-                ...($advance ? ['amount' => '250.5'] : ['minutes' => 95, 'in_time' => '09:00', 'out_time' => '17:35'])]);
-            [$row] = app(PdfExports::class)->create($advance ? PdfType::AdvanceRequest : PdfType::OvertimeRequest, $id, (string) Str::uuid7(), [
-                'job_title' => 'مهندسة اختبار', 'reason' => 'سبب تجريبي',
-                ...($advance ? ['repayment_method' => 'cash', 'previous_advance' => false, 'finance_remarks' => 'Synthetic finance remarks'] : []),
-            ], $actor, $scope);
+                'date' => now('Africa/Cairo')->toDateString(), 'type' => $advance ? 'advance' : 'overtime', 'requested_by' => $requestedBy->id,
+                ...($advance ? ['amount' => $case['amount']] : ['minutes' => $case['minutes'], 'in_time' => '09:00', 'out_time' => '17:35'])]);
+            [$row] = app(PdfExports::class)->create($advance ? PdfType::AdvanceRequest : PdfType::OvertimeRequest, $id, (string) Str::uuid7(),
+                array_intersect_key($values, array_flip(['job_title', 'reason', ...($advance ? ['repayment_method', 'previous_advance', 'finance_remarks'] : [])])), $hr, null);
         } elseif ($leave) {
             // The migrations seed the annual, casual and unpaid leave day-types; the sick one comes from the sites seeder.
             Site::firstOrCreate(['kind' => 'leave', 'leave_code' => 'sick'], ['name_ar' => 'اجازة مرضي', 'active' => true]);
@@ -199,7 +323,7 @@ try {
         }
         echo $pdf;
     } else {
-        throw new InvalidArgumentException('Expected runs, twin, setup, approve or export.');
+        throw new InvalidArgumentException('Expected runs, twin, salary, setup, approve or export.');
     }
 
 } catch (Throwable $e) {

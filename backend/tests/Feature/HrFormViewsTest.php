@@ -35,12 +35,15 @@ final class HrFormViewsTest extends TestCase
     #[DataProvider('formViews')]
     public function test_every_snapshot_value_prints_inside_a_bdi_or_a_component_attribute(string $view): void
     {
-        $source = (string) file_get_contents($view);
+        // The payslip's values print in its sheet component, which the view only places.
+        $source = (string) file_get_contents($view).(str_ends_with($view, '/payslip.blade.php')
+            ? (string) file_get_contents(dirname(__DIR__, 2).'/resources/views/components/pdf/payslip-sheet.blade.php') : '');
         // A variable the view assigns from the snapshot (`@php($reason = $snapshot['reason'])`) is a snapshot value too.
         preg_match_all('/\$(\w+)\s*=[^;)]*\$snapshot\[/', $source, $aliases);
         $value = implode('|', ['snapshot\[', ...array_map(fn (string $alias): string => $alias.'\b', $aliases[1])]);
         preg_match_all('/(.{0,5})\{\{([^}]*\$(?:'.$value.')[^}]*)\}\}(.{0,6})/u', $source, $echoes, PREG_SET_ORDER);
-        $this->assertNotEmpty($echoes);
+        preg_match_all('/:[\w-]+="[^"]*\$(?:'.$value.')[^"]*"/u', $source, $attributes);
+        $this->assertNotEmpty([...$echoes, ...$attributes[0]], 'no snapshot value in an echo or a component attribute');
         foreach ($echoes as [$echo, $before, , $after]) {
             $this->assertTrue(str_ends_with($before, '<bdi>') && str_starts_with($after, '</bdi>'), "not in a <bdi>: {$echo}");
         }
@@ -52,21 +55,66 @@ final class HrFormViewsTest extends TestCase
         $this->assertStringStartsWith("@extends('pdf.page')", (string) file_get_contents($view));
     }
 
-    public function test_an_empty_field_prints_its_dots_and_no_bdi(): void
+    /** The view prints the salary row from whether the key exists, never from the copy flag. */
+    public function test_the_advance_view_never_reads_the_copy_flag(): void
     {
-        $html = Blade::render('<x-pdf.field :at="148.32" label="القسم/" value="" :dots="25" />');
+        $source = (string) file_get_contents(dirname(__DIR__, 2).'/resources/views/pdf/advance-request.blade.php');
 
-        $this->assertStringContainsString(str_repeat('.', 25), $html);
-        $this->assertStringNotContainsString(str_repeat('.', 26), $html);
-        $this->assertStringNotContainsString('<bdi', $html);
-        $this->assertStringNotContainsString('fill', $html);
+        $this->assertStringNotContainsString('shows_pay', $source);
+        $this->assertStringNotContainsString('showsPay', $source);
     }
 
-    public function test_a_filled_field_prints_the_value_then_a_leader_whose_first_five_periods_are_one_nowrap_unit(): void
+    /** Owner 2026-12-14: a row the system fills carries no dots, filled or blank; only a row written by hand keeps its leader. */
+    public function test_a_system_field_prints_its_value_alone_and_no_dots_even_when_blank(): void
     {
-        $html = Blade::render('<x-pdf.field :at="148.32" label="القسم/" value="اختبار" :dots="25" />');
+        $this->assertSame('<p class="slot v" style="--at: 148.32pt"><span><span class="w">القسم/</span></span></p>',
+            Blade::render('<x-pdf.field :at="148.32" label="القسم/" value="" />'));
+        $this->assertSame('<p class="slot v" style="--at: 148.32pt"><span><span class="w">القسم/</span> <bdi>اختبار</bdi></span></p>',
+            Blade::render('<x-pdf.field :at="148.32" label="القسم/" value="اختبار" />'));
+    }
 
-        $this->assertMatchesRegularExpression('#<bdi>اختبار</bdi></span><span class="fill">&\#8203;<span>\.{5}</span>\.+</span></p>#u', $html);
+    public function test_a_line_the_system_fills_prints_its_value_alone_and_no_dots_even_when_blank(): void
+    {
+        foreach (['', 'value=""', ':value="null"'] as $value) {
+            $this->assertSame('<p class="line"><span>القسم/</span></p>', Blade::render('<x-pdf.line label="القسم/" '.$value.' />'), $value);
+        }
+        $this->assertSame('<p class="line"><span>القسم/ <bdi>اختبار</bdi></span></p>', Blade::render('<x-pdf.line label="القسم/" value="اختبار" />'));
+    }
+
+    public function test_a_hand_written_line_keeps_its_leader(): void
+    {
+        $html = Blade::render('<x-pdf.line label="توقيع المالية/" hand />');
+
+        $this->assertMatchesRegularExpression('#^<p class="line"><span>توقيع المالية/</span><span class="fill">&\#8203;<span>\.{5}</span>\.+</span></p>$#u', $html);
+    }
+
+    public function test_a_sign_line_prints_its_date_run_at_the_left(): void
+    {
+        $html = Blade::render('<x-pdf.sign-line label="توقيع الموظف/" />');
+
+        // The grid's second column is the left one on the right-to-left page; each date blank is a dotted run at the default pitch.
+        $this->assertMatchesRegularExpression('#^<div class="sign-line"><p class="line"><span>توقيع الموظف/</span><span class="fill">&\#8203;<span>\.{5}</span>\.+</span></p>'
+            .'<span class="date">التاريخ/ <span class="dl" style="letter-spacing: 1.38pt">\.+</span> / <span class="dl" style="letter-spacing: 1.38pt">\.+</span> / 20م</span></div>$#u', $html);
+    }
+
+    /** Each paper prints a signed line's image exactly on the lines it can be signed on (design 2026-12-14-system-signing). */
+    public function test_each_paper_stamps_only_its_sign_lines(): void
+    {
+        foreach (PdfType::cases() as $type) {
+            $source = (string) file_get_contents(dirname(__DIR__, 2).'/resources/views/pdf/'.str_replace('_', '-', $type->value).'.blade.php');
+            foreach (['hr', 'ceo'] as $line) {
+                $this->assertSame(in_array($line, $type->signLines(), true), str_contains($source, "\$stamps['{$line}']"), "{$type->value} {$line}");
+            }
+        }
+    }
+
+    public function test_a_stamped_line_prints_the_image_in_place_of_its_leader(): void
+    {
+        $html = Blade::render('<x-pdf.line label="توقيع المالية/" hand stamp="data:image/png;base64,AA==" />');
+        $this->assertSame('<p class="line"><span>توقيع المالية/</span><img class="stamp" src="data:image/png;base64,AA==" alt="توقيع المالية/"></p>', $html);
+        $html = Blade::render('<x-pdf.sign-line label="مدير الشركة/" stamp="data:image/png;base64,AA==" />');
+        // the line drops its leader for the image; the hand date run beside it stays
+        $this->assertStringContainsString('<p class="line"><span>مدير الشركة/</span><img class="stamp" src="data:image/png;base64,AA==" alt="مدير الشركة/"></p><span class="date">', $html);
     }
 
     public function test_a_pair_always_carries_the_gutter(): void

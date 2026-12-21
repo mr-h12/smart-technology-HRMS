@@ -200,7 +200,7 @@ test('a dialog opened from a row menu resets on reopen and leaves the page click
   expect(screen.getByRole('tab', { name: 'محل الإقامة' })).toHaveAttribute('aria-selected', 'true')
 })
 
-test('site managers dialog pre-checks current managers and saves the ticked ids', async () => {
+test('site manager dialog pre-checks the current manager and a new tick replaces it', async () => {
   const put = vi.fn(() => json(200, { data: { ...sites[0], managers: [] } }))
   mockFetch({
     'GET /api/v1/sites': list([sites[0]]),
@@ -210,18 +210,47 @@ test('site managers dialog pre-checks current managers and saves the ticked ids'
   })
   renderWithAuth(<SettingsPage />, [...MANAGE, 'site.assign_manager.all'])
   await rowMenu('موقع أ')
-  await user.click(await screen.findByRole('menuitem', { name: 'مديرو الموقع' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'مدير الموقع' }))
   // two accounts with one name: the email, read left to right, tells them apart
   expect(await screen.findByRole('checkbox', { name: 'خالد khaled@smart.test' })).toBeChecked()
   expect(screen.getByRole('checkbox', { name: 'خالد khaled.ali@smart.test' })).not.toBeChecked()
   expect(screen.getByText('khaled.ali@smart.test')).toHaveAttribute('dir', 'ltr')
   expect(screen.getByRole('checkbox', { name: 'سامي sami@smart.test' })).not.toBeChecked()
+  expect(screen.getByText('للموقع مدير واحد فقط. لتغيير المدير اختر المدير الجديد مكانه.')).toBeInTheDocument()
+  // one manager per site: ticking another account puts it in place of the current one
   await user.click(screen.getByRole('checkbox', { name: 'سامي sami@smart.test' }))
+  expect(screen.getByRole('checkbox', { name: 'خالد khaled@smart.test' })).not.toBeChecked()
   await user.click(screen.getByRole('button', { name: 'حفظ' }))
-  expect(body(put)).toEqual({ manager_ids: ['u1', 'u2'] })
+  expect(body(put)).toEqual({ manager_ids: ['u2'] })
   // The server offers only the accounts that can manage a site (their role sees its own sites), never the whole users list.
   expect(urlWith('/manager-candidates')).toBe('/api/v1/sites/manager-candidates')
   expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes('/users'))).toBe(false)
+})
+
+test('HR sees the sites that still have several managers and removes one, and the list then refetches', async () => {
+  let conflicts = [{ id: 's1', name_ar: 'موقع أ', name_en: null, managers: [{ id: 'u1', name: 'خالد', email: 'khaled@smart.test' }, { id: 'u2', name: 'سامي', email: 'sami@smart.test' }] }]
+  const put = vi.fn(() => { conflicts = []; return json(200, { data: { ...sites[0], managers: [{ id: 'u2', name: 'سامي' }] } }) })
+  mockFetch({ 'GET /api/v1/sites': list([sites[0]]), 'GET /api/v1/sites/manager-conflicts': () => json(200, { data: conflicts }), 'PUT /api/v1/sites/s1/managers': put })
+  renderWithAuth(<SettingsPage />, [...MANAGE, 'site.assign_manager.all'])
+  const card = await screen.findByRole('region', { name: 'مواقع لها أكثر من مدير' })
+  expect(within(card).getByText('موقع أ')).toBeInTheDocument()
+  expect(within(card).getByText('sami@smart.test')).toHaveAttribute('dir', 'ltr')
+  await user.click(within(card).getByRole('button', { name: 'إزالة خالد من موقع أ' }))
+  expect(body(put)).toEqual({ manager_ids: ['u2'] })
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'مواقع لها أكثر من مدير' })).toBeNull())
+})
+
+test('no conflict card without site.assign_manager, nor when every site has one manager', async () => {
+  mockFetch({ 'GET /api/v1/sites': list([sites[0]]), 'GET /api/v1/sites/manager-conflicts': () => json(200, { data: [] }) })
+  const { unmount } = renderWithAuth(<SettingsPage />, [...MANAGE, 'site.assign_manager.all'])
+  expect(await screen.findByText('موقع أ')).toBeInTheDocument()
+  await waitFor(() => expect(urlWith('/manager-conflicts')).toBeDefined())
+  expect(screen.queryByRole('region', { name: 'مواقع لها أكثر من مدير' })).toBeNull()
+  unmount()
+  vi.mocked(fetch).mockClear()
+  renderWithAuth(<SettingsPage />, MANAGE)
+  expect(await screen.findByText('موقع أ')).toBeInTheDocument()
+  expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes('manager-conflicts'))).toBe(false)
 })
 
 test('a work site lists its workers today', async () => {
@@ -261,7 +290,7 @@ test('site.manage alone shows no managers action', async () => {
   renderWithAuth(<SettingsPage />, MANAGE)
   await rowMenu('موقع أ')
   expect(await screen.findByRole('menuitem', { name: 'تعديل' })).toBeInTheDocument()
-  expect(screen.queryByRole('menuitem', { name: 'مديرو الموقع' })).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: 'مدير الموقع' })).toBeNull()
 })
 
 const rules = {
@@ -270,6 +299,7 @@ const rules = {
   office_grace_minutes: '15', office_shift_start: '09:00', office_shift_end: '17:00', worker_shift_start: '08:00', worker_shift_end: '16:00', manager_yesterday_until: '12:00',
   weekly_off_office: 'friday,saturday', weekly_off_field: 'friday',
   leave_days_under_one_year: '10', leave_days_one_year_plus: '21', leave_casual_days: '6', sick_leave_pay_percent: '100',
+  reminder_days_contract_end: '30', reminder_days_probation_end: '14', reminder_days_document_expiry: '30', probation_days: '90',
 }
 const RULES = ['site.view.all', 'setting.view.all', 'setting.manage.all']
 
@@ -318,6 +348,32 @@ test('the sick-leave pay percent is a whole-number field in the leave group', as
   await user.type(percent, '75')
   await user.click(screen.getByRole('button', { name: 'حفظ التغييرات' }))
   expect(body(put)).toEqual({ ...rules, sick_leave_pay_percent: '75' })
+})
+
+test('renders the tower divisor in the time group and saves through the PUT', async () => {
+  const put = vi.fn(() => json(200, { data: { ...rules, tower_transport_divisor: '5' } }))
+  mockFetch({ 'GET /api/v1/settings': () => json(200, { data: { ...rules, tower_transport_divisor: '4' } }), 'PUT /api/v1/settings': put })
+  renderWithAuth(<SettingsPage />, RULES, { path: '/settings?tab=rules' })
+  const divisor = within(await screen.findByRole('group', { name: 'الأجر وساعات العمل' })).getByLabelText('قاسم بدل انتقالات البرج')
+  expect(divisor).toHaveValue('4')
+  expect(divisor).toHaveAttribute('inputmode', 'decimal')
+  await user.clear(divisor)
+  await user.type(divisor, '5')
+  await user.click(screen.getByRole('button', { name: 'حفظ التغييرات' }))
+  expect(body(put)).toEqual({ ...rules, tower_transport_divisor: '5' })
+})
+
+test('renders the night shift window in the time group as a whole-number field and saves it', async () => {
+  const put = vi.fn(() => json(200, { data: { ...rules, night_shift_window_minutes: '300' } }))
+  mockFetch({ 'GET /api/v1/settings': () => json(200, { data: { ...rules, night_shift_window_minutes: '240' } }), 'PUT /api/v1/settings': put })
+  renderWithAuth(<SettingsPage />, RULES, { path: '/settings?tab=rules' })
+  const window = within(await screen.findByRole('group', { name: 'الأجر وساعات العمل' })).getByLabelText('نافذة الوردية الليلية (دقائق)')
+  expect(window).toHaveValue('240')
+  expect(window).toHaveAttribute('inputmode', 'numeric')
+  await user.clear(window)
+  await user.type(window, '300')
+  await user.click(screen.getByRole('button', { name: 'حفظ التغييرات' }))
+  expect(body(put)).toEqual({ ...rules, night_shift_window_minutes: '300' })
 })
 
 test('a rejected rule value shows under its field', async () => {
@@ -385,7 +441,7 @@ test('the managers dialog ticks the managers as they are now, not as cached', as
     'GET /api/v1/sites/manager-candidates': () => json(200, { data: [{ id: 'u1', name: 'خالد', email: 'khaled@smart.test' }, { id: 'u2', name: 'سامي', email: 'sami@smart.test' }] }),
   })
   renderWithAuth(<SettingsPage />, [...MANAGE, 'site.assign_manager.all'])
-  const open = async () => { await rowMenu('موقع أ'); await user.click(await screen.findByRole('menuitem', { name: 'مديرو الموقع' })) }
+  const open = async () => { await rowMenu('موقع أ'); await user.click(await screen.findByRole('menuitem', { name: 'مدير الموقع' })) }
   await open()
   expect(await screen.findByRole('checkbox', { name: 'سامي sami@smart.test' })).not.toBeChecked()
   await user.keyboard('{Escape}')
@@ -589,4 +645,48 @@ describe('fares', () => {
     open()
     expect(await screen.findByRole('alert')).toHaveTextContent('تعذر التحميل')
   })
+})
+
+test('the reminder lead days and the probation length are whole-number fields in their own group', async () => {
+  const put = vi.fn(() => json(200, { data: { ...rules, reminder_days_document_expiry: '45' } }))
+  mockFetch({ 'GET /api/v1/settings': () => json(200, { data: rules }), 'PUT /api/v1/settings': put })
+  renderWithAuth(<SettingsPage />, RULES, { path: '/settings?tab=rules' })
+  const group = within(await screen.findByRole('group', { name: 'التذكيرات' }))
+  expect(group.getByLabelText('التنبيه قبل نهاية العقد (أيام)')).toHaveValue('30')
+  expect(group.getByLabelText('التنبيه قبل نهاية فترة الاختبار (أيام)')).toHaveValue('14')
+  expect(group.getByLabelText('مدة فترة الاختبار (أيام)')).toHaveValue('90')
+  const doc = group.getByLabelText('التنبيه قبل انتهاء المستند (أيام)')
+  expect(doc).toHaveAttribute('inputmode', 'numeric')
+  await user.clear(doc)
+  await user.type(doc, '٤٥')
+  await user.click(screen.getByRole('button', { name: 'حفظ التغييرات' }))
+  expect(body(put)).toEqual({ ...rules, reminder_days_document_expiry: '45' })
+})
+
+test('the company insurance number is a numeric field in the company group and saves digits only', async () => {
+  const put = vi.fn(() => json(200, { data: { ...rules, company_insurance_number: '123456' } }))
+  mockFetch({ 'GET /api/v1/settings': () => json(200, { data: { ...rules, company_insurance_number: '2836522' } }), 'PUT /api/v1/settings': put })
+  renderWithAuth(<SettingsPage />, RULES, { path: '/settings?tab=rules' })
+  const field = await screen.findByLabelText('رقم تأمينات الشركة')
+  expect(field).toHaveValue('2836522')
+  expect(field).toHaveAttribute('inputmode', 'numeric')
+  await user.clear(field)
+  await user.type(field, '123456')
+  await user.click(screen.getByRole('button', { name: 'حفظ التغييرات' }))
+  expect(body(put).company_insurance_number).toBe('123456')
+})
+
+test('the overtime approval switches send 1 or 0 per field type, and office has none', async () => {
+  const rules = { month_days: '30', overtime_needs_approval_engineer: '1', overtime_needs_approval_permanent_worker: '0', overtime_needs_approval_day_laborer: '1' }
+  const put = vi.fn((_u: string, _i?: RequestInit) => json(200, { data: { ...rules, overtime_needs_approval_permanent_worker: '1' } }))
+  mockFetch({ 'GET /api/v1/settings': () => json(200, { data: rules }), 'PUT /api/v1/settings': put })
+  renderWithAuth(<SettingsPage />, ['setting.view.all', 'setting.manage.all'], { path: '/settings?tab=rules' })
+  const group = await screen.findByRole('group', { name: 'الإضافي اللي بيسجّله مدير الموقع: محتاج موافقة الموارد البشرية' })
+  expect(within(group).getByRole('checkbox', { name: 'المهندسون' })).toBeChecked()
+  expect(within(group).getByRole('checkbox', { name: 'عمال اليومية' })).toBeChecked()
+  expect(within(group).getAllByRole('checkbox')).toHaveLength(3)
+  await user.click(within(group).getByRole('checkbox', { name: 'العمال المثبتون' }))
+  await user.click(screen.getByRole('button', { name: 'حفظ التغييرات' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put).overtime_needs_approval_permanent_worker).toBe('1')
 })

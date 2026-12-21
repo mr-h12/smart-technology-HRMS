@@ -24,6 +24,7 @@ use App\Support\Database\ConcurrencyConflict;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -113,11 +114,14 @@ final class AttendanceDays
             throw new ConcurrencyConflict;
         }
         if ($request->type === 'overtime') {
-            if (! in_array($type, [EmployeeType::Engineer, EmployeeType::DayLaborer], true) || $day->source !== 'manager'
+            if ($type === EmployeeType::Office || $day->source !== 'manager'
                 || $day->in_time !== $request->in_time || $day->out_time !== $request->out_time) {
                 throw new ConcurrencyConflict;
             }
-            $day->ot_minutes = $request->minutes;
+            // A permanent worker's day stores no overtime minutes: payroll reads the approved request (owner, 2026-12-04).
+            if ($type !== EmployeeType::PermanentWorker) {
+                $day->ot_minutes = $request->minutes;
+            }
             $day->source = 'entered';
         } else {
             if ($day->getAttribute('advance_amount') !== null) {
@@ -171,7 +175,7 @@ final class AttendanceDays
                     $conflicts[$i] = "rows.{$i}";
                 } catch (AttendanceRefused $e) {
                     // A locked period or a future date refuses the whole request, so it names no row.
-                    $named = in_array($e->reason, [AttendanceRefusal::EmployeeNotActive, AttendanceRefusal::SiteNotInReach, AttendanceRefusal::LeaveNeedsRequest], true);
+                    $named = in_array($e->reason, [AttendanceRefusal::EmployeeNotActive, AttendanceRefusal::SiteNotInReach, AttendanceRefusal::LeaveNeedsRequest, AttendanceRefusal::SickNeedsRequest], true);
                     $detail = ['field' => "rows.{$i}", 'code' => $e->reason->value, 'message' => __('attendance.refusal.'.$e->reason->value, $e->params)];
                     throw AttendanceRefused::because($e->reason, $e->params, $named ? [$detail] : []);
                 } catch (UniqueConstraintViolationException) {
@@ -201,7 +205,7 @@ final class AttendanceDays
      * own savepoint, so a refused cell never aborts the caller's transaction. $dryRun runs every check and saves nothing (the preview).
      *
      * @param  array<string, mixed>  $employee  an EmployeeRoster row
-     * @param  array{version: ?int, site_id: ?string, in_time?: string, out_time?: string, ot_minutes?: int, advance_amount?: string, note?: string}  $input  the Day sheet's bulk row for a site, a leave type or office present; the site workbook also sends times, overtime, advance and note
+     * @param  array{version: ?int, site_id: ?string, in_time?: ?string, out_time?: ?string, ot_minutes?: int, advance_amount?: string, note?: string}  $input  the Day sheet's bulk row for a site, a leave type or office present; the site workbook also sends times, overtime, advance and note; the fingerprint import sends both times, null clearing one
      *
      * @throws AttendanceRefused|ConcurrencyConflict|DayRulesViolated
      */
@@ -341,6 +345,13 @@ final class AttendanceDays
             // The day changed to another leave type after HR read the approval preview.
             throw new ConcurrencyConflict;
         }
+        if (! $leaveDay && $site?->leave_code === LeaveCode::Sick->value && ! $sameCode
+            && $date >= Carbon::parse((string) ($settings ?? $this->rules->all())['leave_rules_from'])->setTimezone('Africa/Cairo')->toDateString()) {
+            // The company's leave decision (2026-12-09): a sick day needs its medical document, which only a sick leave request holds
+            // (owner, 2026-12-16), for every writer, on a day from `leave_rules_from` on (earlier days and imports keep the old rule);
+            // a day already stored as sick can be resubmitted.
+            throw AttendanceRefused::because(AttendanceRefusal::SickNeedsRequest);
+        }
         if ($ownerId !== null) {
             $this->assertInReach($employee, $type, $date, $site?->kind === SiteKind::Work->value ? (string) $site->id : null, $ownerId);
             if ($site?->id !== $live?->site_id && LeaveCode::tryFrom((string) $site?->leave_code)?->needsRequest() === true) {
@@ -349,6 +360,10 @@ final class AttendanceDays
         }
         $siteRule = $this->siteRule($site, $live);
         $isLeave = $site?->kind === 'leave';
+        // The day's field shift and the night shift window (calculations §2c): the minutes, the defaults and out_before_in read them.
+        $rules = $settings ?? $this->rules->all();
+        $window = (int) $rules['night_shift_window_minutes'];
+        $shift = $type !== EmployeeType::Office && $site?->kind === SiteKind::Work->value ? EffectiveDays::fieldShift($employee, $date, $rules) : null;
         $values = array_map(fn (string $f) => $input[$f] ?? null, array_combine(EffectiveDays::VALUES, EffectiveDays::VALUES));
         if ($keepUnsent && $live !== null) {
             $values = [...$values, ...array_diff_key($this->kept($type, $live, $liveKind, $siteRule), $input)];
@@ -360,16 +375,16 @@ final class AttendanceDays
         }
         // The field shift on Present (calculations §13): bulk writes only, on a new day or a change of kind to a work day, and only
         // for a time the row does not send. save() (PUT) stores exactly what it is sent.
-        if ($keepUnsent && $type !== EmployeeType::Office && $site !== null && ! $isLeave && ($live === null || $liveKind !== SiteKind::Work->value)) {
-            $shift = EffectiveDays::fieldShift($employee, $date, $settings ?? $this->rules->all());
+        if ($keepUnsent && $shift !== null && ($live === null || $liveKind !== SiteKind::Work->value)) {
             $filled = [...$values];
             foreach (['in_time' => $shift['start'], 'out_time' => $shift['end']] as $t => $default) {
                 if (! array_key_exists($t, $input)) {
                     $filled[$t] = $default;
                 }
             }
-            // Only a permanent worker's day may cross midnight; elsewhere a default must not fail out_before_in on a time nobody sent.
-            $ordered = $filled['in_time'] === null || $filled['out_time'] === null || $filled['out_time'] >= $filled['in_time'];
+            // Only a permanent worker's, a night shift's or a shift ending at midnight's day may end before it starts; elsewhere a default must not fail out_before_in on a time nobody sent.
+            $ordered = $filled['in_time'] === null || $filled['out_time'] === null || $filled['out_time'] >= $filled['in_time']
+                || DayRules::endsAfterMidnight($shift['start'], $shift['end'], $window);
             if ($type === EmployeeType::PermanentWorker || $ordered) {
                 $values = $filled;
             }
@@ -378,23 +393,24 @@ final class AttendanceDays
         // An engineer's or day laborer's minutes from the times (calculations §13, owner 2026-11-12), checked like typed ones. Single-day
         // entry fills an empty value always; bulk only an unsent one, on a new or newly work day or a change of the deciding time: the
         // arrival for the late minutes, the departure (or an arrival going between empty and set) for overtime. The site manager's is 0.
-        if (in_array($type, [EmployeeType::Engineer, EmployeeType::DayLaborer], true) && $site?->kind === SiteKind::Work->value) {
+        if ($shift !== null && in_array($type, [EmployeeType::Engineer, EmployeeType::DayLaborer], true)) {
             $was = $liveKind === SiteKind::Work->value;
             $hm = fn (mixed $t) => $t === null ? null : substr((string) $t, 0, 5);
             [$in, $out, $oldIn, $oldOut] = [$values['in_time'], $values['out_time'], $hm($live?->in_time), $hm($live?->out_time)];
             $fill = fn (string $m, bool $changed) => $keepUnsent ? ! array_key_exists($m, $input) && (! $was || $changed) : $values[$m] === null;
-            $shift = EffectiveDays::fieldShift($employee, $date, $settings ?? $this->rules->all());
             if ($fill('late_minutes', $in !== $oldIn)) {
-                $values['late_minutes'] = $in === null ? null : DayRules::lateMinutes($shift['start'], $in);
+                $values['late_minutes'] = $in === null ? null : max(0, DayRules::arrival($shift['start'], $shift['end'], $in, $window) - DayRules::minutes($shift['start']));
             }
             if ($fill('ot_minutes', $out !== $oldOut || ($in === null) !== ($oldIn === null))) {
-                // A departure before the arrival is refused as out_before_in; it gives no overtime to refuse as well.
-                $values['ot_minutes'] = $in === null || $out === null || $out < $in ? null
-                    : ($source === 'manager' ? 0 : DayRules::workerMinutes($shift['start'], $shift['end'], $in, $out)['ot']);
+                // A departure before the arrival, off a night shift, is refused as out_before_in; it gives no overtime to refuse as well.
+                // The site manager's waits as 0 for HR only where the type's setting says so (owner, 2026-12-04).
+                $waits = $source === 'manager' && DayRules::overtimeNeedsApproval($type->value, $rules);
+                $values['ot_minutes'] = $in === null || $out === null || ($out < $in && ! DayRules::endsAfterMidnight($shift['start'], $shift['end'], $window)) ? null
+                    : ($waits ? 0 : DayRules::shiftMinutes($shift['start'], $shift['end'], $in, $out, $window)['ot']);
             }
         }
 
-        $this->assertRules($type, $siteRule, $values);
+        $this->assertRules($type, $siteRule, $values, $shift, $window);
         if ($dryRun) {
             return $live->version ?? 0;
         }
@@ -516,8 +532,9 @@ final class AttendanceDays
     /**
      * @param  array{kind: string, outside_alexandria: bool, active: bool}|null  $siteRule
      * @param  array<string, mixed>  $values
+     * @param  array{start: string, end: string}|null  $shift  the day's field shift on a work site
      */
-    private function assertRules(EmployeeType $type, ?array $siteRule, array $values): void
+    private function assertRules(EmployeeType $type, ?array $siteRule, array $values, ?array $shift, int $window): void
     {
         // FIELDS order first, then the fields the type does not take, so the error order is stable.
         $order = array_unique([...DayRules::FIELDS[$type->value], ...EffectiveDays::VALUES]);
@@ -528,7 +545,7 @@ final class AttendanceDays
             }
         }
 
-        $violations = DayRules::violations($type, $siteRule, $fields);
+        $violations = DayRules::violations($type, $siteRule, $fields, $shift, $window);
         if ($violations !== []) {
             throw DayRulesViolated::of($violations);
         }

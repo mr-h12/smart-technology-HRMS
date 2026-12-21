@@ -33,6 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
+            // Workers run as root and php-fpm as www-data: a directory a worker creates must stay traversable (0755) by the API. Files stay 0644.
+            'directory_visibility' => 'public',
             'serve' => false,
             'throw' => false,
             'report' => false,

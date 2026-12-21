@@ -20,6 +20,16 @@ final class FilePdfAssets
         return self::dataUrl($mime, $bytes);
     }
 
+    /** @return array{markaziArabic: string, markaziLatin: string, carlito: string} the page shell's three fonts, by the variable its `@font-face` reads */
+    public static function fonts(): array
+    {
+        return [
+            'markaziArabic' => self::asset('fonts/markazi-text-arabic-700-normal.woff2', 'font/woff2'),
+            'markaziLatin' => self::asset('fonts/markazi-text-latin-700-normal.woff2', 'font/woff2'),
+            'carlito' => self::asset('fonts/Carlito-Bold.ttf', 'font/ttf'),
+        ];
+    }
+
     public static function dataUrl(string $mime, string $bytes): string
     {
         return 'data:'.$mime.';base64,'.base64_encode($bytes);

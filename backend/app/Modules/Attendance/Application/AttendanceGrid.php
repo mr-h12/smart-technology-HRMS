@@ -34,7 +34,7 @@ final class AttendanceGrid
     /** The last site looks this many days back from the sheet date (P31). */
     public const LAST_SITE_DAYS = 7;
 
-    public function __construct(private readonly EmployeeRoster $roster, private readonly EffectiveDays $days, private readonly BusinessRules $rules, private readonly DayCrew $crew, private readonly AuthorizeAction $authorize) {}
+    public function __construct(private readonly EmployeeRoster $roster, private readonly EffectiveDays $days, private readonly BusinessRules $rules, private readonly DayCrew $crew, private readonly AuthorizeAction $authorize, private readonly AttendanceSignoffs $signoffs) {}
 
     /**
      * `missing` follows the grid: archived employees count only when $withArchived, asked by $by, is honoured (honoursWithArchived).
@@ -71,16 +71,16 @@ final class AttendanceGrid
     {
         $p = $this->periodAt($g ?? EmployeeType::Engineer, $start, $date);
         $employees = $this->roster->withArchived($this->honoursWithArchived($withArchived, $by));
-        $ids = $siteId === null ? null : [
-            ...AttendanceDay::where('site_id', $siteId)->whereBetween('date', [$p->start, $p->end])->distinct()->pluck('employee_id')->map(fn ($id) => (string) $id)->all(),
-            ...($g === null || $g === EmployeeType::Office ? $employees->officeIdsAt($siteId, $p->end) : []),
-        ];
+        $ids = $siteId === null ? null : $this->idsAtSite($p, $siteId, $g === null || $g === EmployeeType::Office, $employees);
         $roster = $employees->ofType($g === null ? EmployeeType::cases() : [$g], $p->start, $p->end, $perPage, $page, $ownerId, $ids, $search);
         $days = $g === null ? $this->daysOfEveryType($p, $roster['data']) : $this->days->forPeriod($p, $roster['data']);
+        // the site manager's sign-off of each field row's period (owner, 2026-12-02, 4أ); office and All have none
+        $signed = $g === null ? [] : $this->signoffs->signed($p, array_column($roster['data'], 'id'));
 
         return [
             'data' => array_map(fn (array $e) => [
                 'employee' => ['id' => $e['id'], 'code' => $e['code'], 'name_ar' => $e['name_ar'], 'name_en' => $e['name_en'], 'archived' => $e['archived']],
+                'signoff' => $signed[$e['id']] ?? null,
                 'days' => array_values(array_map(
                     fn (array $d) => ['date' => $d['date'], 'state' => $d['state'], 'source' => $d['source'], 'site_id' => $d['site_id'], 'leave_code' => $d['leave_code']],
                     $days[$e['id']],
@@ -88,6 +88,20 @@ final class AttendanceGrid
             ], $roster['data']),
             'pagination' => $roster['pagination'],
         ];
+    }
+
+    /**
+     * Who is at the site in the period: the employees with a live stored day there, plus (with $withOffice) the office staff whose site
+     * is it on the period's last day. The attendance grid's site filter and the payroll sheet's both read it.
+     *
+     * @return list<string>
+     */
+    public function idsAtSite(Period $p, string $siteId, bool $withOffice, ?EmployeeRoster $employees = null): array
+    {
+        return array_values([
+            ...AttendanceDay::where('site_id', $siteId)->whereBetween('date', [$p->start, $p->end])->distinct()->pluck('employee_id')->map(fn ($id) => (string) $id)->all(),
+            ...($withOffice ? ($employees ?? $this->roster->withArchived())->officeIdsAt($siteId, $p->end) : []),
+        ]);
     }
 
     /**
@@ -336,7 +350,7 @@ final class AttendanceGrid
 
     /**
      * Each day of $p under the type the employee had that day, computed in that type's own period, so a day laborer's day
-     * keeps its half-month's lock and weekly off, and an office day its calendar month's.
+     * keeps its half-month's lock and weekly off, and an office day its own type's period.
      *
      * @param  list<array<string, mixed>>  $employees  EmployeeRoster rows
      * @return array<string, array<string, array<string, mixed>>> employee id → date → day

@@ -71,4 +71,15 @@ final class Money
     {
         return bcround($a, 6);
     }
+
+    /**
+     * Half-up to 2 decimals (away from zero for negatives), as a 2-decimal string: the payout amounts.
+     *
+     * @param  numeric-string  $a
+     * @return numeric-string
+     */
+    public static function round2(string $a): string
+    {
+        return bcround($a, 2);
+    }
 }

@@ -6,6 +6,7 @@ use App\Modules\Attendance\Domain\DayRules;
 use App\Modules\Attendance\Domain\Employment;
 use App\Modules\Attendance\Domain\OffDays;
 use App\Modules\Employees\Domain\EmployeeType;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class DayRulesTest extends TestCase
@@ -90,7 +91,107 @@ class DayRulesTest extends TestCase
         $this->assertSame(['late' => 0, 'ot' => 90], DayRules::workerMinutes('09:00', '16:00', '09:00', '17:30'));
         $this->assertSame(['late' => 20, 'ot' => 0], DayRules::workerMinutes('09:00', '16:00', '09:20', '15:00'));
         $this->assertSame(['late' => 0, 'ot' => 60], DayRules::workerMinutes('22:00', '06:00', '22:00', '07:00'));
-        $this->assertSame(['late' => 1430, 'ot' => 1440], DayRules::workerMinutes('00:00', '08:00', '23:50', '08:00'));
+        $this->assertSame(['late' => 0, 'ot' => 0, 'early' => 0], DayRules::shiftMinutes('00:00', '08:00', '23:50', '08:00', 240));   // was 1430 / 1440 (question 28)
+    }
+
+    /** Spec §3.3: the owner's four cases, the day shifts and Worker-7/17, at W = 240 (late / ot / early). The TypeScript port reads the same table. */
+    #[DataProvider('vectors')]
+    public function test_shift_minutes_vectors(string $sIn, string $sOut, string $in, string $out, int $late, int $ot, int $early): void
+    {
+        $this->assertSame(['late' => $late, 'ot' => $ot, 'early' => $early], DayRules::shiftMinutes($sIn, $sOut, $in, $out, 240));
+    }
+
+    /** @return array<string, array{string, string, string, string, int, int, int}> */
+    public static function vectors(): array
+    {
+        return [
+            'case 1: 00:00-08:00, in 23:50' => ['00:00', '08:00', '23:50', '08:00', 0, 0, 0],
+            'case 2: 20:00-04:00, in 00:30 out 05:00' => ['20:00', '04:00', '00:30', '05:00', 270, 60, 0],
+            'case 3: 23:50-08:00, in 00:10' => ['23:50', '08:00', '00:10', '08:00', 20, 0, 0],
+            'case 4: 23:50-08:00, on time' => ['23:50', '08:00', '23:50', '08:00', 0, 0, 0],
+            '07:00-15:00 in the evening before' => ['07:00', '15:00', '23:30', '15:00', 990, 1440, 0],
+            '06:00-14:00 late 20' => ['06:00', '14:00', '06:20', '14:00', 20, 0, 0],
+            '16:00-00:00 in 00:00 (half-open window)' => ['16:00', '00:00', '00:00', '00:00', 0, 0, 1440],
+            '16:00-00:00 out 00:30' => ['16:00', '00:00', '16:00', '00:30', 0, 30, 0],
+            'Worker-7/17 06:00-03:00' => ['06:00', '03:00', '06:00', '03:00', 0, 0, 0],
+            '08:00-17:00 late 20' => ['08:00', '17:00', '08:20', '17:00', 20, 0, 0],
+            '08:00-17:00 in 17:30' => ['08:00', '17:00', '17:30', '18:00', 570, 60, 0],
+            '08:00-17:00 in 21:00' => ['08:00', '17:00', '21:00', '23:00', 780, 360, 0],
+            '08:00-17:00 in 03:00' => ['08:00', '17:00', '03:00', '11:00', 0, 0, 360],
+            'L = 0 (08:00-08:00)' => ['08:00', '08:00', '08:10', '17:00', 10, 540, 0],
+        ];
+    }
+
+    public function test_is_night_shift(): void
+    {
+        foreach ([['00:00', '08:00'], ['20:00', '04:00'], ['03:00', '11:00'], ['23:50', '08:00'], ['06:00', '03:00']] as [$a, $b]) {
+            $this->assertTrue(DayRules::isNightShift($a, $b, 240), "$a-$b");
+        }
+        foreach ([['08:00', '16:00'], ['07:00', '15:00'], ['06:00', '14:00'], ['07:00', '16:00'], ['04:00', '12:00'], ['16:00', '00:00'], ['08:00', '08:00']] as [$a, $b]) {
+            $this->assertFalse(DayRules::isNightShift($a, $b, 240), "$a-$b");
+        }
+    }
+
+    public function test_window_zero_and_720(): void
+    {
+        // W = 0: only a shift that ends after midnight is a night shift; an arrival before the start is not taken for it.
+        $this->assertSame(['late' => 1430, 'ot' => 1440, 'early' => 0], DayRules::shiftMinutes('00:00', '08:00', '23:50', '08:00', 0));
+        $this->assertSame(['late' => 270, 'ot' => 60, 'early' => 0], DayRules::shiftMinutes('20:00', '04:00', '00:30', '05:00', 0));
+        $this->assertFalse(DayRules::isNightShift('00:00', '08:00', 0));
+        $this->assertTrue(DayRules::isNightShift('20:00', '04:00', 0));
+        // W = 720: an arrival up to half the gap before the start belongs to the shift.
+        $this->assertTrue(DayRules::isNightShift('07:00', '15:00', 720));
+        $this->assertSame(['late' => 0, 'ot' => 0, 'early' => 0], DayRules::shiftMinutes('07:00', '15:00', '23:30', '15:00', 720));
+    }
+
+    /** The proof of "bit-identical by construction": every non-night shift on a 30-minute grid, in and out on an hour grid, against the old formulas. */
+    public function test_non_night_shift_identical_to_today(): void
+    {
+        $hm = fn (int $m) => sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
+        $end = fn (string $a, string $b) => DayRules::endMinutes($a, $b);
+        $checked = 0;
+        for ($s = 0; $s < 1440; $s += 30) {
+            for ($e = 0; $e < 1440; $e += 30) {
+                if (DayRules::isNightShift($hm($s), $hm($e), 240)) {
+                    continue;
+                }
+                for ($i = 0; $i < 1440; $i += 60) {
+                    for ($o = 0; $o < 1440; $o += 60) {
+                        [$sIn, $sOut, $in, $out] = [$hm($s), $hm($e), $hm($i), $hm($o)];
+                        $got = DayRules::shiftMinutes($sIn, $sOut, $in, $out, 240);
+                        $want = ['late' => max(0, $i - $s), 'ot' => max(0, $end($in, $out) - $end($sIn, $sOut)), 'early' => max(0, $end($sIn, $sOut) - $end($in, $out))];
+                        if ($got !== $want) {
+                            $this->fail("$sIn-$sOut in $in out $out: ".json_encode($got).' vs '.json_encode($want));
+                        }
+                        $checked++;
+                    }
+                }
+            }
+        }
+        $this->assertGreaterThan(500_000, $checked);
+    }
+
+    public function test_violations_engineer_out_before_in_refused_on_day_shift_allowed_on_night_shift(): void
+    {
+        $times = ['in_time' => '20:00', 'out_time' => '04:00'];
+        $this->assertSame([['field' => 'out_time', 'code' => 'out_before_in']], DayRules::violations(EmployeeType::Engineer, self::WORK, $times, ['start' => '08:00', 'end' => '17:00'], 240));
+        $this->assertSame([], DayRules::violations(EmployeeType::Engineer, self::WORK, $times, ['start' => '20:00', 'end' => '04:00'], 240));
+        $this->assertSame([], DayRules::violations(EmployeeType::DayLaborer, self::WORK, ['in_time' => '23:50', 'out_time' => '08:00'], ['start' => '00:00', 'end' => '08:00'], 240));
+        $this->assertSame([['field' => 'out_time', 'code' => 'out_before_in']], DayRules::violations(EmployeeType::Engineer, self::WORK, ['in_time' => '23:50', 'out_time' => '08:00'], ['start' => '00:00', 'end' => '08:00'], 0));
+    }
+
+    /** An early-leave permission is read on the shift's timeline: the shift end 00:00 is 24:00, and 04:00 after midnight is not before a 02:00 start. */
+    public function test_before_permission_on_a_shift_that_crosses_midnight(): void
+    {
+        // 20:00-04:00, permission from 02:00, out 02:00: the 120 early minutes are covered.
+        $this->assertSame(0, DayRules::beforePermission(120, '04:00', '02:00', '20:00'));
+        // 20:00-04:00, permission from 23:00, out 23:00: 300 early minutes, all covered.
+        $this->assertSame(0, DayRules::beforePermission(300, '04:00', '23:00', '20:00'));
+        // 16:00-00:00, permission from 22:00, out 21:00: 180 early, 120 covered.
+        $this->assertSame(60, DayRules::beforePermission(180, '00:00', '22:00', '16:00'));
+        // A day shift is read as before.
+        $this->assertSame(0, DayRules::beforePermission(60, '16:00', '15:00', '08:00'));
+        $this->assertSame(60, DayRules::beforePermission(60, '16:00', '16:00', '08:00'));
     }
 
     public function test_off_days_and_employment(): void

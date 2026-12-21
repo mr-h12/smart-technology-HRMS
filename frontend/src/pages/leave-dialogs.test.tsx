@@ -22,7 +22,7 @@ const dates = (from: string, to: string) => {
   fireEvent.change(screen.getByLabelText('إلى'), { target: { value: to } })
 }
 const previewQuery = () => new URL(String(vi.mocked(fetch).mock.calls.map(([u]) => String(u)).filter((u) => u.includes('/preview')).at(-1)), 'http://x').searchParams
-const open = (onOpenChange = vi.fn()) => renderWithAuth(<RequestDialog open onOpenChange={onOpenChange} employee={sami} />, ['leave.request.all'])
+const open = (onOpenChange = vi.fn(), onCreated?: (id: string) => void) => renderWithAuth(<RequestDialog open onOpenChange={onOpenChange} employee={sami} onCreated={onCreated} />, ['leave.request.all'])
 
 test('the preview shows the counted days, the balance after, and the unpaid days as a dual', async () => {
   mockFetch({ [PREVIEW]: preview() })
@@ -97,7 +97,8 @@ test('sending posts the request, says so, and closes', async () => {
   const post = vi.fn(() => json(201, { data: { id: 'r1', status: 'pending' } }))
   const onOpenChange = vi.fn()
   mockFetch({ [PREVIEW]: preview(), 'POST /api/v1/leave/requests': post })
-  open(onOpenChange)
+  const onCreated = vi.fn()
+  open(onOpenChange, onCreated)
   dates('2026-11-10', '2026-11-15')
   await user.type(screen.getByLabelText('ملاحظة'), 'سفر')
   await screen.findByText(/4 أيام محسوبة/)
@@ -105,6 +106,7 @@ test('sending posts the request, says so, and closes', async () => {
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   expect(JSON.parse(String((post.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toEqual({ employee_id: 'e1', kind: 'annual', from_date: '2026-11-10', to_date: '2026-11-15', note: 'سفر' })
   expect(toast.success).toHaveBeenCalledWith('أُرسل طلب الإجازة.')
+  expect(onCreated).toHaveBeenCalledWith('r1')
 })
 
 test('a refused submit keeps the dialog open with the reason', async () => {
@@ -124,26 +126,127 @@ test('with the employee fixed there is no employee picker', async () => {
   expect(screen.queryByLabelText('الموظف')).toBeNull()
 })
 
-test('the employee picker searches the employees in reach and offers day laborers too (the preview refuses them)', async () => {
-  const worker = { id: 'e2', code: 202, name_ar: 'سعيد حسن', name_en: null, current_type: 'day_laborer' }
-  const post = vi.fn(() => json(201, { data: { id: 'r1' } }))
-  mockFetch({
-    'GET /api/v1/employees': () => json(200, { data: [sami, worker], meta: { pagination: { ...pagination, total: 2 } } }),
-    [PREVIEW]: preview(),
-    'POST /api/v1/leave/requests': post,
-  })
+const worker = { id: 'e2', code: 202, name_ar: 'سعيد حسن', name_en: null, current_type: 'day_laborer' }
+const EMPLOYEES = 'GET /api/v1/employees'
+const searches = () => vi.mocked(fetch).mock.calls.map(([u]) => new URL(String(u), 'http://x')).filter((u) => u.pathname === '/api/v1/employees').map((u) => u.searchParams.get('search'))
+const filing = (rows: object[] = [sami, worker], extra: object = {}) => {
+  mockFetch({ [EMPLOYEES]: () => json(200, { data: rows, meta: { pagination: { ...pagination, total: rows.length } } }), [PREVIEW]: preview(), ...extra })
   renderWithAuth(<RequestDialog open onOpenChange={vi.fn()} />, ['leave.request.own', 'employee.view.own'])
-  await user.type(screen.getByRole('textbox', { name: 'بحث بالاسم أو الرقم الوظيفي' }), 'سا')
-  await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u]) => new URL(String(u), 'http://x').searchParams.get('search') === 'سا')).toBe(true))
-  const picker = screen.getByLabelText('الموظف')
-  await waitFor(() => expect(within(picker).getByRole('option', { name: 'سامي فؤاد (101)' })).toBeInTheDocument())
-  expect(within(picker).getByRole('option', { name: 'سعيد حسن (202)' })).toBeInTheDocument()
-  await user.selectOptions(picker, 'e1')
+  return screen.getByRole('combobox', { name: 'الموظف' })
+}
+
+test('one employee field replaces the search box and the select, and opening the dialog opens its list', () => {
+  const field = filing()
+  expect(field).toHaveFocus()
+  expect(field).toHaveAttribute('aria-expanded', 'true')
+  expect(field).toHaveAttribute('aria-autocomplete', 'list')
+  expect(field).toHaveAttribute('placeholder', 'بحث بالاسم أو الرقم الوظيفي')
+  expect(screen.queryByRole('textbox', { name: 'بحث بالاسم أو الرقم الوظيفي' })).toBeNull()
+  expect(document.querySelector('select[name="employee_id"]')).toBeNull()
+})
+
+test('focusing the field opens the list of the employees in reach, and typing searches the server', async () => {
+  const field = filing()
+  await user.tab()
+  expect(field).toHaveAttribute('aria-expanded', 'false')
+  await user.tab({ shift: true })
+  expect(field).toHaveFocus()
+  expect(field).toHaveAttribute('aria-expanded', 'true')
+  const list = screen.getByRole('listbox')
+  expect(field).toHaveAttribute('aria-controls', list.id)
+  expect(await within(list).findByRole('option', { name: 'سامي فؤاد (101)' })).toBeInTheDocument()
+  expect(within(list).getByRole('option', { name: 'سعيد حسن (202)' })).toBeInTheDocument()
+  expect(within(list).getByText('101')).toHaveAttribute('dir', 'ltr')
+  await user.type(field, '١٢')
+  await waitFor(() => expect(searches()).toContain('١٢'))
+})
+
+test('the arrow keys move through the options and Enter picks one, which the preview and the request use', async () => {
+  const post = vi.fn(() => json(201, { data: { id: 'r1' } }))
+  const field = filing([sami, worker], { 'POST /api/v1/leave/requests': post })
+  await user.click(field)
+  await screen.findByRole('option', { name: 'سعيد حسن (202)' })
+  await user.keyboard('{ArrowDown}{ArrowDown}')
+  expect(field).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'سعيد حسن (202)' }).id)
+  await user.keyboard('{ArrowUp}')
+  expect(field).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'سامي فؤاد (101)' }).id)
+  await user.keyboard('{Enter}')
+  expect(field).toHaveValue('سامي فؤاد (101)')
+  expect(field).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('listbox')).toBeNull()
   dates('2026-11-10', '2026-11-15')
   await screen.findByText(/4 أيام محسوبة/)
   expect(previewQuery().get('employee_id')).toBe('e1')
   await user.click(screen.getByRole('button', { name: 'إرسال الطلب' }))
   await waitFor(() => expect(post).toHaveBeenCalled())
+  expect(bodyOf(post).employee_id).toBe('e1')
+})
+
+test('clicking an option picks it; editing the text again clears the pick and reopens the list', async () => {
+  const field = filing()
+  await user.click(field)
+  await user.click(await screen.findByRole('option', { name: 'سعيد حسن (202)' }))
+  expect(field).toHaveValue('سعيد حسن (202)')
+  dates('2026-11-10', '2026-11-15')
+  await screen.findByText(/4 أيام محسوبة/)
+  await user.type(field, 'سا')
+  expect(field).toHaveValue('سا')
+  expect(screen.getByRole('listbox')).toBeInTheDocument()
+  expect(screen.queryByText(/4 أيام محسوبة/)).toBeNull()
+})
+
+test('deleting from a pick clears the field instead of searching the half-edited name', async () => {
+  const field = filing()
+  await user.click(field)
+  await user.click(await screen.findByRole('option', { name: 'سعيد حسن (202)' }))
+  await user.keyboard('{End}{Backspace}')
+  expect(field).toHaveValue('')
+  expect(screen.getByRole('listbox')).toBeInTheDocument()
+  await user.keyboard('{End}')
+  await user.type(field, 'سا', { skipClick: true })
+  await waitFor(() => expect(searches()).toContain('سا'))
+  expect(searches()).not.toContain('سعيد حسن (202')
+})
+
+test('Escape closes the open list first, and a second Escape closes the dialog', async () => {
+  mockFetch({ [EMPLOYEES]: () => json(200, { data: [sami], meta: { pagination: { ...pagination, total: 1 } } }) })
+  const onOpenChange = vi.fn()
+  renderWithAuth(<RequestDialog open onOpenChange={onOpenChange} />, ['leave.request.own'])
+  const field = screen.getByRole('combobox', { name: 'الموظف' })
+  await user.click(field)
+  await screen.findByRole('option', { name: 'سامي فؤاد (101)' })
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(onOpenChange).not.toHaveBeenCalled()
+  await user.keyboard('{Escape}')
+  expect(onOpenChange).toHaveBeenCalledWith(false)
+})
+
+test('the list says when nothing matches, and shows a loading line before the first answer', async () => {
+  let release!: () => void
+  const later = new Promise<void>((r) => (release = r))
+  mockFetch({ [EMPLOYEES]: (() => later.then(() => json(200, { data: [], meta: { pagination: { ...pagination, total: 0 } } }))) as never })
+  renderWithAuth(<RequestDialog open onOpenChange={vi.fn()} />, ['leave.request.own'])
+  await user.click(screen.getByRole('combobox', { name: 'الموظف' }))
+  expect(within(screen.getByRole('listbox')).getByText('جارٍ تحميل الموظفين…')).toBeInTheDocument()
+  release()
+  expect(await within(screen.getByRole('listbox')).findByText('لا توجد نتائج')).toBeInTheDocument()
+  expect(within(screen.getByRole('listbox')).queryByRole('option')).toBeNull()
+})
+
+test('a failed employee search says so instead of «no results»', async () => {
+  mockFetch({ [EMPLOYEES]: () => json(500, { error: { code: 'server_error', message: 'تعذّر تحميل الموظفين.' } }) })
+  renderWithAuth(<RequestDialog open onOpenChange={vi.fn()} />, ['leave.request.own'])
+  expect(await screen.findByRole('alert')).toHaveTextContent('تعذّر تحميل الموظفين.')
+  expect(screen.queryByText('لا توجد نتائج')).toBeNull()
+})
+
+test('a refused employee shows its error under the field', async () => {
+  const field = filing([sami], { 'POST /api/v1/leave/requests': () => json(422, { error: { code: 'validation_failed', message: 'x', details: [{ field: 'employee_id', message: 'حقل الموظف مطلوب.' }] } }) })
+  await user.click(screen.getByRole('button', { name: 'إرسال الطلب' }))
+  expect(await screen.findByText('حقل الموظف مطلوب.')).toBeInTheDocument()
+  expect(field).toHaveAttribute('aria-invalid', 'true')
+  expect(field).toHaveAccessibleDescription('حقل الموظف مطلوب.')
 })
 
 test('nothing is previewed until employee, from and to are all set', async () => {
@@ -318,16 +421,16 @@ test('a decision refreshes the open leave form panel, so its sign button follows
   mockFetch({
     [SHOW]: () => json(200, { data: shown() }),
     'POST /api/v1/leave/requests/r1/approve': () => {
-      actions = ['download', 'approve']
+      actions = ['download', 'sign_hr']
       return json(200, { data: shown({ status: 'approved' }, null) })
     },
     'GET /api/v1/hr-form-exports': () => json(200, { data: [{ id: 'form-1', serial_number: 1, stage: 'unsigned', status: 'ready', file_name: 'leave-request-1-unsigned.pdf', actions }], meta: { pagination } }),
   })
-  decide([...HR, 'hr_forms.view.all', 'hr_forms.approve_leave_request.all'])
+  decide([...HR, 'hr_forms.view.all', 'hr_forms.sign_hr.all'])
   await screen.findByRole('button', { name: 'تنزيل PDF' })
-  expect(screen.queryByRole('button', { name: 'اعتماد' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'توقيع الموارد البشرية' })).toBeNull()
   await user.click(screen.getByRole('button', { name: 'موافقة' }))
-  expect(await screen.findByRole('button', { name: 'اعتماد' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'توقيع الموارد البشرية' })).toBeInTheDocument()
 })
 
 test('an approval refused for blocked days shows the reason and lists the dates', async () => {
@@ -547,4 +650,56 @@ test.each([
   await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([u]) => String(u).endsWith('/leave/requests/r1')).length).toBeGreaterThan(1))
   expect(onOpenChange).not.toHaveBeenCalled()
   expect(within(outer).getByRole('button', { name: 'إلغاء الطلب' })).toBeEnabled()
+})
+
+test('a site manager\'s preview has the counted days only: no balance after and no unpaid warning (owner, 2026-11-19)', async () => {
+  mockFetch({ [PREVIEW]: () => json(200, { data: { dates: ['2026-11-10', '2026-11-11', '2026-11-12', '2026-11-15'], days: 4 } }) })
+  renderWithAuth(<RequestDialog open onOpenChange={vi.fn()} employee={sami} />, ['leave.request.own', 'leave.view.own'])
+  dates('2026-11-10', '2026-11-15')
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/^4 أيام محسوبة \(أيام الراحة الأسبوعية والإجازات الرسمية غير محسوبة\)$/))
+  expect(screen.queryByText(/الرصيد/)).toBeNull()
+  expect(screen.queryByText(/^(يوم واحد|يومان|[0-9]+ (أيام|يومًا|يوم)) بدون أجر$/)).toBeNull()
+})
+
+// the company's leave decision of 2026-12-09
+test('an annual request on short notice says it files as casual', async () => {
+  mockFetch({ [PREVIEW]: preview({ kind: 'casual', converted: true, unpaid: 0 }) })
+  open()
+  dates('2027-01-12', '2027-01-13')
+  expect(await screen.findByText(/فهيتسجل إجازة عارضة/)).toBeInTheDocument()
+})
+
+test('a sick request takes a medical document, uploaded with the new version right after filing', async () => {
+  const post = vi.fn(() => json(201, { data: { id: 'r1', status: 'pending', version: 1 } }))
+  const doc = vi.fn(() => json(200, { data: { id: 'r1', version: 2 } }))
+  mockFetch({ [PREVIEW]: preview({ kind: 'sick', converted: false, unpaid: 0 }), 'POST /api/v1/leave/requests': post, 'POST /api/v1/leave/requests/r1/document': doc })
+  open()
+  expect(screen.queryByLabelText('المستند الطبي')).toBeNull()
+  await user.selectOptions(screen.getByLabelText('نوع الإجازة'), 'sick')
+  dates('2027-01-11', '2027-01-12')
+  const file = new File(['%PDF-1.4'], 'Medical-1.pdf', { type: 'application/pdf' })
+  await user.upload(screen.getByLabelText('المستند الطبي'), file)
+  await screen.findByText(/4 أيام محسوبة/)
+  await user.click(screen.getByRole('button', { name: 'إرسال الطلب' }))
+  await waitFor(() => expect(doc).toHaveBeenCalled())
+  const body = (doc.mock.calls[0] as unknown as [string, RequestInit])[1].body as FormData
+  expect([(body.get('file') as File).name, body.get('version')]).toEqual(['Medical-1.pdf', '1'])
+})
+
+test('a sick request without its document cannot be approved until it is uploaded', async () => {
+  const upload = vi.fn(() => json(200, { data: shown({ kind: 'sick', needs_document: false, document: { name: 'Medical-1.pdf', mime: 'application/pdf', size_bytes: 8, uploaded_by: 'u1', uploaded_at: '2027-01-10T10:00:00Z' } }) }))
+  mockFetch({ [SHOW]: () => json(200, { data: shown({ kind: 'sick', needs_document: true, document: null }) }), 'POST /api/v1/leave/requests/r1/document': upload })
+  decide([...HR, 'leave.request.all'])
+  expect(await screen.findByText('الإجازة المرضية ما تتعتمدش قبل رفع المستند الطبي.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'موافقة' })).toBeDisabled()
+  expect(term('المستند الطبي')).toHaveTextContent('لم يُرفع بعد')
+  await user.upload(screen.getByLabelText('رفع المستند'), new File(['%PDF-1.4'], 'Medical-1.pdf', { type: 'application/pdf' }))
+  await waitFor(() => expect(upload).toHaveBeenCalled())
+  expect(((upload.mock.calls[0] as unknown as [string, RequestInit])[1].body as FormData).get('version')).toBe('3')
+})
+
+test('a request the short-notice rule filed as casual names the kind asked for', async () => {
+  mockFetch({ [SHOW]: () => json(200, { data: shown({ kind: 'casual', requested_kind: 'annual' }) }) })
+  decide(HR)
+  expect(await screen.findByText('إجازة عارضة (طُلبت إجازة اعتيادية)')).toBeInTheDocument()
 })

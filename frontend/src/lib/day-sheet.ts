@@ -84,7 +84,7 @@ export function bulkRows(action: SheetAction, rows: SheetRow[], leaveTypeId: (co
     const stored = d.state === 'stored'
     const base = { employee_id: r.employee.id, version: d.version }
     if (action.kind === 'present') {
-      const site = office ? null : r.last_site_id
+      const site = office ? null : (r.site_id ?? r.last_site_id)
       if (!office && !site) skipped.push(r)
       else if (!(stored && d.site_id === site && d.leave_code === null)) out.push({ ...base, site_id: site })
     } else if (action.kind === 'leave') {
@@ -124,3 +124,6 @@ export function statusOf(r: SheetRow, office: boolean): 'missing' | 'present' | 
   if (d.leave_code !== null) return 'leave'
   return office && (r.hints.late_minutes ?? 0) > 0 ? 'late' : 'present'
 }
+
+/** A daily wage as the server takes it (EmployeeRules::MONEY): up to 12 digits and 6 decimals; the caller also checks it is above 0. */
+export const WAGE_PATTERN = /^\d{1,12}(\.\d{1,6})?$/

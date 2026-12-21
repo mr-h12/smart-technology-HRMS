@@ -26,7 +26,7 @@ const ahmed = { id: 'e1', code: 1042, name_ar: 'أحمد علي', name_en: 'Ahme
 const anniversary = (employee: { id: string; code: number; name_ar: string; name_en: string | null } | null, read_at: string | null = null) => ({
   id: 'a1', type: 'leave_anniversary', date: '2026-11-04', ref: 'e1', read_at, data: { employee_id: 'e1', hire_date: '2025-11-04' }, employee,
 })
-const inbox = (rows: unknown[]) => () => json(200, { data: rows, meta: { pagination: { ...pagination, total: rows.length } } })
+const inbox = (rows: unknown[], unread_count = rows.filter((r) => (r as { read_at: unknown }).read_at === null).length) => () => json(200, { data: rows, meta: { pagination: { ...pagination, total: rows.length }, unread_count } })
 
 function Where() {
   const { pathname, search } = useLocation()
@@ -84,7 +84,7 @@ test('more than nine unread show as 9+', async () => {
 })
 
 test('an unread notification of an unknown type is neither counted nor listed', async () => {
-  mockFetch({ 'GET /api/v1/notifications': inbox([{ id: 'x1', type: 'something_new', date: '2026-10-20', read_at: null, data: {} }]) })
+  mockFetch({ 'GET /api/v1/notifications': inbox([{ id: 'x1', type: 'something_new', date: '2026-10-20', read_at: null, data: {} }], 0) }) // the server counts known types only
   renderWithAuth(<NotificationBell />, [])
   await user.click(screen.getByRole('button', { name: /^فتح الإشعارات/ }))
   expect(await screen.findByText('لا توجد إشعارات.')).toBeInTheDocument() // loaded
@@ -318,4 +318,141 @@ test('a proposed wage opens that proposal on the proposed-wages page', async () 
   await user.click(await screen.findByRole('button', { name: /فتح الإشعارات/ }))
   await user.click(await screen.findByRole('menuitem', { name: /أجر يومي مقترح/ }))
   expect(screen.getByRole('status')).toHaveTextContent('/wage-proposals?proposal=p1')
+})
+
+test('wage notifications carry no amount: an old one with daily_wage never shows it, and a decision opens the manager\'s request', async () => {
+  mockFetch({
+    'GET /api/v1/notifications': inbox([
+      { id: 'w1', type: 'wage_proposed', date: '2026-11-04', ref: 'p1', read_at: null, data: { employee_id: 'e1', daily_wage: '350.75', site_name_ar: 'Site-1', site_name_en: null }, employee: ahmed },
+      { id: 'w2', type: 'wage_approved', date: '2026-11-05', ref: 'p2', read_at: null, data: { employee_id: 'e1', proposal_id: 'p2' }, employee: ahmed },
+      // a refusal ends the laborer, so the reader can no longer name them: the request is still theirs to open
+      { id: 'w3', type: 'wage_refused', date: '2026-11-05', ref: 'p3', read_at: null, data: { employee_id: 'e1', proposal_id: 'p3' }, employee: null },
+    ]),
+    'PATCH /api/v1/notifications/w3/read': () => json(200, { data: {} }),
+  })
+  renderWithAuth(<><NotificationBell /><Where /></>, [])
+  await user.click(await screen.findByRole('button', { name: /فتح الإشعارات/ }))
+  const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent ?? '')
+  expect(items.some((i) => i.includes('350'))).toBe(false)
+  expect(items.some((i) => i.includes('اعتُمد الأجر اليومي الذي اقترحته لـ أحمد علي (1042)'))).toBe(true)
+  await user.click(screen.getByRole('menuitem', { name: /رُفض الأجر اليومي/ }))
+  expect(screen.getByRole('status')).toHaveTextContent('/my-wage-proposals?proposal=p3')
+})
+
+test('old transport notifications carry no amount: HR\'s opens team fares, the manager\'s opens nothing (requests stopped 2026-12-15)', async () => {
+  mockFetch({
+    'GET /api/v1/notifications': inbox([
+      { id: 'f1', type: 'fare_requested', date: '2026-11-20', ref: 'r1', read_at: null, data: { employee_id: 'e1', request_id: 'r1', site_name_ar: 'Site-1', site_name_en: null }, employee: ahmed },
+      { id: 'f2', type: 'fare_approved', date: '2026-11-20', ref: 'r2', read_at: null, data: { employee_id: 'e1', request_id: 'r2' }, employee: ahmed },
+      { id: 'f3', type: 'fare_refused', date: '2026-11-20', ref: 'r3', read_at: null, data: { employee_id: 'e1', request_id: 'r3' }, employee: null },
+    ]),
+    'PATCH /api/v1/notifications/f1/read': () => json(200, { data: {} }),
+    'PATCH /api/v1/notifications/f3/read': () => json(200, { data: {} }),
+  })
+  const { unmount } = renderWithAuth(<><NotificationBell /><Where /></>, [])
+  await user.click(await screen.findByRole('button', { name: /فتح الإشعارات/ }))
+  const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent ?? '')
+  expect(items.some((i) => i.includes('طلب مواصلات لـ أحمد علي (1042)') && i.includes('Site-1'))).toBe(true)
+  expect(items.some((i) => i.includes('اعتُمد طلب مواصلات أحمد علي (1042)'))).toBe(true)
+  await user.click(screen.getByRole('menuitem', { name: /رُفض طلب مواصلات/ }))
+  expect(screen.getByRole('status')).toHaveTextContent(/^\/$/)
+  unmount()
+  renderWithAuth(<><NotificationBell /><Where /></>, [])
+  await user.click(await screen.findByRole('button', { name: /فتح الإشعارات/ }))
+  await user.click(await screen.findByRole('menuitem', { name: /طلب مواصلات لـ/ }))
+  expect(screen.getByRole('status')).toHaveTextContent('/team-fares')
+})
+
+const reminder = (type: string, data: object, employee: { id: string; code: number; name_ar: string; name_en: string | null } | null = ahmed) => ({
+  id: `r-${type}`, type, date: '2026-06-20', ref: 'e1', read_at: null, data: { employee_id: 'e1', event_date: '2026-06-20', ...data }, employee,
+})
+
+test('date reminders are listed with the name, code and date, and a document names its kind', async () => {
+  mockFetch({ 'GET /api/v1/notifications': inbox([
+    reminder('reminder_contract_end', {}),
+    reminder('reminder_probation_end', {}),
+    reminder('reminder_document_expiry', { document_id: 'd1', kind: 'national_id_copy' }),
+  ]) })
+  renderWithAuth(<NotificationBell />, [])
+  await user.click(await screen.findByRole('button', { name: 'فتح الإشعارات (3 غير مقروء)' }))
+  expect(await screen.findByRole('menuitem', { name: /يقترب انتهاء عقد أحمد علي \(1042\)،\s*في 2026-06-20$/ })).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: /تقترب نهاية فترة اختبار أحمد علي \(1042\)،\s*في 2026-06-20$/ })).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: /يقترب انتهاء مستند أحمد علي \(1042\)،\s*صورة بطاقة الرقم القومي، في 2026-06-20$/ })).toBeInTheDocument()
+})
+
+test('choosing a document reminder opens the employee on the Documents tab, a contract reminder the employee', async () => {
+  const patch = vi.fn(() => json(200, { data: {} }))
+  mockFetch({
+    'GET /api/v1/notifications': inbox([reminder('reminder_document_expiry', { document_id: 'd1', kind: 'other' }), reminder('reminder_contract_end', {})]),
+    'PATCH /api/v1/notifications/r-reminder_document_expiry/read': patch,
+    'PATCH /api/v1/notifications/r-reminder_contract_end/read': patch,
+  })
+  renderWithAuth(<><NotificationBell /><Where /></>, [])
+  await user.click(await screen.findByRole('button', { name: 'فتح الإشعارات (2 غير مقروء)' }))
+  await user.click(await screen.findByRole('menuitem', { name: /يقترب انتهاء مستند/ }))
+  expect(screen.getByRole('status')).toHaveTextContent('/employees/e1?tab=documents')
+  await user.click(screen.getByRole('button', { name: /فتح الإشعارات/ }))
+  await user.click(await screen.findByRole('menuitem', { name: /يقترب انتهاء عقد/ }))
+  expect(screen.getByRole('status')).toHaveTextContent(/^\/employees\/e1$/)
+  await waitFor(() => expect(patch).toHaveBeenCalledTimes(2))
+})
+
+test('a reminder about an employee the reader cannot name reads as a generic line', async () => {
+  mockFetch({ 'GET /api/v1/notifications': inbox([reminder('reminder_probation_end', {}, null)]) })
+  renderWithAuth(<NotificationBell />, [])
+  await user.click(await screen.findByRole('button', { name: 'فتح الإشعارات (1 غير مقروء)' }))
+  expect(await screen.findByRole('menuitem', { name: /تقترب نهاية فترة اختبار أحد الموظفين/ })).toBeInTheDocument()
+})
+
+const payroll = (id: string, type: string, extra: object = {}, read_at: string | null = null) => ({
+  id, type, date: '2026-11-26', ref: 's1', read_at, data: { group: 'engineer', period_start: '2026-10-26', number: 2, ...extra },
+})
+
+test('each payroll type renders its line and links to the payroll page with group and period', async () => {
+  mockFetch({
+    'GET /api/v1/notifications': inbox([payroll('p1', 'payroll_closed'), payroll('p2', 'payroll_approved'), payroll('p3', 'payroll_refused', { reason: 'x' })]),
+    'PATCH /api/v1/notifications/p1/read': () => json(200, { data: {} }),
+  })
+  renderWithAuth(<><NotificationBell /><Where /></>, [])
+  await user.click(await screen.findByRole('button', { name: /فتح الإشعارات/ }))
+  expect(await screen.findAllByRole('menuitem')).toHaveLength(3)
+  await user.click(screen.getAllByRole('menuitem')[0])
+  expect(screen.getByRole('status')).toHaveTextContent('/payroll?group=engineer&period=2026-10-26')
+})
+
+test('the refused line shows the reason', async () => {
+  mockFetch({ 'GET /api/v1/notifications': inbox([payroll('p3', 'payroll_refused', { reason: 'الأرقام غير مطابقة' }, '2026-11-26T08:00:00Z')]) })
+  renderWithAuth(<NotificationBell />, [])
+  await user.click(await screen.findByRole('button', { name: /فتح الإشعارات/ }))
+  expect(await screen.findByRole('menuitem')).toHaveTextContent('الأرقام غير مطابقة')
+})
+
+test('payroll types count as unread like the others', async () => {
+  mockFetch({ 'GET /api/v1/notifications': inbox([payroll('p1', 'payroll_closed'), payroll('p2', 'payroll_approved')]) })
+  renderWithAuth(<NotificationBell />, [])
+  expect(await screen.findByRole('button', { name: /2 غير مقروء/ })).toBeInTheDocument()
+})
+
+test('the badge shows the server unread_count, not the unread among the rows shown', async () => {
+  mockFetch({ 'GET /api/v1/notifications': inbox([unread, read], 32) })
+  renderWithAuth(<NotificationBell />, [])
+  const bell = await screen.findByRole('button', { name: 'فتح الإشعارات (32 غير مقروء)' })
+  expect(bell).toHaveTextContent('9+')
+})
+
+const cashout = (type: string, status?: string) => ({
+  id: `c-${type}`, type, date: '2027-12-20', ref: 'd1', read_at: null, employee: ahmed,
+  data: { employee_id: 'e1', decision_id: 'd1', year: 2027, ...(status && { status }) },
+})
+
+test('a leave cash-out waiting for the CEO and its refusal open the year-end screen of their year', async () => {
+  mockFetch({
+    'GET /api/v1/notifications': inbox([cashout('leave_cashout_requested'), cashout('leave_cashout_decided', 'refused')]),
+    'PATCH /api/v1/notifications/c-leave_cashout_requested/read': () => json(200, { data: {} }),
+  })
+  renderWithAuth(<><NotificationBell /><Where /></>, [])
+  await user.click(await screen.findByRole('button', { name: 'فتح الإشعارات (2 غير مقروء)' }))
+  expect(await screen.findByRole('menuitem', { name: /رُفض الصرف النقدي للإجازات: أحمد علي/ })).toBeInTheDocument()
+  await user.click(screen.getByRole('menuitem', { name: /طلب صرف نقدي للإجازات ينتظر اعتمادك: أحمد علي \(1042\)/ }))
+  expect(screen.getByRole('status')).toHaveTextContent('/leave-year-end?year=2027')
 })

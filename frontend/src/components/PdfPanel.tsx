@@ -1,4 +1,4 @@
-import { ChevronDown, Download, Eye } from 'lucide-react'
+import { ChevronDown, Download, Eye, PenLine } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -13,7 +13,9 @@ import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
 import { cn, FOCUS } from '@/lib/utils'
 
-export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request'
+export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request' | 'late_permission' | 'early_leave_permission' | 'early_leave_letter' | 'mobile_line_receipt' | 'warning' | 'resignation_letter' | 'clearance' | 'end_of_service_bonus' | 'job_offer_letter' | 'payslip' | 'attendance_sheet'
+
+export type SignLine = 'hr' | 'ceo'
 
 /** One generated PDF as the API answers it ("The row" of the Step 1 spec); `actions` is computed for the caller. */
 export type PdfExport = {
@@ -25,13 +27,15 @@ export type PdfExport = {
   employee_id: string | null
   created_at: string
   file_name: string
-  actions: ('download' | 'approve' | 'retry')[]
+  actions: ('download' | 'sign_hr' | 'sign_ceo' | 'retry')[]
+  /** The lines signed so far on a signed row (design 2026-12-14-system-signing). */
+  signed_lines?: SignLine[]
   shows_pay?: boolean | null
   employee?: { id: string; code: number; name_ar: string; name_en: string | null } | null
   impersonator_id?: string | null
 }
 
-type Field = { name: string; label: string; kind: 'text' | 'textarea' | 'choice' | 'yesno'; required?: boolean; max?: number; options?: string[]; finance?: boolean }
+type Field = { name: string; label: string; kind: 'text' | 'date' | 'textarea' | 'choice' | 'yesno'; required?: boolean; max?: number; options?: string[]; finance?: boolean }
 
 const jobTitle: Field = { name: 'job_title', label: 'hrForms.jobTitle', kind: 'text', required: true, max: 160 }
 
@@ -56,19 +60,40 @@ export const PDF_TYPES: Record<PdfType, { title: string; ownScope: boolean; hint
     title: 'hrForms.advanceRequest',
     ownScope: true,
     hint: 'hrForms.amountChanged',
+    // The advance form's printable limits (AdvanceRequestPdf::LIMITS): longer values cannot hold its one page.
     fields: [
-      jobTitle,
-      { name: 'reason', label: 'hrForms.advanceReason', kind: 'textarea', required: true, max: 300 },
+      { ...jobTitle, max: 71 },
+      { name: 'reason', label: 'hrForms.advanceReason', kind: 'textarea', required: true, max: 258 },
       { name: 'repayment_method', label: 'hrForms.repaymentMethod', kind: 'choice', required: true, options: ['receipts', 'cash', 'salary_deduction'] },
       { name: 'previous_advance', label: 'hrForms.previousAdvance', kind: 'yesno', finance: true },
-      { name: 'finance_remarks', label: 'hrForms.financeRemarks', kind: 'textarea', max: 300, finance: true },
+      { name: 'finance_remarks', label: 'hrForms.financeRemarks', kind: 'textarea', max: 175, finance: true },
     ],
   },
   overtime_request: {
     title: 'hrForms.overtimeRequest',
     ownScope: false,
-    fields: [jobTitle, { name: 'reason', label: 'hrForms.overtimeReason', kind: 'textarea', required: true, max: 300 }],
+    fields: [{ ...jobTitle, max: 160 }, { name: 'reason', label: 'hrForms.overtimeReason', kind: 'textarea', required: true, max: 300 }],
   },
+  // the company's «إذن تأخير» letter: every value comes from the permission but the job title (LatePermissionPdf::LIMITS)
+  late_permission: { title: 'hrForms.latePermission', ownScope: true, fields: [{ ...jobTitle, max: 120 }] },
+  // «إذن انصراف»: the same letter with the paper's own request (EarlyLeavePermissionPdf)
+  early_leave_permission: { title: 'hrForms.earlyLeavePermission', ownScope: true, fields: [{ ...jobTitle, max: 120 }] },
+  // «طلب انصراف باكراً»: the company's request paper for the same one-day permission (EarlyLeaveLetterPdf, owner 2026-12-09)
+  early_leave_letter: { title: 'hrForms.earlyLeaveLetter', ownScope: true, fields: [{ ...jobTitle, max: 120 }] },
+  // «استلام خط موبايل»: the line number and the day come from the custody item; nothing is typed
+  mobile_line_receipt: { title: 'hrForms.mobileLineReceipt', ownScope: false, fields: [] },
+  // «نموذج انذار»: the day and the text come from the warning (WarningPdf::LIMITS)
+  warning: { title: 'hrForms.warning', ownScope: false, fields: [{ ...jobTitle, max: 80 }] },
+  // the offboarding forms, issued from the employee's offboarding tab: the resignation types nothing; the clearance and the bonus the job title
+  resignation_letter: { title: 'hrForms.resignation', ownScope: false, fields: [] },
+  clearance: { title: 'hrForms.clearance', ownScope: false, fields: [{ ...jobTitle, max: 80 }] },
+  end_of_service_bonus: { title: 'hrForms.endOfServiceBonus', ownScope: false, fields: [{ ...jobTitle, max: 80 }] },
+  // «خطاب قبول توظيف», issued from the candidates page: everything comes from the candidate HR typed (JobOfferPdf); nothing is typed here
+  job_offer_letter: { title: 'hrForms.jobOffer', ownScope: false, fields: [] },
+  // issued only from the payroll page (PayslipActions); PdfPanel is never mounted for it, the entry feeds the forms list's label and filter
+  payslip: { title: 'hrForms.payslip', ownScope: false, fields: [] },
+  // issued only from the days panel of the payroll sheet (AttendancePrint), like the payslip: the forms list takes its label and filter
+  attendance_sheet: { title: 'hrForms.attendanceSheet', ownScope: false, fields: [] },
 }
 
 /** `can('x.y')` matches any scope, so a type closed to own-scope callers names `.all`. */
@@ -80,14 +105,17 @@ const EXPORTS = '/hr-form-exports'
 export const STATUS: Record<PdfExport['status'], BadgeVariant> = { pending: 'info', ready: 'success', failed: 'danger' }
 const summaryCls = cn('flex min-h-tap w-fit cursor-pointer list-none items-center gap-2 rounded-lg text-sm font-medium text-primary [&::-webkit-details-marker]:hidden', FOCUS)
 
-async function download(id: string, fileName: string) {
-  const url = URL.createObjectURL(await apiBlob(`${EXPORTS}/${id}/download`))
+/** Fetches the file at `path` and hands it to the browser as `fileName`. */
+export async function downloadFile(path: string, fileName: string) {
+  const url = URL.createObjectURL(await apiBlob(path))
   const link = document.createElement('a')
   link.href = url
   link.download = fileName
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+export const download = (id: string, fileName: string) => downloadFile(`${EXPORTS}/${id}/download`, fileName)
 
 /** `subject` is the employee, leave request or attendance request id, per `type`. Renders nothing without view permission. */
 export function PdfPanel({ type, subject }: { type: PdfType; subject: string }) {
@@ -161,7 +189,7 @@ function PdfRow({ row, onChanged }: { row: PdfExport; onChanged: () => void }) {
     <li className="grid gap-2 rounded-lg border p-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         <span className="font-semibold">{t('hrForms.serial', { serial: row.serial_number })}</span>
-        {row.stage === 'signed' ? <Badge variant="success">{t('hrForms.signed')}</Badge> : <span className="text-muted-foreground">{t('hrForms.unsigned')}</span>}
+        <StageBadge row={row} />
         <StatusBadge variant={STATUS[row.status]} label={t(`hrForms.${row.status}`)} />
         <NoPayBadge row={row} />
         <ViewAsBadge row={row} />
@@ -169,6 +197,18 @@ function PdfRow({ row, onChanged }: { row: PdfExport; onChanged: () => void }) {
       </p>
       <PdfRowActions row={row} onChanged={onChanged} />
     </li>
+  )
+}
+
+/** «موقّعة (الموارد البشرية، مدير الشركة)» on a signed copy, naming the lines signed so far; «بدون توقيع» on an unsigned one. */
+export function StageBadge({ row }: { row: PdfExport }) {
+  const { t } = useTranslation()
+  if (row.stage !== 'signed') return <span className="text-muted-foreground">{t('hrForms.unsigned')}</span>
+  const lines = row.signed_lines ?? []
+  return (
+    <Badge variant="success">
+      {lines.length ? t('hrForms.signedLines', { lines: lines.map((l) => t(`hrForms.line.${l}`)).join(t('hrForms.lineJoin')) }) : t('hrForms.signed')}
+    </Badge>
   )
 }
 
@@ -185,7 +225,7 @@ export function ViewAsBadge({ row }: { row: PdfExport }) {
   return row.impersonator_id ? <Badge variant="warning">{t('hrForms.approvedViaViewAs')}</Badge> : null
 }
 
-/** View, Download, Approve and Retry for one row, each only when the row's `actions` allows it; a refusal shows inline under them. `className` styles the row of buttons. */
+/** View, Download, the caller's sign buttons and Retry for one row, each only when the row's `actions` allows it; a refusal shows inline under them. `className` styles the row of buttons. */
 export function PdfRowActions({ row, onChanged, className }: { row: PdfExport; onChanged: () => void; className?: string }) {
   const { t } = useTranslation()
   const save = useSave()
@@ -218,7 +258,14 @@ export function PdfRowActions({ row, onChanged, className }: { row: PdfExport; o
             <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => download(row.id, row.file_name), false)}><Download aria-hidden />{t('hrForms.download')}</Button>
           </>
         )}
-        {has('approve') && <Button type="button" disabled={busy} onClick={() => void run(() => save(`${path}/approve`))}>{t('hrForms.approve')}</Button>}
+        {(['hr', 'ceo'] as const).map((line) =>
+          has(`sign_${line}`) ? (
+            <Button key={line} type="button" disabled={busy} onClick={() => void run(() => save(`${path}/sign`, { body: { line } }))}>
+              <PenLine aria-hidden />
+              {t(`hrForms.sign.${line}`)}
+            </Button>
+          ) : null,
+        )}
         {has('retry') && <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => save(`${path}/retry`))}>{t('hrForms.retry')}</Button>}
       </div>
       {/* no width of its own from 640 px: a refusal wraps under the buttons instead of widening a table column */}
@@ -280,8 +327,8 @@ function GenerateForm({ type, subject, rows, blocked, describedBy }: { type: Pdf
         {fields.map((f) => (
           <label key={f.name} className={cn('grid content-start gap-1.5 text-[13px] font-medium', f.kind === 'textarea' && 'sm:col-span-2')}>
             {t(f.label)}
-            {f.kind === 'text' ? (
-              <Input name={f.name} required={f.required} maxLength={f.max} disabled={busy} />
+            {f.kind === 'text' || f.kind === 'date' ? (
+              <Input name={f.name} type={f.kind} required={f.required} maxLength={f.max} disabled={busy} />
             ) : f.kind === 'textarea' ? (
               <Textarea name={f.name} required={f.required} maxLength={f.max} disabled={busy} />
             ) : (

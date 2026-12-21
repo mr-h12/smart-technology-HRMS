@@ -139,16 +139,16 @@ class AttendanceTemplateTest extends TestCase
         $this->putDay($office, '2026-10-01', ['in_time' => '09:00'])->assertOk();
         $this->putDay($office, '2026-10-04', ['site_id' => $this->leave['sick']])->assertOk();
 
-        $sheets = $this->download('group=office&period_start=2026-10-01');
+        $sheets = $this->download('group=office&period_start=2026-09-26');
         $lists = array_column($sheets['lists']['rows'], 0);
         $this->assertSame('حاضر', $lists[0]);
         $this->assertNotContains('Site-1', $lists);
         $grid = $sheets['attendance']['rows'];
         $this->assertCount(2, $grid);
-        $this->assertSame('2026-10-31', end($grid[0]));
+        $this->assertSame('2026-10-25', end($grid[0]));
         $name = fn (string $code) => (string) Site::whereKey($this->leave[$code])->value('name_ar');
-        // 10-01 stored present (no site), 10-02 and 10-03 the derived Friday and Saturday, 10-04 stored sick
-        $this->assertSame(['حاضر', $name('friday'), $name('saturday'), $name('sick')], array_slice($grid[1], 2, 4));
+        // 10-01 (the 6th day of the 09-26 period) stored present (no site), 10-02 and 10-03 the derived Friday and Saturday, 10-04 stored sick
+        $this->assertSame(['حاضر', $name('friday'), $name('saturday'), $name('sick')], array_slice($grid[1], 7, 4));
     }
 
     public function test_template_headers_follow_the_request_language(): void
@@ -159,7 +159,7 @@ class AttendanceTemplateTest extends TestCase
         $this->assertSame(['Employee ID', 'Name', '2026-09-26'], array_slice($sheets['attendance']['rows'][0], 0, 3));
         $this->assertNotContains((string) simplexml_load_string($this->zipEntry('xl/worksheets/sheet1.xml'))->sheetViews->sheetView['rightToLeft'], ['1', 'true']);
 
-        $this->download('group=office&period_start=2026-10-01', ['Accept-Language' => 'en']);
+        $this->download('group=office&period_start=2026-09-26', ['Accept-Language' => 'en']);
         $this->assertSame('Present', $this->zipRows('lists')[0][0]);
     }
 

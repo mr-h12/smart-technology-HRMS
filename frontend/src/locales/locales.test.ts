@@ -24,7 +24,7 @@ test('every counted key has each plural form its language needs', () => {
 })
 
 test('Arabic copy has no Latin letters outside placeholders and <Trans> tags', () => {
-  const allowed = ['console.ip', 'attendance.source.imported', 'attendance.sheet.paste.hint', 'attendance.tab.import', 'attendance.import.file', 'attendance.import.badFile', 'document.badType', 'document.heic', 'hrForms.download'] // product names and file types: IP, Excel, WhatsApp, .xlsx, PDF, HEIC
+  const allowed = ['console.ip', 'attendance.source.imported', 'attendance.sheet.paste.hint', 'attendance.tab.import', 'attendance.import.file', 'attendance.import.badFile', 'document.badType', 'document.heic', 'hrForms.download', 'siteCost.export', 'common.pdf', 'common.pdfRetry', 'common.pdfBuilding', 'common.pdfFailed'] // product names and file types: IP, Excel, WhatsApp, .xlsx, PDF, HEIC
   const latin = flat(ar).filter(([k, v]) => !allowed.includes(k) && /[A-Za-z]/.test(v.replace(/\{\{\w+\}\}|<\/?\w+\/?>/g, '')))
   expect(latin).toEqual([])
 })

@@ -1,0 +1,4 @@
+{{-- A designed row. A row the system fills prints its value alone, with no dots, even when the value is blank (owner 2026-12-14).
+     A row written or signed by hand says `hand` and keeps its leader; a `stamp` (the signer's image, system signing 2026-12-14) stands in its place. (A blank `value` cannot mark a system row: Blade drops a null attribute.) --}}
+@props(['label', 'value' => null, 'hand' => false, 'stamp' => null])
+<p class="line"><span>{{ $label }}@if (filled($value)) <bdi>{{ $value }}</bdi>@endif</span>@if ($stamp)<img class="stamp" src="{{ $stamp }}" alt="{{ $label }}">@elseif ($hand)<span class="fill">&#8203;<span>{{ str_repeat('.', 5) }}</span>{{ str_repeat('.', 125) }}</span>@endif</p>

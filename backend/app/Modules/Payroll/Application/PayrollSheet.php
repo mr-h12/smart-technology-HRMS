@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Modules\Payroll\Application;
 
 use App\Modules\Attendance\Application\AttendanceLocks;
+use App\Modules\Attendance\Application\AttendanceSignoffs;
 use App\Modules\Attendance\Domain\Employment;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
+use App\Modules\Identity\Infrastructure\Eloquent\User;
+use App\Modules\Leave\Application\LeaveYearEnds;
 use App\Modules\Payroll\Domain\Component;
 use App\Modules\Payroll\Domain\DayInput;
 use App\Modules\Payroll\Domain\DayLaborerEngine;
@@ -19,6 +22,10 @@ use App\Modules\Payroll\Domain\MonthlyFieldEngine;
 use App\Modules\Payroll\Domain\OfficeEngine;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollEntry;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollOverride;
+use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
+use App\Modules\Payroll\Infrastructure\Eloquent\PayrollSnapshot;
+use App\Modules\Payroll\Infrastructure\PayrollGuard;
+use App\Modules\Settings\Application\BusinessRules;
 use App\Support\Database\ConcurrencyConflict;
 use App\Support\Money\Decimal;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -33,47 +40,167 @@ use Illuminate\Validation\ValidationException;
 final class PayrollSheet
 {
     /** HR's entry fields (payroll_entries): amounts, whole minutes or days, and text. Which ones a type uses is the API's validation. */
-    public const AMOUNTS = ['bonus', 'deduction', 'negligence', 'advances', 'insurance_employee', 'insurance_company', 'income_tax'];
+    public const AMOUNTS = ['bonus', 'deduction', 'negligence', 'insurance_employee', 'insurance_company', 'income_tax'];
 
     public const COUNTS = ['lateness_exemption_minutes', 'travel_days', 'tower_days', 'ot_minutes'];
 
     public const FIELDS = [...self::AMOUNTS, ...self::COUNTS, 'deduction_reason', 'note'];
 
-    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs) {}
+    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs, private readonly AdvanceLedger $advances, private readonly BusinessRules $rules, private readonly PayrollPayouts $payouts, private readonly AttendanceSignoffs $signoffs, private readonly LeaveYearEnds $yearEnds) {}
 
     /**
      * A line per employee employed as the group's type on some day of the period (leavers archived since included), by code, the
      * column totals of the final values, and whether the period's attendance is locked (until then the days may still change).
      *
-     * @return array{lines: list<array<string, mixed>>, totals: array<string, string>, locked: bool}
+     * $onlyIds narrows the sheet to those employees (the site filter's employees): the lines, the column totals and the payout block then come from
+     * those lines only, open or from the snapshot alike. An employee at several sites is on each site's sheet with the whole line.
+     *
+     * @param  list<string>|null  $onlyIds
+     * @return array{lines: list<array<string, mixed>>, totals: array<string, string>, locked: bool, payroll: array<string, mixed>, payout: array<string, mixed>}
      */
-    public function sheet(Period $p): array
+    public function sheet(Period $p, ?array $onlyIds = null): array
     {
-        $lines = $this->lines($p, $this->roster->withArchived()->allOfType($p->group, $p->start, $p->end));
-        $totals = [];
+        [$payroll, $stored] = $this->status($p);
+        $sheet = $stored === null ? $this->compute($p) : self::rekeyed($stored);
+        if ($onlyIds !== null) {
+            $keep = array_flip($onlyIds);
+            $order = array_keys($sheet['totals']);
+            $sheet['lines'] = array_values(array_filter($sheet['lines'], fn (array $l) => isset($keep[(string) $l['employee']['id']])));
+            $sheet['totals'] = self::totalsOf($sheet['lines'], $order);
+        }
+
+        $served = $this->payouts->serve($p, $payroll['state'], array_map(fn (array $l) => array_diff_key($l, ['days' => true]), $sheet['lines']), $onlyIds !== null);
+
+        return [
+            'lines' => $served['lines'],
+            'totals' => $sheet['totals'],
+            'locked' => AttendanceLocks::isLocked($p),
+            'payroll' => $payroll,
+            'payout' => $served['payout'],
+            // close's warning, never a block (owner, 2026-12-02): who no site manager signed, while the period is open
+            'unsigned' => $payroll['state'] === 'open' ? $this->signoffs->unsigned($p, array_map(fn (array $l) => $l['employee'], $sheet['lines'])) : [],
+        ];
+    }
+
+    /**
+     * The one compute path: the group's lines (with `days`, leavers archived since included), the column totals of the final values,
+     * and what they were computed from: the settings (one BusinessRules::all() read, so the stored array is exactly what the lines
+     * used), the group's Rates as an array, and the component keys of a line in engine order (a jsonb round trip loses the order).
+     *
+     * @return array{lines: list<array<string, mixed>>, totals: array<string, string>, settings: array<string, string>, rates: array<string, mixed>, component_order: list<string>}
+     */
+    public function compute(Period $p): array
+    {
+        $settings = $this->rules->all();
+        $lines = $this->lines($p, $this->roster->withArchived()->allOfType($p->group, $p->start, $p->end), $settings);
+
+        return [
+            'lines' => $lines,
+            'totals' => self::totalsOf($lines, []),
+            'settings' => $settings,
+            'rates' => get_object_vars($this->inputs->rates($p->group, $settings)),
+            'component_order' => array_keys($lines[0]['components'] ?? []),
+        ];
+    }
+
+    /**
+     * The column totals of the lines' final values; $order seeds the columns (so no line still has them, at zero).
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @param  list<string>  $order
+     * @return array<string, string>
+     */
+    private static function totalsOf(array $lines, array $order): array
+    {
+        $totals = array_fill_keys($order, '0');
         foreach ($lines as $line) {
             foreach ($line['components'] as $c => $v) {
                 $totals[$c] = Money::add($totals[$c] ?? '0', $v['final']);
             }
         }
 
-        return [
-            'lines' => array_map(fn (array $l) => array_diff_key($l, ['days' => true]), $lines),
-            'totals' => array_map(Money::round6(...), $totals),
-            'locked' => AttendanceLocks::isLocked($p),
-        ];
+        return array_map(Money::round6(...), $totals);
     }
 
     /**
      * The employee's line plus its days.
      *
-     * @return array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>}
+     * @return array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>, payroll: array<string, mixed>, payout: array<string, mixed>}
      *
      * @throws ModelNotFoundException when the employee holds the group's type on no day of the period
      */
     public function employee(Period $p, string $employeeId): array
     {
-        return $this->lines($p, [$this->employeeOn($p, $employeeId)])[0];
+        [$payroll, $stored] = $this->status($p);
+        if ($stored === null) {
+            return $this->withPayout($p, $payroll, $this->lines($p, [$this->employeeOn($p, $employeeId)], $this->rules->all())[0]);
+        }
+        foreach (self::rekeyed($stored)['lines'] as $line) {
+            /** @var array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>} $line */
+            if ($line['employee']['id'] === $employeeId) {
+                return $this->withPayout($p, $payroll, $line);
+            }
+        }
+
+        throw new ModelNotFoundException;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payroll
+     * @param  array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>}  $line  a line with its components
+     * @return array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>, payroll: array<string, mixed>, payout: array<string, mixed>}
+     */
+    private function withPayout(Period $p, array $payroll, array $line): array
+    {
+        return [...$line, 'payroll' => $payroll, 'payout' => $this->payouts->lineFor($p, $payroll['state'], $line['employee']['id'], $line['components'][Component::Net->value]['final'])];
+    }
+
+    /**
+     * The period's `payroll` status block and, while it is closed or approved, the current snapshot's data. A period with no row is
+     * open at version null. `number` and the closed/decided fields are the current cycle while frozen, else the last one; `history`
+     * lists every cycle without amounts.
+     *
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>|null}
+     */
+    private function status(Period $p): array
+    {
+        $row = PayrollPeriod::where(['employee_type' => $p->group->value, 'period_start' => $p->start])->first();
+        $cycles = $row === null ? collect() : PayrollSnapshot::where('payroll_period_id', $row->getKey())->orderBy('number')
+            ->get(['id', 'number', 'closed_by', 'closed_at', 'outcome', 'decided_by', 'decided_at', 'decision_reason', 'stale_at']);
+        $frozen = $row !== null && $row->state !== 'open';
+        $current = $frozen ? $cycles->firstWhere('stale_at', null) : $cycles->last();
+        $names = User::withTrashed()->whereIn('id', array_filter([$current?->closed_by, $current?->decided_by]))->pluck('name', 'id');
+        $user = fn (?string $id) => $id === null ? null : ['id' => $id, 'name' => (string) ($names[$id] ?? '')];
+
+        return [[
+            'state' => $row->state ?? 'open',
+            'version' => $row?->version,
+            'number' => $current?->number,
+            'closed_by' => $user($current?->closed_by),
+            'closed_at' => $current?->closed_at?->toJSON(),
+            'decided_by' => $user($current?->decided_by),
+            'decided_at' => $current?->decided_at?->toJSON(),
+            'decision_reason' => $current?->decision_reason,
+            'history' => $cycles->map(fn (PayrollSnapshot $c) => [
+                'number' => $c->number, 'closed_at' => $c->closed_at?->toJSON(), 'outcome' => $c->outcome,
+                'decision_reason' => $c->decision_reason, 'decided_at' => $c->decided_at?->toJSON(),
+            ])->all(),
+        ], $frozen && $current !== null ? PayrollSnapshot::whereKey($current->getKey())->firstOrFail()->data : null];
+    }
+
+    /**
+     * jsonb keeps no object key order and the page builds its columns from the keys of a line's components, so the stored components
+     * and totals are put back in the stored engine order.
+     *
+     * @param  array<string, mixed>  $data  a snapshot's data
+     * @return array{lines: list<array<string, mixed>>, totals: array<string, string>}
+     */
+    public static function rekeyed(array $data): array
+    {
+        $order = array_flip($data['component_order']);
+        $sort = fn (array $m) => array_intersect_key(array_replace($order, $m), $m);
+
+        return ['totals' => $sort($data['totals']), 'lines' => array_map(fn (array $l) => [...$l, 'components' => $sort($l['components'])], array_values($data['lines']))];
     }
 
     /**
@@ -90,7 +217,8 @@ final class PayrollSheet
         $this->employeeOn($p, $employeeId);
         $key = ['employee_id' => $employeeId, 'employee_type' => $p->group->value, 'period_start' => $p->start];
         try {
-            DB::transaction(function () use ($key, $fields, $version): void {
+            DB::transaction(function () use ($p, $key, $fields, $version): void {
+                PayrollGuard::assertOpen($p);
                 $row = PayrollEntry::where($key)->lockForUpdate()->first();
                 if ($row?->version !== $version) {
                     throw new ConcurrencyConflict;
@@ -119,6 +247,7 @@ final class PayrollSheet
      *
      * @throws ValidationException when the type's line has no such component
      * @throws ConcurrencyConflict when the component already has a live override
+     * @throws AdvanceRefused when an Advances override is above what the employee owes by the period's end
      * @throws ModelNotFoundException
      */
     public function addOverride(Period $p, string $employeeId, string $component, string $amount, string $reason): array
@@ -126,10 +255,24 @@ final class PayrollSheet
         $computed = $this->employee($p, $employeeId)['components'][$component]['computed']
             ?? throw ValidationException::withMessages(['component' => __('validation.in', ['attribute' => __('validation.attributes.component')])]);
         try {
-            PayrollOverride::create([
-                'employee_id' => $employeeId, 'employee_type' => $p->group->value, 'period_start' => $p->start,
-                'component' => $component, 'amount' => $amount, 'reason' => $reason, 'computed_at_override' => $computed,
-            ]);
+            DB::transaction(function () use ($p, $employeeId, $component, $amount, $reason, $computed): void {
+                // The Advances override is the amount deducted, so it may not exceed what is owed; the lock keeps a ledger write from moving the balance meanwhile.
+                // Lock order: the ledger's, then the payroll key.
+                $advances = $component === Component::Advances->value;
+                $advances && AdvanceWrites::lock($employeeId);
+                PayrollGuard::assertOpen($p);
+                if ($advances) {
+                    if (bccomp(Decimal::of($amount, 'amount'), $this->advances->balanceDueAt($employeeId, $p), 6) > 0) {
+                        throw new AdvanceRefused('advances_override_exceeds_balance');
+                    }
+                    $before = $this->advances->deductionsByPeriod($employeeId);
+                }
+                PayrollOverride::create([
+                    'employee_id' => $employeeId, 'employee_type' => $p->group->value, 'period_start' => $p->start,
+                    'component' => $component, 'amount' => $amount, 'reason' => $reason, 'computed_at_override' => $computed,
+                ]);
+                isset($before) && $this->assertOtherPeriodsOpen($employeeId, $before, $p);
+            });
         } catch (UniqueConstraintViolationException) {
             throw new ConcurrencyConflict;
         }
@@ -149,36 +292,56 @@ final class PayrollSheet
     {
         $this->employeeOn($p, $employeeId);
         DB::transaction(function () use ($p, $employeeId, $overrideId, $reason): void {
+            // An Advances override moves the schedule, so its revert takes the ledger's lock as addOverride does (before the row lock, the ledger's order).
+            $advances = PayrollOverride::where(['id' => $overrideId, 'employee_id' => $employeeId])->value('component') === Component::Advances->value;
+            $advances && AdvanceWrites::lock($employeeId);
+            PayrollGuard::assertOpen($p);
+            $before = $advances ? $this->advances->deductionsByPeriod($employeeId) : null;
             $override = PayrollOverride::where(['id' => $overrideId, 'employee_id' => $employeeId, 'employee_type' => $p->group->value, 'period_start' => $p->start])
                 ->lockForUpdate()->firstOrFail();
             $override->revert_reason = $reason;
             $override->version = $override->version + 1;
             $override->save();
             $override->delete();
+            $before === null || $this->assertOtherPeriodsOpen($employeeId, $before, $p);
         });
 
         return $this->employee($p, $employeeId);
     }
 
     /**
+     * An Advances override moves later installments: a frozen period other than $p whose deduction changed refuses (423), rolling the write back.
+     *
+     * @param  array<string, array{period: Period, amount: numeric-string}>  $before
+     */
+    private function assertOtherPeriodsOpen(string $employeeId, array $before, Period $p): void
+    {
+        AdvanceLedger::assertChangedPeriodsOpen($before, $this->advances->deductionsByPeriod($employeeId), PayrollGuard::assertOpen(...), $p);
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $employees  EmployeeRoster rows
+     * @param  array<string, string>  $settings  the one BusinessRules::all() read
      * @return list<array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>}>
      */
-    private function lines(Period $p, array $employees): array
+    private function lines(Period $p, array $employees, array $settings): array
     {
         $ids = array_column($employees, 'id');
         $key = ['employee_type' => $p->group->value, 'period_start' => $p->start];
         $entries = PayrollEntry::whereIn('employee_id', $ids)->where($key)->get()->keyBy('employee_id');
         $overrides = PayrollOverride::whereIn('employee_id', $ids)->where($key)->get()->groupBy('employee_id');
-        $inputs = $this->inputs->forPeriod($p, $employees);
-        $rates = $this->inputs->rates($p->group);
+        $inputs = $this->inputs->forPeriod($p, $employees, $settings);
+        $rates = $this->inputs->rates($p->group, $settings);
+        $advances = $this->advances->dueForPeriod($p, $employees);
+        // approved leave cash-outs land on the sheet the employee is on from Jan 26 of the next year (calculations §7, "Year end")
+        $cashouts = $this->yearEnds->approvedCashouts($p, $employees);
 
         $lines = [];
         foreach ($employees as $e) {
             $id = (string) $e['id'];
             $in = $inputs[$id];
             $entry = $entries->get($id);
-            $values = [...self::engineEntry($entry), 'insured_basic' => $in['insured_basic']];
+            $values = [...self::engineEntry($entry), 'advances' => $advances[$id], 'insured_basic' => $in['insured_basic'], 'first_month_pay' => $in['first_month_pay'], 'leave_cashout' => $cashouts[$id] ?? null];
             $computed = match ($p->group) {
                 EmployeeType::Office => OfficeEngine::compute($in['days'], $rates, $values),
                 EmployeeType::Engineer, EmployeeType::PermanentWorker => MonthlyFieldEngine::compute($p->group, $in['days'], $rates, $values),
@@ -250,7 +413,7 @@ final class PayrollSheet
     /**
      * The entry as the engines read it; blank = 0 there.
      *
-     * @return array{bonus: numeric-string|null, deduction: numeric-string|null, negligence: numeric-string|null, advances: numeric-string|null, insurance_employee: numeric-string|null, insurance_company: numeric-string|null, income_tax: numeric-string|null, lateness_exemption_minutes: int|null, travel_days: int|null, tower_days: int|null, ot_minutes: int|null}
+     * @return array{bonus: numeric-string|null, deduction: numeric-string|null, negligence: numeric-string|null, insurance_employee: numeric-string|null, insurance_company: numeric-string|null, income_tax: numeric-string|null, lateness_exemption_minutes: int|null, travel_days: int|null, tower_days: int|null, ot_minutes: int|null}
      */
     private static function engineEntry(?PayrollEntry $entry): array
     {
@@ -259,8 +422,7 @@ final class PayrollSheet
 
         return [
             'bonus' => $amount('bonus'), 'deduction' => $amount('deduction'), 'negligence' => $amount('negligence'),
-            'advances' => $amount('advances'), 'insurance_employee' => $amount('insurance_employee'),
-            'insurance_company' => $amount('insurance_company'), 'income_tax' => $amount('income_tax'),
+            'insurance_employee' => $amount('insurance_employee'), 'insurance_company' => $amount('insurance_company'), 'income_tax' => $amount('income_tax'),
             'lateness_exemption_minutes' => $count('lateness_exemption_minutes'), 'travel_days' => $count('travel_days'),
             'tower_days' => $count('tower_days'), 'ot_minutes' => $count('ot_minutes'),
         ];

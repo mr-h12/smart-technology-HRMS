@@ -79,8 +79,8 @@ export function SheetRows({ rows, allIds, group, editable, date, sites, selected
   const allOn = allIds.every((id) => selected.has(id))
   const someOn = allIds.some((id) => selected.has(id))
   const noLeave = (a: SheetAction) => a.kind === 'leave' && !leaveTypeId(a.code)
-  // a field row is present at its last site; without one there is nowhere to put it (bulk paths skip such rows with a toast)
-  const noSite = (a: SheetAction, r: SheetRow) => a.kind === 'present' && !isOfficeRow(r) && !r.last_site_id
+  // a field row is present at its own site, else its last site; without one there is nowhere to put it (bulk paths skip such rows with a toast)
+  const noSite = (a: SheetAction, r: SheetRow) => a.kind === 'present' && !isOfficeRow(r) && !(r.site_id ?? r.last_site_id)
   const noSiteId = useId()
   // the select-all box (every filtered row, not just this page): in the table header from xl, on its own line above the cards below it
   const allCheck = <input type="checkbox" className={cn(FOCUS, 'size-4 accent-primary')} checked={allOn} ref={(el) => { if (el) el.indeterminate = someOn && !allOn }} onChange={() => onToggle(allIds, !allOn)} />
@@ -98,7 +98,7 @@ export function SheetRows({ rows, allIds, group, editable, date, sites, selected
     return (
       <Button type="button" variant="outline" size="sm" className={cn('px-2.5', tone, i ? 'aria-pressed:border-destructive/25 aria-pressed:bg-destructive/10' : 'aria-pressed:border-success/25 aria-pressed:bg-success/10')}
         aria-pressed={i ? s === 'absent' : s === 'present' || s === 'late'}
-        disabled={pending.has(r.employee.id) || noSite(action, r) || noLeave(action)} {...(compact && { title: t(label) })} {...(noSite(action, r) && { title: t('attendance.sheet.noLastSite'), 'aria-describedby': noSiteId })}
+        disabled={pending.has(r.employee.id) || noSite(action, r) || noLeave(action)} {...(compact && { title: t(label) })} {...(noSite(action, r) && { title: t('attendance.noSite'), 'aria-describedby': noSiteId })}
         aria-label={t('attendance.sheet.rowAction', { action: t(label), name: name(r) })} onClick={() => onApply(action, r, t('attendance.sheet.actionOn', { action: t(label), name: name(r) }))}>
         <Icon aria-hidden />
         <span className={cn(compact && 'hidden 2xl:inline')}>{t(label)}</span>
@@ -129,13 +129,13 @@ export function SheetRows({ rows, allIds, group, editable, date, sites, selected
     </DropdownMenu>
   )
   /**
-   * A row's times, each placed by `cell`: office rows the in-time, present field rows arrival and departure with their late/OT minutes;
+   * A row's times, each placed by `cell`: office rows always arrival and departure (owner, 2026-12-20), present field rows arrival and departure with their late/OT minutes;
    * boxes while the day is editable, plain text otherwise. Keyed by the stored times, so a refetch never wipes typing.
    * Engineers and day laborers show their stored minutes (an old day with none stored, the server's hint); overtime the times suggest
    * but nobody stored is «غير معتمد», with «اعتماد» to store it. Permanent workers show the hints (their minutes come from the times at payroll).
    */
   const times = (r: SheetRow, cell: (field: TimeField, node: ReactNode) => ReactNode) => {
-    const fields: TimeField[] = isOfficeRow(r) ? ['in_time'] : status(r) === 'present' ? ['in_time', 'out_time'] : []
+    const fields: TimeField[] = isOfficeRow(r) || status(r) === 'present' ? ['in_time', 'out_time'] : []
     if (!fields.length) return null
     const stores = r.employee.type === 'engineer' || r.employee.type === 'day_laborer'
     const late = stores && r.day.late_minutes != null ? Number(r.day.late_minutes) : (r.hints.late_minutes ?? 0)
@@ -187,10 +187,10 @@ export function SheetRows({ rows, allIds, group, editable, date, sites, selected
       </Badge>
     )
   }
-  // a field row's site: the day's site when present, else the last site on a missing row, else «choose a site»; a pick writes that site
+  // a field row's site: the day's site when present, else the row's own site, else the last site, on a missing row, else «choose a site»; a pick writes that site
   const siteChip = (r: SheetRow) => {
     const s = status(r)
-    const at = s === 'present' ? r.day.site_id : s === 'missing' ? r.last_site_id : null
+    const at = s === 'present' ? r.day.site_id : s === 'missing' ? (r.site_id ?? r.last_site_id) : null
     const text = at ? siteName(at) : t('attendance.sheet.bulk.pickSite')
     const checked = s === 'present' ? (r.day.site_id ?? '') : ''
     return (
@@ -222,6 +222,7 @@ export function SheetRows({ rows, allIds, group, editable, date, sites, selected
     if (writable(r)) return siteChip(r)
     const s = status(r)
     if (s === 'present') return <span className="rounded-md border bg-card px-2 py-0.5 text-xs">{siteName(r.day.site_id)}</span>
+    if (s === 'missing' && r.site_id) return <span className="rounded-md border bg-card px-2 py-0.5 text-xs">{siteName(r.site_id)}</span>
     if (s === 'missing' && r.last_site_id) return <span className="text-xs text-muted-foreground">{t('attendance.sheet.lastSite', { site: siteName(r.last_site_id) })}</span>
     return null
   }
@@ -266,15 +267,12 @@ export function SheetRows({ rows, allIds, group, editable, date, sites, selected
       {r.employee.department}
     </div>
   )
-  // the arrival and departure columns: an office row in All has no departure
-  const fieldTimes = (r: SheetRow) => {
-    const cells = times(r, tableCell)
-    return !cells ? <><TableCell /><TableCell /></> : isOfficeRow(r) ? <>{cells}<TableCell /></> : cells
-  }
+  // the arrival and departure columns
+  const fieldTimes = (r: SheetRow) => times(r, tableCell) ?? <><TableCell /><TableCell /></>
 
   return (
     <>
-      {editable && !office && <span id={noSiteId} className="sr-only">{t('attendance.sheet.noLastSite')}</span>}
+      {editable && !office && <span id={noSiteId} className="sr-only">{t('attendance.noSite')}</span>}
       <div className="hidden xl:block">
         <Table>
           <TableHeader>
@@ -289,6 +287,7 @@ export function SheetRows({ rows, allIds, group, editable, date, sites, selected
               )}
               <TableHead>{t('attendance.employee')}</TableHead>
               {office && <TableHead>{t('attendance.day.in_time')}</TableHead>}
+              {office && <TableHead>{t('attendance.day.out_time')}</TableHead>}
               <TableHead>{t('common.status')}</TableHead>
               {!office && <TableHead>{t('attendance.day.in_time')}</TableHead>}
               {!office && <TableHead>{t('attendance.day.out_time')}</TableHead>}

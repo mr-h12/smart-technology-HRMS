@@ -15,6 +15,7 @@ use App\Modules\Attendance\Infrastructure\PeriodGuard;
 use App\Modules\Audit\Infrastructure\AuditLog;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
+use App\Modules\Payroll\Infrastructure\PayrollGuard;
 use App\Modules\Sites\Domain\LeaveCode;
 use App\Modules\Sites\Domain\SiteKind;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
@@ -129,6 +130,7 @@ final class AttendanceLocks
             if (! PeriodGuard::isLocked($p)) {
                 throw AttendanceRefused::because(AttendanceRefusal::PeriodNotLocked);
             }
+            PayrollGuard::assertOpen($p);   // lock order: attendance key, then payroll key (the one Attendance to Payroll edge)
             $lock = AttendanceLock::where(['employee_type' => $p->group->value, 'period_start' => $p->start])->sole();
             $lock->update(['reopened_by' => Auth::id(), 'reopened_at' => now(), 'reopen_reason' => $reason]);
             AuditLog::record(AttendanceAuditEvents::PERIOD_REOPENED, 'attendance_locks', (string) $lock->getKey(), ['is_locked' => true], ['is_locked' => false, 'reason' => $reason]);

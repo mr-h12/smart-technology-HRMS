@@ -1,8 +1,11 @@
 import {
   Activity,
   Banknote,
+  Bell,
+  BellRing,
   Bus,
   CalendarCheck,
+  CalendarClock,
   CalendarDays,
   ChevronDown,
   ClipboardCheck,
@@ -10,16 +13,25 @@ import {
   HandCoins,
   Languages,
   LogOut,
+  LayoutDashboard,
+  MapPin,
   Menu,
+  MessageCircle,
   Moon,
   PanelLeft,
+  PenLine,
   ScrollText,
   Settings,
   ShieldCheck,
   Sun,
   UserCog,
+  UserPlus,
+  Star,
+  GraduationCap,
   Users,
   type LucideIcon,
+  BarChart3,
+  Package,
 } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -39,23 +51,41 @@ import { NotificationBell } from './NotificationBell'
 import { TableSkeleton } from './PageSkeleton'
 import { SegmentedControl } from './SegmentedControl'
 
-/** An item shows when the user has any of its `abilities`; App's route guard reads the same list (`navAbilities`). */
+/**
+ * An item shows when the user has any of its `abilities`; App's route guard reads the same list (`navAbilities`). The HR group runs from
+ * the most used page to the least (owner, 2026-12-16: a fixed order by HR's daily work, the same for every role).
+ */
 export const NAV: { group: string; items: { path: string; key: string; icon: LucideIcon; abilities: string[] }[] }[] = [
   {
     group: 'nav.group.hr',
     items: [
-      { path: '/employees', key: 'nav.employees', icon: Users, abilities: ['employee.view'] },
+      { path: '/dashboard', key: 'nav.dashboard', icon: LayoutDashboard, abilities: ['dashboard.view'] },
       { path: '/attendance', key: 'nav.attendance', icon: CalendarCheck, abilities: ['attendance.view'] },
       { path: '/site-day', key: 'nav.siteDay', icon: ClipboardCheck, abilities: ['attendance.record'] },
+      { path: '/site-sign-off', key: 'nav.siteSignoff', icon: PenLine, abilities: ['attendance.record.own'] },
+      { path: '/employees', key: 'nav.employees', icon: Users, abilities: ['employee.view'] },
       { path: '/leave', key: 'nav.leave', icon: CalendarDays, abilities: ['leave.view'] },
       { path: '/attendance-requests', key: 'nav.attendanceRequests', icon: HandCoins, abilities: ['attendance_request.decide'] },
       { path: '/wage-proposals', key: 'nav.wageProposals', icon: HandCoins, abilities: ['employee.approve_wage'] },
-      { path: '/hr-forms', key: 'hrForms.issued', icon: ScrollText, abilities: ['hr_forms.view.all'] },
-      { path: '/my-signature', key: 'hrForms.signature', icon: UserCog, abilities: ['hr_signatures.manage'] },
-      { path: '/team-fares', key: 'nav.teamFares', icon: Bus, abilities: ['fare.manage', 'employee.view.own'] },
+      { path: '/my-wage-proposals', key: 'nav.myWageProposals', icon: HandCoins, abilities: ['employee.propose_laborer', 'employee.propose_wage'] },
       { path: '/payroll', key: 'nav.payroll', icon: Banknote, abilities: ['payroll.view'] },
+      { path: '/advances', key: 'nav.advances', icon: HandCoins, abilities: ['payroll.view'] },
+      { path: '/hr-forms', key: 'hrForms.issued', icon: ScrollText, abilities: ['hr_forms.view.all'] },
+      { path: '/reminders', key: 'nav.reminders', icon: BellRing, abilities: ['reminder.view'] },
+      { path: '/messages', key: 'nav.messages', icon: MessageCircle, abilities: ['message.send.all'] },
+      { path: '/assets', key: 'nav.assets', icon: Package, abilities: ['custody.view'] },
+      { path: '/site-cost', key: 'nav.siteCost', icon: MapPin, abilities: ['site_cost.view'] },
+      { path: '/reports', key: 'nav.reports', icon: BarChart3, abilities: ['report.view'] },
+      { path: '/team-fares', key: 'nav.teamFares', icon: Bus, abilities: ['fare.manage'] },
+      { path: '/candidates', key: 'nav.candidates', icon: UserPlus, abilities: ['candidate.view'] },
+      { path: '/performance', key: 'nav.performance', icon: Star, abilities: ['performance.view', 'performance.rate'] },
+      { path: '/training', key: 'nav.training', icon: GraduationCap, abilities: ['training.view'] },
+      { path: '/leave-year-end', key: 'nav.leaveYearEnd', icon: CalendarClock, abilities: ['leave_year_end.manage', 'leave_year_end.approve'] },
+      { path: '/my-signature', key: 'hrForms.signature', icon: UserCog, abilities: ['hr_signatures.manage'] },
     ],
   },
+  // no abilities: every signed-in user, site managers included
+  { group: 'nav.group.notifications', items: [{ path: '/notifications', key: 'nav.notifications', icon: Bell, abilities: [] }] },
   { group: 'nav.group.settings', items: [{ path: '/settings', key: 'nav.settings', icon: Settings, abilities: ['site.view.all', 'setting.view', 'attendance.view'] }] },
   {
     group: 'nav.group.admin',
@@ -68,14 +98,23 @@ export const NAV: { group: string; items: { path: string; key: string; icon: Luc
   },
 ]
 
+/** An item with no abilities is for everyone. */
+const shows = (n: { abilities: string[] }, can: (a: string) => boolean) => n.abilities.length === 0 || n.abilities.some(can)
 export const navAbilities = (path: string) => NAV.flatMap((g) => g.items).find((n) => n.path === path)?.abilities ?? []
+
+/** Landing comes before the menu order: the menu was reordered by use (2026-12-16), the landing pages stayed. */
+const LANDING = ['/dashboard', '/employees']
 
 /**
  * Where the user lands: a site manager (attendance recorded at own scope only) on Site attendance, their daily job; anyone else on
- * the first page they may open. The fallback is the 1a landing page.
+ * the CEO dashboard or the employees list when they may open it, else the first page they may open. The fallback is the 1a landing page.
  */
-export const homePath = (can: (ability: string) => boolean) =>
-  can('attendance.record.own') && !can('attendance.record.all') ? '/site-day' : (NAV.flatMap((g) => g.items).find((n) => n.abilities.some(can))?.path ?? '/employees')
+export const homePath = (can: (ability: string) => boolean) => {
+  if (can('attendance.record.own') && !can('attendance.record.all')) return '/site-day'
+  const items = NAV.flatMap((g) => g.items)
+  const open = (path: string) => items.find((n) => n.path === path)?.abilities.some(can)
+  return LANDING.find(open) ?? items.find((n) => n.abilities.some(can))?.path ?? '/employees'
+}
 
 export function LanguageToggle() {
   const { t, i18n } = useTranslation()
@@ -135,7 +174,7 @@ function SidebarNav({ collapsed = false, onNavigate }: { collapsed?: boolean; on
   return (
     <nav aria-label={t('nav.main')} className="flex flex-col">
       {NAV.map(({ group, items }) => {
-        const visible = items.filter((n) => n.abilities.some(can))
+        const visible = items.filter((n) => shows(n, can))
         if (visible.length === 0) return null
         return (
           <div key={group}>
@@ -301,7 +340,8 @@ function ViewAsBanner() {
 function Navbar({ onOpenMobile }: { onOpenMobile: () => void }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-  const page = NAV.flatMap(({ group, items }) => items.map((item) => ({ ...item, group })))
+  const { can } = useAuth()
+  const page = NAV.flatMap(({ group, items }) => items.filter((item) => shows(item, can)).map((item) => ({ ...item, group })))
     .filter((item) => pathname === item.path || pathname.startsWith(`${item.path}/`))
     .sort((a, b) => b.path.length - a.path.length)[0]
   return (

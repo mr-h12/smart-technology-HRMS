@@ -8,7 +8,11 @@ use App\Modules\Employees\Domain\EmployeeType;
 use DateTimeImmutable;
 use InvalidArgumentException;
 
-/** One group's attendance period, as inclusive Y-m-d calendar dates: office a calendar month, engineers and permanent workers the 26th to the 25th, day laborers the 1st–15th or the 16th to month end. */
+/**
+ * One group's attendance period, as inclusive Y-m-d calendar dates: office, engineers and permanent workers the 26th to the 25th of the
+ * next month, day laborers the 1st–15th or the 16th to month end (owner, 2026-12-20: office too in every month, no calendar months and no
+ * December 2026 bridge; replaces the decision of 2026-12-14).
+ */
 final readonly class Period
 {
     public function __construct(public EmployeeType $group, public string $start, public string $end) {}
@@ -19,16 +23,13 @@ final readonly class Period
         $day = (int) $d->format('j');
         $month = $d->modify('first day of this month');
 
-        $start = match ($group) {
-            EmployeeType::Office => $month,
-            EmployeeType::Engineer, EmployeeType::PermanentWorker => ($day >= 26 ? $month : $month->modify('-1 month'))->modify('+25 days'),
-            EmployeeType::DayLaborer => $day <= 15 ? $month : $month->modify('+15 days'),
-        };
-        $end = match ($group) {
-            EmployeeType::Engineer, EmployeeType::PermanentWorker => $start->modify('+1 month -1 day'),
-            EmployeeType::DayLaborer => $day <= 15 ? $month->modify('+14 days') : $month->modify('last day of this month'),
-            EmployeeType::Office => $month->modify('last day of this month'),
-        };
+        if ($group !== EmployeeType::DayLaborer) {
+            $start = ($day >= 26 ? $month : $month->modify('-1 month'))->modify('+25 days');
+            $end = $start->modify('+1 month -1 day');
+        } else {
+            $start = $day <= 15 ? $month : $month->modify('+15 days');
+            $end = $day <= 15 ? $month->modify('+14 days') : $month->modify('last day of this month');
+        }
 
         return new self($group, $start->format('Y-m-d'), $end->format('Y-m-d'));
     }

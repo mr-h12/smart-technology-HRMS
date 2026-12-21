@@ -7,7 +7,7 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ApiError, type OpenItem } from '@/lib/api'
-import { cn, FOCUS } from '@/lib/utils'
+import { asciiDigits, cn, FOCUS } from '@/lib/utils'
 
 export type Row = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
 export type Errs = Record<string, string>
@@ -51,11 +51,13 @@ function OpenItems({ items }: { items: OpenItem[] }) {
     <ul>
       {items.map((it) => (
         <li key={`${it.kind}-${it.id}`}>
-          <Link to={it.kind === 'leave_request' ? `/leave?request=${it.id}` : `/wage-proposals?proposal=${it.id}`} className={cn('inline-flex min-h-tap items-center font-medium text-primary underline underline-offset-4', FOCUS)}>
+          <Link to={it.kind === 'leave_request' ? `/leave?request=${it.id}` : it.kind === 'custody' ? '?tab=custody' : `/wage-proposals?proposal=${it.id}`} className={cn('inline-flex min-h-tap items-center font-medium text-primary underline underline-offset-4', FOCUS)}>
             <span>
               {it.kind === 'leave_request'
                 ? ltrDates(t('employee.openItems.leave_request', { from: it.from_date, to: it.to_date, status: t(`leave.status.${it.status}`) }))
-                : t('employee.openItems.wage_proposal')}
+                : it.kind === 'custody'
+                  ? t('employee.openItems.custody', { description: it.description })
+                  : t('employee.openItems.wage_proposal')}
             </span>
           </Link>
         </li>
@@ -132,9 +134,7 @@ export function Field({ name, id = name, label, errs, children }: { name: string
   )
 }
 
-/** Arabic-Indic / Eastern Arabic digits and the Arabic decimal separator to ASCII, so typed amounts validate. */
-export const asciiDigits = (v: string) =>
-  v.replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) - (c < '۰' ? 0x660 : 0x6f0))).replace(/٫/g, '.')
+export { asciiDigits }
 
 /** `type="time"` renders the 12-hour `TimeInput`; its value stays "HH:MM" (24-hour). */
 export function TextField({ name, label, values, set, errs, ns = '', ...rest }: { name: string; label: string; values: Row; set: (k: string, v: string) => void; errs: Errs; ns?: string } & Omit<React.ComponentProps<'input'>, 'form'>) {
@@ -144,7 +144,7 @@ export function TextField({ name, label, values, set, errs, ns = '', ...rest }: 
         rest.type === 'time' ? (
           <TimeInput {...p} label={label} disabled={rest.disabled} value={values[name] ?? ''} onChange={(v) => set(name, v)} />
         ) : (
-          <Input {...p} {...rest} value={values[name] ?? ''} onChange={(e) => set(name, rest.inputMode === 'decimal' || rest.inputMode === 'numeric' ? asciiDigits(e.target.value) : e.target.value)} />
+          <Input {...p} {...rest} value={values[name] ?? ''} onChange={(e) => set(name, e.target.value)} />
         )
       }
     </Field>
@@ -289,7 +289,7 @@ export type FormApi = { values: Row; set: (k: string, v: string | string[]) => v
  * `reloadKey` names the record version `init` came from: when it changes while the dialog is open, the form restarts from the new `init`
  * and says so, so a Save after a conflict sends what the user now sees. `onDone` gets what `submit` resolved to.
  */
-export function FormDialog<R>({ title, description, trigger, open: openProp, onOpenChange, init, submit, validate, reloadKey, onDone, shown, children, footer = 'common.save', clearErrOnEdit, destructive }: {
+export function FormDialog<R>({ title, description, trigger, open: openProp, onOpenChange, init, submit, validate, reloadKey, onDone, shown, children, footer = 'common.save', clearErrOnEdit, destructive, disableSave }: {
   title: string
   description?: React.ReactNode
   trigger?: React.ReactNode
@@ -306,6 +306,8 @@ export function FormDialog<R>({ title, description, trigger, open: openProp, onO
   clearErrOnEdit?: boolean
   /** The footer button is red: the dialog confirms a delete. */
   destructive?: boolean
+  /** The footer button is disabled while this says so of the form as it stands. */
+  disableSave?: (form: Row) => boolean
 }) {
   const { t } = useTranslation()
   const [own, setOwn] = useState(false)
@@ -321,7 +323,7 @@ export function FormDialog<R>({ title, description, trigger, open: openProp, onO
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <FormBody key={reloadKey} init={init} submit={submit} validate={validate} shown={shown} footer={footer} clearErrOnEdit={clearErrOnEdit} destructive={destructive} description={description}
+        <FormBody key={reloadKey} init={init} submit={submit} validate={validate} shown={shown} footer={footer} clearErrOnEdit={clearErrOnEdit} destructive={destructive} disableSave={disableSave} description={description}
           notice={open && openedWith !== reloadKey ? t('common.reloaded') : undefined}
           onDone={(r) => { setOpen(false); onDone?.(r) }}>
           {children}
@@ -331,7 +333,7 @@ export function FormDialog<R>({ title, description, trigger, open: openProp, onO
   )
 }
 
-function FormBody<R>({ init, submit, validate, onDone, shown, footer, clearErrOnEdit, destructive, description, notice, children }: { init: Row; submit: (form: Row) => Promise<R>; validate?: (form: Row) => Errs; onDone: (result: R) => void; shown: string[]; footer: string; clearErrOnEdit?: boolean; destructive?: boolean; description?: React.ReactNode; notice?: string; children: (f: FormApi) => React.ReactNode }) {
+function FormBody<R>({ init, submit, validate, onDone, shown, footer, clearErrOnEdit, destructive, disableSave, description, notice, children }: { init: Row; submit: (form: Row) => Promise<R>; validate?: (form: Row) => Errs; onDone: (result: R) => void; shown: string[]; footer: string; clearErrOnEdit?: boolean; destructive?: boolean; disableSave?: (form: Row) => boolean; description?: React.ReactNode; notice?: string; children: (f: FormApi) => React.ReactNode }) {
   const { t } = useTranslation()
   const { form, set } = useForm(init)
   const [err, setErr] = useState<unknown>()
@@ -365,7 +367,7 @@ function FormBody<R>({ init, submit, validate, onDone, shown, footer, clearErrOn
         {children({ values: form, set: clearErrOnEdit ? (k, v) => { setErr(undefined); set(k, v) } : set, errs: { ...toErrs(err), ...invalid } })}
       </DialogBody>
       <DialogFooter>
-        <Button type="button" variant={destructive ? 'destructive' : undefined} disabled={busy.current} onClick={go}>
+        <Button type="button" variant={destructive ? 'destructive' : undefined} disabled={busy.current || !!disableSave?.(form)} onClick={go}>
           {t(footer)}
         </Button>
       </DialogFooter>

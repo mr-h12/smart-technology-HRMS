@@ -6,9 +6,12 @@ namespace App\Modules\Leave\Application;
 
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
+use App\Modules\Leave\Domain\CashoutStatus;
 use App\Modules\Leave\Domain\LeaveBalance;
 use App\Modules\Leave\Domain\NoLeaveBalance;
+use App\Modules\Leave\Domain\YearEndChoice;
 use App\Modules\Leave\Infrastructure\Eloquent\LeaveYearAdjustment;
+use App\Modules\Leave\Infrastructure\Eloquent\LeaveYearDecision;
 use App\Modules\Settings\Application\BusinessRules;
 use App\Modules\Sites\Domain\LeaveCode;
 use App\Modules\Sites\Domain\SiteKind;
@@ -115,6 +118,7 @@ final class LeaveBalances
         $counts = $this->counts($ids, $year, $exceptDates);
         $adjustments = LeaveYearAdjustment::whereIn('employee_id', $ids)->where('year', $year)->get()->keyBy('employee_id');
         $rules = $this->rules->all();
+        $carried = self::carriedIn($ids, $year, (int) $rules['leave_carry_first_year']);
 
         $reads = [];
         foreach ($employees as $e) {
@@ -123,7 +127,7 @@ final class LeaveBalances
             $adjustment = $adjustments->get($e['id']);
             $reads[(string) $e['id']] = [
                 'type' => $type,
-                'balance' => self::hasBalance($type) ? $this->balance($e['hire_date'], $year, $adjustment, $counts[$e['id']], $rules) : null,
+                'balance' => self::hasBalance($type) ? $this->balance($e['hire_date'], $year, $adjustment, $counts[$e['id']], $rules, $carried[$e['id']] ?? 0) : null,
                 'adjustment' => $adjustment?->only(self::ADJUSTMENT),
             ];
         }
@@ -142,12 +146,33 @@ final class LeaveBalances
      * @param  array<string, string>  $rules
      * @return array<string, ?int>
      */
-    private function balance(?string $hireDate, int $year, ?LeaveYearAdjustment $adjustment, array $counts, array $rules): array
+    private function balance(?string $hireDate, int $year, ?LeaveYearAdjustment $adjustment, array $counts, array $rules, int $carriedIn): array
     {
+        // The company's leave decision (2026-12-09) sets its own days from its first year; earlier years keep the old settings.
+        $decision = $year >= (int) $rules['leave_decision_first_year'];
+        $suffix = $decision ? '_2027' : '';
         $entitlement = $adjustment->entitlement
-            ?? LeaveBalance::entitlement($hireDate, $year, (int) $rules['leave_days_under_one_year'], (int) $rules['leave_days_one_year_plus']);
+            ?? LeaveBalance::entitlement($hireDate, $year, (int) $rules['leave_days_under_one_year'.$suffix], (int) $rules['leave_days_one_year_plus'.$suffix]);
 
-        return LeaveBalance::compute($entitlement, (int) $rules['leave_casual_days'], $adjustment->opening_used ?? 0, $adjustment->opening_casual_used ?? 0, $counts);
+        return LeaveBalance::compute($entitlement, (int) $rules[$decision ? 'leave_days_casual_2027' : 'leave_casual_days'], $adjustment->opening_used ?? 0, $adjustment->opening_casual_used ?? 0, $counts, $carriedIn);
+    }
+
+    /**
+     * «رصيد مُرحَّل»: the days HR chose to carry out of $year − 1, which counts only from the first year that may carry (calculations §7,
+     * "Year end"); nothing carries out of an earlier year.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, int> keyed by employee id
+     */
+    private static function carriedIn(array $ids, int $year, int $firstYear): array
+    {
+        if ($year - 1 < $firstYear) {
+            return [];
+        }
+
+        // a carry counts once the CEO approved it (leave decision 2026-12-09: HR proposes, the CEO approves)
+        return LeaveYearDecision::whereIn('employee_id', $ids)->where(['year' => $year - 1, 'choice' => YearEndChoice::Carry->value, 'cashout_status' => CashoutStatus::Approved->value])
+            ->pluck('days', 'employee_id')->map(fn (mixed $d) => (int) $d)->all();
     }
 
     /**

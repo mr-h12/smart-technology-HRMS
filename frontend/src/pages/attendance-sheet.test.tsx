@@ -488,7 +488,7 @@ test('an office in-time edit posts site null and the time', async () => {
   // an unrecorded row has no AM/PM chosen
   for (const b of within(row).getAllByRole('button', { name: /^(صباحًا|مساءً)$/ })) expect(b).toHaveAttribute('aria-pressed', 'false')
   const input = within(row).getByLabelText('وقت الحضور Office-2')
-  await user.click(within(row).getByRole('button', { name: 'صباحًا' }))
+  await user.click(within(row).getAllByRole('button', { name: 'صباحًا' })[0])
   await user.type(input, '9:20')
   expect(bulk).not.toHaveBeenCalled() // nothing is sent while typing
   fireEvent.blur(input)
@@ -503,7 +503,7 @@ test('an office in-time in the afternoon: AM/PM from the box is sent with the ti
   const row = within(await table()).getByRole('row', { name: /Office-2/ })
   const input = within(row).getByLabelText('وقت الحضور Office-2')
   await user.type(input, '1:15')
-  await user.click(within(row).getByRole('button', { name: 'مساءً' }))
+  await user.click(within(row).getAllByRole('button', { name: 'مساءً' })[0])
   expect(input).toHaveFocus()
   expect(bulk).not.toHaveBeenCalled()
   await user.type(input, '{Enter}')
@@ -519,10 +519,14 @@ test('an office in-time by keyboard: Tab to PM, Space, Tab out sends it once, no
   await user.type(within(row).getByLabelText('وقت الحضور Office-2'), '1:15')
   await user.tab()
   await user.tab()
-  const pm = within(row).getByRole('button', { name: 'مساءً' })
+  const pm = within(row).getAllByRole('button', { name: 'مساءً' })[0]
   expect(pm).toHaveFocus()
   await user.keyboard(' ')
   expect(pm).toHaveAttribute('aria-pressed', 'true')
+  expect(bulk).not.toHaveBeenCalled()
+  // the departure box and its AM/PM pair are part of the same pair of times: tabbing through them writes nothing yet
+  for (let i = 0; i < 3; i++) await user.tab()
+  expect(within(row).getAllByRole('button', { name: 'مساءً' })[1]).toHaveFocus()
   expect(bulk).not.toHaveBeenCalled()
   await user.tab()
   await waitFor(() => expect(bulk).toHaveBeenCalledTimes(1))
@@ -535,7 +539,7 @@ test('an office in-time: an AM/PM click alone writes nothing; it puts the cursor
   edit('/attendance?group=office')
   const row = within(await table()).getByRole('row', { name: /Office-1/ })
   const input = within(row).getByLabelText('وقت الحضور Office-1')
-  await user.click(within(row).getByRole('button', { name: 'مساءً' }))
+  await user.click(within(row).getAllByRole('button', { name: 'مساءً' })[0])
   expect(input).toHaveFocus()
   expect(bulk).not.toHaveBeenCalled()
   await user.clear(input)
@@ -570,8 +574,8 @@ test('an office in-time box and its AM/PM choice are disabled while its write is
   await user.type(input, '0905')
   fireEvent.blur(input)
   await waitFor(() => expect(input).toBeDisabled())
-  expect(within(row).getByRole('button', { name: 'صباحًا' })).toBeDisabled()
-  expect(within(row).getByRole('button', { name: 'مساءً' })).toBeDisabled()
+  expect(within(row).getAllByRole('button', { name: 'صباحًا' })[0]).toBeDisabled()
+  expect(within(row).getAllByRole('button', { name: 'مساءً' })[0]).toBeDisabled()
   expect(bulk).toHaveBeenCalledTimes(1)
 })
 
@@ -599,7 +603,7 @@ test('a field row without a last site has its Present button disabled with the r
   const tbl = await table()
   const present = within(tbl).getByRole('button', { name: 'حاضر Engineer-3' })
   expect(present).toBeDisabled()
-  expect(present).toHaveAccessibleDescription('بدون موقع سابق')
+  expect(present).toHaveAccessibleDescription('بدون موقع')
   expect(within(tbl).getByRole('button', { name: 'حاضر Engineer-1' })).toBeEnabled()
   await user.click(within(tbl).getByRole('checkbox', { name: 'تحديد Engineer-1' }))
   await user.click(within(tbl).getByRole('checkbox', { name: 'تحديد Engineer-3' }))
@@ -908,7 +912,7 @@ test('an editable card with no last site shows the «اختر موقعًا» chi
   const card = within(screen.getByRole('list', { name: 'الموظف' })).getByText('Engineer-3').closest('li')!
   const present = within(card).getByRole('button', { name: 'حاضر Engineer-3' })
   expect(present).toBeDisabled()
-  expect(present).toHaveAccessibleDescription('بدون موقع سابق')
+  expect(present).toHaveAccessibleDescription('بدون موقع')
   expect(within(card).getByRole('button', { name: 'تعيين موقع: اختر موقعًا، Engineer-3' })).toBeInTheDocument()
   expect(within(card).queryByText('بدون موقع سابق')).not.toBeInTheDocument()
 })
@@ -969,7 +973,7 @@ test('the undo stack keeps the last 15', async () => {
   }
   const undone = bulk.mock.calls.slice(16).map((_, i) => sent(bulk, 16 + i).rows[0].employee_id)
   expect(undone).toEqual(Array.from({ length: 15 }, (_, i) => `e${16 - i}`)) // newest first; e1 was dropped
-})
+}, 15_000) // slow: ~3.6s alone, over the 5s default under the full parallel run
 
 /**
  * A tiny server for Engineer-1 that refuses a stale version, like the endpoint. Versions are per day: 2026-10-17 starts stored
@@ -1223,7 +1227,7 @@ test('a disabled Present keeps the no-last-site reason as its tooltip in the tab
   mockFetch(routes)
   edit()
   const tr = within(await table()).getByText('Engineer-3').closest('tr')!
-  expect(within(tr).getByRole('button', { name: 'حاضر Engineer-3' })).toHaveAttribute('title', 'بدون موقع سابق')
+  expect(within(tr).getByRole('button', { name: 'حاضر Engineer-3' })).toHaveAttribute('title', 'بدون موقع')
 })
 
 test('the table totals sit in two content-sized columns, so their labels never overlap', async () => {
@@ -1413,13 +1417,27 @@ test('10:30 with no AM/PM is never written as 10:30 AM', async () => {
   expect(bulk).not.toHaveBeenCalled()
 })
 
-test('office rows keep the in-time only', async () => {
+test('office rows show arrival and departure, recorded or not (owner, 2026-12-20)', async () => {
   mockFetch({ ...routes, 'GET /api/v1/attendance/period': officePeriod, 'GET /api/v1/attendance/sheet': () => sheet(office, 'office') })
   edit('/attendance?group=office')
   const tbl = await table()
   expect(within(tbl).getAllByRole('textbox', { name: /^وقت الحضور/ })).toHaveLength(2)
-  expect(within(tbl).queryByRole('textbox', { name: /^وقت الانصراف/ })).not.toBeInTheDocument()
-  expect(within(tbl).queryByRole('columnheader', { name: 'وقت الانصراف' })).not.toBeInTheDocument()
+  expect(within(tbl).getAllByRole('textbox', { name: /^وقت الانصراف/ })).toHaveLength(2)
+  expect(within(tbl).getByRole('columnheader', { name: 'وقت الانصراف' })).toBeInTheDocument()
+})
+
+test('an office out-time edit posts site null and the out time alone', async () => {
+  const bulk = bulkOk()
+  mockFetch({ ...routes, 'GET /api/v1/attendance/period': officePeriod, 'GET /api/v1/attendance/sheet': () => sheet(office, 'office'), 'POST /api/v1/attendance/days/bulk': bulk })
+  edit('/attendance?group=office')
+  const row = within(await table()).getByRole('row', { name: /Office-1/ })
+  const input = within(row).getByLabelText('وقت الانصراف Office-1')
+  const pm = within(row).getAllByRole('button', { name: 'مساءً' })[1]
+  await user.click(pm)
+  await user.type(input, '5:10')
+  fireEvent.blur(input)
+  await waitFor(() => expect(bulk).toHaveBeenCalledTimes(1))
+  expect(sent(bulk)).toMatchObject({ date: '2026-10-18', rows: [{ employee_id: 'e10', site_id: null, out_time: '17:10' }] })
 })
 
 test('on a card the two time boxes stack below sm and sit side by side from sm', async () => {
@@ -1980,11 +1998,11 @@ test('in All each row reads by its own type: late, its times, type and site', as
   expect(screen.getByRole('button', { name: /^حاضر/ })).toHaveTextContent('2') // a late office employee was still there
 })
 
-test('a single office group renders as before: arrival column first, no type, no out time', async () => {
+test('a single office group: arrival and departure columns first, no type', async () => {
   mockFetch({ ...routes, 'GET /api/v1/attendance/period': officePeriod, 'GET /api/v1/attendance/sheet': () => sheet(office, 'office') })
   edit('/attendance?group=office')
   const headers = within(await table()).getAllByRole('columnheader').map((h) => h.textContent)
-  expect(headers.slice(1, 4)).toEqual(['الموظف', 'وقت الحضور', 'الحالة'])
+  expect(headers.slice(1, 5)).toEqual(['الموظف', 'وقت الحضور', 'وقت الانصراف', 'الحالة'])
   expect(screen.queryByText('موظف مثبت شركة')).toBeNull()
 })
 

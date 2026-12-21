@@ -631,6 +631,18 @@ class SiteWorkbookImportTest extends TestCase
         $this->assertEquals((object) ['ot_minutes' => 60, 'source' => 'imported'], $day());
     }
 
+    /** W11 and question 28: a night row (20:00–04:00, out 05:00 the next morning) is not refused as out_before_in and sends its overtime. */
+    public function test_confirm_stores_a_night_shifts_overtime(): void
+    {
+        $laborer = $this->employee('day_laborer', '2026-01-01', ['shift_start' => '20:00', 'shift_end' => '04:00']);
+        $this->homeSite($laborer, $this->site, '2026-01-01');
+
+        $this->confirm($this->fill($this->download(), [self::SAT => [[$this->entry($laborer), 'حاضر', '08:00', 'م', '05:00', 'ص']]]))->assertOk()->assertJsonPath('data.applied', 1);
+
+        $day = DB::table('attendance_days')->where(['employee_id' => $laborer, 'date' => '2026-11-07'])->first(['late_minutes', 'ot_minutes', 'source']);
+        $this->assertEquals((object) ['late_minutes' => 0, 'ot_minutes' => 60, 'source' => 'imported'], $day);
+    }
+
     /** W12, W13 (B3 review M2): a conflict row the write refuses confirms, with no choice sent, as that refusal, as the preview showed it; nothing is saved. */
     public function test_a_conflict_the_write_refuses_confirms_as_its_refusal(): void
     {

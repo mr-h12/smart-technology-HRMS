@@ -54,6 +54,22 @@ final class SiteDay
 
     private const DAY = ['state', 'version', 'site_id', 'leave_code', 'in_time', 'out_time', 'note'];
 
+    /**
+     * The day as a site manager reads it. A day an approved leave request wrote (annual, casual, unpaid) shows no day-type: the request's
+     * kind on the first days and unpaid on the rest would give back the remaining balance, and the site id maps back to the code through
+     * the leave sites (Youssef, 2026-11-19, review of #74). The row stays read-only (`hr_day`) and counts as away.
+     *
+     * @param  array<string, mixed>  $day
+     * @return array<string, mixed>
+     */
+    private static function shownDay(array $day): array
+    {
+        $shown = array_intersect_key($day, array_flip(self::DAY));
+        $code = is_string($day['leave_code'] ?? null) ? LeaveCode::tryFrom($day['leave_code']) : null;
+
+        return $code?->needsRequest() ? [...$shown, 'leave_code' => null, 'site_id' => null] : $shown;
+    }
+
     public function __construct(
         private readonly EmployeeRoster $roster,
         private readonly EffectiveDays $days,
@@ -64,12 +80,14 @@ final class SiteDay
         private readonly Notifier $notifier,
         private readonly PermissionHolders $holders,
         private readonly AttendanceRequests $requests,
+        private readonly AttendanceSignoffs $signoffs,
     ) {}
 
     /**
      * Each row carries the person's scheduled shift (their pay-row override, else the field shift setting) for the bulk fills,
      * and whether the site manager may change the day now. `why_not`:
      * - locked: the period is locked;
+     * - signed: the site manager signed the person's period; only HR edits it now (owner, 2026-11-29);
      * - window: the date is past the yesterday window (`departure_only` rows are the exception: an open day of theirs here, where only
      *   the departure can still be entered, owner 2026-11-05);
      * - hr_day: HR recorded it, or an approved request wrote it; only HR changes it (owner, 2026-11-04);
@@ -88,13 +106,16 @@ final class SiteDay
         $open = $this->openDays(array_map(fn (array $l) => $l[0], $listed), $date, $managerId);
 
         $requests = $this->requests->forSite($siteId, $date, $managerId, array_column(array_column($listed, 0), 'id'));
+        $signed = $this->signoffs->signedOn(array_column($listed, 0), $date);
 
         return [
             'site' => ['id' => (string) $site->getKey(), 'name_ar' => (string) $site->name_ar, 'name_en' => $site->name_en],
             'date' => $date,
             'today' => EffectiveDays::today(),
+            // The minutes before a shift's start an arrival still belongs to it (calculations §2c); the screen reads a night shift with it.
+            'night_shift_window' => (int) $settings['night_shift_window_minutes'],
             'leave_day_types' => $this->managerLeaveDayTypes(),
-            'rows' => array_map(function (array $l) use ($days, $date, $siteId, $settings, $window, $open, $requests, &$locked): array {
+            'rows' => array_map(function (array $l) use ($days, $date, $siteId, $settings, $window, $open, $requests, $signed, &$locked): array {
                 [$e, $section] = $l;
                 $day = $days[$e['id']][$date];
                 $type = (string) $day['type'];
@@ -102,6 +123,7 @@ final class SiteDay
                 $departureOnly = ! $window && self::isOpenHere($day, $siteId, EmployeeType::from($type));
                 $whyNot = match (true) {
                     $locked[$type] => 'locked',
+                    isset($signed[$e['id']]) => 'signed',
                     ! $window && ! $departureOnly => 'window',
                     self::hrDay($day) => 'hr_day',
                     isset($open[$e['id']]) => 'open_day',
@@ -112,13 +134,13 @@ final class SiteDay
                     'employee' => ['id' => $e['id'], 'code' => $e['code'], 'name_ar' => $e['name_ar'], 'name_en' => $e['name_en'], 'type' => $type],
                     'section' => $section,
                     'shift' => EffectiveDays::fieldShift($e, $date, $settings),
-                    'day' => array_intersect_key($day, array_flip(self::DAY)),
+                    'day' => self::shownDay($day),
                     'can_edit' => $whyNot === null,
                     'why_not' => $whyNot,
                     'departure_only' => $whyNot === null && $departureOnly,
                     'open_date' => $open[$e['id']]['date'] ?? null,
                     'open_site_id' => $open[$e['id']]['site_id'] ?? null,
-                    'requests' => ['overtime' => null, 'advance' => null, ...($requests[$e['id']] ?? [])],
+                    'requests' => ['overtime' => null, 'advance' => null, 'late' => null, 'early' => null, ...($requests[$e['id']] ?? [])],
                 ];
             }, $listed),
         ];
@@ -127,6 +149,7 @@ final class SiteDay
     /**
      * The site manager's save, all or nothing (owner, 2026-11-04). A row outside the day's list is 404. Every refused row is one detail
      * of the 422, with its stable code:
+     * - the site manager signed the person's period: only HR edits it now (`signed_period`, owner 2026-11-29);
      * - past the yesterday window, only an open day's departure here (`departure_only`; any other row `outside_manager_window`), until
      *   the period is locked; each such save is a past-day edit, and HR hears of it at once (owner, 2026-11-05);
      * - a day HR recorded (or an approved request wrote) is HR's to change or clear: `hr_day`;
@@ -155,6 +178,7 @@ final class SiteDay
             $window = $this->windowAllows($date, $settings);
             $allowedLeave = array_values($this->managerLeaveDayTypes());
             $open = $this->openDays(array_values(array_filter(array_map(fn (array $r) => $byId[(string) $r['employee_id']] ?? null, $rows))), $date, $managerId);
+            $signed = $this->signoffs->signedOn(array_values($byId), $date);
 
             $refused = [];
             $out = [];
@@ -167,6 +191,7 @@ final class SiteDay
                 $target = $clear ? null : ($row['site_id'] === null ? null : (string) $row['site_id']);
                 $type = EmployeeType::from((string) $stored['type']);
                 $reason = match (true) {
+                    isset($signed[$e['id']]) => [AttendanceRefusal::SignedPeriod, []],
                     ! $window && ! self::isOpenHere($stored, $siteId, $type) => [AttendanceRefusal::OutsideManagerWindow, ['until' => $settings['manager_yesterday_until']]],
                     ! $window && ! self::onlyDeparture($row, $stored, $siteId) => [AttendanceRefusal::DepartureOnly, []],
                     self::hrDay($stored) => [AttendanceRefusal::HrDay, []],
@@ -188,11 +213,13 @@ final class SiteDay
                 $in = $values['in_time'] ?? null;
                 $departure = $values['out_time'] ?? null;
                 $timesChanged = $stored['site_id'] !== $target || $stored['in_time'] !== $in || $stored['out_time'] !== $departure;
-                if ($timesChanged && in_array($type, [EmployeeType::Engineer, EmployeeType::DayLaborer], true)) {
+                // Overtime waits for HR as a request only where the type's setting says so (owner, 2026-12-04); otherwise any request
+                // left from an earlier entry is withdrawn (minutes 0) and the day keeps the minutes AttendanceDays computes.
+                if ($timesChanged && $type !== EmployeeType::Office) {
                     $minutes = 0;
-                    if ($in !== null && $departure !== null) {
+                    if ($in !== null && $departure !== null && DayRules::overtimeNeedsApproval($type->value, $settings)) {
                         $shift = EffectiveDays::fieldShift($e, $date, $settings);
-                        $minutes = DayRules::workerMinutes($shift['start'], $shift['end'], $in, $departure)['ot'];
+                        $minutes = DayRules::shiftMinutes($shift['start'], $shift['end'], $in, $departure, (int) $settings['night_shift_window_minutes'])['ot'];
                     }
                     $overtime[$e['id']] = [$in, $departure, $minutes];
                 }

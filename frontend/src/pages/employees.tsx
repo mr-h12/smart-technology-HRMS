@@ -1,6 +1,7 @@
-import { Archive, Briefcase, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, FileText, HardHat, History as HistoryIcon, IdCard, KeyRound, type LucideIcon, MapPin, PencilLine, RotateCcw, UserCog, UserPlus, Users, Wrench } from 'lucide-react'
+import { Archive, Banknote, Briefcase, GraduationCap, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, DoorOpen, FileText, HardHat, History as HistoryIcon, IdCard, KeyRound, type LucideIcon, MapPin, MessageCircle, Package, PencilLine, RotateCcw, TriangleAlert, UserCheck, UserCog, UserPlus, Users, Wrench } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { MiniStat, type Tone } from '@/components/cards/StatCard'
 import { Alert } from '@/components/common/Alert'
@@ -20,7 +21,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTi
 import { Textarea } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { accountLabel, cairoToday, ErrorBanner, Field, type Errs, FormDialog, type FormApi, formatTime, ltrDates, type Row, SelectField, stopAtMissingPeriod, TextField, toErrs, useForm, useMoney } from '@/components/form'
+import { accountLabel, cairoToday, ErrorBanner, Field, type Errs, FormDialog, type FormApi, formatTime, localName, ltrDates, type Row, SelectField, stopAtMissingPeriod, TextField, toErrs, useForm, useMoney } from '@/components/form'
 import { useDebounced } from '@/hooks/useDebounced'
 import { ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -29,6 +30,14 @@ import { cn } from '@/lib/utils'
 import { RESIDENCES, USERS, useApi, useList, useSave, WORK_SITES } from '@/lib/query'
 import { noGenerator } from './console'
 import { EmployeeAttendance } from './employee-attendance'
+import { Advances } from './employee-advances'
+import { Custody } from './employee-custody'
+import { EmployeeTraining } from './training'
+import { Warnings } from './employee-warnings'
+import { Offboarding } from './employee-offboarding'
+import { Onboarding } from './employee-onboarding'
+import { CANDIDATES_PATH, type HireFrom } from './candidates'
+import { Messages } from './employee-messages'
 import { Documents } from './employee-documents'
 import { Leave } from './employee-leave'
 
@@ -37,7 +46,7 @@ const WORKERS = ['permanent_worker', 'day_laborer'] // a worker belongs to a hom
 const SITED = [...WORKERS, 'office'] // an office employee's site only lists them at it in HR's filter; they keep a manager too
 const GENDERS = ['male', 'female']
 const PAY_METHODS = ['cash', 'bank']
-const IDENTITY = ['name_ar', 'name_en', 'fingerprint_name', 'gender', 'national_id', 'insurance_no', 'phone', 'address', 'department', 'residence_id', 'pay_method', 'bank_account', 'hire_date', 'contract_end_date', 'termination_date', 'termination_reason', 'hr_notes']
+const IDENTITY = ['name_ar', 'name_en', 'fingerprint_name', 'gender', 'national_id', 'insurance_no', 'phone', 'email', 'address', 'department', 'residence_id', 'pay_method', 'bank_account', 'hire_date', 'contract_end_date', 'termination_date', 'termination_reason', 'hr_notes']
 const PAY = ['salary', 'raise', 'insured_basic', 'daily_wage', 'shift_start', 'shift_end']
 
 
@@ -107,7 +116,8 @@ export function EmployeesPage() {
   const open = (id: string, i: number) => navigate(`/employees/${id}`, { state: { list: `/employees?${new URLSearchParams(filters)}`, pos: (page - 1) * PAGE + i, total } })
   const notes = rows.some((r) => 'hr_notes' in r) // the server sends notes only to the viewers allowed to read them
   const types = TYPES.filter((v) => office || v !== 'office')
-  const stats = STATS.filter(([k]) => office || k !== 'office')
+  // a site manager reads only name, phone, address, department, residence and site (owner, 2026-11-19): no counts by type either
+  const stats = office ? STATS : STATS.filter(([k]) => k === 'total')
 
   return (
     <div className="space-y-6">
@@ -126,7 +136,7 @@ export function EmployeesPage() {
         }
       />
 
-      <div className={cn('grid grid-cols-2 gap-3', stats.length === 5 ? 'sm:grid-cols-3 xl:grid-cols-5' : 'xl:grid-cols-4')}>
+      <div className={cn('grid grid-cols-2 gap-3', stats.length === 5 ? 'sm:grid-cols-3 xl:grid-cols-5' : stats.length === 1 ? 'sm:grid-cols-3' : 'xl:grid-cols-4')}>
         {stats.map(([k, icon, tone]) => (
           <MiniStat key={k} label={t(`employee.stat.${k}`)} value={counts?.[k] ?? '—'} icon={icon} tone={tone} />
         ))}
@@ -135,8 +145,8 @@ export function EmployeesPage() {
       <Card className="overflow-hidden">
         <div className="space-y-3 border-b p-4">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-            <SearchInput value={q} onChange={(v) => { setQ(v); filter({ q: v }) }} placeholder={t('employee.search')} className="sm:w-full sm:max-w-md" />
-            <FilterSelect value={type} onChange={(v) => filter({ type: v })} label={t('employee.type')} allLabel={t('employee.allTypes')} options={types.map((v) => [v, t(`enum.type.${v}`)])} />
+            <SearchInput value={q} onChange={(v) => { setQ(v); filter({ q: v }) }} placeholder={t(office ? 'employee.search' : 'employee.searchNameCode')} className="sm:w-full sm:max-w-md" />
+            {office && <FilterSelect value={type} onChange={(v) => filter({ type: v })} label={t('employee.type')} allLabel={t('employee.allTypes')} options={types.map((v) => [v, t(`enum.type.${v}`)])} />}
             {office && (
               <SegmentedControl
                 label={t('employee.archive.view')}
@@ -166,11 +176,11 @@ export function EmployeesPage() {
               <TableRow>
                 <TableHead>{t('employee.employee')}</TableHead>
                 <TableHead className="hidden sm:table-cell">{t('employee.code')}</TableHead>
-                <TableHead className="hidden sm:table-cell">{t('employee.type')}</TableHead>
+                {office ? <TableHead className="hidden sm:table-cell">{t('employee.type')}</TableHead> : <TableHead>{t('employee.phone')}</TableHead>}
                 <TableHead className="hidden md:table-cell">{t('employee.department')}</TableHead>
-                <TableHead className="hidden xl:table-cell">{t('employee.hire_date')}</TableHead>
+                {office && <TableHead className="hidden xl:table-cell">{t('employee.hire_date')}</TableHead>}
                 {notes && <TableHead className="hidden md:table-cell">{t('employee.hr_notes')}</TableHead>}
-                <TableHead>{t(archive ? 'employee.termination_date' : 'employee.status')}</TableHead>
+                {office && <TableHead>{t(archive ? 'employee.termination_date' : 'employee.status')}</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -197,13 +207,15 @@ export function EmployeesPage() {
                       </div>
                     </TableCell>
                     <TableCell className="hidden font-mono text-xs text-muted-foreground sm:table-cell">{e.code}</TableCell>
-                    <TableCell className="hidden sm:table-cell">{badge || '—'}</TableCell>
+                    {office ? <TableCell className="hidden sm:table-cell">{badge || '—'}</TableCell> : <TableCell><bdi dir="ltr">{e.phone ?? '—'}</bdi></TableCell>}
                     <TableCell className="hidden md:table-cell">{e.department ?? '—'}</TableCell>
-                    <TableCell className="hidden text-muted-foreground xl:table-cell">{e.hire_date ?? '—'}</TableCell>
+                    {office && <TableCell className="hidden text-muted-foreground xl:table-cell">{e.hire_date ?? '—'}</TableCell>}
                     {notes && <TableCell className="hidden md:table-cell">{e.hr_notes ? <NoteCell note={e.hr_notes} /> : '—'}</TableCell>}
-                    <TableCell>
-                      {archive ? e.termination_date : <StatusBadge variant={leaving ? 'neutral' : 'success'} label={leaving ? ltrDates(t('employee.leavesOn', { date: e.termination_date })) : t('status.active')} />}
-                    </TableCell>
+                    {office && (
+                      <TableCell>
+                        {archive ? e.termination_date : <StatusBadge variant={leaving ? 'neutral' : 'success'} label={leaving ? ltrDates(t('employee.leavesOn', { date: e.termination_date })) : t('status.active')} />}
+                      </TableCell>
+                    )}
                   </TableRow>
                 )
               })}
@@ -240,6 +252,13 @@ const TABS: [string, LucideIcon][] = [
   ['history', HistoryIcon],
   ['documents', FileText],
   ['leave', CalendarDays],
+  ['advances', Banknote],
+  ['custody', Package],
+  ['training', GraduationCap],
+  ['warnings', TriangleAlert],
+  ['onboarding', UserCheck],
+  ['messages', MessageCircle],
+  ['offboarding', DoorOpen],
   ['attendance', CalendarCheck],
 ]
 
@@ -335,7 +354,13 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { state } = useLocation() // a tab change keeps the list context the Pager reads
-  const { form, set } = useForm({ gender: 'male', pay_method: 'cash', type: 'office', ...(emp && Object.fromEntries(IDENTITY.map((k) => [k, emp[k] ?? '']))) })
+  // «تعيين» from the candidates page hands the candidate in the router state; the form starts from it and links the employee on save
+  const from: HireFrom['candidate'] | undefined = !emp ? (state as Partial<HireFrom> | null)?.candidate : undefined
+  const { form, set } = useForm({
+    gender: 'male', pay_method: 'cash', type: 'office',
+    ...(from && { name_ar: from.name_ar, gender: from.gender, phone: from.phone ?? '', address: from.address ?? '', hire_date: from.start_date, effective_from: from.start_date, salary: String(Number(from.salary)), ...(from.type && { type: from.type }) }),
+    ...(emp && Object.fromEntries(IDENTITY.map((k) => [k, emp[k] ?? '']))),
+  })
   const { data: residences = [], err: residencesErr } = useApi<Row[]>(RESIDENCES)
   const send = useSave() // refreshes every employees list and summary, and the detail
   const [err, setErr] = useState<unknown>()
@@ -345,6 +370,8 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
   // the server decides it (termination date before today in Cairo): the page then only reads, bar Reactivate and the leaving details
   const archived = emp?.archived === true
   const editable = can(id ? 'employee.edit' : 'employee.create') && !archived
+  // a site manager's profile: only name, phone, address, department, residence and site come from the server (owner, 2026-11-19)
+  const scoped = !!emp && !can('employee.view.all') && !can('employee.edit')
 
   async function save(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault()
@@ -357,6 +384,11 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
         await send(`/employees/${id}`, { method: 'PATCH', body })
       } else {
         const e = await send<Row>('/employees', { body: clean(form, [...IDENTITY, ...payFields(form.type), 'type', 'effective_from']) })
+        if (from) {
+          // the employee exists now; a failed link only leaves the candidate open, which HR sees on the candidates page
+          await send(`${CANDIDATES_PATH}/${from.id}/hired`, { body: { employee_id: e.id, version: from.version } }, [CANDIDATES_PATH])
+            .catch(() => toast.error(t('candidates.linkFailed')))
+        }
         navigate(`/employees/${e.id}`)
       }
     } catch (e) {
@@ -385,8 +417,9 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
             <TextField name="fingerprint_name" label={t('employee.fingerprint_name')} {...f} />
             <SelectField name="gender" label={t('employee.gender')} options={GENDERS.map((v) => [v, t(`enum.gender.${v}`)])} {...f} />
             {has('national_id') && <TextField name="national_id" label={t('employee.national_id')} inputMode="numeric" {...f} />}
-            {has('insurance_no') && <TextField name="insurance_no" label={t('employee.insurance_no')} {...f} />}
+            {has('insurance_no') && <TextField name="insurance_no" label={t('employee.insurance_no')} inputMode="numeric" dir="ltr" {...f} />}
             <TextField name="phone" label={t('employee.phone')} inputMode="numeric" autoComplete="tel" maxLength={11} {...f} />
+            <TextField name="email" ns="emp-" label={t('employee.email')} type="email" dir="ltr" autoComplete="email" maxLength={255} {...f} />
             <TextField name="address" label={t('employee.address')} {...f} />
           </>
         ))}
@@ -437,7 +470,10 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
 
   const worker = WORKERS.includes(emp.current_type)
   const sited = SITED.includes(emp.current_type)
-  const tabs = TABS.filter(([v]) => (v !== 'manager' || !worker) && (v !== 'site' || sited) && (v !== 'leave' || (can('leave.view') && emp.current_type !== 'day_laborer')) && (v !== 'documents' || can('employee_document.view') || canUsePdf(can, 'view', 'experience_certificate')) && (v !== 'attendance' || can('attendance.view')))
+  const tabs = scoped
+    // no type, history or manager reaches a site manager: the profile, and documents only with the Developer's grant (D2)
+    ? TABS.filter(([v]) => v === 'profile' || (v === 'documents' && can('employee_document.view')))
+    : TABS.filter(([v]) => (v !== 'manager' || !worker) && (v !== 'site' || sited) && (v !== 'leave' || (can('leave.view.all') && emp.current_type !== 'day_laborer')) && (v !== 'documents' || can('employee_document.view') || canUsePdf(can, 'view', 'experience_certificate')) && (v !== 'attendance' || can('attendance.view')) && (v !== 'advances' || can('payroll.view')) && (v !== 'custody' || can('custody.view')) && (v !== 'training' || can('training.view')) && (v !== 'warnings' || can('warning.view')) && (v !== 'offboarding' || can('offboarding.view')) && (v !== 'onboarding' || can('probation.view')) && (v !== 'messages' || can('message.view')))
   const tab = tabs.some(([v]) => v === params.get('tab')) ? params.get('tab')! : 'profile'
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -459,13 +495,13 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
         </div>
         {emp.current_type && <Badge variant="info" className="self-start sm:self-center">{t(`enum.type.${emp.current_type}`)}</Badge>}
         <dl className="grid gap-1 text-sm">
-          {sited && (
+          {(sited || scoped) && (
             <div className="flex gap-2">
               <dt className="text-muted-foreground">{t('site.home')}</dt>
               <dd>{emp.current_site?.name_ar ?? t('site.homeNone')}</dd>
             </div>
           )}
-          {!worker && (
+          {!worker && !scoped && (
             <div className="flex gap-2">
               <dt className="text-muted-foreground">{t('manager.title')}</dt>
               <dd>{emp.current_manager?.name ?? t('manager.none')}</dd>
@@ -514,7 +550,7 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
         {/* Only the active panel is mounted: a hidden panel stays labelled by its trigger, so «المدير» would also name the manager panel. */}
         <TabsContent key={tab} value={tab}>
           {{
-            profile,
+            profile: scoped ? <ScopedProfile emp={emp} residences={residences} /> : profile,
             manager: <ManagerHistory emp={emp} />,
             site: <SiteHistory emp={emp} />,
             history: <History emp={emp} readOnly={archived} />,
@@ -526,11 +562,53 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
               </div>
             ),
             leave: <Leave emp={emp} initialYear={params.get('year')} readOnly={archived} />,
+            advances: <Advances emp={emp} readOnly={archived} />,
+            custody: <Custody emp={emp} archived={archived} />,
+            training: <EmployeeTraining emp={emp} />,
+            warnings: <Warnings emp={emp} archived={archived} />,
+            onboarding: <Onboarding emp={emp} archived={archived} />,
+            messages: <Messages emp={emp} archived={archived} />,
+            offboarding: <Offboarding emp={emp} />,
             attendance: <EmployeeAttendance emp={emp} readOnly={archived} />,
           }[tab]}
         </TabsContent>
       </Tabs>
     </div>
+  )
+}
+
+/**
+ * What a site manager reads about an employee they reach (owner, 2026-11-19): labels and values, never boxes that look editable. The
+ * server sends nothing else; the residence is named from the residences list.
+ */
+function ScopedProfile({ emp, residences }: { emp: Row; residences: Row[] }) {
+  const { t, i18n } = useTranslation()
+  const residence = residences.find((r) => r.id === emp.residence_id)
+  const items: [string, React.ReactNode][] = [
+    ['employee.name_ar', emp.name_ar],
+    ['employee.name_en', emp.name_en],
+    ['employee.phone', emp.phone && <bdi dir="ltr">{emp.phone}</bdi>],
+    ['employee.address', emp.address],
+    ['employee.department', emp.department],
+    ['employee.residence', residence && localName(residence, i18n.language)],
+    ['site.home', emp.current_site && localName(emp.current_site, i18n.language)],
+  ]
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('employee.identity')}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+          {items.map(([k, v]) => (
+            <div key={k}>
+              <dt className="text-muted-foreground">{t(k)}</dt>
+              <dd className="mt-0.5 font-medium">{v || '—'}</dd>
+            </div>
+          ))}
+        </dl>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -902,7 +980,10 @@ function History({ emp, readOnly }: { emp: Row; readOnly: boolean }) {
             {emp.type_changes.map((c: Row) => (
               <TableRow key={c.id}>
                 <TableCell>{c.effective_from}</TableCell>
-                <TableCell>{t(`enum.type.${c.type}`)}</TableCell>
+                <TableCell>
+                  {t(`enum.type.${c.type}`)}
+                  {c.first_month_pay && <span className="text-muted-foreground"> · {t(`change.firstMonthPayOption.${c.first_month_pay}`)}</span>}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -980,7 +1061,9 @@ function ChangeDialog({ kind, emp }: { kind: 'type' | 'pay'; emp: Row }) {
     set(k, v)
   }, errs }
   const inForce = typeOn(emp, form.effective_from ?? '')
-  const shown = ['effective_from', ...(kind === 'type' ? ['type'] : payFields(inForce))]
+  // A day laborer becomes a permanent worker on any date; off the 26th (a permanent-worker period start) HR picks the first month's pay (F2).
+  const firstMonthPay = kind === 'type' && inForce === 'day_laborer' && form.type === 'permanent_worker' && !!form.effective_from && !form.effective_from.endsWith('-26')
+  const shown = ['effective_from', ...(kind === 'type' ? ['type', ...(firstMonthPay ? ['first_month_pay'] : [])] : payFields(inForce))]
 
   async function submit(e: React.MouseEvent<HTMLElement>) {
     if (stopAtMissingPeriod(e.currentTarget)) return
@@ -1007,7 +1090,15 @@ function ChangeDialog({ kind, emp }: { kind: 'type' | 'pay'; emp: Row }) {
           <ErrorBanner err={err} shown={shown} />
           <TextField name="effective_from" label={t('change.effective_from')} type="date" {...f} />
           {kind === 'type' ? (
-            <SelectField name="type" label={t('employee.type')} blank options={TYPES.map((v) => [v, t(`enum.type.${v}`)])} {...f} />
+            <>
+              <SelectField name="type" label={t('employee.type')} blank options={TYPES.map((v) => [v, t(`enum.type.${v}`)])} {...f} />
+              {firstMonthPay && (
+                <>
+                  <SelectField name="first_month_pay" label={t('change.firstMonthPay')} blank options={['full', 'prorated'].map((v) => [v, t(`change.firstMonthPayOption.${v}`)])} {...f} />
+                  <p className="text-sm text-muted-foreground">{t('change.firstMonthPayHint')}</p>
+                </>
+              )}
+            </>
           ) : (
             <PayFields type={inForce} {...f} />
           )}

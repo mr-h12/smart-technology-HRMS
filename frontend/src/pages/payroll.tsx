@@ -1,13 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import { CircleDot, PenLine, TriangleAlert, Users } from 'lucide-react'
+import { CircleDot, ExternalLink, PenLine, TriangleAlert, Users } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Alert } from '@/components/common/Alert'
+import type { PdfExport } from '@/components/PdfPanel'
 import { EmptyState } from '@/components/common/EmptyState'
+import { FilterSelect } from '@/components/common/Filters'
 import { PageHeader } from '@/components/common/PageHeader'
 import { PeriodArrows, type PeriodRange } from '@/components/common/PeriodArrows'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -19,15 +21,21 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { queryKey, SITES, useApi, useSave } from '@/lib/query'
+import { queryKey, SITES, useApi, useSave, WORK_SITES } from '@/lib/query'
+import { advancesTab } from '@/lib/advances'
 import { cn, FOCUS } from '@/lib/utils'
+import { BulkDialog, owes, PayoutCells, PayoutFilter, type PayoutFilterValue, PayoutHead, type PayoutWrite, PayoutTotalCells, PayoutTotalsCard, type Payout, type PayoutTotals, filterLines } from './payroll-payout'
+import { PayrollAll } from './payroll-all'
+import { AttendancePrint } from './payroll-attendance-print'
+import { PayslipActions, PayslipRowAction, payslipsOn, usePayslips } from './payroll-payslips'
+import { PayrollActions, PayrollBanner, type PayrollStatus, ReviewTotals, staleToast, type Unsigned, UnsignedWarning } from './payroll-close'
 
 const GROUPS = ['office', 'engineer', 'permanent_worker', 'day_laborer']
 /** HR's entry fields per type besides `note`, as the payroll API takes them (PayrollRules::ENTRY_FIELDS); it refuses any other. */
 const FIELDS: Record<string, string[]> = {
-  office: ['bonus', 'negligence', 'lateness_exemption_minutes', 'travel_days', 'tower_days', 'ot_minutes', 'advances', 'insurance_employee', 'insurance_company', 'income_tax'],
-  engineer: ['deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
-  permanent_worker: ['deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
+  office: ['bonus', 'negligence', 'lateness_exemption_minutes', 'travel_days', 'tower_days', 'ot_minutes', 'insurance_employee', 'insurance_company', 'income_tax'],
+  engineer: ['bonus', 'deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
+  permanent_worker: ['bonus', 'deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
   day_laborer: ['bonus', 'deduction', 'deduction_reason'],
 }
 const COUNTS = ['lateness_exemption_minutes', 'travel_days', 'tower_days', 'ot_minutes']
@@ -42,8 +50,10 @@ const PIN_END = 'md:sticky md:end-0 md:z-10 md:border-s md:after:pointer-events-
 type Override = { id: string; amount: string; reason: string; inputs_changed: boolean }
 type Amount = { computed: string; override: Override | null; final: string }
 type Entry = Record<string, string | number | null>
-type Line = { employee: Row; components: Record<string, Amount>; entry: Entry; flags: string[] }
-type Sheet = { lines: Line[]; totals: Record<string, string>; locked: boolean }
+type Line = { employee: Row; components: Record<string, Amount>; entry: Entry; flags: string[]; payout?: Payout; not_in_sheet?: undefined }
+/** A payment kept for someone the sheet no longer lists: no components, no entry, never expandable. */
+type Synthetic = { employee: Row; not_in_sheet: true; payout: Payout }
+type Sheet = { lines: (Line | Synthetic)[]; totals: Record<string, string>; locked: boolean; payroll: PayrollStatus; payout?: PayoutTotals; unsigned?: Unsigned[] }
 type Day = { date: string; state: string; leave_code: string | null; site_id: string | null; parts: Record<string, string>; day_cost: string; flags: string[] }
 /** A column: a component (HR's input when the type's entry carries it, else computed), or an entry field with no component. */
 type Col = ['component' | 'field', string]
@@ -79,57 +89,105 @@ const Flags = ({ flags }: { flags: string[] }) => {
 }
 
 /**
- * HR's and the CEO's payroll page, URL state `?group=&period=` (group defaults to engineers, the period to the current one): the
+ * HR's and the CEO's payroll page, URL state `?group=&period=&site=` (site: the work-site filter, kept across groups and periods; group defaults to engineers, the period to the current one): the
  * sheet in the shape of the Excel المجمع, one row per employee and a totals row. HR (payroll.manage) types the entry fields in their
  * cells and overrides or reverts a computed one; payroll.view alone reads. Every amount is the API's; the page computes nothing.
  */
 export function PayrollPage() {
-  const { t } = useTranslation()
+  const [params] = useSearchParams()
+  return params.get('group') === 'all' ? <PayrollAll groups={GROUPS} /> : <GroupSheet />
+}
+
+function GroupSheet() {
+  const { t, i18n } = useTranslation()
   const [params, setParams] = useSearchParams()
   const { can } = useAuth()
   const money = useMoney()
   const group = GROUPS.find((g) => g === params.get('group')) ?? 'engineer'
+  const site = params.get('site') ?? ''
   const chosen = params.get('period')
-  const go = (g: string, start?: string) => setParams(start ? { group: g, period: start } : { group: g }, { replace: true })
+  const [payoutFilter, setPayoutFilter] = useState<PayoutFilterValue>('all')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const go = (g: string, start?: string) => { setPayoutFilter('all'); setSelected(new Set()); setParams({ group: g, ...(start && { period: start }), ...(site && { site }) }, { replace: true }) }
+  const pickSite = (v: string) => { setSelected(new Set()); setParams((p) => { const n = new URLSearchParams(p); if (v) n.set('site', v); else n.delete('site'); return n }, { replace: true }) }
+  const { data: workSites } = useApi<Row[]>(can('site.view') ? WORK_SITES : null)
   const { data: period, err: periodErr } = useApi<PeriodRange>(`/attendance/period?${new URLSearchParams({ group, ...(chosen && { period_start: chosen }) })}`)
   const start = chosen ?? period?.start
   const path = start ? `/payroll/${group}/${start}` : null
-  const { data: sheet, err } = useApi<Sheet>(path)
+  // the filter only reads: every write and refresh goes by `path`, whose query key is the prefix of the filtered one
+  const { data: sheet, err } = useApi<Sheet>(path && site ? `${path}?${new URLSearchParams({ site_id: site })}` : path)
   const [panel, setPanel] = useState<Row>()
   const [overriding, setOverriding] = useState<{ id: string; component: string }>()
   const pressed = useRef(false)
   // read from the sheet, not kept from the click: a row saved on the way to the dialog refetches the line it shows
-  const overridden = overriding && sheet?.lines.find((l) => l.employee.id === overriding.id)
-  const editable = can('payroll.manage')
-  const cols = sheet?.lines.length ? columns(group, Object.keys(sheet.lines[0].components)) : []
+  const overridden = overriding && sheet?.lines.find((l): l is Line => !l.not_in_sheet && l.employee.id === overriding.id)
+  // a closed or approved period is frozen: the API refuses every write (423), so the sheet offers none
+  const editable = can('payroll.manage') && sheet?.payroll.state === 'open'
+  const first = sheet?.lines.find((l): l is Line => !l.not_in_sheet)
+  const cols = first ? columns(group, Object.keys(first.components)) : []
+  const state = sheet?.payroll.state
+  // the payout columns come with the sheet's payout block; the filter is over statuses that exist only once approved
+  const payoutOn = !!sheet?.payout && !!state
+  const write = path && start && sheet ? { path, version: sheet.payroll.version, period: start } : undefined
+  // bulk: approved sheets only, for who may pay; only real lines with something left to pay can be ticked
+  const bulk = payoutOn && state === 'approved' && can('payroll.pay')
+  const pickable = (l: Line | Synthetic): l is Line => !l.not_in_sheet && owes(l.payout)
+  const ticked = (sheet?.lines ?? []).filter((l): l is Line => pickable(l) && selected.has(l.employee.id))
+  const visible = sheet ? (state === 'approved' ? filterLines(sheet.lines, payoutFilter) : sheet.lines).filter(pickable) : []
+  const allTicked = visible.length > 0 && visible.every((l) => selected.has(l.employee.id))
+  const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n })
+  const toggleAll = () => setSelected(allTicked ? new Set() : new Set(visible.map((l) => l.employee.id)))
+  // the payslip column: the period's current rows by employee, only once the list has answered
+  const slips = usePayslips(path, payslipsOn(can, state))
+  const slip = payslipsOn(can, state) && sheet ? { rows: new Map((slips.data?.rows ?? []).map((r) => [r.employee_id, r])), loaded: !!slips.data, version: sheet.payroll.version } : undefined
+  const shown = sheet ? (state === 'approved' ? filterLines(sheet.lines, payoutFilter) : sheet.lines) : []
 
   return (
-    <div className="space-y-6">
+    // ponytail: the page is capped at the viewport so the card is the one scroller (both axes) and its sticky head and totals stay in
+    // view; 6rem / 7rem = the navbar (4rem, hardcoded, as in AppLayout) + main's vertical padding (2rem, 3rem from sm).
+    <div className="flex max-h-[calc(100dvh-6rem)] flex-col sm:max-h-[calc(100dvh-7rem)]">
       <PageHeader title={t('nav.payroll')} description={t('payroll.subtitle')} />
-      <Card className="overflow-hidden">
+      <Card tabIndex={0} role="region" aria-label={t('nav.payroll')} className={cn('@container isolate min-h-80 overflow-auto', FOCUS)}>
+        <div className="w-min min-w-full">
+        {/* the blocks above the table stay as wide as the card while it scrolls sideways */}
+        <div className="sticky start-0 w-[100cqi]">
         <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-end">
           <div className="sm:w-56">
-            <SelectField name="group" label={t('attendance.groupLabel')} values={{ group }} set={(_, v) => go(v)} errs={{}} options={GROUPS.map((g) => [g, t(`attendance.group.${g}`)])} />
+            <SelectField name="group" label={t('attendance.groupLabel')} values={{ group }} set={(_, v) => go(v)} errs={{}} options={[['all', t('attendance.group.all')], ...GROUPS.map((g): [string, string] => [g, t(`attendance.group.${g}`)])]} />
           </div>
           <PeriodArrows period={period} onMove={(s) => go(group, s)} />
+          {workSites && <FilterSelect value={site} onChange={pickSite} label={t('attendance.siteFilter')} allLabel={t('attendance.allSites')} options={workSites.map((x): [string, string] => [x.id, localName(x, i18n.language)])} />}
+          {payoutOn && state === 'approved' && <PayoutFilter value={payoutFilter} onChange={(v) => { setPayoutFilter(v); setSelected(new Set()) }} />}
+          {bulk && write && <BulkDialog key={path} lines={ticked.map((l) => ({ employee: l.employee, payout: l.payout! }))} path={write.path} version={write.version} period={write.period} onDone={() => setSelected(new Set())} />}
         </div>
         {(err ?? periodErr) !== undefined && <div className="border-b p-4"><ErrorBanner err={err ?? periodErr} shown={[]} /></div>}
+        {sheet && <PayrollBanner payroll={sheet.payroll} />}
+        {sheet && path && <PayrollActions payroll={sheet.payroll} locked={sheet.locked} path={path} />}
+        {sheet && sheet.payroll.state === 'open' && <UnsignedWarning unsigned={sheet.unsigned ?? []} />}
+        {sheet && path && start && <PayslipActions key={path} group={group} start={start} path={path} payroll={sheet.payroll} />}
+        {sheet?.payout && state === 'approved' && <PayoutTotalsCard payout={sheet.payout} />}
+        {sheet && !can('payroll.manage') && <ReviewTotals totals={sheet.totals} lines={sheet.lines.filter((l): l is Line => !l.not_in_sheet)} />}
         {sheet && !sheet.locked && <div className="border-b p-4"><Alert tone="warning">{t('payroll.notLocked')}</Alert></div>}
+        </div>
         {!sheet ? (
           (err ?? periodErr) === undefined && <TableSkeleton rows={8} />
         ) : !sheet.lines.length ? (
-          <EmptyState icon={Users} title={t('payroll.empty')} />
+          <EmptyState icon={Users} title={t(site ? 'payroll.emptySite' : 'payroll.empty')} />
         ) : (
           // each cell owns its row line, as the attendance grid: collapsed borders leave a band under a sticky cell. Head and
-          // totals sit on `secondary`, which equals `muted` in light mode and stands out from the card in dark mode.
-          // The scroll padding keeps a focused cell clear of the sticky columns (their widths: the name button's max plus the column's
-          // 1 px edge line, 145 / 241 px; the widest net cell, an override with both icons, about 140 px).
-          <Table scroller="scroll-ps-36.25 sm:scroll-ps-60.25 md:scroll-pe-40" className="border-separate border-spacing-0 [&_td]:border-b [&_th]:border-b [&_th]:tracking-normal [&_th]:normal-case">
-            <TableHeader className="bg-secondary">
+          // totals sit on `secondary`, which equals `muted` in light mode and stands out from the card in dark mode. Their cells
+          // (never the thead, tfoot or tr) are sticky to the card, the only scroller; the table's own wrapper does not scroll.
+          // The scroll margin on the body cells keeps a focused cell clear of the sticky head and totals (80 / 48 px: the head
+          // wraps to 2-3 lines in the payout layout, 65 px measured) and columns (their widths: the name button's max plus the
+          // column's 1 px edge line, 145 / 241 px; the widest net cell, an override with both icons, about 140 px).
+          <Table scroller="overflow-visible" className="border-separate border-spacing-0 [&_td]:border-b [&_th]:border-b [&_th]:tracking-normal [&_th]:normal-case">
+            <TableHeader className="bg-secondary [&_th]:sticky [&_th]:top-0 [&_th]:z-20 [&_th]:bg-secondary">
               <TableRow className="hover:bg-transparent">
-                <TableHead className={cn(PIN_START, 'bg-secondary')}>{t('attendance.employee')}</TableHead>
+                <TableHead className={cn(PIN_START, 'z-30! bg-secondary')}>{t('attendance.employee')}</TableHead>
                 <TableHead>{t('payroll.flags')}</TableHead>
-                {cols.map((col) => <TableHead key={col.join(':')} className={cn('min-w-24 whitespace-normal', !TEXTS.includes(col[1]) && 'text-end', col[1] === 'net' && cn(PIN_END, 'bg-secondary'))}>{colLabel(t, col)}</TableHead>)}
+                {payoutOn && <PayoutHead state={state!} pick={bulk ? { checked: allTicked, toggle: toggleAll } : undefined} />}
+                {slip && <TableHead className="min-w-40 whitespace-normal">{t('payroll.payslip.head')}</TableHead>}
+                {cols.map((col) => <TableHead key={col.join(':')} className={cn('min-w-24 whitespace-normal', !TEXTS.includes(col[1]) && 'text-end', col[1] === 'net' && cn(PIN_END, 'md:z-30! bg-secondary'))}>{colLabel(t, col)}</TableHead>)}
               </TableRow>
             </TableHeader>
             {/* Keyboard (or script) focus, either direction:
@@ -137,30 +195,36 @@ export function PayrollPage() {
                   (Chromium most likely makes it before the focus handlers); this select() selects that value whole, so typing
                   replaces a stored amount whatever order the browser selects in;
                 - the control's cell (its padding holds the focus ring; a message under an input can be wider than the input) is
-                  brought inside the scroll padding, clear of the pinned columns and the box edges, which the browser's own focus
+                  brought inside its scroll margin, clear of the sticky head, totals and pinned columns, which the browser's own focus
                   scroll does not do for a control already inside the box. Instant, so it cannot race that scroll.
                 A mouse or touch press focuses within its own mousedown, so `pressed` lasts that long: the caret goes where HR pressed,
                 and the table does not move under the pointer. */}
-            <TableBody onMouseDown={() => { pressed.current = true; setTimeout(() => { pressed.current = false }) }}
+            <TableBody className="[&_td]:scroll-mt-20 [&_td]:scroll-mb-12 [&_td]:scroll-ms-36.25 sm:[&_td]:scroll-ms-60.25 md:[&_td]:scroll-me-40" onMouseDown={() => { pressed.current = true; setTimeout(() => { pressed.current = false }) }}
               onFocus={(e) => {
                 if (pressed.current) return
                 if (e.target instanceof HTMLInputElement) e.target.select()
                 e.target.closest('td')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
               }}>
-              {sheet.lines.map((line) => (
-                <LineRow key={`${path}|${line.employee.id}`} line={line} cols={cols} group={group} path={path!} editable={editable}
+              {shown.map((line) => line.not_in_sheet ? (
+                <SyntheticRow key={`${path}|${line.employee.id}`} line={line} cols={cols.length} state={state!} write={write!} pick={bulk ? null : undefined} payslip={!!slip} />
+              ) : (
+                <LineRow key={`${path}|${line.employee.id}`} line={line} cols={cols} group={group} path={path!} editable={editable} payoutState={payoutOn ? state : undefined} write={write} slip={slip} pick={bulk ? (pickable(line) ? { checked: selected.has(line.employee.id), toggle: () => toggle(line.employee.id) } : null) : undefined}
                   onOpen={() => setPanel(line.employee)} onOverride={(component) => setOverriding({ id: line.employee.id, component })} />
               ))}
             </TableBody>
-            <tfoot className="bg-secondary font-semibold">
+            <tfoot className="bg-secondary font-semibold [&_td]:sticky [&_td]:bottom-0 [&_td]:z-20 [&_td]:border-t [&_td]:bg-secondary">
               <tr>
-                <TableCell className={cn(PIN_START, 'bg-secondary')}>{t('payroll.total')}</TableCell>
+                <TableCell className={cn(PIN_START, 'z-30! bg-secondary')}>{t('payroll.total')}</TableCell>
                 <TableCell />
-                {cols.map(([kind, key]) => <TableCell key={`${kind}:${key}`} className={cn('text-end', key === 'net' && cn(PIN_END, 'bg-secondary'))}>{kind === 'component' && money(sheet.totals[key])}</TableCell>)}
+                {payoutOn && <PayoutTotalCells totals={sheet.payout!} state={state!} pick={bulk} />}
+                {slip && <TableCell />}
+                {cols.map(([kind, key]) => <TableCell key={`${kind}:${key}`} className={cn('text-end', key === 'net' && cn(PIN_END, 'md:z-30! bg-secondary'))}>{kind === 'component' && money(sheet.totals[key])}</TableCell>)}
               </tr>
             </tfoot>
           </Table>
         )}
+        {sheet && sheet.lines.length > 0 && !shown.length && <p data-testid="payout-no-match" className="sticky start-0 w-[100cqi] p-4 text-sm text-muted-foreground">{t('payroll.payout.noMatch')}</p>}
+        </div>
       </Card>
       {panel && path && <DaysPanel employee={panel} path={path} onClose={() => setPanel(undefined)} />}
       {overriding && overridden && path && <OverrideDialog line={overridden} component={overriding.component} path={path} onClose={() => setOverriding(undefined)} />}
@@ -175,7 +239,7 @@ export function PayrollPage() {
  * version, so a refetch meanwhile cannot turn the write into an overwrite). A 409 drops the typing and reloads. A refusal that
  * arrives once the row is gone is a toast naming the employee; closing the tab with typing on a row asks first.
  */
-function LineRow({ line, cols, group, path, editable, onOpen, onOverride }: { line: Line; cols: Col[]; group: string; path: string; editable: boolean; onOpen: () => void; onOverride: (component: string) => void }) {
+function LineRow({ line, cols, group, path, editable, payoutState, write, slip, pick, onOpen, onOverride }: { line: Line; cols: Col[]; group: string; path: string; editable: boolean; payoutState?: string; write?: PayoutWrite; slip?: { rows: Map<string | null, PdfExport>; loaded: boolean; version: number | null }; pick?: { checked: boolean; toggle: () => void } | null; onOpen: () => void; onOverride: (component: string) => void }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const save = useSave()
@@ -230,6 +294,10 @@ function LineRow({ line, cols, group, path, editable, onOpen, onOverride }: { li
       const message = e instanceof ApiError && e.details.length ? e.details.map((d) => d.message).join(' ') : e instanceof Error ? e.message : String(e)
       if (e instanceof ApiError && e.status === 409) {
         toast.error(t('payroll.conflict', { name }))
+        done = true
+      } else if (e instanceof ApiError && e.status === 423) {
+        // closed meanwhile: drop the typing; the refetch below brings the frozen sheet
+        toast.error(t('errors.payroll_period_closed'))
         done = true
       } else if (alive.current && e instanceof ApiError && e.details.some((d) => d.field && fields.includes(d.field))) {
         flushSync(() => setErrs(toErrs(e)))
@@ -298,6 +366,11 @@ function LineRow({ line, cols, group, path, editable, onOpen, onOverride }: { li
         ) : (
           <span className={look}>{body}</span>
         )}
+        {key === 'advances' && (
+          <Link to={advancesTab(line.employee.id)} title={t('advances.payrollLink', { name })} aria-label={t('advances.payrollLink', { name })} className={cn(FOCUS, 'inline-flex min-h-tap min-w-tap items-center justify-center rounded-md text-muted-foreground hover:bg-muted')}>
+            <ExternalLink aria-hidden className="size-3.5" />
+          </Link>
+        )}
       </TableCell>
     )
   }
@@ -320,7 +393,29 @@ function LineRow({ line, cols, group, path, editable, onOpen, onOverride }: { li
         </button>
       </TableCell>
       <TableCell className="min-w-32 whitespace-normal"><Flags flags={line.flags} /></TableCell>
+      {payoutState && write && <PayoutCells line={line} state={payoutState} write={write} pick={pick} />}
+      {slip && <TableCell className="min-w-40 whitespace-normal">{slip.loaded && <PayslipRowAction employeeId={line.employee.id} row={slip.rows.get(line.employee.id)} path={path} version={slip.version} />}</TableCell>}
       {cols.map(cell)}
+    </TableRow>
+  )
+}
+
+/** A payment kept for an employee the sheet no longer lists: name and payout cells only, no days panel, no entry, no override. */
+function SyntheticRow({ line, cols, state, write, pick, payslip }: { line: Synthetic; cols: number; state: string; write: PayoutWrite; pick?: null; payslip: boolean }) {
+  const { t, i18n } = useTranslation()
+  const name = localName(line.employee, i18n.language)
+  return (
+    <TableRow className="group hover:bg-muted">
+      <TableCell className={cn(PIN_START, 'bg-card group-hover:bg-muted')}>
+        <span title={name} className="flex max-w-36 items-center gap-2 sm:max-w-60">
+          <span className="text-muted-foreground">{line.employee.code}</span>
+          <bdi className="truncate font-medium">{name}</bdi>
+        </span>
+      </TableCell>
+      <TableCell className="min-w-32 whitespace-normal"><StatusBadge variant="warning" dot={false} label={t('payroll.payout.notInSheet')} /></TableCell>
+      <PayoutCells line={line} state={state} write={write} pick={pick} />
+      {payslip && <TableCell />}
+      <TableCell colSpan={cols} />
     </TableRow>
   )
 }
@@ -338,8 +433,15 @@ function OverrideDialog({ line, component, path, onClose }: { line: Line; compon
     <FormDialog open onOpenChange={(v) => !v && onClose()} title={t(o ? 'payroll.override.revertTitle' : 'payroll.override.title', names)} description={t(o ? 'payroll.override.revertBody' : 'payroll.override.body')}
       init={{ amount: '', reason: '' }} shown={['amount', 'reason']} footer={o ? 'payroll.override.revert' : 'payroll.override.save'}
       validate={(f) => ({ ...(!o && !f.amount.trim() && { amount: t('payroll.override.amountRequired') }), ...(!f.reason.trim() && { reason: t(o ? 'payroll.override.revertReasonRequired' : 'payroll.override.reasonRequired') }) })}
-      submit={(f) => (o ? send(`${base}/${o.id}`, { method: 'DELETE', body: { reason: f.reason } }) : send(base, { body: { component, amount: f.amount, reason: f.reason } }))}
-      onDone={() => toast.success(t('common.saved'))}>
+      submit={async (f) => {
+        try {
+          return await (o ? send(`${base}/${o.id}`, { method: 'DELETE', body: { reason: f.reason } }) : send(base, { body: { component, amount: f.amount, reason: f.reason } }))
+        } catch (e) {
+          if (staleToast(e, t, [423])) return false as const // closed meanwhile: a toast, and the sheet reloads frozen
+          throw e
+        }
+      }}
+      onDone={(r) => r !== false && toast.success(t('common.saved'))}>
       {({ values, set, errs }) => (
         <>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -369,6 +471,7 @@ function OverrideDialog({ line, component, path, onClose }: { line: Line; compon
 function DaysPanel({ employee, path, onClose }: { employee: Row; path: string; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const money = useMoney()
+  const { can } = useAuth()
   const lang = i18n.language
   const { data: line, err } = useApi<Line & { days: Day[] }>(`${path}/employees/${employee.id}`)
   const { data: sites = [] } = useApi<Row[]>(SITES)
@@ -386,6 +489,7 @@ function DaysPanel({ employee, path, onClose }: { employee: Row; path: string; o
       <SheetContent side="right" aria-describedby={undefined}>
         <SheetHeader>
           <SheetTitle>{t('payroll.daysOf', { name: localName(employee, lang) })}</SheetTitle>
+          {can('hr_forms.generate.all') && can('hr_forms.view.all') && can('payroll.view') && <AttendancePrint path={path} employeeId={String(employee.id)} name={localName(employee, lang)} />}
         </SheetHeader>
         <div className="grid flex-1 content-start gap-4 overflow-y-auto overscroll-contain p-5">
           <ErrorBanner err={err} shown={[]} />

@@ -17,7 +17,7 @@ Office staff, engineers and permanent workers together: everyone paid a monthly 
 _Avoid_: permanent employees, مثبتين (alone; it is ambiguous)
 
 **Site manager** (مدير الموقع):
-An account holder who covers one or more sites and records attendance and absence for the people they reach on a date: the workers whose home site is one of their sites, and the engineers assigned to them. Office staff are in no site manager's reach. A site manager never sees or sets wages; HR owns them. A site manager never reaches their own employee record: HR records their attendance, leave and requests like anyone else's (owner, 2026-11-12).
+An account holder who covers one or more sites (a site has one site manager; a manager may cover several sites, owner, 2026-11-19) and records attendance and absence for the people they reach on a date: the workers whose home site is one of their sites, and the engineers assigned to them. Office staff are in no site manager's reach. A site manager never sees or sets wages; HR owns them. Exception (owner, 2026-11-19): a site manager proposes a daily wage for a new day laborer they add, or a new daily wage for a day laborer they reach (Youssef, 2026-11-19, #79), and sees that proposal's outcome only when they open it (the wage HR approved, or HR's required reason for refusing); their list of proposals carries no figure (Youssef, 2026-11-19). A site manager never reaches their own employee record: HR records their attendance, leave and requests like anyone else's (owner, 2026-11-12).
 _Avoid_: team lead, مسؤول التيم (chosen 2026-11-03, dropped 2026-11-04), supervisor; manager or مدير alone only where the site is obvious
 
 **Fingerprint name**:
@@ -54,11 +54,11 @@ The day laborers on a site's list for one date: those whose home site it is, cha
 _Avoid_: team, gang, roster (that is the whole list, workers and engineers)
 
 **Proposed laborer** (عامل مقترح):
-A new day laborer a site manager adds to today's crew, with their name, gender, optional mobile and a proposed wage. HR's site workbook can also create one, with a national ID, an optional mobile, residence and proposed wage, and gender male until HR changes it (the owner's default, 2026-11-12); with no proposed wage HR sets the wage on the employee's page. They have no home site and no pay row until HR approves the wage; if HR refuses it, they end on that day and leave every crew, and the days already recorded wait for HR.
+A new day laborer a site manager adds to today's crew, with a three-part name, gender, an optional 14-digit national ID, optional mobile and a proposed wage (owner, 2026-11-19); a name or national ID someone already has shows that person first. HR's site workbook can also create one, with a national ID, an optional mobile, residence and proposed wage, and gender male until HR changes it (the owner's default, 2026-11-12); with no proposed wage HR sets the wage on the employee's page. They have no home site and no pay row until HR approves the wage; if HR refuses it, they end on that day and leave every crew, and the days already recorded wait for HR.
 _Avoid_: temporary worker, new hire
 
 **Proposed wage** (أجر مقترح):
-The daily wage a site manager types for a proposed laborer. A request, never a pay rate: HR sets the wage when approving it. The site manager never sees a stored wage.
+The daily wage a site manager types for a proposed laborer, or the new daily wage they propose for a day laborer they reach (a wage change, with an optional reason HR reads). A request, never a pay rate: HR sets the wage when approving it. A wage change applies from the date HR picks on approval, which may be past but not inside a locked period, not on a date that already has a pay row and not before a later pay row (Youssef, 2026-11-22); refusing it changes nothing on the laborer. One proposal per laborer waits at a time (accepted by Youssef, 2026-11-22). The site manager never sees a stored wage. Exception (owner, 2026-11-19): a site manager proposes a daily wage for a new day laborer they add, or a new daily wage for a day laborer they reach (Youssef, 2026-11-19, #79), and sees that proposal's outcome only when they open it (the wage HR approved, or HR's required reason for refusing); their list of proposals carries no figure (Youssef, 2026-11-19).
 _Avoid_: wage, rate
 
 **Leave day-type**:
@@ -69,7 +69,13 @@ _Avoid_: leave site
 A request for annual, casual, sick or unpaid leave over a date range, filed by a site manager or HR, approved, refused or escalated to the CEO by HR, and cancellable; approval writes its days into attendance and cancelling an approved one clears them.
 
 **Leave balance** (رصيد الإجازات):
-A monthly employee's annual entitlement for the year minus the annual and casual days stored in attendance and the days HR records as used before the system; it may go negative.
+A monthly employee's annual entitlement for the year, plus the days carried in from the year before, minus the annual and casual days stored in attendance and the days HR records as used before the system; it may go negative.
+
+**Carry-over** (ترحيل الرصيد):
+HR's year-end decision, per employee and from 2027, to move the remaining leave balance of a year into the next, where it is its own line «رصيد مُرحَّل» (carried in); an undecided employee carries nothing.
+
+**Leave cash-out** (صرف نقدي للإجازات):
+HR's year-end request, for an employee with 3 or more full years of service on Dec 31, to pay the remaining balance at the day value of their type; the CEO approves it, and the amount is added to the employee's first payroll period of the next year.
 
 **Annual leave** (اعتيادية):
 A paid leave day-type that counts against the leave balance.
@@ -154,11 +160,16 @@ _Avoid_: bonus, extra
 
 **Fare** (المواصلات):
 The transport amount paid for travelling from a residence to a site, full or half.
-HR sets every fare; the team lead reads their own team's. The residence × site amount is the **default**; a per-worker **override** wins over it. Engineers get a fare only by override; a day laborer with no fare gets 0.
-_Avoid_: الأجرة; transport allowance (for office tower trips, see Tower transport)
+HR sets every fare; the site manager reads their own team's and may ask HR to change one (a **Fare change request**, 2026-11-19). The residence × site amount is the **default**; a per-worker **override** wins over it. Engineers get a fare only by override; a day laborer with no fare gets 0.
+_Avoid_: الأجرة; transport allowance (for office Borg El Arab trips, see Borg El Arab transport)
 
-**Tower transport** (بدل انتقالات البرج):
-An office employee's allowance of a quarter day's pay per tower day.
+**Fare change request** (طلب مواصلات):
+A site manager's request that HR set one employee's daily fare at one of their sites: the amount asked and a reason. It waits for HR, one at a time per employee and site; the fare in force holds until HR approves it as asked or at a revised amount from a date HR picks, or rejects it with a reason (owner, 2026-11-19). **Stopped (owner, 2026-12-15):** HR alone sets fares; a site manager has no transport screen and sends no request. The table keeps the history; the requests still pending were refused.
+_Avoid_: fare edit (the manager never sets a fare)
+
+**Borg El Arab transport** (بدل انتقالات البرج):
+An office employee's allowance for each day spent in Borg El Arab (برج العرب, the city) on site or sales visits to customers: a day's pay ÷ the setting `tower_transport_divisor` (seeded 4). The code keeps the `tower_` names; they mean Borg El Arab. One Borg El Arab allowance for now; a list of destinations, each with its own rate, is built only when a second destination exists, and today's Borg El Arab days become its first entry (owner, 2026-12-07).
+_Avoid_: tower
 
 **Day cost**:
 What one recorded day costs the company: day rate plus that day's extras. Summed per site for site costing.
@@ -189,23 +200,74 @@ A value HR types in place of one the system computed, with a reason.
 _Avoid_: manual edit, adjustment
 
 **Payroll sheet** (المرتبات):
-One group's payroll for one period: a line per employee who holds the group's type on some day of the period (leavers included), with each component's computed value, payroll override and final value, the net, the flags and a totals row; each line opens to its days. It is computed on read from attendance and the payroll entries, and stays editable after the attendance lock until payroll close exists.
+One group's payroll for one period: a line per employee who holds the group's type on some day of the period (leavers included), with each component's computed value, payroll override and final value, the net, the flags and a totals row; each line opens to its days. It is computed on read from attendance and the payroll entries while the period is open (editable, also after the attendance lock), and served from the payroll snapshot while the period is closed or approved (read-only).
 _Avoid_: payroll run, payslip (that is one employee's PDF)
 
+**Payslip** (مفردات مرتب):
+The PDF of one employee's pay for one approved payroll period, with its own serial. Frozen at generation from the approved snapshot: it prints no live data and never recomputes. Every type gets one (a day laborer's is a half month, with its days); each carries the stamps of the HR who closed the period and the CEO who approved it (owner, 2026-12-18).
+_Avoid_: payroll sheet (that is a whole group's period)
+
+**Payroll close** (إغلاق المرتبات):
+HR's freeze of one group's payroll period, after the attendance lock. The CEO then approves it (mandatory for every period) or refuses it with a reason, which reopens it to HR; HR can withdraw a closed period, and reopen an approved one with a reason. A frozen period (closed or approved) refuses entries, overrides and advance changes that alter its deduction.
+_Avoid_: lock (that is the attendance lock)
+
+**Payout** (الصرف):
+HR's recording of how and when each employee's net was paid, line by line, while the group's payroll period is approved. The system sends nothing to a bank. Payments survive withdraw, refuse and reopen.
+_Avoid_: payslip (item 7), advance (a loan)
+
+**Payment** (دفعة):
+One recorded amount paid to one employee for one group-period, with its paid date and method. HR can cancel it with a reason; the row stays.
+_Avoid_: advance (a loan, see Advance)
+
+**Payment method** (طريقة الصرف):
+How a payment was made: cash or bank transfer.
+
+**Remaining** (المتبقي):
+A line's due (the net, rounded to 2 decimals, never below zero) minus its active payments, never below zero. A payment cannot exceed it.
+
+**Payout difference** (فرق الصرف):
+A line whose payments no longer match its approved net after a reopen: remaining to pay, or overpaid (مدفوع زيادة). The system never recovers an overpayment.
+
+**Payroll snapshot** (لقطة المرتبات):
+The sheet, settings and rates stored when HR closes a period; the frozen period is served from it. Withdraw, refusal and reopen keep it as an old version and the next close stores a new one.
+
 **Payroll entry** (مدخلات المرتبات):
-HR's inputs for one employee in one period, the values payroll cannot compute: a bonus (office, day laborers); a deduction with its reason (field types); office's negligence deduction, lateness exemption, travel and tower days, overtime minutes and advances; the insurance shares and income tax (monthly staff); a note. A type takes only its own fields; blank counts as 0. The English UI calls it Payroll inputs or HR's inputs; in code: the table `payroll_entries`.
+HR's inputs for one employee in one period, the values payroll cannot compute: a bonus (office, day laborers); a deduction with its reason (field types); office's negligence deduction, lateness exemption, travel and Borg El Arab days and overtime minutes (advances are no entry field: they come from the Advances ledger); the insurance shares and income tax (monthly staff); a note. A type takes only its own fields; blank counts as 0. The English UI calls it Payroll inputs or HR's inputs; in code: the table `payroll_entries`.
 
 **Payroll override** (قيمة بديلة):
 An override of one component of one employee's line on the payroll sheet, the net included. It keeps the computed value it replaced, so the line shows "inputs changed" when that value moves later; HR reverts it with a reason. A component has one live payroll override; a net override replaces the net, any other moves the net by its change.
 
+**Advance** (سلفة):
+Money an employee takes before pay: a day's advance amount on the attendance sheet (the disbursement) or a manual advance HR types (date, amount, installments, note; also an opening balance). HR chooses one payment or installments for every advance.
+_Avoid_: loan, request (the paper request is a separate record)
+
+**Advances ledger** (سجل السلف):
+The record of every advance, its installments, repayments and balance, read by the three payroll engines for what a period deducts. It is the only source of the Advances component; the day's advance amount stays the disbursement record.
+
+**Installment** (قسط):
+The part of an advance a pay period deducts: the balance ÷ the installments left, the last taking the remainder. Periods are those of the employee's type; an override of the Advances component is the amount actually deducted and re-spreads the rest.
+
+**Due date** (تاريخ الاستحقاق):
+The date of an advance's first installment (owner, 2026-12-14). With one, the system stores equal dated installments, one per period of the employee's type from the period holding it (`advance_installments`); without one, the advance follows the older rule.
+
+**Deduct from salary** (الخصم من المرتب):
+A flag on each installment (owner, 2026-12-14), on by default. An installment without it is repaid in cash (the UI says «نقدي»; an advance with only cash rows «سداد نقدي», with some «سداد نقدي جزئي»): payroll never deducts it, and HR is reminded when it falls due. The checkbox on the add and plan dialogs is a shortcut that sets every open installment at once. Closed periods keep what they deducted.
+
+**Repayment** (سداد):
+Cash HR receives against one advance, dated. It lowers the balance and the installment of its own period, and re-spreads the remaining installments.
+
+**Balance** (الرصيد):
+What the employee still owes on an advance (or in total) as of a date: the amount less what ended periods deducted and the repayments to that date. A balance left after the last pay period holds back a termination date.
+
 **Period** (فترة):
-One payroll cycle for one employee type: calendar month, 26th → 25th, or half month. A closed period is read-only.
-_Avoid_: month (for non-office types), payroll run
+One payroll cycle for one employee type: 26th → 25th of the next month (office too, in every month, owner 2026-12-20), or half month (day laborers). A period whose payroll is closed or approved is read-only.
+_Avoid_: month, payroll run
 
 ## Leaving
 
 **Custody** (عهدة):
 An item the company has handed to an employee, such as a mobile line or a device.
+Its status is held, in repair, returned, lost or damaged, or retired; the first two are open (owner 2026-12-16). «العهد» is the page listing every custody item.
 _Avoid_: asset (for a held item)
 
 **Clearance** (إخلاء طرف):

@@ -15,12 +15,14 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\AttendanceFixtures;
+use Tests\RendersHrForms;
 use Tests\TestCase;
 
 final class HrLeaveRequestFormTest extends TestCase
 {
     use AttendanceFixtures;
     use RefreshDatabase;
+    use RendersHrForms;
 
     private const FIELDS = ['job_title' => 'Synthetic QA', 'notification_method' => 'Phone', 'manager_opinion' => 'Test opinion', 'substitute' => 'Test substitute'];
 
@@ -61,7 +63,7 @@ final class HrLeaveRequestFormTest extends TestCase
             'balance' => app(LeaveBalances::class)->forEmployee($employee, 2026)['balance']];
         $this->assertEquals($expected, array_intersect_key($snapshot, $expected));
         $this->render($id, fn (string $html): bool => ! str_contains($html, '2026-11-05') && ! str_contains($html, '<img src='));
-        $this->postJson("/api/v1/hr-form-exports/{$id}/approve")->assertConflict();
+        $this->sign($id, 'hr')->assertConflict();
         $this->get("/api/v1/hr-form-exports/{$id}/download")->assertOk();
         $this->signIn('manager');
         $this->get("/api/v1/hr-form-exports/{$id}/download")->assertNotFound();
@@ -79,16 +81,15 @@ final class HrLeaveRequestFormTest extends TestCase
         $this->render($older);
         $unsigned = $this->generate($request);
         $this->render($unsigned);
-        $approve = "/api/v1/hr-form-exports/{$unsigned}/approve";
-        $this->postJson("/api/v1/hr-form-exports/{$older}/approve")->assertConflict();
+        $this->sign($older, 'hr')->assertConflict();
+        // any holder of the HR line signs it, not only the decider (owner 2026-12-14); this one has no stored signature yet
         $this->signIn('hr');
-        $this->postJson($approve)->assertForbidden();
+        $this->sign($unsigned, 'hr')->assertUnprocessable()->assertJsonPath('error.details.0.field', 'signature');
         $this->actingAs($hr, 'api');
         $signature = $this->signature($hr->id);
-        $signed = $this->postJson($approve)->assertAccepted()->assertJsonPath('data.serial_number', 2)->json('data.id');
-        $this->assertSame('hr', $this->snapshot($signed)['stamp_line']);
-        $this->assertSame($hr->id, $this->snapshot($signed)['decider_id']);
-        $this->assertSame(1, $this->snapshot($signed)['signature_version']);
+        $signed = $this->sign($unsigned, 'hr')->assertAccepted()->assertJsonPath('data.serial_number', 2)->json('data.id');
+        $this->assertSame($hr->id, $this->snapshot($signed)['stamps']['hr']['signer_id']);
+        $this->assertSame(1, $this->snapshot($signed)['stamps']['hr']['signature_version']);
         (new RenderPdf($signed))->failed(null);
         $this->postJson("/api/v1/hr-form-exports/{$signed}/retry")->assertAccepted()->assertJsonPath('data.id', $signed);
         $this->assertDatabaseHas('hr_form_exports', ['id' => $signed, 'signature_image_id' => $signature]);
@@ -97,8 +98,8 @@ final class HrLeaveRequestFormTest extends TestCase
         $this->assertSame('%PDF-1.7 leave', $this->get("/api/v1/hr-form-exports/{$signed}/download")->assertOk()->streamedContent());
         $after = $this->generate($request);
         $this->render($after);
-        $this->postJson("/api/v1/hr-form-exports/{$after}/approve")->assertConflict();
-        $this->assertSame(1, DB::table('audit_log')->where(['entity_id' => $signed, 'event' => 'APPROVED'])->count());
+        $this->sign($after, 'hr')->assertConflict();
+        $this->assertSame(1, DB::table('audit_log')->where(['entity_id' => $signed, 'event' => 'SIGNED'])->count());
         $this->assertSame(1, DB::table('hr_form_exports')->where('stage', 'signed')->count());
     }
 
@@ -111,12 +112,12 @@ final class HrLeaveRequestFormTest extends TestCase
         $this->decision($other, 'refuse', ['reason' => 'Synthetic refusal'])->assertOk();
         $refused = $this->generate($other);
         $this->render($refused);
-        $this->postJson("/api/v1/hr-form-exports/{$refused}/approve")->assertConflict();
+        $this->sign($refused, 'hr')->assertConflict();
         $this->decision($request, 'escalate')->assertOk();
         $this->assertDatabaseHas('leave_requests', ['id' => $request, 'escalated_by' => $hr->id]);
         $unsigned = $this->generate($request);
         $this->render($unsigned);
-        $this->postJson("/api/v1/hr-form-exports/{$unsigned}/approve")->assertConflict();
+        $this->sign($unsigned, 'hr')->assertConflict();
         $ceo = $this->signIn('ceo');
         $this->decision($request, 'approve')->assertOk();
 
@@ -134,15 +135,15 @@ final class HrLeaveRequestFormTest extends TestCase
         app('auth')->forgetGuards();
         $view = $this->withToken($token)->postJson('/api/v1/auth/view-as', ['user_id' => $ceo->id, 'reason' => 'Synthetic QA'])->assertCreated()->json('data.token');
         // the developer viewing as the CEO must not stamp the CEO's stored signature
-        $this->withToken($view)->postJson("/api/v1/hr-form-exports/{$unsigned}/approve")->assertForbidden();
+        $this->withToken($view)->postJson("/api/v1/hr-form-exports/{$unsigned}/sign", ['line' => 'ceo'])->assertForbidden();
         $this->assertDatabaseHas('hr_form_exports', ['id' => $unsigned, 'approved_by' => null, 'signature_image_id' => null]);
         app('auth')->forgetGuards();
         $own = $this->postJson('/api/v1/auth/login', ['email' => $ceo->email, 'password' => 'secret123'])->assertCreated()->json('data.token');
         app('auth')->forgetGuards();
-        $signed = $this->withToken($own)->postJson("/api/v1/hr-form-exports/{$unsigned}/approve")
+        $signed = $this->withToken($own)->postJson("/api/v1/hr-form-exports/{$unsigned}/sign", ['line' => 'ceo'])
             ->assertAccepted()->json('data.id');
-        $this->assertSame('company_manager', $this->snapshot($signed)['stamp_line']);
-        $this->assertDatabaseHas('audit_log', ['entity_id' => $signed, 'event' => 'APPROVED', 'user_id' => $ceo->id, 'on_behalf_of' => null]);
+        $this->assertSame($ceo->id, $this->snapshot($signed)['stamps']['ceo']['signer_id']);
+        $this->assertDatabaseHas('audit_log', ['entity_id' => $signed, 'event' => 'SIGNED', 'user_id' => $ceo->id, 'on_behalf_of' => null]);
         $this->render($signed, fn (string $html): bool => (bool) preg_match('/data-stamp-line="company_manager">\s*<div>[^<]+<\/div>\s*<img/', $html));
     }
 
@@ -195,7 +196,7 @@ final class HrLeaveRequestFormTest extends TestCase
         $this->assertSame(2, substr_count($one, 'الخميس الموافق <span class="date">05 / 11 / 2026م</span>'));
     }
 
-    public function test_each_typed_value_is_in_a_bdi_and_an_empty_department_and_method_print_dots(): void
+    public function test_each_typed_value_is_in_a_bdi_and_an_empty_department_and_method_print_no_dots(): void
     {
         $this->signIn('hr');
         $filled = $this->html($this->generate($this->submit($this->employee('office', '2020-01-01', ['department' => 'Test department']), 'annual')));
@@ -206,8 +207,9 @@ final class HrLeaveRequestFormTest extends TestCase
 
         $request = $this->submit($this->employee('office', '2020-01-01', ['department' => null]), 'annual');
         $empty = $this->html($this->generate($request, fields: ['job_title' => 'Synthetic QA']));
+        // owner 2026-12-14: the system fills these rows, so a blank one prints its label alone, with no dots
         foreach (['القسم/', 'طريقة التبليغ/'] as $label) {
-            $this->assertMatchesRegularExpression('#'.$label.'</span><span class="[^"]*\bdl\b[^"]*"[^>]*>\.{25}</span></span></p>#u', $empty);
+            $this->assertStringContainsString('<span class="w">'.$label.'</span></span></p>', $empty);
         }
         $this->assertSame(6, substr_count($empty, '<bdi>'), 'name, job title, reason, balance days and year, serial');
     }
@@ -235,12 +237,31 @@ final class HrLeaveRequestFormTest extends TestCase
         $unsigned = $this->generate($request);
         $this->render($unsigned);
         $this->signature($hr->id);
-        $signed = $this->postJson("/api/v1/hr-form-exports/{$unsigned}/approve")->assertAccepted()->json('data.id');
+        $signed = $this->sign($unsigned, 'hr')->assertAccepted()->json('data.id');
         $html = $this->html($signed);
 
         $this->assertSame(1, substr_count($html, '<img'));
         $this->assertMatchesRegularExpression('#<div data-stamp-line="hr"><div>توقيع الموارد البشرية</div><img src="data:image/png;base64,[^"]+" alt="توقيع الموارد البشرية"></div>#u', $html);
         $this->assertMatchesRegularExpression('#<div data-stamp-line="company_manager"><div>توقيع مدير الشركة</div><div class="dots">\.{23}</div></div>#u', $html);
+    }
+
+    public function test_the_second_signature_redraws_the_same_copy_with_both_lines(): void
+    {
+        $hr = $this->signIn('hr');
+        $request = $this->submit($this->employee('office', '2020-01-01'), 'annual');
+        $this->decision($request, 'approve')->assertOk();
+        $unsigned = $this->generate($request);
+        $this->render($unsigned);
+        $this->signature($hr->id);
+        $signed = $this->sign($unsigned, 'hr')->assertAccepted()->json('data.id');
+        $ceo = $this->signIn('ceo');
+        $this->signature($ceo->id);
+        $this->sign($unsigned, 'ceo')->assertAccepted()->assertJsonPath('data.id', $signed);
+        $html = $this->html($signed);
+
+        $this->assertSame(2, substr_count($html, '<img'));
+        $this->assertMatchesRegularExpression('#<div data-stamp-line="hr"><div>توقيع الموارد البشرية</div><img src="data:image/png;base64,[^"]+"#u', $html);
+        $this->assertMatchesRegularExpression('#<div data-stamp-line="company_manager"><div>توقيع مدير الشركة</div><img src="data:image/png;base64,[^"]+"#u', $html);
     }
 
     /** @return array<string, array{0: array<string, int>, 1: int}> value lengths over the fixture's, and the size the copy prints at */
@@ -374,20 +395,6 @@ final class HrLeaveRequestFormTest extends TestCase
         return $this->create($request, $key, $fields)->assertAccepted()->json('data.id');
     }
 
-    private function html(string $id): string
-    {
-        $html = '';
-        $renderer = $this->createMock(PdfRendererInterface::class);
-        $renderer->expects($this->once())->method('pdf')->willReturnCallback(function (string $page) use (&$html): string {
-            $html = $page;
-
-            return '%PDF-1.7 leave';
-        });
-        (new RenderPdf($id))->handle($renderer);
-
-        return $html;
-    }
-
     private function snapshot(string $id): array
     {
         return json_decode(DB::table('hr_form_exports')->where('id', $id)->value('snapshot'), true, flags: JSON_THROW_ON_ERROR);
@@ -398,6 +405,11 @@ final class HrLeaveRequestFormTest extends TestCase
         $renderer = $this->createMock(PdfRendererInterface::class);
         $renderer->expects($this->once())->method('pdf')->with($this->callback($assertHtml ?? fn (string $html) => str_contains($html, 'نموذج طلب إجازة')))->willReturn('%PDF-1.7 leave');
         (new RenderPdf($id))->handle($renderer);
+    }
+
+    private function sign(string $id, string $line): TestResponse
+    {
+        return $this->postJson("/api/v1/hr-form-exports/{$id}/sign", ['line' => $line]);
     }
 
     private function signature(string $actor): string

@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Pdf\Application\Types;
 
 use App\Modules\Employees\Application\EmployeeService;
-use App\Support\Database\ConcurrencyConflict;
+use App\Modules\Pdf\Infrastructure\FilePdfAssets;
 use App\Support\Localization\ArabicFormDate;
 use App\Support\Localization\ArabicServiceDuration;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -16,13 +15,19 @@ use stdClass;
 
 final class OvertimeRequestPdf implements PdfDocument
 {
+    /**
+     * Printable limits by snapshot key (option A), measured with the smoke's `long` case: every value at its limit, the name and the
+     * department at their columns' 255 and the widest duration keep the page on one A4 page with a line of room.
+     */
+    public const LIMITS = ['job_title' => 160, 'reason' => 300];
+
     public function __construct(private readonly EmployeeService $employees) {}
 
     public function rules(): array
     {
         return [
-            'job_title' => ['required', 'string', 'max:160'],
-            'reason' => ['required', 'string', 'max:300'],
+            'job_title' => ['required', 'string', 'max:'.self::LIMITS['job_title']],
+            'reason' => ['required', 'string', 'max:'.self::LIMITS['reason']],
             'paper_decision_date' => ['missing'],
         ];
     }
@@ -59,23 +64,20 @@ final class OvertimeRequestPdf implements PdfDocument
     public function view(array $snapshot): array
     {
         return ['pdf.overtime-request', [
-            'plainPaper' => true,
             'title' => 'طلب عمل إضافي',
-            'workDate' => ArabicFormDate::format($snapshot['request_date']),
+            'logo' => FilePdfAssets::asset('letterhead/logo.png', 'image/png'),
+            'workDate' => ArabicFormDate::onDay($snapshot['request_date']),
             'checkout' => substr($snapshot['checkout_time'], 0, 5),
             'duration' => ArabicServiceDuration::hoursAndMinutes($snapshot['minutes']),
         ]];
     }
 
-    /** Never signed. */
-    public function approval(stdClass $export, Authenticatable $actor, bool $lock): ?string
-    {
-        throw new ConcurrencyConflict;
-    }
+    /** Signable as soon as the copy is: no rule of its own. */
+    public function signRule(stdClass $export, bool $lock): void {}
 
-    /** Never signed. */
-    public function signable(Builder $exports, Authenticatable $actor): Builder
+    /** No rule of its own. */
+    public function signable(Builder $exports): Builder
     {
-        return $exports->whereRaw('false');
+        return $exports;
     }
 }

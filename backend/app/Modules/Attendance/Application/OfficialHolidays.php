@@ -27,6 +27,12 @@ final class OfficialHolidays
 {
     use Paginates;
 
+    /** @return list<string> every date from $start to $end that is an official holiday */
+    public function datesBetween(string $start, string $end): array
+    {
+        return OfficialHoliday::datesBetween($start, $end);
+    }
+
     /** @return array{data: list<array<string, mixed>>, pagination: array{page: int, per_page: int, total: int, total_pages: int, has_next_page: bool, has_previous_page: bool}} */
     public function list(?int $year, int $perPage): array
     {

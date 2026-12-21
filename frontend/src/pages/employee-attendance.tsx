@@ -2,14 +2,17 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/common/StatusBadge'
+import { AddSignatureButton, type LatePermission, LatePermissionDialog, LatePermissionLabel, LatePermissionPdfButton, PERMISSION_KINDS, type PermissionKind, useWithdrawLatePermission } from '@/components/late-permission'
 import { cairoToday, ErrorBanner, intlLocale, localName, ltrDates, type Row, weekdayOf } from '@/components/form'
 import { TableSkeleton } from '@/components/layout/PageSkeleton'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { SITES, useApi } from '@/lib/query'
+import { useAuth } from '@/lib/auth'
+import { SITES, useApi, useList } from '@/lib/query'
 import { cn, FOCUS } from '@/lib/utils'
 import { type Day, STATE_KEY } from './attendance'
 import { DayEditor } from './attendance-day'
+import { AttendancePrint } from './payroll-attendance-print'
 
 /** `GET /attendance/employees/{id}/period`: the employee's own payroll period; no wage is sent. */
 type EmployeePeriod = {
@@ -54,6 +57,7 @@ const LEGEND = ['present', 'absent', 'sick', 'leave', 'missing'] as const
  */
 export function EmployeeAttendance({ emp, readOnly = false }: { emp: Row; readOnly?: boolean }) {
   const { t, i18n } = useTranslation()
+  const { can } = useAuth()
   const [date, setDate] = useState<string>() // none: the period holding today
   const [open, setOpen] = useState<string>()
   const { data, err } = useApi<EmployeePeriod>(`/attendance/employees/${emp.id}/period${date ? `?date=${date}` : ''}`, { keep: true })
@@ -82,6 +86,11 @@ export function EmployeeAttendance({ emp, readOnly = false }: { emp: Row; readOn
             <ChevronRight className="rtl:-scale-x-100" aria-hidden />
           </Button>
           {p?.is_locked && <StatusBadge variant="neutral" label={t('attendance.locked')} />}
+          {p && can('hr_forms.generate.all') && can('hr_forms.view.all') && can('payroll.view') && (
+            <div className="ms-auto">
+              <AttendancePrint key={p.start} path={`/payroll/${p.group}/${p.start}`} employeeId={String(emp.id)} name={localName(emp, i18n.language)} label={t('attendance.employeeTab.print')} />
+            </div>
+          )}
         </div>
         {!!(err ?? sitesErr) && (
           <div className="border-b p-4">
@@ -133,7 +142,63 @@ export function EmployeeAttendance({ emp, readOnly = false }: { emp: Row; readOn
           </div>
         )}
       </Card>
+      {!readOnly && can('attendance_request.decide') && <><LatePermissions emp={emp} kind="late" /><LatePermissions emp={emp} kind="early" /></>}
       {open && <DayEditor employee={emp} date={open} onOpenChange={(o) => !o && setOpen(undefined)} readOnly={readOnly} />}
     </>
+  )
+}
+
+/**
+ * HR's late or early-leave permissions for this employee (owner, 2026-12-04 and 2026-12-05): office staff get theirs only here,
+ * recorded and approved at once; a field employee's site manager asks from the site day. HR takes back a pending or approved one
+ * while its period is open.
+ */
+function LatePermissions({ emp, kind }: { emp: Row; kind: PermissionKind }) {
+  const { t, i18n } = useTranslation()
+  const text = PERMISSION_KINDS[kind].text
+  const [adding, setAdding] = useState(false)
+  const [err, setErr] = useState<unknown>()
+  const withdraw = useWithdrawLatePermission(kind)
+  const { rows, reload } = useList(`/attendance/requests?${new URLSearchParams({ employee_id: String(emp.id), type: kind, status: 'all', per_page: '50' })}`)
+  const list = rows as unknown as (LatePermission & { date: string })[]
+  // HR signs for office staff when the setting lets it (owner, 2026-12-06); a site manager signs for the field from the site day
+  const { can } = useAuth()
+  const { data: rules } = useApi<Row>(kind === 'early' && can('setting.view') ? '/settings' : null)
+  const signable = kind === 'early' && emp.current_type === 'office' && rules?.early_leave_hr_signs_office === '1'
+  const takeBack = async (p: LatePermission) => {
+    setErr(undefined)
+    try {
+      await withdraw(p)
+      reload()
+    } catch (e) {
+      setErr(e)
+    }
+  }
+  return (
+    <Card className="mt-4 space-y-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-section-title">{t(`${text}.listTitle`)}</h3>
+        <Button type="button" variant="outline" onClick={() => setAdding(true)}>{t(`${text}.record`)}</Button>
+      </div>
+      <ErrorBanner err={err} shown={[]} />
+      {list.length === 0 ? <p className="text-sm text-muted-foreground">{t(`${text}.none`)}</p> : (
+        <ul className="space-y-2">
+          {list.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm">
+              <bdi>{p.date}</bdi>
+              <LatePermissionLabel p={p} kind={kind} />
+              <LatePermissionPdfButton p={p} name={localName(emp, i18n.language)} kind={kind} />
+              {signable && <AddSignatureButton p={p} name={localName(emp, i18n.language)} onDone={reload} />}
+              {p.status !== 'refused' && (
+                <Button type="button" variant="ghost" className="min-h-tap" onClick={() => void takeBack(p)}>{t('latePermission.withdraw')}</Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding && (
+        <LatePermissionDialog kind={kind} open onOpenChange={setAdding} employeeId={String(emp.id)} name={localName(emp, i18n.language)} defaultFrom={kind === 'late' ? '09:00' : ''} signable={signable} onDone={reload} />
+      )}
+    </Card>
   )
 }

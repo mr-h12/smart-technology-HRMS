@@ -18,7 +18,7 @@ final class ArabicFormDate
     }
 
     /**
-     * The weekday and «d / m / Y». Typed in that order in an RTL line, the year stands at the left. Never wrap it in one <bdi>.
+     * The weekday and «d / m / Y». Typed in that order in an RTL line, the year stands at the left. Never wrap spaced() in one <bdi> on its own; onDay() is the one value x-pdf.line wraps in a single <bdi>, as approved.
      *
      * @return array{weekday: string, date: string}
      */
@@ -27,5 +27,13 @@ final class ArabicFormDate
         $formatted = self::format($date);
 
         return ['weekday' => $formatted['weekday'], 'date' => str_replace('/', ' / ', $formatted['date'])];
+    }
+
+    /** «يوم {weekday} الموافق {d / m / Y}م» for a designed form's date row, printed as one value. */
+    public static function onDay(string $date): string
+    {
+        $spaced = self::spaced($date);
+
+        return "يوم {$spaced['weekday']} الموافق {$spaced['date']}م";
     }
 }

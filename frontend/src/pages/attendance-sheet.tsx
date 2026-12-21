@@ -201,7 +201,7 @@ export function DaySheet({ group, date, site, period, onDate, onOpenDay }: { gro
   const status = (r: SheetRow) => statusOf(r, isOfficeRow(r))
   // in All a late office employee counts as present: no other tile there splits out lateness
   const bucket = (s: Status): Filter => (s === 'derived' ? 'leave' : all && s === 'late' ? 'present' : s)
-  const cohortOf = (r: SheetRow) => (office ? r.employee.department : r.last_site_id) ?? ''
+  const cohortOf = (r: SheetRow) => (office ? r.employee.department : (r.site_id ?? r.last_site_id)) ?? ''
   const rows = atSite(sheet.rows, site)
   const count = (f: Filter) => rows.filter((r) => bucket(status(r)) === f).length
   const missing = count('missing')

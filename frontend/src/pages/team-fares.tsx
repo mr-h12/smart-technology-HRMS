@@ -27,25 +27,25 @@ const chipCls = 'min-h-tap rounded-full border bg-card px-3 text-[13px] font-med
 /** A stored decimal as a person types it: "35.500000" → "35.5". */
 const typed = (v: string) => v.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
 
-/** «مواصلات التيم»: the team's fare today from residence × site, corrected per worker (mockup 1). HR picks a site manager and sets fares; the site manager reads. */
+/** «مواصلات التيم»: the team's fare today from residence × site, corrected per worker (mockup 1). HR picks a site manager and sets fares; a site manager has no transport screen (owner, 2026-12-15). */
 export function TeamFaresPage() {
   const { t } = useTranslation()
   const { can } = useAuth()
   const edit = can('fare.manage')
   const fillResidence = can('employee.edit')
   const pick = can('employee.view.all')
-  const allowed = edit || can('employee.view.own')
+  const allowed = edit && pick
   // the picked site manager and the chip live in the URL, so going back from an employee shows the same team
   const [params, setParams] = useSearchParams()
   const picked = params.get('manager') ?? ''
-  const leads = useApi<(Ref & { email: string })[]>(allowed && pick ? '/sites/manager-candidates' : null)
+  const leads = useApi<(Ref & { email: string })[]>(allowed ? '/sites/manager-candidates' : null)
   const lead = picked || leads.data?.[0]?.id
-  const path = !allowed ? null : pick ? (lead ? `/team-fares?manager_id=${lead}` : null) : '/team-fares'
+  const path = allowed && lead ? `/team-fares?manager_id=${lead}` : null
   const { data, err, loading } = useApi<TeamFares>(path)
   if (!allowed) return <NotFoundPage />
   return (
     <div className="space-y-4">
-      <PageHeader title={t('teamFare.title')} description={t(edit ? 'teamFare.subtitle' : 'teamFare.subtitleView')} />
+      <PageHeader title={t('teamFare.title')} description={t('teamFare.subtitle')} />
       {pick && (
         <div role="group" aria-label={t('fare.lead')} className="flex flex-wrap gap-2">
           {(leads.data ?? []).map((m) => (

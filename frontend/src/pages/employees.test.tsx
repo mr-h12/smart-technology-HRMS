@@ -44,10 +44,11 @@ test('assigning a manager posts the chosen user and date', async () => {
   expect(await screen.findByText('خالد')).toBeInTheDocument()
 })
 
-test('without the permission there is no assign button', async () => {
+test('without the permission there is no assign button, and a site manager reads no manager line', async () => {
   mockFetch({ 'GET /api/v1/employees/e1': () => json(200, { data: { ...emp, current_manager: null } }), 'GET /api/v1/residences': residences })
   renderWithAuth(<EmployeeDetailRoute id="e1" />, ['employee.view.own'], { router: false })
-  expect(await screen.findByText('بدون مدير')).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
+  expect(screen.queryByText('بدون مدير')).toBeNull()   // the server sends a site manager no manager assignment (owner, 2026-11-19)
   expect(screen.queryByRole('button', { name: 'تعيين مدير' })).toBeNull()
 })
 
@@ -512,6 +513,43 @@ test('pay dialog shapes its fields by the type in force on the chosen date', asy
   expect(screen.getByLabelText('الأجر اليومي')).toBeInTheDocument()
 })
 
+test('a day laborer becoming a permanent worker off the 26th asks for the first month pay and sends it', async () => {
+  const post = vi.fn(() => json(201, { data: {} }))
+  mockFetch({ 'GET /api/v1/residences': residences, 'POST /api/v1/employees/e1/type-changes': post,
+    'GET /api/v1/employees/e1': () => json(200, { data: { id: 'e1', name_ar: 'أحمد', current_type: 'day_laborer', type_changes: history, pay_changes: [], documents: [] } }) })
+  renderWithAuth(<EmployeeDetailRoute id="e1" tab="history" />, ALL, { router: false })
+  await user.click((await screen.findAllByRole('button', { name: 'إضافة تغيير' }))[0])
+  await user.type(screen.getByLabelText('ساري اعتبارًا من'), '2026-12-26')
+  await user.selectOptions(screen.getByLabelText('نوع الموظف'), 'permanent_worker')
+  // the 26th starts a permanent-worker period: nothing to choose
+  expect(screen.queryByLabelText('أجر الشهر الأول')).toBeNull()
+  await user.clear(screen.getByLabelText('ساري اعتبارًا من'))
+  await user.type(screen.getByLabelText('ساري اعتبارًا من'), '2026-12-20')
+  expect(screen.getByText('الأيام قبل التغيير تُصرف باليومية في نصف الشهر، ولا تُحسب غيابًا ولا تُخصم.')).toBeInTheDocument()
+  await user.selectOptions(screen.getByLabelText('أجر الشهر الأول'), 'prorated')
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+  expect(JSON.parse((post.mock.calls[0] as unknown as [string, RequestInit])[1].body as string))
+    .toEqual({ effective_from: '2026-12-20', type: 'permanent_worker', first_month_pay: 'prorated' })
+})
+
+test('other type changes never ask for the first month pay', async () => {
+  openEmp(history)
+  await user.click((await screen.findAllByRole('button', { name: 'إضافة تغيير' }))[0])
+  await user.type(screen.getByLabelText('ساري اعتبارًا من'), '2026-12-20')
+  await user.selectOptions(screen.getByLabelText('نوع الموظف'), 'engineer')
+  expect(screen.queryByLabelText('أجر الشهر الأول')).toBeNull()
+  await user.clear(screen.getByLabelText('ساري اعتبارًا من'))
+  await user.type(screen.getByLabelText('ساري اعتبارًا من'), '2026-01-20')   // office in force then
+  await user.selectOptions(screen.getByLabelText('نوع الموظف'), 'permanent_worker')
+  expect(screen.queryByLabelText('أجر الشهر الأول')).toBeNull()
+})
+
+test('the type history shows the first month pay HR chose', async () => {
+  openEmp([...history, { id: 't3', effective_from: '2026-12-20', type: 'permanent_worker', first_month_pay: 'full' }])
+  expect(await screen.findByText(/المرتب الشهري كاملًا/)).toBeInTheDocument()
+})
+
 test('pay dialog opens with the current pay', async () => {
   const post = vi.fn(() => json(201, { data: {} }))
   const current_pay = { id: 'p1', effective_from: '2026-01-01', salary: '9000.000000', raise: '500.000000', insured_basic: '5000.000000', daily_wage: null, shift_start: '10:00:00', shift_end: '18:00:00' }
@@ -617,16 +655,22 @@ test('a residences load failure shows the banner', async () => {
 const scoped = { id: 'e1', name_ar: 'أحمد', gender: 'male', phone: '0100', pay_method: 'cash', current_type: 'office', type_changes: [], documents: [], current_manager: null, manager_assignments: [] }
 const sensitive = ['الرقم القومي', 'الرقم التأميني', 'ملاحظات الموارد البشرية', 'الحساب البنكي', 'طريقة صرف المرتب']
 
-test('a record without the sensitive fields hides them, the pay section and the pay history', async () => {
-  mockFetch({ 'GET /api/v1/residences': residences, 'GET /api/v1/employees/e1': () => json(200, { data: scoped }) })
+test('a site manager reads only name, phone, address, department, residence and site, as text, with no other tab', async () => {
+  const mine = { id: 'e1', code: 12, name_ar: 'أحمد محمود علي', name_en: null, phone: '01012345678', address: 'عنوان تجريبي', department: 'قسم تجريبي', residence_id: 'r1', current_site: { id: 's1', name_ar: 'موقع أ', name_en: null } }
+  mockFetch({ 'GET /api/v1/residences': residences, 'GET /api/v1/employees/e1': () => json(200, { data: mine }) })
   const { unmount } = renderWithAuth(<EmployeeDetailRoute id="e1" />, ['employee.view.own'], { router: false })
-  expect(await screen.findByLabelText('رقم الهاتف')).toBeDisabled()
-  for (const label of sensitive) expect(screen.queryByLabelText(label)).toBeNull()
-  expect(screen.queryByText('البيانات المالية')).toBeNull()
+  const panel = await screen.findByRole('tabpanel')
+  for (const [label, value] of [['رقم الهاتف', '01012345678'], ['العنوان', 'عنوان تجريبي'], ['القسم', 'قسم تجريبي'], ['محل الإقامة', 'العجمي'], ['الموقع الأساسي', 'موقع أ']]) {
+    await waitFor(() => expect(within(panel).getByText(label).nextElementSibling).toHaveTextContent(value))   // the residence names arrive after
+  }
+  expect(within(panel).queryByRole('textbox')).toBeNull()                                 // nothing looks editable
+  expect(within(panel).queryByRole('combobox')).toBeNull()
+  for (const label of [...sensitive, 'النوع', 'تاريخ التعيين', 'اسم البصمة']) expect(screen.queryByLabelText(label)).toBeNull()
+  expect(screen.getAllByRole('tab').map((tb) => tb.textContent?.trim())).toEqual(['البيانات'])
   unmount()
   renderWithAuth(<EmployeeDetailRoute id="e1" tab="history" />, ['employee.view.own'], { router: false })
-  expect(await screen.findByText('سجل تغييرات نوع الموظف')).toBeInTheDocument()
-  expect(screen.queryByText('سجل تغييرات الأجر')).toBeNull()
+  expect(await screen.findByRole('tabpanel')).toHaveTextContent('عنوان تجريبي')            // ?tab=history falls back to the profile
+  expect(screen.queryByText('سجل تغييرات نوع الموظف')).toBeNull()
 })
 
 test('view-only users with the data see pay read-only', async () => {
@@ -680,7 +724,10 @@ test('the archive switch shows only with employee.view.all, and ?view=archived w
   await screen.findByRole('row', { name: /أحمد علي/ })
   expect(screen.queryByRole('group', { name: 'عرض الموظفين' })).toBeNull()
   expect(list.mock.calls.map(([u]) => String(u)).filter((u) => u.includes('per_page=12')).every((u) => !u.includes('archived'))).toBe(true)
-  expect(screen.getByRole('columnheader', { name: 'الحالة' })).toBeInTheDocument()
+  // a site manager's list: name, code, phone and department; no status or type (owner, 2026-11-19)
+  expect(screen.queryByRole('columnheader', { name: 'الحالة' })).toBeNull()
+  expect(screen.queryByRole('columnheader', { name: 'النوع' })).toBeNull()
+  expect(screen.getByRole('columnheader', { name: 'رقم الهاتف' })).toBeInTheDocument()
 })
 
 test('an active employee with a future termination date shows when they leave; the others show Active', async () => {
@@ -900,19 +947,17 @@ test('editing the ID after a taken-ID answer clears the holder banner and the sw
   expect(within(dialog).getByRole('button', { name: 'حفظ' })).toBeInTheDocument()
 })
 
-test('a site manager gets no office option in the type filter and no office tile', async () => {
+test('a site manager gets no type filter, only the total tile, and a search that offers no national ID', async () => {
   mockFetch({
     'GET /api/v1/employees': () => json(200, { data: [], meta: { pagination } }),
     'GET /api/v1/employees/summary': () => json(200, { data: { total: 4, engineer: 1, permanent_worker: 2, day_laborer: 1 } }),
   })
   renderWithAuth(<EmployeesPage />, ['employee.view.own'])
-  const filter = await screen.findByRole('combobox', { name: 'نوع الموظف' })
-  expect(within(filter).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual(['', 'engineer', 'permanent_worker', 'day_laborer'])
-  expect(screen.getByRole('group', { name: 'المهندسون' })).toBeInTheDocument()
-  const tiles = screen.getByRole('group', { name: 'إجمالي الموظفين' }).parentElement!
-  expect(tiles.children).toHaveLength(4)
-  expect(tiles).toHaveClass('xl:grid-cols-4')
-  expect(screen.queryByRole('group', { name: 'موظفو الشركة' })).toBeNull()
+  const tiles = (await screen.findByRole('group', { name: 'إجمالي الموظفين' })).parentElement!
+  expect(tiles.children).toHaveLength(1)
+  expect(screen.queryByRole('combobox', { name: 'نوع الموظف' })).toBeNull()
+  expect(screen.queryByRole('group', { name: 'المهندسون' })).toBeNull()
+  expect(screen.getByPlaceholderText('بحث بالاسم أو الرقم الوظيفي')).toBeInTheDocument()
 })
 
 test('HR keeps the office option and tile', async () => {
@@ -1158,4 +1203,32 @@ test('the experience certificate opens to HR forms at All only, and an archived 
   renderWithAuth(<EmployeeDetailRoute id="e1" tab="documents" />, ['employee.view.all', 'hr_forms.view.all', 'hr_forms.generate.all'], { router: false })
   expect(await screen.findByRole('heading', { name: 'شهادة خبرة' })).toBeInTheDocument()
   expect(await screen.findByRole('button', { name: 'إنشاء' })).toBeEnabled()
+})
+
+test('a site manager opens an engineer with no Leave tab: balances are HR\'s (owner, 2026-11-19)', async () => {
+  mockFetch({ 'GET /api/v1/employees/e1': () => json(200, { data: { ...emp, current_type: 'engineer', current_site: null, site_assignments: [] } }), 'GET /api/v1/residences': residences })
+  const { unmount } = renderWithAuth(<EmployeeDetailRoute id="e1" tab="leave" />, ['employee.view.own', 'leave.view.own', 'leave.request.own'], { router: false })
+  expect(await screen.findByRole('tab', { name: 'البيانات' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.queryByRole('tab', { name: 'الإجازات' })).toBeNull()
+  expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes('/e1/leave'))).toBe(false)
+  unmount()
+  renderWithAuth(<EmployeeDetailRoute id="e1" tab="leave" />, ['employee.view.all', 'leave.view.all'], { router: false })
+  expect(await screen.findByRole('tab', { name: 'الإجازات' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('«تعيين» opens the form filled from the candidate and links the new employee to it', async () => {
+  const create = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { id: 'e9' } }))
+  const hired = vi.fn((_url: string, _init?: RequestInit) => json(200, { data: { id: 'c1', status: 'hired' } }))
+  mockFetch({ 'GET /api/v1/residences': residences, 'POST /api/v1/employees': create, 'POST /api/v1/candidates/c1/hired': hired })
+  const candidate = { id: 'c1', name_ar: 'منى مرشحة', gender: 'female', phone: '01001234567', address: 'سموحة', salary: '9250.500000', start_date: '2027-01-01', version: 2 }
+  renderWithAuth(
+    <MemoryRouter initialEntries={[{ pathname: '/employees/new', state: { candidate } }]}><Routes><Route path="employees/new" element={<EmployeeFormPage />} /></Routes></MemoryRouter>,
+    [...ALL, 'candidate.manage.all'], { router: false },
+  )
+  const user = userEvent.setup()
+  expect(screen.getByLabelText('الاسم بالعربية')).toHaveValue('منى مرشحة')
+  await user.click(screen.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(hired).toHaveBeenCalled())
+  expect(JSON.parse(String(create.mock.calls[0]?.[1]?.body))).toMatchObject({ name_ar: 'منى مرشحة', gender: 'female', phone: '01001234567', address: 'سموحة', hire_date: '2027-01-01', salary: '9250.5' })
+  expect(JSON.parse(String(hired.mock.calls[0]?.[1]?.body))).toEqual({ employee_id: 'e9', version: 2 })
 })

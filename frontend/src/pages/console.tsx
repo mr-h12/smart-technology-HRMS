@@ -276,7 +276,7 @@ function Matrix({ role, perms, editable }: { role: Row; perms: Row[]; editable: 
       .finally(() => setBusy(false))
   }
   const cell = (res: string, action: string) => {
-    const label = t(`perm.${res}.${action}`)
+    const label = t('perm.cell', { resource: t(`perm.resource.${res}`), action: t(`perm.action.${action}`) })
     const ps = perms.filter((p) => p.resource === res && p.action === action)
     const own = ps.find((p) => p.scope === 'own')
     const all = ps.find((p) => p.scope === 'all')

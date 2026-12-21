@@ -17,11 +17,15 @@ final class AttendanceRequests
 {
     use Paginates;
 
+    private const PENDING = 'pending';
+
     public function __construct(
         private readonly AttendanceDays $days,
         private readonly DayCrew $crew,
         private readonly Notifier $notifier,
         private readonly PermissionHolders $holders,
+        private readonly LatePermissions $late,
+        private readonly EarlyLeavePermissions $early,
     ) {}
 
     /** @param list<string> $ids
@@ -31,7 +35,7 @@ final class AttendanceRequests
     {
         $result = [];
         foreach (AttendanceRequest::where(['site_id' => $site, 'date' => $date, 'requested_by' => $manager])->whereIn('employee_id', $ids)->get() as $request) {
-            $result[$request->employee_id][$request->type] = $request->only(['id', 'status', 'minutes', 'amount', 'version']);
+            $result[$request->employee_id][$request->type] = $request->only(['id', 'status', 'minutes', 'amount', 'in_time', 'out_time', 'version', 'employee_signed']);
         }
 
         return $result;
@@ -44,7 +48,7 @@ final class AttendanceRequests
     {
         $q = AttendanceRequest::with(['employee:id,code,name_ar,name_en', 'site:id,name_ar,name_en'])
             ->orderByDesc('date')->orderByDesc('id');
-        $status = $filters['status'] ?? 'pending';
+        $status = $filters['status'] ?? self::PENDING;
         if ($status !== 'all') {
             $q->where('status', $status);
         }
@@ -57,10 +61,49 @@ final class AttendanceRequests
         return $this->page($q, (int) ($filters['per_page'] ?? 20));
     }
 
+    /** How many requests the list shows by default. */
+    public function pendingCount(): int
+    {
+        return AttendanceRequest::where('status', self::PENDING)->count();
+    }
+
+    /**
+     * The ids among $ids still pending: the inbox's overdue check.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>
+     */
+    public function stillPending(array $ids): array
+    {
+        return array_values(AttendanceRequest::whereKey($ids)->where('status', self::PENDING)->pluck('id')->map(fn (mixed $id) => (string) $id)->all());
+    }
+
     /** @return array<string, mixed> */
     public function show(string $id): array
     {
         return $this->row(AttendanceRequest::with(['employee:id,code,name_ar,name_en', 'site:id,name_ar,name_en'])->findOrFail($id));
+    }
+
+    /**
+     * The overtime requests of these employees' days, any status, for payroll: a permanent worker's day with one was recorded while
+     * their overtime needed HR's approval, so it pays the approved minutes only (owner, 2026-12-04).
+     *
+     * @param  list<string>  $employeeIds
+     * @return array<string, array<string, array{status: string, minutes: int, in: string, out: string}>> employee id → date → request
+     */
+    public function overtimeOn(array $employeeIds, string $from, string $to): array
+    {
+        $result = [];
+        $rows = AttendanceRequest::where('type', 'overtime')->whereIn('employee_id', $employeeIds)->whereBetween('date', [$from, $to])
+            ->get(['employee_id', 'date', 'status', 'minutes', 'in_time', 'out_time']);
+        foreach ($rows as $r) {
+            $result[(string) $r->employee_id][(string) $r->date] = [
+                'status' => (string) $r->status, 'minutes' => (int) $r->minutes,
+                'in' => substr((string) $r->in_time, 0, 5), 'out' => substr((string) $r->out_time, 0, 5),
+            ];
+        }
+
+        return $result;
     }
 
     /** Called after the manager's attendance write in the same employee-locked transaction. */
@@ -129,7 +172,14 @@ final class AttendanceRequests
             if ($paperDate !== null && $paperDate < $request->date) {
                 throw ValidationException::withMessages(['paper_decision_date' => __('errors.advance_paper_date_before_request')]);
             }
-            $this->days->decideRequest($request, $approve);
+            if ($request->type === LatePermissions::TYPE || $request->type === EarlyLeavePermissions::TYPE) {
+                // a time permission never writes the day: payroll reads it (TimePermissions)
+                if ($approve) {
+                    ($request->type === LatePermissions::TYPE ? $this->late : $this->early)->assertApprovable($request);
+                }
+            } else {
+                $this->days->decideRequest($request, $approve);
+            }
             $status = $approve ? 'approved' : 'refused';
             $request->update(['status' => $status, 'version' => $version + 1, 'decided_by' => $by, 'decided_at' => now(), 'reason' => $reason, 'paper_decision_date' => $paperDate]);
             $this->notify($request, (string) $request->requested_by, 'attendance_request_decided');

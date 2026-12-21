@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Payroll\Application;
 
 use App\Modules\Attendance\Application\AttendanceLocks;
+use App\Modules\Attendance\Application\AttendanceRequests;
+use App\Modules\Attendance\Application\EarlyLeavePermissions;
 use App\Modules\Attendance\Application\EffectiveDays;
+use App\Modules\Attendance\Application\LatePermissions;
+use App\Modules\Attendance\Application\MissedPunches;
 use App\Modules\Attendance\Domain\Employment;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EffectiveDated;
@@ -31,12 +35,20 @@ final class PayrollInputs
         private readonly FareLookup $fares,
         private readonly AllowanceRules $allowances,
         private readonly BusinessRules $rules,
+        private readonly AttendanceRequests $requests,
+        private readonly LatePermissions $latePermissions,
+        private readonly EarlyLeavePermissions $earlyLeavePermissions,
+        private readonly MissedPunches $missedPunches,
     ) {}
 
-    /** The settings an engine needs, with the lateness multiplier of the sheet's type (§0a); the grace is every type's (§0a). */
-    public function rates(EmployeeType $type): Rates
+    /**
+     * The settings an engine needs, with the lateness multiplier of the sheet's type (§0a); the grace is every type's (§0a).
+     *
+     * @param  array<string, string>|null  $settings  one BusinessRules::all() read the caller threads through; read here when null
+     */
+    public function rates(EmployeeType $type, ?array $settings = null): Rates
     {
-        $s = $this->rules->all();
+        $s = $settings ?? $this->rules->all();
 
         return new Rates(
             Decimal::of($s['month_days'], 'month_days'),
@@ -45,20 +57,24 @@ final class PayrollInputs
             (int) $s['office_grace_minutes'],
             Decimal::of($s['lateness_multiplier_'.$type->value], 'lateness_multiplier'),
             Decimal::of($s['sick_leave_pay_percent'], 'sick_leave_pay_percent'),
+            Decimal::of($s['tower_transport_divisor'], 'tower_transport_divisor'),
+            (int) $s['night_shift_window_minutes'],
         );
     }
 
     /**
      * Per employee: one DayInput per calendar day of the period, in date order from index 0; the insured basic of the pay row in force on
-     * their last day of the group's type in the period; `no_fare` when a day that pays a fare found none (the engines cannot tell
+     * their last day of the group's type in the period; `first_month_pay` (`full` or `prorated`) when they became a permanent worker
+     * from a day laborer inside this period (F2, calculations §10), else null; `no_fare` when a day that pays a fare found none (the engines cannot tell
      * "no fare" from 0); and `leave_on_holiday` for a stored leave day on an official holiday.
      *
      * @param  list<array<string, mixed>>  $employees  EmployeeRoster rows
-     * @return array<string, array{days: list<DayInput>, insured_basic: numeric-string|null, flags: list<string>}> by employee id
+     * @param  array<string, string>|null  $settings  one BusinessRules::all() read, threaded by PayrollSheet::compute; read here when null
+     * @return array<string, array{days: list<DayInput>, insured_basic: numeric-string|null, first_month_pay: 'full'|'prorated'|null, flags: list<string>}> by employee id
      */
-    public function forPeriod(Period $p, array $employees): array
+    public function forPeriod(Period $p, array $employees, ?array $settings = null): array
     {
-        $s = $this->rules->all();
+        $s = $settings ?? $this->rules->all();
         $effective = $this->effectiveDays->forPeriod($p, $employees);
         $rules = [];
         if ($p->group === EmployeeType::DayLaborer) {
@@ -73,11 +89,19 @@ final class PayrollInputs
         }
         $fares = $this->fares->inForce(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end);
         $holidays = AttendanceLocks::holidayDates($p);
+        $overtime = $p->group === EmployeeType::PermanentWorker
+            ? $this->requests->overtimeOn(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end)
+            : [];
+        $permitted = $this->latePermissions->approvedUntil(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end);
+        $leaveFrom = $this->earlyLeavePermissions->approvedFrom(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end);
+        $missed = $p->group === EmployeeType::Office
+            ? $this->missedPunches->deductions(array_map(fn (array $e) => (string) $e['id'], $employees), $p->start, $p->end)
+            : [];
 
         $inputs = [];
         foreach ($employees as $e) {
             $id = (string) $e['id'];
-            $input = ['days' => [], 'insured_basic' => null, 'flags' => []];
+            $input = ['days' => [], 'insured_basic' => null, 'first_month_pay' => self::firstMonthPay($p, $e), 'flags' => []];
             foreach ($effective[$id] as $date => $day) {
                 $state = self::state($p->group, $day);
                 $pay = $state === 'not_employed' ? null : EffectiveDated::at($e['pays'], (string) $date);
@@ -116,6 +140,10 @@ final class PayrollInputs
                     wage: $wage,
                     allowance: $p->group === EmployeeType::DayLaborer ? self::allowance($rules, $state, $day, $wage) : '0',
                     fare: $fare,
+                    approvedOt: self::approvedOt($overtime[$id][(string) $date] ?? null, $day),
+                    permittedUntil: $permitted[$id][(string) $date] ?? null,
+                    leavePermittedFrom: $leaveFrom[$id][(string) $date] ?? null,
+                    missedPunchDays: $missed[$id][(string) $date] ?? null,
                 );
             }
             $inputs[$id] = $input;
@@ -230,6 +258,45 @@ final class PayrollInputs
         return $group === EmployeeType::PermanentWorker
             ? [$day['scheduled_in'] ?? $shift['start'], $day['scheduled_out'] ?? $shift['end']]   // as the attendance hints read them
             : [$shift['start'], $shift['end']];
+    }
+
+    /**
+     * A permanent worker's overtime request still matching the day's times: its minutes once approved, 0 before; null (overtime from the
+     * times) without one, or once HR changed the times since, as HR's own entries need no approval (owner, 2026-12-04).
+     *
+     * @param  array{status: string, minutes: int, in: string, out: string}|null  $request
+     * @param  array<string, mixed>  $day
+     */
+    private static function approvedOt(?array $request, array $day): ?int
+    {
+        $hm = fn (mixed $t) => $t === null ? null : substr((string) $t, 0, 5);
+        if ($request === null || $request['in'] !== $hm($day['in_time']) || $request['out'] !== $hm($day['out_time'])) {
+            return null;
+        }
+
+        return $request['status'] === 'approved' ? $request['minutes'] : 0;
+    }
+
+    /**
+     * HR's first-month pay of a mid-period change from day laborer to permanent worker that starts inside this permanent-worker period
+     * (after its first day), or null (EmployeeService::addTypeChange stores it on no other change).
+     *
+     * @param  array<string, mixed>  $employee
+     * @return 'full'|'prorated'|null
+     */
+    private static function firstMonthPay(Period $p, array $employee): ?string
+    {
+        if ($p->group !== EmployeeType::PermanentWorker) {
+            return null;
+        }
+        foreach ($employee['types'] as $t) {
+            if ($t['type'] === EmployeeType::PermanentWorker->value && $p->start < $t['effective_from'] && $t['effective_from'] <= $p->end
+                && in_array($t['first_month_pay'] ?? null, ['full', 'prorated'], true)) {
+                return $t['first_month_pay'];
+            }
+        }
+
+        return null;
     }
 
     /** @return numeric-string|null */

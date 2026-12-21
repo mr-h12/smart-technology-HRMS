@@ -380,6 +380,27 @@ test('the matrix names the system logs permission in Arabic', async () => {
   expect(screen.getByRole('checkbox', { name: 'سجلات النظام: عرض' })).not.toBeChecked()
 })
 
+// Arabic only: locales.test.ts holds en to the same keys, and a missing en key would fall back to Arabic here.
+test('the matrix shows no raw permission key', async () => {
+  const all = [
+    ...perms.map((p) => p.key), 'employee.assign_site.all', 'employee.edit_code.all', 'employee.approve_wage.all', 'employee.crew.own',
+    'employee.propose_laborer.own', 'employee.propose_wage.own', 'user.impersonate.all', 'setting.view.all', 'setting.manage.all',
+    'attendance.view.all', 'attendance.edit.all', 'attendance.lock.all', 'attendance.record.own', 'attendance_request.request.own', 'attendance_request.decide.all',
+    'holiday.manage.all', 'employee_document.view.own', 'employee_document.view.all', 'employee_document.edit.all', 'leave.view.own', 'leave.view.all',
+    'leave.request.own', 'leave.request.all', 'leave.decide.all', 'leave.decide_escalated.all', 'leave.adjust.all', 'leave_year_end.manage.all', 'leave_year_end.approve.all', 'system_log.view.all', 'reminder.view.all',
+    'payroll.view.all', 'payroll.manage.all', 'payroll.approve.all', 'payroll.close.all', 'payroll.pay.all', 'fare.manage.all',
+    'fingerprint_device.manage.all', 'hr_forms.view.all', 'hr_forms.generate.all', 'hr_forms.sign_hr.all', 'hr_forms.sign_ceo.all', 'hr_signatures.manage.own',
+  ].map((key) => {
+    const [resource, action, scope] = key.split('.')
+    return { id: key, resource, action, scope, key }
+  })
+  mockFetch({ 'GET /api/v1/roles': () => json(200, { data: [role] }), 'GET /api/v1/permissions': () => json(200, { data: all }) })
+  renderWithAuth(<RolesPage />, ['role.view.all', 'role.manage.all'])
+  await pickRole()
+  // the whole markup: visible text and aria-label alike
+  expect([...new Set(screen.getByRole('table').outerHTML.match(/perm\.[\w.]+/g))]).toEqual([])
+})
+
 test('the matrix has an Edit ID column, so employee.edit_code can be granted', async () => {
   const editCode = { id: 'p-edit-code', resource: 'employee', action: 'edit_code', scope: 'all', key: 'employee.edit_code.all' }
   mockFetch({

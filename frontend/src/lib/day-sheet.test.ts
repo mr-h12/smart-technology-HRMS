@@ -2,9 +2,9 @@ import { expect, test } from 'vitest'
 import { bulkRows, DAY_VALUES, type DayValue, fold, matches, parseBatch, type SheetRow, statusOf, undoRows } from './day-sheet'
 
 const blank = Object.fromEntries(DAY_VALUES.map((f) => [f, null])) as Record<DayValue, null>
-const row = (code: number, o: { day?: Partial<SheetRow['day']>; last_site_id?: string | null; hints?: SheetRow['hints']; department?: string | null; name_en?: string; type?: string } = {}): SheetRow => ({
+const row = (code: number, o: { day?: Partial<SheetRow['day']>; site_id?: string | null; last_site_id?: string | null; hints?: SheetRow['hints']; department?: string | null; name_en?: string; type?: string } = {}): SheetRow => ({
   employee: { id: `e${code}`, code, name_ar: `مهندس ${code}`, name_en: o.name_en ?? `Engineer-${code}`, department: o.department ?? null, type: o.type ?? 'engineer' },
-  site_id: null,
+  site_id: o.site_id ?? null,
   day: { ...blank, state: 'missing', source: null, version: null, site_id: null, leave_code: null, ...o.day },
   hints: o.hints ?? {},
   last_site_id: o.last_site_id ?? null,
@@ -113,6 +113,12 @@ test('bulkRows present uses the last site and skips rows without one', () => {
   const a = row(1, { last_site_id: 'S1', day: { version: null } })
   const b = row(2)
   expect(bulkRows({ kind: 'present' }, [a, b], leaveTypeId)).toEqual({ rows: [{ employee_id: 'e1', version: null, site_id: 'S1' }], skipped: [b] })
+})
+
+test('bulkRows present writes the row site, not the last site, and falls back to the last site without one', () => {
+  const moved = row(1, { site_id: 'S1', last_site_id: 'S2' })
+  const none = row(2, { last_site_id: 'S2' })
+  expect(bulkRows({ kind: 'present' }, [moved, none], leaveTypeId).rows).toEqual([{ employee_id: 'e1', version: null, site_id: 'S1' }, { employee_id: 'e2', version: null, site_id: 'S2' }])
 })
 
 test('bulkRows present on an office row writes site_id null even without a last site', () => {

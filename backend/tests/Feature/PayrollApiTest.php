@@ -20,7 +20,7 @@ class PayrollApiTest extends TestCase
 
     /** Each type's sheet for the period that holds October 2026. */
     private const PERIOD = [
-        'office' => '/api/v1/payroll/office/2026-10-01',
+        'office' => '/api/v1/payroll/office/2026-09-26',
         'engineer' => '/api/v1/payroll/engineer/2026-09-26',
         'permanent_worker' => '/api/v1/payroll/permanent_worker/2026-09-26',
         'day_laborer' => '/api/v1/payroll/day_laborer/2026-10-01',
@@ -28,15 +28,15 @@ class PayrollApiTest extends TestCase
 
     /** The entry fields each type takes besides `note` (controller ruling: office has negligence, never a deduction). */
     private const USED = [
-        'office' => ['bonus', 'negligence', 'lateness_exemption_minutes', 'travel_days', 'tower_days', 'ot_minutes', 'advances', 'insurance_employee', 'insurance_company', 'income_tax'],
-        'engineer' => ['deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
-        'permanent_worker' => ['deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
+        'office' => ['bonus', 'negligence', 'lateness_exemption_minutes', 'travel_days', 'tower_days', 'ot_minutes', 'insurance_employee', 'insurance_company', 'income_tax'],
+        'engineer' => ['bonus', 'deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
+        'permanent_worker' => ['bonus', 'deduction', 'deduction_reason', 'insurance_employee', 'insurance_company', 'income_tax'],
         'day_laborer' => ['bonus', 'deduction', 'deduction_reason'],
     ];
 
     /** A valid value for every entry field. */
     private const VALUES = [
-        'bonus' => '10', 'deduction' => '30', 'negligence' => '5', 'advances' => '100', 'insurance_employee' => '50',
+        'bonus' => '10', 'deduction' => '30', 'negligence' => '5', 'insurance_employee' => '50',
         'insurance_company' => '70', 'income_tax' => '20', 'lateness_exemption_minutes' => 10, 'travel_days' => 1, 'tower_days' => 2,
         'ot_minutes' => 60, 'deduction_reason' => 'Late report', 'note' => 'Checked',
     ];
@@ -64,7 +64,7 @@ class PayrollApiTest extends TestCase
             ->assertJsonPath('data.lines.0.entry.version', null)
             ->assertJsonPath('data.totals.net', '9000.000000')
             ->json('data');
-        $this->assertSame(['lines', 'totals', 'locked'], array_keys($sheet));
+        $this->assertSame(['lines', 'totals', 'locked', 'payroll', 'payout', 'unsigned'], array_keys($sheet));
         $this->assertArrayNotHasKey('days', $sheet['lines'][0]);
 
         $this->getJson(self::PERIOD['engineer']."/employees/{$id}")->assertOk()
@@ -137,6 +137,19 @@ class PayrollApiTest extends TestCase
         $this->assertNull($this->getJson(self::PERIOD['engineer']."/employees/{$engineer}")->json('data.entry.version'));
     }
 
+    public function test_advances_are_no_entry_field_for_any_type_and_an_override_works_for_every_type(): void
+    {
+        foreach (self::USED as $type => $used) {
+            $id = $this->employee($type);
+            $url = self::PERIOD[$type]."/employees/{$id}";
+
+            // The ledger feeds the component (spec 2026-11-28): typing it on the entry is refused, overriding it is allowed.
+            $this->refused($this->putJson("{$url}/entry", ['advances' => '100']), 'advances');
+            $this->postJson("{$url}/overrides", ['component' => 'advances', 'amount' => '0', 'reason' => 'Nothing to deduct'])
+                ->assertCreated()->assertJsonPath('data.components.advances.override.amount', '0.000000');
+        }
+    }
+
     public function test_each_type_takes_exactly_its_entry_fields(): void
     {
         foreach (self::USED as $type => $used) {
@@ -196,13 +209,12 @@ class PayrollApiTest extends TestCase
         $this->refused($this->putJson(self::PERIOD['office']."/employees/{$id}/entry", [
             'bonus' => 100,                  // a JSON number: money travels as a decimal string
             'negligence' => '-1',
-            'advances' => '1.1234567',       // 7 decimals
             'income_tax' => 'abc',
             'ot_minutes' => -1,
             'travel_days' => 1.5,
             'tower_days' => '2',             // a string: counts are JSON integers
             'note' => str_repeat('x', 501),
-        ]), 'bonus', 'negligence', 'advances', 'income_tax', 'ot_minutes', 'travel_days', 'tower_days', 'note');
+        ]), 'bonus', 'negligence', 'income_tax', 'ot_minutes', 'travel_days', 'tower_days', 'note');
     }
 
     public function test_stale_entry_version_conflicts(): void
@@ -219,6 +231,20 @@ class PayrollApiTest extends TestCase
 
         $this->getJson($url)->assertJsonPath('data.entry.deduction', '200.000000')->assertJsonPath('data.entry.deduction_reason', 'First user')
             ->assertJsonPath('data.entry.version', 2);
+    }
+
+    public function test_a_bonus_is_typed_on_the_entry_of_the_field_types_never_overridden(): void
+    {
+        foreach (['engineer', 'permanent_worker'] as $type) {
+            $id = $this->employee($type);
+            $url = self::PERIOD[$type]."/employees/{$id}";
+            $net = $this->getJson($url)->json('data.components.net.final');
+
+            $this->putJson("{$url}/entry", ['bonus' => '200'])->assertOk()
+                ->assertJsonPath('data.components.bonus.final', '200.000000')
+                ->assertJsonPath('data.components.net.final', bcadd($net, '200', 6));
+            $this->refused($this->postJson("{$url}/overrides", ['component' => 'bonus', 'amount' => '5', 'reason' => 'x']), 'component');
+        }
     }
 
     public function test_override_needs_a_reason(): void
@@ -263,7 +289,7 @@ class PayrollApiTest extends TestCase
     {
         $id = $this->employee('engineer');
 
-        foreach (['engineer/2026-10-01', 'engineer/2026-02-30', 'engineer/26-09-2026', 'office/2026-09-26', 'day_laborer/2026-10-02'] as $path) {
+        foreach (['engineer/2026-10-01', 'engineer/2026-02-30', 'engineer/26-09-2026', 'office/2026-10-01', 'day_laborer/2026-10-02'] as $path) {
             $this->refused($this->getJson("/api/v1/payroll/{$path}"), 'period_start');
         }
         $this->refused($this->getJson('/api/v1/payroll/manager/2026-10-01'), 'group');

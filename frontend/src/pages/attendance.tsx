@@ -1,4 +1,4 @@
-import { CalendarCheck, FileSpreadsheet, ListChecks, Lock, LockOpen, Users } from 'lucide-react'
+import { CalendarCheck, FileSpreadsheet, Fingerprint, ListChecks, Lock, LockOpen, Users } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -27,19 +27,26 @@ import { DayEditor } from './attendance-day'
 import { ImportTab } from './attendance-import'
 import { DaySheet } from './attendance-sheet'
 import { SiteWorkbookTab } from './attendance-site-workbook'
+import { DeviceLink } from './fingerprint-device'
+import { FingerprintImportTab } from './fingerprint-import'
+import { MissedPunchTab } from './missed-punch'
 import { NotFoundPage } from './pages'
 
 const GROUPS = ['office', 'engineer', 'permanent_worker', 'day_laborer']
 /** The every-type view of the grid and the sheet (owner, 2026-11-08): engineers' 26th→25th window, no lock (locking is per group). */
 const ALL = 'all'
 const PER_PAGE = 50
-const TABS = ['sheet', 'grid', 'import'] // import only with attendance.edit
+const TABS = ['sheet', 'grid', 'import', 'missed'] // import only with attendance.edit; missed (the «لم يبصم» list, F5) only with attendance.view.all
+
+/** The groups a site manager signs (AttendanceSignoffs::GROUPS). */
+const SIGNED_GROUPS = ['engineer', 'permanent_worker', 'day_laborer']
 
 type Period = { group: string; start: string; end: string; prev_start: string; next_start: string | null; is_locked: boolean; lock: { locked_by: { name: string } | null; locked_at: string | null } | null; missing: number }
 /** `POST /attendance/locks`: the period header plus what a re-lock changed and the leave days on a holiday. */
 type Locked = Period & { holidays_removed: string[]; holidays_added: string[]; leave_on_holidays: (Row & { date: string; leave_code: string })[] }
 export type Day = { date: string; state: 'not_employed' | 'stored' | 'derived' | 'future' | 'missing'; source?: string | null; site_id: string | null; leave_code: string | null }
-type GridRow = { employee: Row; days: Day[] }
+/** signoff: the site manager's «تم التوقيع» of the row's period (field groups; owner, 2026-12-02), null when unsigned */
+type GridRow = { employee: Row; days: Day[]; signoff?: { by: { name: string }; at: string } | null }
 
 /** A day's state label and look, shared with the employee's attendance tab. */
 export const STATE_KEY: Partial<Record<Day['state'], string>> = { missing: 'attendance.state.missing', future: 'attendance.state.future', not_employed: 'attendance.state.notEmployed' }
@@ -61,15 +68,16 @@ function pickDate(s: string | null) {
 
 /**
  * HR's attendance page, URL state `?group=&period=&date=&tab=&site=&q=&with_archived=&by=` (site: all-scope attendance only, the sheet also takes `none`;
- * q: the grid's name or code search; with_archived=1: the grid's switch, attendance.edit.all only; by=site: the import tab's site
- * workbook, attendance.view.all and attendance.edit.all only, else per type); the group defaults to engineers,
+ * q: the grid's name or code search; with_archived=1: the grid's switch, attendance.edit.all only; by=site|fingerprint: the import tab's site
+ * workbook or the office fingerprint file, attendance.view.all and attendance.edit.all only, else per type); the group defaults to engineers,
  * the grid's period to the current one, the sheet's date to today.
  */
 export function AttendancePage() {
   const { t, i18n } = useTranslation()
   const [params, setParams] = useSearchParams()
   const { can } = useAuth()
-  const tab = TABS.find((x) => x === params.get('tab') && (x !== 'import' || can('attendance.edit'))) ?? TABS[0]
+  const missedTab = can('attendance.view.all') // office attendance is HR's: the server refuses own scope
+  const tab = TABS.find((x) => x === params.get('tab') && (x !== 'import' || can('attendance.edit')) && (x !== 'missed' || missedTab)) ?? TABS[0]
   const groups = tab === 'import' ? GROUPS : [ALL, ...GROUPS]
   const group = groups.find((g) => g === params.get('group')) ?? 'engineer'
   const all = group === ALL
@@ -94,12 +102,13 @@ export function AttendancePage() {
   const withArchived = archivedSwitch && params.get('with_archived') === '1'
   // the site workbook is HR's: the server refuses it to anyone holding attendance at own scope
   const siteSwitch = can('attendance.view.all') && can('attendance.edit.all')
-  const bySite = tab === 'import' && siteSwitch && params.get('by') === 'site'
+  const by = tab === 'import' && siteSwitch ? (['site', 'fingerprint'] as const).find((x) => x === params.get('by')) : undefined
+  const bySite = by !== undefined // the site workbook and the fingerprint file have no group or period of their own
   // the sheet's period is the one holding its date; the grid's is the chosen one
   // the sheet keeps the last period while the next date's loads, so the header does not blink inside one period; a kept period
   // of another group, or one not holding the date, is not current: the header shows loading and offers no arrows or lock until the real one arrives;
   // the site workbook has no group, so no period (nor its header line or lock)
-  const { data: kept, err } = useApi<Period>(allowed && !bySite ? `/attendance/period?${new URLSearchParams(tab === 'sheet' ? { group: periodGroup, date } : { group: periodGroup, ...(chosen && { period_start: chosen }), ...(withArchived && { with_archived: '1' }) })}` : null, { keep: tab === 'sheet' })
+  const { data: kept, err } = useApi<Period>(allowed && !bySite && tab !== 'missed' ? `/attendance/period?${new URLSearchParams(tab === 'sheet' ? { group: periodGroup, date } : { group: periodGroup, ...(chosen && { period_start: chosen }), ...(withArchived && { with_archived: '1' }) })}` : null, { keep: tab === 'sheet' })
   const period = tab !== 'sheet' || (kept && kept.group === periodGroup && kept.start <= date && date <= kept.end) ? kept : undefined
   const start = chosen ?? period?.start // the grid follows the URL as soon as an arrow moves it
   const move = (to: string) => set(tab === 'sheet' ? { date: to } : { period: to })
@@ -177,6 +186,11 @@ export function AttendancePage() {
           <TabsTrigger value="grid">
             <CalendarCheck className="size-4" aria-hidden /> {t('attendance.tab.grid')}
           </TabsTrigger>
+          {missedTab && (
+            <TabsTrigger value="missed">
+              <Fingerprint className="size-4" aria-hidden /> {t('attendance.tab.missed')}
+            </TabsTrigger>
+          )}
           {can('attendance.edit') && (
             <TabsTrigger value="import">
               {/* the full label does not fit beside the other two on a phone */}
@@ -198,15 +212,22 @@ export function AttendancePage() {
         {can('attendance.edit') && (
           <TabsContent value="import" className="space-y-4">
             {siteSwitch ? (
-              <Tabs value={bySite ? 'site' : 'type'} onValueChange={(v) => set({ by: v === 'site' ? v : null })}>
+              <Tabs value={by ?? 'type'} onValueChange={(v) => set({ by: v === 'type' ? null : v })}>
                 <TabsList>
                   <TabsTrigger value="type">{t('attendance.import.byType')}</TabsTrigger>
                   <TabsTrigger value="site">{t('attendance.import.bySite')}</TabsTrigger>
+                  <TabsTrigger value="fingerprint">{t('attendance.import.byFingerprint')}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="type" className="space-y-4">{perType}</TabsContent>
                 <TabsContent value="site"><SiteWorkbookTab /></TabsContent>
+                <TabsContent value="fingerprint" className="space-y-4"><DeviceLink /><FingerprintImportTab /></TabsContent>
               </Tabs>
             ) : perType}
+          </TabsContent>
+        )}
+        {missedTab && (
+          <TabsContent value="missed">
+            <MissedPunchTab date={date} onDate={(d) => set({ date: d })} />
           </TabsContent>
         )}
       </Tabs>
@@ -257,6 +278,7 @@ function Grid({ group, start, site, search, withArchived, onOpenDay }: { group: 
   const { rows, total, err, loading } = useList(`/attendance/grid?${new URLSearchParams({ group, period_start: start, ...(site && { site_id: site }), ...(search && { search }), ...(withArchived && { with_archived: '1' }), page: String(page), per_page: String(PER_PAGE) })}`)
   const { data: sites = [], loading: sitesLoading } = useApi<Row[]>(SITES)
   const grid = rows as GridRow[]
+  const signed = SIGNED_GROUPS.includes(group)
   const today = cairoToday()
   const offDays = new Set(grid.flatMap((r) => r.days.filter((d) => d.state === 'derived' || d.source === 'derived').map((d) => d.date)))
   const siteName = (id: string) => {
@@ -290,13 +312,17 @@ function Grid({ group, start, site, search, withArchived, onOpenDay }: { group: 
           </TableRow>
         </TableHeader>
         <TableBody className="[&_tr:last-child>td]:border-b-0">
-          {grid.map(({ employee, days }) => (
+          {grid.map(({ employee, days, signoff }) => (
             <TableRow key={employee.id}>
               <TableCell className="sticky start-0 z-10 border-b bg-card">
                 <span className="flex items-center gap-2">
                   <span className="text-muted-foreground">{employee.code}</span>
                   <bdi>{localName(employee, i18n.language)}</bdi>
                   {employee.archived === true && <StatusBadge variant="neutral" dot={false} label={t('attendance.leftMark')} />}
+                  {/* the site manager's sign-off beside the name, so it stays in view while the days scroll (owner, 2026-12-02) */}
+                  {signed && (signoff
+                    ? <span title={t('signoff.by', { name: signoff.by.name })}><StatusBadge variant="success" label={t('signoff.signed')} /></span>
+                    : <StatusBadge variant="neutral" dot={false} label={t('signoff.notSigned')} />)}
                 </span>
               </TableCell>
               {days.map((d) => {

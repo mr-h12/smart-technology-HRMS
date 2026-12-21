@@ -45,7 +45,6 @@
 @php($reason = $snapshot['reason'] ?? '')
 {{-- Inside the 16 pt paragraph a smaller reason's first line would keep the 16 pt pitch. --}}
 @php($ownBlock = filled($reason) && $valueSize < 16)
-@php($stamp = $signature ? $snapshot['stamp_line'] ?? null : null)
 <div class="brand">Smart Technology</div>
 <div class="title">
     {{-- Traced from the company's form at 300 dpi, in its US Letter points; the view box is centred on the scroll. --}}
@@ -71,9 +70,9 @@
 <p class="center thanks">وتفضلوا سيادتكم بقبول فائق الاحترام،،،</p>
 <div class="hand">
     <x-pdf.blank :at="197.36" :label="$feminine ? 'توقيع مقدمة الطلب/' : 'توقيع مقدم الطلب/'" :dots="$feminine ? 20 : 21" />
-    <x-pdf.field :at="155.04" label="الوظيفة / " :value="$snapshot['job_title']" :dots="25" />
-    <x-pdf.field :at="148.32" label="القسم/" :value="$snapshot['department']" :dots="25" />
-    <x-pdf.field :at="183.6" label="طريقة التبليغ/" :value="$snapshot['notification_method']" :dots="25" />
+    <x-pdf.field :at="155.04" label="الوظيفة / " :value="$snapshot['job_title']" />
+    <x-pdf.field :at="148.32" label="القسم/" :value="$snapshot['department']" />
+    <x-pdf.field :at="183.6" label="طريقة التبليغ/" :value="$snapshot['notification_method']" />
     <x-pdf.blank :at="172.4" label="مدير القسم/" :dots="24" />
 </div>
 {{-- The substitute's run is plain inline periods, as approved: as an inline-block run the same 20 periods print 11.55 pt shorter. --}}
@@ -84,7 +83,7 @@
     <tr><th>توقيع الموظف الذي ينوب العمل</th><td class="v">@if (filled($snapshot['substitute']))<bdi>{{ $snapshot['substitute'] }}</bdi> @endif<x-pdf.dots class="w" :count="20" :pitch="0" /></td></tr>
 </table>
 <div class="signs">
-    <x-pdf.signature data-stamp-line="company_manager" label="توقيع مدير الشركة" :image="$stamp === 'company_manager' ? $signature : null" :dots="23" />
-    <x-pdf.signature data-stamp-line="hr" label="توقيع الموارد البشرية" :image="$stamp === 'hr' ? $signature : null" :dots="30" />
+    <x-pdf.signature data-stamp-line="company_manager" label="توقيع مدير الشركة" :image="$stamps['ceo'] ?? null" :dots="23" />
+    <x-pdf.signature data-stamp-line="hr" label="توقيع الموارد البشرية" :image="$stamps['hr'] ?? null" :dots="30" />
 </div>
 @endsection

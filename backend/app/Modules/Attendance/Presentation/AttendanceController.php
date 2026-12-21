@@ -9,6 +9,7 @@ use App\Modules\Attendance\Application\AttendanceGrid;
 use App\Modules\Attendance\Application\AttendanceImport;
 use App\Modules\Attendance\Application\AttendanceTemplate;
 use App\Modules\Attendance\Application\EffectiveDays;
+use App\Modules\Attendance\Application\FingerprintImport;
 use App\Modules\Attendance\Application\SiteWorkbookImport;
 use App\Modules\Attendance\Application\SiteWorkbookTemplate;
 use App\Modules\Employees\Application\EmployeeService;
@@ -40,6 +41,7 @@ final class AttendanceController
         private readonly AttendanceImport $import,
         private readonly SiteWorkbookTemplate $workbook,
         private readonly SiteWorkbookImport $workbookImport,
+        private readonly FingerprintImport $fingerprint,
     ) {}
 
     public function period(Request $request): JsonResponse
@@ -130,6 +132,33 @@ final class AttendanceController
         $q = $request->validate(['file' => self::FILE, 'token' => ['required', 'string'], 'choices' => ['sometimes', 'array'], 'choices.*' => ['in:keep,replace']]);
 
         return ApiEnvelope::single($request, $this->workbookImport->confirm($q['file']->getPathname(), $q['token'], $q['choices'] ?? [], $request->user()));
+    }
+
+    /** The fingerprint device's file for office staff (FP-4): every day it would write, nothing saved, the upload included. HR only. */
+    public function fingerprintPreview(Request $request): JsonResponse
+    {
+        $this->assertAllScope($request);
+        /** @var UploadedFile $file */
+        $file = $request->validate(['file' => self::FILE])['file'];
+
+        return ApiEnvelope::single($request, $this->fingerprint->preview($file->getPathname()));
+    }
+
+    /** The same file again, with the conflict and leave days HR ticked to replace, each with the version HR saw. HR only. */
+    public function fingerprintConfirm(Request $request): JsonResponse
+    {
+        $this->assertAllScope($request);
+        /** @var array{file: UploadedFile, replace?: list<array{employee_id: string, date: string, version: int|string}>} $q */
+        $q = $request->validate([
+            'file' => self::FILE,
+            'replace' => ['sometimes', 'array'],
+            'replace.*.employee_id' => ['required', 'uuid'],
+            'replace.*.date' => ['required', 'date_format:Y-m-d'],
+            'replace.*.version' => ['required', 'integer', 'min:1'],
+        ]);
+        $replace = array_map(fn (array $r) => ['employee_id' => $r['employee_id'], 'date' => $r['date'], 'version' => (int) $r['version']], $q['replace'] ?? []);
+
+        return ApiEnvelope::single($request, $this->fingerprint->confirm($q['file']->getPathname(), $replace));
     }
 
     /** The import's preview: the template's rule (P34), view and edit with the narrower scope. Nothing is saved, the upload included. */
