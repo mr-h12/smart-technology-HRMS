@@ -27,7 +27,7 @@ test('HR sees what is held and what came back, and records a return', async () =
   expect(screen.getByText('مع الموظف')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'استلام خط موبايل' })).toBeInTheDocument()   // only the line has a receipt
   expect(screen.getAllByRole('button', { name: 'استلام خط موبايل' })).toHaveLength(1)
-  expect(screen.getByText('رجعت')).toHaveTextContent('رجعت 2026-12-01')
+  expect(screen.getByText('أُعيدت')).toHaveTextContent('أُعيدت 2026-12-01')
   await user.click(screen.getByRole('button', { name: 'إقفال العهدة' }))
   const dialog = await screen.findByRole('dialog', { name: 'إقفال العهدة' })
   await user.type(within(dialog).getByRole('textbox', { name: 'ملاحظة الإرجاع (الحالة)' }), 'سليم')

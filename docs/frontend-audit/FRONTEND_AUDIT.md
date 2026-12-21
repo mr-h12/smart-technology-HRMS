@@ -127,6 +127,24 @@ No new finding.
 
 Not checked: the CEO's approval screen by hand (covered by Playwright spec `03-close-approve-pay`), partial payment and overpayment, bulk payout, editing an advance schedule, re-opening a period, the attendance print.
 
+### Module: forms/PDFs, custody, messages, reminders, notifications (2026-12-21, E2 in the browser, as HR, on the e2e stack)
+
+Walked: `/hr-forms` (list, filters, «إصدار نموذج» with the experience certificate and the advance request form); `/assets` (counters, filters, hand-over refused empty then saved); `/messages`; `/reminders`; the notifications panel.
+
+Worked (E2):
+- The issued payslip from the payroll step is listed as «جاهز» with view and download.
+- The experience certificate needs a job title, and the server refuses it for an employee missing required data (422, expected for the e2e engineer).
+- The advance request form lists only advances logged from attendance and points to attendance when there are none (the manual advance is correctly absent).
+- A hand-over with nothing filled is stopped field by field (employee, description, line number); a laptop saved and the «مع الموظف» counter went to 1.
+- Messages list employees with no phone as «بلا رقم» and select none; reminders show their empty states; a notification opens its payroll period and the unread count drops.
+
+| # | Severity | Finding | Evidence |
+|---|---|---|---|
+| F21 | Low | Eleven Arabic strings were left colloquial by FX7: «اختار …» (8), custody statuses «رجعت», «ضاعت أو اتلفت», «رجعت من الصيانة». Fixed in FX8. | E2: seen on `/assets`; E1: `ar.json` |
+| F22 | Low | The experience-certificate refusal «أكمل بيانات الموظف المطلوبة لإصدار شهادة الخبرة.» does not say which field is missing (national ID, department, gender or hire date), so HR has to guess. The API already keys the error by the missing field. Backend message, not changed here. | E1: `ExperienceCertificatePdf.php:44-46`; E2: the 422 in the browser |
+
+Not checked: returning, repairing or retiring a custody item; sending a group message or payslips by WhatsApp or email; every other form type; the CEO's signing queue.
+
 ## 5. Open questions ⚑ (need the owner)
 
 - ⚑ Ownership: many page files are Youssef's (`CLAUDE.md`: one feature = one PR, the other developer reviews). Fixes go in small PRs per module for his review; shared files (`App.tsx`, `AppLayout.tsx`, locales, `components/ui/*`) are on the owner's side.

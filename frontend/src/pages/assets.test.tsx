@@ -27,10 +27,10 @@ test('lists every item with its employee and status, and the filters go to the q
   const table = await screen.findByRole('table', { name: 'العهد' })
   expect(within(table).getByRole('link', { name: /لابتوب ديل/ })).toHaveAttribute('href', '/employees/e1?tab=custody')
   expect(within(table).getByText('في الصيانة')).toBeInTheDocument()
-  expect(within(table).getByText('ضاعت أو اتلفت')).toHaveTextContent('ضاعت أو اتلفت 2026-12-01')
+  expect(within(table).getByText('فُقدت أو تلفت')).toHaveTextContent('فُقدت أو تلفت 2026-12-01')
   expect(screen.getByRole('button', { name: 'مع الموظف 3' })).toHaveAttribute('aria-pressed', 'false')
 
-  await user.click(screen.getByRole('button', { name: 'ضاعت أو اتلفت 1' }))
+  await user.click(screen.getByRole('button', { name: 'فُقدت أو تلفت 1' }))
   expect(urls('/custody?').at(-1)).toBe('/api/v1/custody?status=lost&page=1&per_page=25')
   await user.selectOptions(screen.getByRole('combobox', { name: 'النوع' }), 'laptop')
   expect(urls('/custody?').at(-1)).toBe('/api/v1/custody?kind=laptop&status=lost&page=1&per_page=25')
@@ -50,7 +50,7 @@ test('HR hands a new item from the page after picking the employee', async () =>
   const dialog = await screen.findByRole('dialog', { name: 'تسليم عهدة' })
   await user.type(within(dialog).getByRole('textbox', { name: 'الوصف' }), 'لابتوب لينوفو')
   await user.click(within(dialog).getByRole('button', { name: 'حفظ' }))
-  expect(await within(dialog).findByText('اختار الموظف.')).toBeInTheDocument()   // the employee comes first
+  expect(await within(dialog).findByText('اختر الموظف.')).toBeInTheDocument()   // the employee comes first
   await user.click(within(dialog).getByRole('combobox', { name: 'الموظف' }))
   await user.click(await within(dialog).findByRole('option', { name: /كريم مثال/ }))
   await user.selectOptions(within(dialog).getByRole('combobox', { name: 'النوع' }), 'laptop')

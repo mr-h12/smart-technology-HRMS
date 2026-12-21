@@ -49,7 +49,7 @@ test('HR adds a candidate on an open job, with no offer fields', async () => {
   expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['', 'محاسبة'])   // a closed job takes no one new
   await user.type(within(dialog).getByRole('textbox', { name: 'الاسم' }), 'سامي')
   await user.click(within(dialog).getByRole('button', { name: 'حفظ' }))
-  expect(await within(dialog).findByText('اختار الوظيفة.')).toBeInTheDocument()
+  expect(await within(dialog).findByText('اختر الوظيفة.')).toBeInTheDocument()
   await user.selectOptions(select, 'j1')
   await user.click(within(dialog).getByRole('button', { name: 'حفظ' }))
   await vi.waitFor(() => expect(post).toHaveBeenCalled())

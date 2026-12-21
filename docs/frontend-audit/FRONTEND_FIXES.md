@@ -11,3 +11,23 @@ Fixes made during the frontend audit (`FRONTEND_AUDIT.md`), one row per fix, wit
 | FX5 | F13 | A site manager (`employee.view` without `.all`) reads «من تتابعهم: عمال مواقعك والمهندسون التابعون لك.» on the employee list. | `pages/employees.tsx`, `locales/ar.json`, `locales/en.json`, `employees.test.tsx` | not yet | done, local |
 | FX6 | F18 | New shared hook `useFocusFirstInvalid(ref, err)` in `components/form.tsx`: after a refused save it focuses (and so scrolls to) the first field marked `aria-invalid` inside the form; a refusal with no field error leaves focus alone (the banner shows it). Used by the employee form. | `components/form.tsx`, `pages/employees.tsx`, `employees.test.tsx` (the new test fails without the fix, checked) | not yet | done, local |
 | FX7 | F17 | 84 colloquial Arabic messages rewritten in formal Arabic (owner, 2026-12-20); also «Excel» → «الإكسل» in the site-cost subtitle and the 11+ worker plural → «عاملًا». Before/after list: `arabic-wording-changes.md`. Tests that quoted the old text updated. | `locales/ar.json`, 8 test files | not yet | done, local |
+
+## FX8: the colloquial strings FX7 missed (F21, 2026-12-21)
+
+Under the owner's formal-Arabic decision of 2026-12-20. `ar.json` only; English and meaning unchanged.
+
+| Key | Before | After |
+|---|---|---|
+| team-fares subtitle | اختار مدير الموقع، سجّل السكن الناقص… | اختر مدير الموقع، وسجّل السكن الناقص… |
+| custody / leave employee errors (2) | اختار الموظف. | اختر الموظف. |
+| candidates job error | اختار الوظيفة. | اختر الوظيفة. |
+| period pick error | اختار الفترة. | اختر الفترة. |
+| interview time error | اختار الميعاد. | اختر الموعد. |
+| performance score error | اختار درجة. | اختر درجة. |
+| date error | اختار التاريخ. | اختر التاريخ. |
+| custody status returned | رجعت | أُعيدت |
+| custody status lost | ضاعت أو اتلفت | فُقدت أو تلفت |
+| custody back from repair | رجعت من الصيانة | أُعيدت من الصيانة |
+
+Six tests that quote these strings were updated to the new text.
+

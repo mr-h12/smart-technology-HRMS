@@ -158,7 +158,7 @@ test('an all-scope user lands on the first site manager with no click, and picki
   expect(second).toHaveAttribute('aria-pressed', 'false')
   expect(screen.queryByRole('combobox')).toBeNull()
   expect(urls('/team-fares')).toEqual(['/api/v1/team-fares?manager_id=m1'])
-  expect(screen.getByText('اختار مدير الموقع، سجّل السكن الناقص، وحدد المواصلات لكل سكن في كل موقع.')).toBeInTheDocument()
+  expect(screen.getByText('اختر مدير الموقع، وسجّل السكن الناقص، وحدد المواصلات لكل سكن في كل موقع.')).toBeInTheDocument()
 
   await user.click(second)
   await screen.findByText('حسن علي')
