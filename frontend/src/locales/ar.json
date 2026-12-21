@@ -1,5 +1,6 @@
 {
   "common": {
+    "listSeparator": "، ",
     "all": "الكل",
     "close": "إغلاق",
     "save": "حفظ",
@@ -327,7 +328,7 @@
   "fare": {
     "tooMany": "يتجاوز عدد السجلات 100 سجل، وقد لا تظهر جميعها في الجدول.",
     "combinedTitle": "مواصلات السكن والمواقع",
-    "combinedDesc": "مبلغ كل سكن في كل موقع، ومين حدده.",
+    "combinedDesc": "مبلغ كل سكن في كل موقع، ومن حدّده.",
     "combinedDescView": "مبلغ كل سكن في كل موقع.",
     "site": "الموقع",
     "setBy": "حدده",
@@ -413,7 +414,16 @@
       "fingerprint_device": "جهاز البصمة",
       "leave_year_end": "رصيد آخر السنة",
       "site_cost": "ملخص المواقع",
-      "dashboard": "لوحة المدير العام"
+      "dashboard": "لوحة المدير العام",
+      "candidate": "التوظيف",
+      "custody": "العهد",
+      "message": "رسائل الموظفين",
+      "offboarding": "إنهاء الخدمة",
+      "performance": "تقييم الأداء",
+      "probation": "فترة الاختبار",
+      "report": "التقارير",
+      "training": "التدريب",
+      "warning": "الإنذارات"
     },
     "action": {
       "view": "عرض",
@@ -440,7 +450,9 @@
       "close": "إغلاق الفترة",
       "pay": "صرف",
       "sign_hr": "توقيع سطر الموارد البشرية",
-      "sign_ceo": "توقيع سطر مدير الشركة"
+      "sign_ceo": "توقيع سطر مدير الشركة",
+      "rate": "تقييم",
+      "send": "إرسال"
     }
   },
   "audit": {
@@ -477,7 +489,20 @@
       "ATTENDANCE_LOCKED": "قفل حضور فترة",
       "ATTENDANCE_REOPENED": "إعادة فتح حضور فترة",
       "VIEW_AS_STARTED": "بدء العرض كـ حساب آخر",
-      "VIEW_AS_ENDED": "إنهاء العرض كـ حساب آخر"
+      "VIEW_AS_ENDED": "إنهاء العرض كـ حساب آخر",
+      "ATTENDANCE_SIGNED": "توقيع الحضور",
+      "PAYROLL_PERIOD_CLOSED": "إغلاق فترة مرتبات",
+      "PAYROLL_PERIOD_WITHDRAWN": "سحب إغلاق فترة مرتبات",
+      "PAYROLL_PERIOD_APPROVED": "اعتماد فترة مرتبات",
+      "PAYROLL_PERIOD_REFUSED": "رفض فترة مرتبات",
+      "PAYROLL_PERIOD_REOPENED": "إعادة فتح فترة مرتبات",
+      "PAYROLL_PAYMENT_RECORDED": "تسجيل صرف مرتب",
+      "PAYROLL_PAYMENT_CANCELLED": "إلغاء صرف مرتب",
+      "GENERATED": "إصدار الملف",
+      "SIGNED": "توقيع",
+      "RETRIED": "إعادة المحاولة",
+      "REPLACED": "استبدال",
+      "PRUNED": "حذف السجلات القديمة"
     },
     "entity": {
       "employees": "الموظفون",
@@ -500,7 +525,41 @@
       "employee_site_assignments": "المواقع الأساسية",
       "payroll_entries": "مدخلات المرتبات",
       "payroll_overrides": "القيم البديلة في المرتبات",
-      "attendance_requests": "طلبات الحضور"
+      "attendance_requests": "طلبات الحضور",
+      "advance_installments": "أقساط السلف",
+      "advance_repayments": "سداد السلف",
+      "attendance_signoffs": "توقيعات الحضور",
+      "audit_log": "سجل التدقيق",
+      "candidate_interviews": "مقابلات المرشحين",
+      "candidates": "المرشحون",
+      "custody_items": "العهد",
+      "custody_kinds": "أنواع العهد",
+      "day_crew_changes": "تعديلات طاقم اليوم",
+      "employee_advances": "السلف",
+      "employee_messages": "رسائل الموظفين",
+      "employee_offboardings": "إنهاء الخدمة",
+      "employee_wage_proposals": "مقترحات الأجور",
+      "employee_warnings": "الإنذارات",
+      "fare_change_requests": "طلبات تعديل المواصلات",
+      "fingerprint_day_keeps": "أيام البصمة المحفوظة كما هي",
+      "fingerprint_devices": "جهاز البصمة",
+      "hr_form_exports": "نماذج الموارد البشرية",
+      "hr_signature_images": "صور التوقيعات",
+      "job_openings": "الوظائف المفتوحة",
+      "leave_requests": "طلبات الإجازة",
+      "leave_year_adjustments": "تعديلات رصيد الإجازات",
+      "leave_year_closes": "إقفال سنة الإجازات",
+      "leave_year_decisions": "قرارات رصيد آخر السنة",
+      "missed_punch_decisions": "قرارات البصمة الناقصة",
+      "payroll_payments": "صرف المرتبات",
+      "payroll_periods": "فترات المرتبات",
+      "performance_criteria": "معايير التقييم",
+      "performance_cycles": "دورات التقييم",
+      "performance_reviews": "تقييمات الأداء",
+      "probation_reviews": "تقييمات فترة الاختبار",
+      "training_courses": "الدورات التدريبية",
+      "training_enrolments": "المسجلون في الدورات",
+      "warning_templates": "نصوص الإنذارات"
     },
     "onBehalfOf": "نيابة عن {{name}}"
   },
@@ -601,7 +660,7 @@
     "leave_days_under_one_year_2027": "أيام الإجازة لمن خدمته أقل من سنة (من 2027)",
     "leave_days_one_year_plus_2027": "أيام الإجازة لمن أتم سنة أو أكثر (من 2027)",
     "leave_days_casual_2027": "أيام الإجازة العارضة (من 2027)",
-    "leave_annual_notice_days": "أقل عدد أيام قبل بداية الإجازة الاعتيادية (وإلا تتسجل عارضة)"
+    "leave_annual_notice_days": "أقل عدد أيام قبل بداية الإجازة الاعتيادية (وإلا تُسجَّل عارضة)"
   },
   "weekday": {
     "saturday": "السبت",
@@ -1345,7 +1404,7 @@
       "action": "يحتاج إلى قرارك",
       "overdue": "متأخر",
       "daily": "تنبيهات يومية",
-      "upcoming": "تذكيرات جاية",
+      "upcoming": "تذكيرات قادمة",
       "decisions": "القرارات",
       "unread": "غير مقروء",
       "items": "بند",
@@ -1598,7 +1657,7 @@
       "none": "لم يُرفع بعد",
       "upload": "رفع المستند",
       "replace": "استبدال المستند",
-      "saved": "اترفع المستند الطبي",
+      "saved": "رُفع المستند الطبي",
       "failed": "قُدِّم الطلب، لكن تعذّر رفع المستند: {{error}}. ارفعه من الطلب.",
       "needed": "لا تُعتمد الإجازة المرضية قبل رفع المستند الطبي."
     }
@@ -2572,7 +2631,7 @@
       "offered": "عُرض عليه",
       "accepted": "وافق",
       "hired": "تم التعيين",
-      "rejected": "مرفوض منّا",
+      "rejected": "مرفوض من الشركة",
       "declined": "اعتذر"
     },
     "mark": {
@@ -2672,7 +2731,7 @@
       "open": "إرسال المفردات",
       "period": "فترة المرتبات",
       "pick": "اختر الفترة.",
-      "confirm": "لكل موظف في الفترة رسالة فيها مفردات مرتبه، تتسجل في ملفه.",
+      "confirm": "لكل موظف في الفترة رسالة فيها مفردات مرتبه، وتُسجَّل في ملفه.",
       "hint": "للفترات المعتمدة فقط. تصل كل موظف مفرداته هو فقط: البنود والإجماليات والصافي.",
       "none": "لا توجد فترة مرتبات معتمدة بعد.",
       "overridden": "عُدِّل الصافي يدويًا فلم يعد مجموع البنود مطابقًا له، فلم تُسجَّل لهم رسالة. أرسل لهم مفردات المرتب المطبوعة: {{names}}",
@@ -2807,8 +2866,8 @@
     "cycle": "الدورة",
     "cycleName": "{{half}} {{year}}",
     "half": {
-      "1": "النص الأول (يناير–يونيو)",
-      "2": "النص التاني (يوليو–ديسمبر)"
+      "1": "النصف الأول (يناير–يونيو)",
+      "2": "النصف الثاني (يوليو–ديسمبر)"
     },
     "openCycle": "فتح دورة",
     "closeCycle": "قفل الدورة",
@@ -2914,7 +2973,7 @@
       "people": "المتدربين",
       "note": "ملاحظات",
       "status": "النتيجة",
-      "providerInput": "الجهة (فاضي = داخلي)"
+      "providerInput": "الجهة (فارغ = داخلي)"
     },
     "error": {
       "title": "اكتب اسم الدورة.",

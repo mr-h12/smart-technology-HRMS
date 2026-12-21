@@ -101,3 +101,26 @@ Checks run during the frontend audit. E2 = run here, E3 = seen on the real serve
 | `npm run lint` | the 1 known warning only (E2) |
 | `npm run build` | OK (E2) |
 
+
+## Module 8, FX9 and the final regression (2026-12-22)
+
+| Check | Result |
+|---|---|
+| `npx vitest run` (two shards) | 74 files, 1347 passed (E2) |
+| `npx tsc -b` | 0 errors (E2) |
+| `npm run lint` | the 1 known warning only (E2) |
+| `npm run build` | OK (E2) |
+| `npm run e2e` (Playwright, 5 tests) | 5 passed: logins of 3 roles, overtime to payroll, close → approve → pay (E2) |
+| Walk: 45 routes × 4 roles × 3 modes | 540 visits: no overflow, console error, failed request, raw key or wrong language (E2) |
+| Writes on the e2e database | 8 add dialogs refused empty, then saved; empty rule refused; wrong password refused (E2) |
+| Downloads | payroll report and site cost, Excel and PDF, arrive with the right file type; contents not opened (E2) |
+
+## Not verified, over the whole audit
+
+- Backend test suite: not run, no backend file changed on this branch.
+- Partial and bulk payout, schedule edit, re-opening a period.
+- Custody return, repair and retire; sending messages; every form type other than the ones listed above.
+- Candidate from offer to hire, a full performance cycle, training enrolment and results.
+- Changing and restoring a business rule, saving a role's permissions, ending a session, a log entry's details.
+- The four other report downloads; dark mode; a screen reader; a real phone (phone width was emulated in Chromium); Safari and Firefox.
+- CI: there is none on GitHub, so nothing is confirmed there.

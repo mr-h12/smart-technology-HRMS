@@ -109,7 +109,7 @@ export function MessagesPage() {
 function ResultCard({ result, text }: { result: Result; text: string }) {
   const { t } = useTranslation()
   const email = result.sent.some((m) => m.channel === 'email')
-  const named = (reason: string) => result.skipped.filter((s) => (s.reason ?? 'no_phone') === reason).map((s) => s.name_ar).join('، ')
+  const named = (reason: string) => result.skipped.filter((s) => (s.reason ?? 'no_phone') === reason).map((s) => s.name_ar).join(t('common.listSeparator'))
   return (
     <Card>
       <CardHeader className="flex-wrap items-center">

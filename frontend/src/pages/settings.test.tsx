@@ -566,7 +566,7 @@ describe('fares', () => {
     expect(r1.getByText('م. أحمد سامي')).toBeInTheDocument()
     // below 640 px each row is a card whose lines carry their column names
     for (const label of ['السكن', 'المبلغ اليومي', 'يسري من', 'حدده']) expect(r1.getByText(label)).toBeInTheDocument()
-    expect(screen.getByText('مبلغ كل سكن في كل موقع، ومين حدده.')).toBeInTheDocument()
+    expect(screen.getByText('مبلغ كل سكن في كل موقع، ومن حدّده.')).toBeInTheDocument()
     const r2 = within(screen.getByRole('row', { name: /برج العرب/ }))
     expect(r2.getByText('من الإكسيل')).toBeInTheDocument()
     expect(fareUrls()).toEqual(['/api/v1/fares?per_page=100&date=2026-11-05'])

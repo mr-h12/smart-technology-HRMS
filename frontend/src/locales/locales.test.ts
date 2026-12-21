@@ -45,3 +45,28 @@ test('the review wording rulings are in place', () => {
   expect(e['enum.allowance_mode.share_of_wage']).toBe('Share of daily wage')
   expect(e['console.inactive']).toBe('Deactivated')
 })
+
+test('every permission a migration seeds has a label for its resource and its action, or the roles page shows the raw key', () => {
+  const migrations = import.meta.glob('../../../backend/database/migrations/*.php', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+  const seeded = Object.values(migrations).flatMap((php) => [...php.matchAll(/'([a-z_]+)\.([a-z_]+)\.(?:all|own)'/g)])
+  expect(seeded.length).toBeGreaterThan(50)
+  for (const [lng, o] of [['ar', ar], ['en', en]] as const) {
+    const missing = seeded.flatMap(([, resource, action]) => [
+      ...(resource in o.perm.resource ? [] : [`resource.${resource}`]), ...(action in o.perm.action ? [] : [`action.${action}`])])
+    expect([...new Set(missing)], lng).toEqual([])
+  }
+})
+
+test('every audited table and audit event has a label, or the audit log shows the raw name', () => {
+  const php = Object.values(import.meta.glob('../../../backend/app/**/*.php', { query: '?raw', import: 'default', eager: true }) as Record<string, string>)
+  const events = php.flatMap((s) => (/class \w+AuditEvents/.test(s) ? [...s.matchAll(/const \w+ = '([A-Z_]+)'/g)].map((m) => m[1]) : []))
+  // the table a model names, or its class in snake case without the last letter, so any plural ending matches
+  const tables = php.filter((s) => /^ +use [^;\n]*\bAudited\b/m.test(s)).map((s) =>
+    s.match(/\$table = '([a-z_]+)'/)?.[1] ?? s.match(/class (\w+)/)![1].replace(/(?!^)[A-Z]/g, (c) => `_${c}`).toLowerCase().slice(0, -1))
+  expect(events.length).toBeGreaterThan(20)
+  expect(tables.length).toBeGreaterThan(40)
+  for (const [lng, o] of [['ar', ar], ['en', en]] as const) {
+    expect(events.filter((e) => !(e in o.audit.event)), lng).toEqual([])
+    expect(tables.filter((t) => !Object.keys(o.audit.entity).some((k) => k.startsWith(t))), lng).toEqual([])
+  }
+})

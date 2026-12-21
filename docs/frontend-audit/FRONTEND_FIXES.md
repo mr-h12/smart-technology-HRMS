@@ -32,3 +32,16 @@ Under the owner's formal-Arabic decision of 2026-12-20. `ar.json` only; English 
 Six tests that quote these strings were updated to the new text.
 
 FX8 continued (module 7): 23 more strings in `ar.json` made formal (dashboard, reports, recruitment, training, team fares, sick-leave document, time and date errors, notifications); the tests quoting them updated.
+
+## FX9: the full walk (F24–F28, F4, 2026-12-22)
+
+| Finding | What changed | Files |
+|---|---|---|
+| F24 | The tab strip is `relative`, so a tab's screen-reader text stays inside it. Applies to every tab strip. | `components/ui/tabs.tsx` |
+| F25 | Labels for 9 permission resources and 2 actions, Arabic and English. A test reads the migrations and fails when a seeded permission has no label. | `ar.json`, `en.json`, `locales.test.ts` |
+| F26 | Labels for 34 audited record types and 13 events; the filter offers them all, and `attendance_requests`. A test reads the backend's audited models and audit events and fails when one has no label. | `audit.tsx`, `ar.json`, `en.json`, `locales.test.ts` |
+| F27, F4 | The list separator comes from the language (`common.listSeparator`) in six places. | `reports`, `payroll-payout`, `employee-offboarding`, `site-day-picker`, `site-day`, `messages` |
+| F28 | The input is named by the card heading, «أو ارفع صورة التوقيع». | `hr-forms.tsx` |
+| F21 | 9 more formal strings: «ومن حدّده», «تُسجَّل عارضة», «تذكيرات قادمة», «رُفع المستند الطبي», «مرفوض من الشركة», «وتُسجَّل في ملفه», «النصف الأول / الثاني», «فارغ = داخلي». | `ar.json`, `settings.test.tsx` |
+
+Both new tests fail without the labels (checked).

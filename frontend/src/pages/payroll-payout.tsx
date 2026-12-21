@@ -288,7 +288,7 @@ export function BulkDialog({ lines, path, version, period, onDone }: { lines: { 
       </FormDialog>
       {skipped.length > 0 && (
         <div data-testid="payout-skipped">
-          <Alert tone="warning" title={t('payroll.payout.bulk.skipped')}><p className="break-words">{skipped.join('، ')}</p></Alert>
+          <Alert tone="warning" title={t('payroll.payout.bulk.skipped')}><p className="break-words">{skipped.join(t('common.listSeparator'))}</p></Alert>
         </div>
       )}
     </div>

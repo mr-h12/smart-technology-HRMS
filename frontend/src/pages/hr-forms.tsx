@@ -327,7 +327,7 @@ export function SignaturePage() {
           <Card className="space-y-3 p-4">
             <h2 className="font-semibold">{t('hrForms.uploadSignature')}</h2>
             <form onSubmit={savePicked} className="flex flex-wrap items-center gap-3">
-              <input ref={picker} id="signature-file" type="file" name="file" accept="image/png,image/jpeg" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              <input ref={picker} id="signature-file" aria-label={t('hrForms.uploadSignature')} type="file" name="file" accept="image/png,image/jpeg" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               <Button type="button" variant="outline" disabled={busy} onClick={() => picker.current?.click()}>{t('hrForms.chooseFile')}</Button>
               <span className="text-sm text-muted-foreground"><bdi>{file?.name ?? t('hrForms.noFileChosen')}</bdi></span>
               <Button disabled={busy || !file}>{t('hrForms.upload')}</Button>

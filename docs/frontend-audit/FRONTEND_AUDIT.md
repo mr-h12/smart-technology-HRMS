@@ -156,6 +156,21 @@ Worked (E2): the five report tabs; payroll report matches payroll (engineer Dec 
 
 Not checked: report Excel/PDF downloads, candidates through offer and hire, performance cycles, training enrolment, phone width and English for this module.
 
+### Module: settings, sites, console, audit, logs, login, and the full walk (2026-12-22, E2, e2e stack)
+
+Walked by script: 45 routes × 4 roles (HR, CEO, site manager, developer) × wide Arabic, 390 px Arabic, 390 px English = 540 visits, before and after the fixes. After: no overflow, console error, failed request, raw key or wrong language. Pages a role may not open show «الصفحة غير موجودة».
+
+Written on the e2e database: a site, a residence, a holiday, a custody kind, a warning text, an account, a course and a candidate, each refused empty with a message on the field and then saved. An empty business rule is refused by name. Wrong password is refused with a neutral message. The payroll report and site cost download as Excel and PDF.
+
+| # | Severity | Finding | Evidence |
+|---|---|---|---|
+| F24 | Medium | `/notifications` scrolled sideways on a phone (site manager 88 px in Arabic, 233 px in English; HR 27 px): the screen-reader text inside a tab badge escaped the scrolling tab strip. Fixed in FX9. | E2: 390 px walk |
+| F25 | Medium | The roles matrix showed raw keys for 9 resources (`perm.resource.candidate`, …) and lacked the actions `rate` and `send`. Fixed in FX9. | E2: `/console/roles` |
+| F26 | Medium | The audit log showed raw table names for 34 record types and raw names for 13 events (payroll approval and payment among them), and its type filter could not select them. Fixed in FX9. | E2: `/console/audit`; E1: `Audited` models, `*AuditEvents.php` |
+| F27 | Low | Lists in English were joined with the Arabic comma (this is F4). Fixed in FX9. | E2: `/reports` |
+| F28 | Low | The signature file input had no name for a screen reader. Fixed in FX9. | E2: `/my-signature` |
+| F29 | Low | About 29 server messages in `backend/lang/ar` are still colloquial (`onboarding` 8, `training` 8, `performance` 5, `reports` 4, `errors` 3, `attendance` 1; counted by a word pattern, so approximate). Backend, not changed. | E1 |
+
 ## 5. Open questions ⚑ (need the owner)
 
 - ⚑ Ownership: many page files are Youssef's (`CLAUDE.md`: one feature = one PR, the other developer reviews). Fixes go in small PRs per module for his review; shared files (`App.tsx`, `AppLayout.tsx`, locales, `components/ui/*`) are on the owner's side.

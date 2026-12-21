@@ -40,7 +40,7 @@ export function SitePicker({ sites, initial, unsavedAt, onContinue }: { sites: R
           )
         })}
       </ul>
-      {leftOut.length > 0 && <Alert tone="warning">{t('siteDay.leftOutUnsaved', { sites: leftOut.join('، ') })}</Alert>}
+      {leftOut.length > 0 && <Alert tone="warning">{t('siteDay.leftOutUnsaved', { sites: leftOut.join(t('common.listSeparator')) })}</Alert>}
       <p className="text-[13px] text-muted-foreground">{t('siteDay.hrOwnsSites')}</p>
       <Button type="button" className="min-h-11" disabled={!ordered.length} onClick={() => onContinue(ordered)}>{t('siteDay.continue')}</Button>
     </div>

@@ -1,4 +1,4 @@
-# Handoff: frontend audit (written 2026-12-20)
+# Handoff: frontend audit (updated 2026-12-22)
 
 ## Goal
 The owner's "Complete HR System Frontend Audit & Quality Review": audit every frontend module (UI/UX, workflow, i18n, phone width, access), fix confirmed issues with tests, and keep three reports current:
@@ -6,41 +6,25 @@ The owner's "Complete HR System Frontend Audit & Quality Review": audit every fr
 
 Rules from the request: no destructive changes, no database schema or backend business-logic change without the owner's approval, no invented business rules (mark ⚑ and ask), no fake data, no removed features, keep the brand, no new dependency without a reason.
 
-## Where the work is
-- Branch `audit/frontend`, cut from `main` 84843942, in the worktree `/Users/test/Downloads/HR_System/worktrees/fix-144-145`.
-- **Local commits only, NOT pushed, no PR.** Push and open a PR only when the owner says so. Many page files belong to Youssef, so the plan is small PRs for his review.
-- Commits: 86ad0bf1, 1c39f0e2 (docs); 7eb19f27 FX1–FX3; b83e52ad FX4–FX5; fb5f7204 FX6; de341994 FX7 (formal Arabic, 84 strings, list in `arabic-wording-changes.md`); c081e920 (leave walked).
+## State (2026-12-22): all 8 modules walked, final regression done
+- Branch `audit/frontend` in `/Users/test/HR_System/repo` (the only clone, no worktrees), up to date with `main` 39c9fa73.
+- **Local commits only, NOT pushed, no PR.** Both wait for the owner's word.
+- Fixes FX1–FX9 are in `FRONTEND_FIXES.md`; findings F1–F29 in `FRONTEND_AUDIT.md`; results and what was not verified at the end of `FRONTEND_TEST_REPORT.md`.
 
-## Done
-| Module | State |
-|---|---|
-| Discovery, inventory, baseline gates | done |
-| App shell (error boundary, route gates, Settings menu) | FX1–FX3 |
-| Attendance and the site manager screens | FX4–FX5 |
-| Employees and the 13 profile tabs | FX6; F16, F19 recorded |
-| Interface wording | FX7: colloquial Arabic → formal (owner chose it) |
-| Leave and year end | no new finding; F20 (data note) |
+## Needs the owner's decision
+- Push the branch and open a PR (Youssef reviews: many page files are his).
+- F29 and F22: backend messages (colloquial wording, and a certificate refusal that names no field). Fix here or ask Youssef.
+- F23: spelling of the leave day-type rows.
 
-Last gates (E2, after FX7): vitest 74 files / 1344 passed, `tsc -b` 0, lint only the known `site-day.tsx:137` warning, build OK.
-
-## Next, in order
-1. Payroll, payout, payslips, advances.
-2. Forms/PDFs, custody, messages, reminders, notifications.
-3. Reports, dashboard, site cost; recruitment, performance, training.
-4. Settings, sites, console (accounts, roles), audit, logs, login.
-5. Regression over everything, then the final report.
-
-For each module: walk it in the browser as the right role, at 1440 px, at phone width and in English (look for untranslated text, overflow, console errors); try refusals without writing real data; fix what is confirmed with a test that fails without the fix; run the gates; update the three reports; commit locally.
-
-Open Low findings that could be fixed later: F4 (Arabic comma in `.join`), F5 (import cycle attendance-sheet-rows → employees), F6 (unused ui/select.tsx), F7 (raw `<table>`), F11 (no tests for messages.tsx, sites.tsx).
+Open Low findings that could be fixed later: F5 (import cycle), F6 (unused ui/select.tsx), F7 (raw `<table>`), F11 (no tests for messages.tsx, sites.tsx).
 
 ## Environment
-- Docker project `-p hrms-fix`, API on 127.0.0.1:8007, dev DB `hrms`, test DB `hrms_test`.
-- Frontend dev server: in `frontend/`, `API_PROXY_TARGET=http://localhost:8007 npm run dev -- --port 5181 --strictPort`, then http://localhost:5181.
-- Test accounts (local dev DB only): `FRONTEND_AUDIT.md` section 6. The password is `E2eSeeder::PASSWORD` in `backend/database/seeders/E2eSeeder.php`; don't repeat it in chat.
-- UI language is in localStorage `hrms-lang` (`ar` / `en`).
-- Gates: in `frontend/`: `npx tsc -b`, `npx vitest run`, `npm run lint`, `npm run build`. Backend: `docker compose -p hrms-fix exec -T app php artisan test` (plus pint, phpstan, deptrac per `backend/CLAUDE.md`).
-- Commit author: the owner's (`mohanadmm`), set per commit with `GIT_AUTHOR_*` / `GIT_COMMITTER_*`; never change git config.
+- E2E stack, from `repo/`: `POSTGRES_DB=hrms_e2e POSTGRES_PORT=5436 REDIS_PORT=6383 APP_PORT=8004 docker compose -p hrms-e2e up -d`, API on http://localhost:8004.
+- E2E run, from `frontend/`: `E2E_API_URL=http://localhost:8004 E2E_COMPOSE_PROJECT=hrms-e2e npm run e2e`. It resets `hrms_e2e`. Stop any Vite dev server of this project first, or Playwright's own will not start.
+- To browse: the `hrms-web-e2e` entry of `/Users/test/HR_System/.claude/launch.json`, port 5181.
+- Gates, in `frontend/`: `npx tsc -b`, `npx vitest run`, `npm run lint`, `npm run build`.
+- Test accounts: `FRONTEND_AUDIT.md` section 6. Don't repeat the password in chat.
+- Commit author: the owner's, set per commit; never change git config.
 
 ## Waiting on others (not part of the audit)
 - PR #191 (day laborer payslips): mr-h12's review. Don't merge.
