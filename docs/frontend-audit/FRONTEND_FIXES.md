@@ -31,3 +31,4 @@ Under the owner's formal-Arabic decision of 2026-12-20. `ar.json` only; English 
 
 Six tests that quote these strings were updated to the new text.
 
+FX8 continued (module 7): 23 more strings in `ar.json` made formal (dashboard, reports, recruitment, training, team fares, sick-leave document, time and date errors, notifications); the tests quoting them updated.

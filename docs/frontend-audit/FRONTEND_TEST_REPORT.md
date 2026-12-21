@@ -92,3 +92,12 @@ Checks run during the frontend audit. E2 = run here, E3 = seen on the real serve
 | Browser, HR, Arabic | forms list and issue dialog, custody hand-over, messages, reminders, notifications: as expected (E2) |
 | Not checked | custody return/repair/retire, sending messages, every other form type, phone width and English for this module |
 
+## Module 7 and FX8 continued (2026-12-21)
+
+| Check | Result |
+|---|---|
+| `npx vitest run` | 74 files, 1345 passed (E2) |
+| `npx tsc -b` | 0 errors (E2) |
+| `npm run lint` | the 1 known warning only (E2) |
+| `npm run build` | OK (E2) |
+

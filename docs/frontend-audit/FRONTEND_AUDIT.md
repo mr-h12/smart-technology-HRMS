@@ -145,6 +145,17 @@ Worked (E2):
 
 Not checked: returning, repairing or retiring a custody item; sending a group message or payslips by WhatsApp or email; every other form type; the CEO's signing queue.
 
+### Module: reports, dashboard, site cost, recruitment, performance, training (2026-12-21, E2, HR and CEO, e2e stack)
+
+Worked (E2): the five report tabs; payroll report matches payroll (engineer Dec net 6,767.50, laborers 5,135 paid); the CEO dashboard adds up (net 11,902.50, +65% on November, site cost 5,442.50 with estimates); site cost counts closed periods only (13 days x 360 + 455 = 5,135); the CEO reads recruitment with no write buttons; HR adds a job (empty title refused); no console errors after a clean reload (the createRoot/removeChild errors seen came from Vite hot reload while editing locales).
+
+| # | Severity | Finding | Evidence |
+|---|---|---|---|
+| F21 (cont.) | Low | 23 more colloquial strings (dashboard «النهارده»/«مستني», reports «أيام الشغل»/«سابوا», recruitment hint, training «خلّص»/«ماحضرش»/«شيله», sick-leave «ما تتعتمدش», «لازم يكون»…). Fixed in FX8. | E2 on screen; E1 `ar.json` |
+| F23 | Info | Leave day-type rows are site records seeded with the Excel spelling («اجازة الجمعة», «أجازة رسمية», «اجازة مرضي») and show in site cost; the interface elsewhere says «إجازة الجمعة». Data, renamable by HR in sites; owner decides. | E1 `SitesSeeder.php:13`, `2026_10_19_000003` |
+
+Not checked: report Excel/PDF downloads, candidates through offer and hire, performance cycles, training enrolment, phone width and English for this module.
+
 ## 5. Open questions ⚑ (need the owner)
 
 - ⚑ Ownership: many page files are Youssef's (`CLAUDE.md`: one feature = one PR, the other developer reviews). Fixes go in small PRs per module for his review; shared files (`App.tsx`, `AppLayout.tsx`, locales, `components/ui/*`) are on the owner's side.
