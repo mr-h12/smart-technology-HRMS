@@ -8,12 +8,13 @@ Rules from the request: no destructive changes, no database schema or backend bu
 
 ## State (2026-12-22): all 8 modules walked, final regression done
 - Branch `audit/frontend` in `/Users/test/HR_System/repo` (the only clone, no worktrees), up to date with `main` 39c9fa73.
-- **Local commits only, NOT pushed, no PR.** Both wait for the owner's word.
-- Fixes FX1–FX9 are in `FRONTEND_FIXES.md`; findings F1–F29 in `FRONTEND_AUDIT.md`; results and what was not verified at the end of `FRONTEND_TEST_REPORT.md`.
+- Pushed on the owner's word (2026-12-22) with a PR into `main`. The owner's side merges it, not Youssef; the merge still needs the owner's explicit go-ahead.
+- Fixes FX1–FX10 are in `FRONTEND_FIXES.md`; findings F1–F33 in `FRONTEND_AUDIT.md`; results and what was not verified at the end of `FRONTEND_TEST_REPORT.md`.
 
 ## Needs the owner's decision
-- Push the branch and open a PR (Youssef reviews: many page files are his).
+- Merging the PR.
 - F29 and F22: backend messages (colloquial wording, and a certificate refusal that names no field). Fix here or ask Youssef.
+- F33: an intermittent backend test (`WageChangeProposalTest`), to be fixed by its owner.
 - F23: spelling of the leave day-type rows.
 
 Open Low findings that could be fixed later: F5 (import cycle), F6 (unused ui/select.tsx), F7 (raw `<table>`), F11 (no tests for messages.tsx, sites.tsx).
@@ -27,7 +28,5 @@ Open Low findings that could be fixed later: F5 (import cycle), F6 (unused ui/se
 - Commit author: the owner's, set per commit; never change git config.
 
 ## Waiting on others (not part of the audit)
-- PR #191 (day laborer payslips): mr-h12's review. Don't merge.
-- PR #193 (office leaving-time box on the day sheet): Youssef's review.
 - Before deploying #192 (office 26→25): check the server for office periods that start on the 1st.
 - Not started, waiting for the owner's direction: update all docs, update GitHub, per-feature end-to-end tests and intro videos, a read-only copy of the company server data for local tests.

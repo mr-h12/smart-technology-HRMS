@@ -21,9 +21,13 @@ export function DialogContent({
   className,
   children,
   hideClose,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & { hideClose?: boolean }) {
   const { t } = useTranslation()
+  // Radix returns focus to a DialogTrigger only; a dialog opened from state has none, so keyboard focus would fall to the page's start
+  const opener = React.useRef<HTMLElement | null>(null)
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
@@ -33,6 +37,20 @@ export function DialogContent({
           'inset-x-0 bottom-0 rounded-t-xl pb-[env(safe-area-inset-bottom)] sm:inset-auto sm:pb-0 sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:max-w-lg',
           className,
         )}
+        onOpenAutoFocus={(e) => {
+          const active = document.activeElement
+          // a menu item is gone by the time the dialog closes: the button that opened its menu stands for it
+          const menu = active?.closest('[role=menu]')?.getAttribute('aria-labelledby')
+          const from = menu ? document.getElementById(menu) : active
+          opener.current = from instanceof HTMLElement && from !== document.body ? from : null
+          onOpenAutoFocus?.(e)
+        }}
+        onCloseAutoFocus={(e) => {
+          onCloseAutoFocus?.(e)
+          if (e.defaultPrevented || !opener.current?.isConnected) return
+          e.preventDefault()
+          opener.current.focus()
+        }}
         {...props}
       >
         {children}

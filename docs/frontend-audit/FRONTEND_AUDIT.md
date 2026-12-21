@@ -170,6 +170,10 @@ Written on the e2e database: a site, a residence, a holiday, a custody kind, a w
 | F27 | Low | Lists in English were joined with the Arabic comma (this is F4). Fixed in FX9. | E2: `/reports` |
 | F28 | Low | The signature file input had no name for a screen reader. Fixed in FX9. | E2: `/my-signature` |
 | F29 | Low | About 29 server messages in `backend/lang/ar` are still colloquial (`onboarding` 8, `training` 8, `performance` 5, `reports` 4, `errors` 3, `attendance` 1; counted by a word pattern, so approximate). Backend, not changed. | E1 |
+| F30 | Medium | Recording a leaver's end date while an advance is still owed: the refusal listed the advance as «يومية مقترحة بانتظار القرار» and linked to the wage proposals. Fixed in FX10. | E2: offboarding tab, HR |
+| F31 | Low | «الرسائل الجماعية» had no page heading (`h1`). Fixed in FX10. | E2: `/messages` |
+| F32 | Low | A dialog opened without a Radix trigger (about 20 screens) dropped keyboard focus to the start of the page when it closed. Fixed in FX10. | E2: `/hr-forms`, `/console/accounts` |
+| F33 | Low | Backend test `WageChangeProposalTest` line 247 fails now and then: it asserts the JSON does not contain "400", and a random UUID can. Not a product bug, not from this branch. Not changed. | E2: failed once in the full run, then passed 6 of 6 |
 
 ## 5. Open questions ⚑ (need the owner)
 

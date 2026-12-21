@@ -115,12 +115,25 @@ Checks run during the frontend audit. E2 = run here, E3 = seen on the real serve
 | Writes on the e2e database | 8 add dialogs refused empty, then saved; empty rule refused; wrong password refused (E2) |
 | Downloads | payroll report and site cost, Excel and PDF, arrive with the right file type; contents not opened (E2) |
 
+## Scenario run before the push (2026-12-22, E2, Chromium, `hrms_e2e` data)
+
+| Check | Result |
+|---|---|
+| Backend suite | 2080 passed, 1 failed: the intermittent test F33, which passed 6 of 6 when its file was repeated |
+| pint, phpstan, deptrac | clean |
+| Payroll | 12 of 12: close, withdraw, CEO refusal and approval, partial and bulk payout, cancelled payment, reopened period, schedule edit |
+| Custody, hiring, performance, training | 8 of 8 |
+| Rules, role permissions, sessions, passwords, view-as, logs, audit filter, report downloads | 8 of 8 |
+| Signatures, messages, payslips by WhatsApp log and email (log mailer), offboarding | passed |
+| Forms | all 15 types generated as PDF and looked at: leave, overtime, late, early leave (both papers), advance, warning, mobile line, experience certificate, resignation, clearance, end-of-service bonus, payslip, job offer, attendance sheet. Leave signed by HR, warning signed by the CEO |
+| Contrast, light and dark | 19 screens; only the logo's word "technology" is under 4.5:1 in light |
+| Keyboard and names | 20 screens: every control named, one `h1`, no duplicate id, visible focus; dialogs keep and return focus |
+| vitest, tsc, lint, build | 1348 passed, 0 errors, 1 known warning, built |
+| Walk | 540 visits (4 roles, desktop Arabic, phone Arabic and English): no console error, failed request, sideways scroll, raw key or unnamed control |
+| Playwright `npm run e2e` | 5 of 5 |
+
 ## Not verified, over the whole audit
 
-- Backend test suite: not run, no backend file changed on this branch.
-- Partial and bulk payout, schedule edit, re-opening a period.
-- Custody return, repair and retire; sending messages; every form type other than the ones listed above.
-- Candidate from offer to hire, a full performance cycle, training enrolment and results.
-- Changing and restoring a business rule, saving a role's permissions, ending a session, a log entry's details.
-- The four other report downloads; dark mode; a screen reader; a real phone (phone width was emulated in Chromium); Safari and Firefox.
+- Safari (no Xcode simulator on this Mac), Firefox (not installed), a real phone, a screen reader.
+- A real WhatsApp send or a real email.
 - CI: there is none on GitHub, so nothing is confirmed there.

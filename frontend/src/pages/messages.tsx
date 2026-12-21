@@ -1,6 +1,7 @@
 import { Copy, FileText, MessageCircle, Send } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { PageHeader } from '@/components/common/PageHeader'
 import { type Errs, ErrorBanner, FormDialog, type Row, SelectField } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -40,7 +41,8 @@ export function MessagesPage() {
   const save = useSave()
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <PageHeader title={t('nav.messages')} />
       <Card>
         <CardHeader className="flex-wrap items-center">
           <CardTitle>{t('hrMessages.group.title')}</CardTitle>

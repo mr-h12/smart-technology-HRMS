@@ -165,7 +165,8 @@
     "openItems": {
       "leave_request": "Leave request {{from}} – {{to}} ({{status}})",
       "wage_proposal": "Proposed daily wage awaiting a decision",
-      "custody": "Custody not returned: {{description}}"
+      "custody": "Custody not returned: {{description}}",
+      "advance_balance": "Advance balance left:"
     },
     "reactivate": {
       "button": "Reactivate",
@@ -2635,7 +2636,7 @@
       "body": "Write the message text."
     },
     "group": {
-      "title": "Group messages",
+      "title": "Message a group",
       "hint": "Pick employees, then write the message. It is logged on each file; then open each chat and press send, or copy the numbers and the text into a WhatsApp broadcast list.",
       "site": "Site",
       "allSites": "All sites",

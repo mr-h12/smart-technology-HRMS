@@ -45,3 +45,12 @@ FX8 continued (module 7): 23 more strings in `ar.json` made formal (dashboard, r
 | F21 | 9 more formal strings: «ومن حدّده», «تُسجَّل عارضة», «تذكيرات قادمة», «رُفع المستند الطبي», «مرفوض من الشركة», «وتُسجَّل في ملفه», «النصف الأول / الثاني», «فارغ = داخلي». | `ar.json`, `settings.test.tsx` |
 
 Both new tests fail without the labels (checked).
+
+## FX10: found by the scenario run (F30–F32, F21, 2026-12-22)
+
+| Finding | What changed | Files |
+|---|---|---|
+| F30 | An open advance in a refusal reads «رصيد سلفة متبقٍ: 2,500.00» and links to the employee's advances tab. | `form.tsx`, `api.ts`, `ar.json`, `en.json`, `employees.test.tsx` |
+| F31 | The page has a heading; its first card is now «رسالة إلى مجموعة». | `messages.tsx`, `ar.json`, `en.json` |
+| F32 | The shared dialog returns focus to whatever opened it; for a row menu item, to the menu's button. | `components/ui/dialog.tsx`, `kit.test.tsx` |
+| F21 | «من أجرى المقابلة», «النصف», «المتدربون». | `ar.json`, `training.test.tsx` |
