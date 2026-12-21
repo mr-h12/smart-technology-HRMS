@@ -57,7 +57,8 @@ final class PayslipIssuer
             $ids = array_map(fn (array $line) => (string) $line['employee']['id'], $lines);
             $payments = $this->source->payments($approved['period_id'], $ids);
             $company = $this->rules->all()['company_insurance_number'];
-            $period = ['id' => $approved['period_id'], 'group' => $p->group->value, 'start' => $p->start, 'end' => $p->end, 'number' => $approved['number']];
+            $period = ['id' => $approved['period_id'], 'group' => $p->group->value, 'start' => $p->start, 'end' => $p->end, 'number' => $approved['number'],
+                'stamps' => self::stamps(['hr' => $approved['closed_by'], 'ceo' => $approved['decided_by']])];
             $kept = $skipped = [];
             foreach ($lines as $line) {
                 $id = (string) $line['employee']['id'];
@@ -127,6 +128,27 @@ final class PayslipIssuer
         if (! $this->exports->canViewPay($actor)) {
             throw AuthorizationRefused::of('employee.view');
         }
+    }
+
+    /**
+     * The payslip's two stamps (owner, 2026-12-18): the HR who closed the period and the CEO who approved it, each with their current
+     * signature image. Approving the period is the signature; a signer with no image leaves the line blank, to sign by pen.
+     *
+     * @param  array{hr: ?string, ceo: ?string}  $signers
+     * @return array<string, array{signer_id: string, signature_image_id: string, signature_version: int, signed_at: string}>
+     */
+    private static function stamps(array $signers): array
+    {
+        $stamps = [];
+        foreach ($signers as $line => $userId) {
+            $image = $userId === null ? null : DB::table('hr_signature_images')->where('owner_id', $userId)->whereNull('deleted_at')
+                ->orderByDesc('version')->first(['id', 'version']);
+            if ($image !== null) {
+                $stamps[$line] = ['signer_id' => $userId, 'signature_image_id' => (string) $image->id, 'signature_version' => (int) $image->version, 'signed_at' => now()->toIso8601String()];
+            }
+        }
+
+        return $stamps;
     }
 
     /**

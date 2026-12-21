@@ -129,13 +129,13 @@ export function SheetRows({ rows, allIds, group, editable, date, sites, selected
     </DropdownMenu>
   )
   /**
-   * A row's times, each placed by `cell`: office rows the in-time, present field rows arrival and departure with their late/OT minutes;
+   * A row's times, each placed by `cell`: office rows always arrival and departure (owner, 2026-12-20), present field rows arrival and departure with their late/OT minutes;
    * boxes while the day is editable, plain text otherwise. Keyed by the stored times, so a refetch never wipes typing.
    * Engineers and day laborers show their stored minutes (an old day with none stored, the server's hint); overtime the times suggest
    * but nobody stored is «غير معتمد», with «اعتماد» to store it. Permanent workers show the hints (their minutes come from the times at payroll).
    */
   const times = (r: SheetRow, cell: (field: TimeField, node: ReactNode) => ReactNode) => {
-    const fields: TimeField[] = isOfficeRow(r) ? ['in_time'] : status(r) === 'present' ? ['in_time', 'out_time'] : []
+    const fields: TimeField[] = isOfficeRow(r) || status(r) === 'present' ? ['in_time', 'out_time'] : []
     if (!fields.length) return null
     const stores = r.employee.type === 'engineer' || r.employee.type === 'day_laborer'
     const late = stores && r.day.late_minutes != null ? Number(r.day.late_minutes) : (r.hints.late_minutes ?? 0)
@@ -267,11 +267,8 @@ export function SheetRows({ rows, allIds, group, editable, date, sites, selected
       {r.employee.department}
     </div>
   )
-  // the arrival and departure columns: an office row in All has no departure
-  const fieldTimes = (r: SheetRow) => {
-    const cells = times(r, tableCell)
-    return !cells ? <><TableCell /><TableCell /></> : isOfficeRow(r) ? <>{cells}<TableCell /></> : cells
-  }
+  // the arrival and departure columns
+  const fieldTimes = (r: SheetRow) => times(r, tableCell) ?? <><TableCell /><TableCell /></>
 
   return (
     <>
@@ -290,6 +287,7 @@ export function SheetRows({ rows, allIds, group, editable, date, sites, selected
               )}
               <TableHead>{t('attendance.employee')}</TableHead>
               {office && <TableHead>{t('attendance.day.in_time')}</TableHead>}
+              {office && <TableHead>{t('attendance.day.out_time')}</TableHead>}
               <TableHead>{t('common.status')}</TableHead>
               {!office && <TableHead>{t('attendance.day.in_time')}</TableHead>}
               {!office && <TableHead>{t('attendance.day.out_time')}</TableHead>}

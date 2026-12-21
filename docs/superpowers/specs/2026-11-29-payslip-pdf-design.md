@@ -12,7 +12,7 @@ payslip PDF for every monthly employee, from the approved figures, with a serial
 
 ## Decisions (binding, from the owner, 2026-11-29)
 
-1. **Scope.** Every monthly employee (office, engineer, permanent_worker) gets a payslip. Day laborers get none. The printed per-group payout sheet with «توقيع مدير الشركة» is a separate, later part.
+1. **Scope.** Every monthly employee (office, engineer, permanent_worker) gets a payslip. Day laborers get none. The printed per-group payout sheet with «توقيع مدير الشركة» is a separate, later part. **Changed (owner, 2026-12-18):** day laborers get a half-month payslip with a table of their days, and every payslip carries the stamps of the HR who closed the period and the CEO who approved it; the payout sheet is dropped (`docs/hrms-module-plan.md`, Release 2 item 7).
 2. **Who and when.** HR and the Developer only; site managers never; the CEO is not a generator. Only when the payroll period of that group is **approved**. The figures come from the current
    approved `payroll_snapshots.data` (`stale_at` null, outcome `approved`), never from live data.
 3. **Two ways to generate, each sheet with its own serial number.**

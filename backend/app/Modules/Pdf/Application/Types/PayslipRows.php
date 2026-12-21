@@ -20,6 +20,9 @@ final class PayslipRows
 
     private const DEDUCTIONS = ['lateness', 'advances', 'absence'];
 
+    /** A day laborer's half-month payslip (owner, 2026-12-18): no insured basic or incentives, the day sums first, then the deductions. */
+    private const DAY_LABORER = [['wages', 'add'], ['allowance', 'add'], ['transport', 'add'], ['overtime', 'add'], ['lateness', 'deduct'], ['advances', 'deduct']];
+
     /** A row's Arabic label (lang/ar/payslip.php), or its key when it has none: the PDF and the WhatsApp message print the same. */
     public static function label(string $key): string
     {
@@ -57,15 +60,19 @@ final class PayslipRows
     public static function of(string $group, array $components, string $code = ''): array
     {
         $final = fn (string $key): string => self::amount($components[$key]['final'] ?? '0');
-        $template = self::TEMPLATE[$group === 'office' ? 'office' : 'field'];
-
-        // The engines derive incentives from the computed salary; the payslip derives it from the final values so an overridden salary still sums.
-        $rows = [['insured_basic', 'add', $final('insured_basic')], ['incentives', 'add', Money::round6(Money::sub($final('salary'), $final('insured_basic')))]];
-        foreach ($template as [$printed, $key]) {
-            $rows[] = [$printed, 'add', $final($key)];
-        }
-        foreach (self::DEDUCTIONS as $key) {
-            $rows[] = [$key, 'deduct', $final($key)];
+        if ($group === 'day_laborer') {
+            $template = [];
+            $rows = array_map(fn (array $r) => [$r[0], $r[1], $final($r[0])], self::DAY_LABORER);
+        } else {
+            $template = self::TEMPLATE[$group === 'office' ? 'office' : 'field'];
+            // The engines derive incentives from the computed salary; the payslip derives it from the final values so an overridden salary still sums.
+            $rows = [['insured_basic', 'add', $final('insured_basic')], ['incentives', 'add', Money::round6(Money::sub($final('salary'), $final('insured_basic')))]];
+            foreach ($template as [$printed, $key]) {
+                $rows[] = [$printed, 'add', $final($key)];
+            }
+            foreach (self::DEDUCTIONS as $key) {
+                $rows[] = [$key, 'deduct', $final($key)];
+            }
         }
 
         $printedKeys = [...array_map(fn (array $r) => $r[0], $rows), ...array_column($template, 1)];

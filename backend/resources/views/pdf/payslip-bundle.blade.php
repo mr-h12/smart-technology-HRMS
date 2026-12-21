@@ -8,6 +8,6 @@
 
 @section('document')
 @foreach ($sheets as $sheet)
-<x-pdf.payslip-sheet :snapshot="$sheet['snapshot']" :serial="$sheet['serial']" :feminine="$sheet['feminine']" />
+<x-pdf.payslip-sheet :snapshot="$sheet['snapshot']" :serial="$sheet['serial']" :feminine="$sheet['feminine']" :stamps="$sheet['stamps']" />
 @endforeach
 @endsection
