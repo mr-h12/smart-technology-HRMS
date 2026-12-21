@@ -112,6 +112,21 @@ No new finding. One data note, not a screen defect:
 
 Positive (E1): permissions are checked by name only, never by role; every menu item has a route; no `console.*`, no `@ts-ignore`, no TODO; one `any` alias (`Row`); every string goes through i18n with key parity tested; lazy pages; loading skeletons and server field errors are shared components.
 
+### Module: payroll, payout, payslips, advances (2026-12-21, E2 in the browser, as HR, on the e2e stack)
+
+Walked on the `hrms_e2e` database (fake data from `E2eSeeder`, after the Playwright run): `/payroll` for engineers (open period 2026-11-26 to 2026-12-25) and day laborers (closed, CEO-approved, paid half-month 2026-12-01 to 2026-12-15); the payments list; issuing one payslip; `/advances`; adding a manual advance on the engineer's profile. Wide screen and phone width (426 px), Arabic and English.
+
+Worked (E2):
+- The open period shows the preview warning, refuses closing before attendance is locked, and lists the unsigned site day with its manager.
+- The approved period is frozen, shows who approved it and when, and its payout totals match the line (due 5,135.00, paid 5,135.00 cash, remaining 0.00); the payments list shows the one cash payment with who recorded it.
+- Issuing a payslip goes «جارٍ إنشاء الملف» → «جاهز» with re-issue and PDF download; the PDF was written by the PDF worker (62 KB, valid `%PDF` header).
+- A manual advance with no amount is stopped («اكتب المبلغ.»); 1,000 in 2 installments saves, shows on `/advances` with the next installment 500.00, and payroll deducts it: 7,200.00 + 67.50 − 500.00 = 6,767.50 net.
+- No horizontal overflow at 426 px (the payroll table scrolls inside its card); in English only names typed as data stay Arabic; no console errors from the app.
+
+No new finding.
+
+Not checked: the CEO's approval screen by hand (covered by Playwright spec `03-close-approve-pay`), partial payment and overpayment, bulk payout, editing an advance schedule, re-opening a period, the attendance print.
+
 ## 5. Open questions ⚑ (need the owner)
 
 - ⚑ Ownership: many page files are Youssef's (`CLAUDE.md`: one feature = one PR, the other developer reviews). Fixes go in small PRs per module for his review; shared files (`App.tsx`, `AppLayout.tsx`, locales, `components/ui/*`) are on the owner's side.

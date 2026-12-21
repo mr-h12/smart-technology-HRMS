@@ -70,3 +70,14 @@ Checks run during the frontend audit. E2 = run here, E3 = seen on the real serve
 | Console | no new errors (E2) |
 | Code | no change in this module, so the gates of FX7 stand: 1344 tests, tsc 0, lint known only, build OK (E2) |
 | Not checked | approving, refusing, cancelling or escalating a request, choosing or closing a year end (all writes; covered by `leave.test.tsx` and `leave-year-end.test.tsx`), the CEO's cash-out approval screen |
+
+## Module: payroll, payout, payslips, advances (2026-12-21)
+
+| Check | Result |
+|---|---|
+| Playwright e2e (`npm run e2e`, `main` 39c9fa73, stack `hrms-e2e`) | 5 passed: three logins, overtime to payroll, close–approve–pay (E2) |
+| `npx vitest run` payroll + advances pages (branch merged with `main` 39c9fa73) | 7 files, 142 passed (E2) |
+| Browser, HR, wide and 426 px, Arabic and English | open and approved periods, payments list, payslip issue and PDF, manual advance and its deduction: as expected (E2) |
+| Console | no errors from the app (E2) |
+| Not checked | full `vitest`, `tsc`, lint and build after the merge; CEO screen by hand; partial and bulk payout; schedule edit; re-opening |
+
