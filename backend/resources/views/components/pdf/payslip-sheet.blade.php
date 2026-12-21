@@ -1,11 +1,12 @@
-@props(['snapshot', 'serial', 'feminine'])
+@props(['snapshot', 'serial', 'feminine', 'stamps' => ['hr' => null, 'ceo' => null]])
 @php
     $money = fn (string $value): string => \App\Modules\Payroll\Domain\Money::round2($value);
     $date = fn (string $value): string => str_replace('-', '/', $value);
     [$endYear, $endMonth] = explode('-', $snapshot['period_end']);
+    $daily = array_key_exists('days', $snapshot);   // a day laborer's half month (owner, 2026-12-18)
 @endphp
-<div @class(['sheet', 'dense' => count($snapshot['rows']) > 12])>
-<h1>راتب شهر <bdi>{{ (int) $endMonth }}/{{ $endYear }}</bdi></h1>
+<div @class(['sheet', 'dense' => count($snapshot['rows']) > 12, 'daily' => $daily])>
+<h1>{{ $daily ? 'يوميات' : 'راتب' }} شهر <bdi>{{ (int) $endMonth }}/{{ $endYear }}</bdi></h1>
 <div class="dates">من <bdi>{{ $date($snapshot['period_start']) }}</bdi> إلى <bdi>{{ $date($snapshot['period_end']) }}</bdi></div>
 <div class="head"><span>اسم الشركة/ سمارت تكنولوجى للأنظمة المتكاملة</span><span>الرقم التأمينى/ <bdi>{{ $snapshot['company_insurance_number'] }}</bdi></span></div>
 <div class="head"><span>{{ $feminine ? 'اسم الموظفة/' : 'اسم الموظف/' }} <bdi>{{ $snapshot['name_ar'] }}</bdi></span><span>الرقم التأمينى/ <bdi>{{ $snapshot['insurance_no'] }}</bdi></span><span>الرقم القومى/ <bdi>{{ $snapshot['national_id'] }}</bdi></span></div>
@@ -43,6 +44,28 @@
 </tr>
 </tbody>
 </table>
+</div>
+@if ($daily)
+<table class="days">
+<colgroup><col style="width: 22mm"><col style="width: 56mm"><col><col><col><col><col><col></colgroup>
+<thead><tr><th>التاريخ</th><th>الموقع</th><th>اليومية</th><th>بدل الموقع</th><th>انتقالات</th><th>إضافي</th><th>تأخير</th><th>الإجمالي</th></tr></thead>
+<tbody>
+@foreach ($snapshot['days'] as $day)
+<tr>
+<td class="n"><bdi>{{ $date($day['date']) }}</bdi></td>
+<td class="item place"><bdi>{{ $day['place'] }}</bdi></td>
+@foreach (['wages', 'allowance', 'transport', 'overtime', 'lateness', 'total'] as $key)
+<td class="n"><bdi>{{ bccomp($day[$key], '0', 6) === 0 ? '' : $money($day[$key]) }}</bdi></td>
+@endforeach
+</tr>
+@endforeach
+</tbody>
+</table>
+@endif
+{{-- HR (who closed the period) and the CEO (who approved it) sign every payslip (owner, 2026-12-18). --}}
+<div class="signs">
+    <x-pdf.signature data-stamp-line="hr" label="توقيع الموارد البشرية" :image="$stamps['hr'] ?? null" :dots="25" />
+    <x-pdf.signature data-stamp-line="company_manager" label="توقيع مدير الشركة" :image="$stamps['ceo'] ?? null" :dots="25" />
 </div>
 <div class="sign"><span>{{ $feminine ? 'توقيع الموظفة/' : 'توقيع الموظف/' }}</span><span class="rule"></span></div>
 <div class="serial">الرقم المسلسل <bdi>{{ $serial }}</bdi></div>

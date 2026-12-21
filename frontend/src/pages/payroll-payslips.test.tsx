@@ -41,7 +41,6 @@ afterEach(() => {
 test.each([
   ['open', GEN, 'engineer', 'open'],
   ['closed', GEN, 'engineer', 'closed'],
-  ['a day laborer group', GEN, 'day_laborer', 'approved'],
   ['a CEO without generate', ['payroll.view.all', 'hr_forms.view.all'], 'engineer', 'approved'],
   ['a manager', ['attendance.view'], 'engineer', 'approved'],
 ] as const)('the group actions are hidden for %s', async (_n, perms, group, state) => {
@@ -58,6 +57,13 @@ test('the group actions show for an approved monthly group and a caller with the
   show()
   expect(await screen.findByRole('button', { name: 'إصدار المفردات' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'تحميل الكل' })).toBeInTheDocument()
+})
+
+test('the group actions show for an approved day laborer half month too (owner, 2026-12-18)', async () => {
+  const DL = '/api/v1/payroll/day_laborer/2026-10-01'
+  mockFetch({ [`GET ${DL}/payslips`]: () => json(200, list()), [`GET ${DL}`]: () => json(200, sheet) })
+  renderWithAuth(<PayslipActions group="day_laborer" start="2026-10-01" path="/payroll/day_laborer/2026-10-01" payroll={status()} />, GEN)
+  expect(await screen.findByRole('button', { name: 'إصدار المفردات' })).toBeInTheDocument()
 })
 
 test('issue posts the version and a stable key, and a retry after a failure replays the same key', async () => {

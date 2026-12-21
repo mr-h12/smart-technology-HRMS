@@ -13,7 +13,7 @@ return [
         'advances' => 'Advance',
         'absence' => 'Absence',
         'wages' => 'Daily wages',
-        'allowance' => 'Allowance',
+        'allowance' => 'Site allowance',
         'tower' => 'Tower transport allowance',
         'bonus' => 'Bonus',
         'leave_cashout' => 'Leave cash-out',

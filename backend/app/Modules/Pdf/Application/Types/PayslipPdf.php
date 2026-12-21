@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Pdf\Application\Types;
 
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
+use App\Modules\Sites\Infrastructure\Eloquent\Site;
 use Illuminate\Database\Query\Builder;
 use stdClass;
 
@@ -43,7 +44,32 @@ final class PayslipPdf implements PdfDocument
             'group' => $period['group'], 'period_start' => $period['start'], 'period_end' => $period['end'], 'snapshot_number' => $period['number'],
             ...PayslipRows::of($period['group'], $line['components'], (string) $employee->code),
             'notes' => $notes, 'shows_pay' => true, 'payroll_period_id' => $period['id'],
+            ...($period['group'] === 'day_laborer' ? ['days' => self::days($line['days'] ?? [])] : []),
+            ...(($period['stamps'] ?? []) === [] ? [] : ['stamps' => $period['stamps']]),
         ]];
+    }
+
+    /**
+     * A day laborer's days, as the Excel sheet printed them above its totals (owner, 2026-12-18): the site, or the day type, and the
+     * day's amounts from the approved snapshot.
+     *
+     * @param  list<array{date: string, state: string, leave_code: ?string, site_id: ?string, parts: array<string, string>, day_cost: string}>  $days
+     * @return list<array{date: string, place: string, wages: string, allowance: string, transport: string, overtime: string, lateness: string, total: string}>
+     */
+    private static function days(array $days): array
+    {
+        $sites = Site::withTrashed()->whereKey(array_values(array_filter(array_column($days, 'site_id'))))->pluck('name_ar', 'id')->all();
+
+        return array_map(fn (array $d): array => [
+            'date' => $d['date'],
+            'place' => match (true) {
+                $d['leave_code'] !== null => AttendanceSheetPdf::DAY_TYPES[$d['leave_code']] ?? $d['leave_code'],
+                $d['state'] === 'work' || $d['state'] === 'open' => (string) ($sites[$d['site_id']] ?? AttendanceSheetPdf::DAY_TYPES['present']),
+                default => AttendanceSheetPdf::DAY_TYPES[$d['state']] ?? $d['state'],
+            },
+            ...array_combine(['wages', 'allowance', 'transport', 'overtime', 'lateness'], array_map(fn (string $k) => (string) ($d['parts'][$k] ?? '0'), ['wages', 'allowance', 'transport', 'overtime', 'lateness'])),
+            'total' => $d['day_cost'],
+        ], $days);
     }
 
     public function subjectColumn(): string

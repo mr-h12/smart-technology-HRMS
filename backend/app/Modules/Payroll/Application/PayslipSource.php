@@ -19,7 +19,9 @@ final class PayslipSource
     /**
      * Inside the caller's transaction: the shared payroll lock and the period row locked; the lines of the current approved snapshot.
      *
-     * @return array{period_id: string, number: int, lines: list<array<string, mixed>>}
+     * `closed_by` (HR) and `decided_by` (the CEO) are the payslip's two signature stamps (owner, 2026-12-18).
+     *
+     * @return array{period_id: string, number: int, lines: list<array<string, mixed>>, closed_by: ?string, decided_by: ?string}
      *
      * @throws ConcurrencyConflict a stale version
      * @throws PayrollRefused wrong state: no row, not approved, or no current approved snapshot
@@ -39,6 +41,8 @@ final class PayslipSource
         return [
             'period_id' => (string) $row->getKey(), 'number' => $snapshot->number,
             'lines' => PayrollSheet::rekeyed($snapshot->data)['lines'],
+            'closed_by' => $snapshot->closed_by === null ? null : (string) $snapshot->closed_by,
+            'decided_by' => $snapshot->decided_by === null ? null : (string) $snapshot->decided_by,
         ];
     }
 

@@ -186,9 +186,11 @@ final class PayslipIssueTest extends TestCase
         $this->assertNotNull($id);
     }
 
-    public function test_day_laborer_group_is_422(): void
+    /** Day laborers get payslips since 2026-12-18 (owner): their group passes, and a half month not yet approved is refused like any other. */
+    public function test_day_laborer_group_is_served_and_an_unapproved_half_month_is_409(): void
     {
-        $this->postJson($this->url('day_laborer', '2026-09-01'), ['version' => 1, 'idempotency_key' => (string) Str::uuid()])
+        $this->postJson($this->url('day_laborer', '2026-09-01'), ['version' => 1, 'idempotency_key' => (string) Str::uuid()])->assertStatus(409);
+        $this->postJson($this->url('nope', '2026-09-01'), ['version' => 1, 'idempotency_key' => (string) Str::uuid()])
             ->assertStatus(422)->assertJsonPath('error.details.0.field', 'group');
     }
 

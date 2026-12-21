@@ -178,10 +178,14 @@ final class PayslipBundle
      */
     public function html(array $rows): string
     {
-        $sheets = array_map(function (stdClass $row): array {
+        $images = [];   // every row of a period carries the same two stamps: each image is read once
+        $sheets = array_map(function (stdClass $row) use (&$images): array {
             $snapshot = json_decode((string) $row->snapshot, true, flags: JSON_THROW_ON_ERROR);
+            $stamps = $snapshot['stamps'] ?? [];
+            $key = json_encode($stamps, JSON_THROW_ON_ERROR);
 
-            return ['snapshot' => $snapshot, 'serial' => $row->serial_number, 'feminine' => ($snapshot['gender'] ?? null) === 'female'];
+            return ['snapshot' => $snapshot, 'serial' => $row->serial_number, 'feminine' => ($snapshot['gender'] ?? null) === 'female',
+                'stamps' => $images[$key] ??= RenderPdf::stampImages($stamps)];
         }, $rows);
 
         return view('pdf.payslip-bundle', [
