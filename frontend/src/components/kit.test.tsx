@@ -406,3 +406,20 @@ test('DataList paginates only when there is more than one page', () => {
   rerender(list({ page: { ...page, total: 3 } }))
   expect(screen.getByRole('button', { name: 'التالي' })).toBeInTheDocument()
 })
+
+test('a dialog opened from state, with no trigger, gives focus back to what opened it', async () => {
+  function Case() {
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>فتح</button>
+        {open && <Dialog open onOpenChange={setOpen}><DialogContent aria-describedby={undefined}><DialogTitle>نافذة</DialogTitle></DialogContent></Dialog>}
+      </>
+    )
+  }
+  render(<Case />)
+  await user.click(screen.getByRole('button', { name: 'فتح' }))
+  await screen.findByRole('dialog')
+  await user.keyboard('{Escape}')
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: 'فتح' })).toHaveFocus())
+})

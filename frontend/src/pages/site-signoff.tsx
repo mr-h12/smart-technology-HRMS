@@ -59,7 +59,7 @@ export function SiteSignoffPage() {
           value={group}
           onChange={(g) => { setGroup(g); move(null) }}
           className="inline-flex w-max max-w-full"
-          options={GROUPS.map((g) => ({ value: g, label: t(`attendance.group.${g}`), content: <span className="px-2 whitespace-nowrap">{t(`attendance.group.${g}`)}</span> }))}
+          options={GROUPS.map((g) => ({ value: g, label: t(`attendance.group.${g}`), content: <span aria-hidden className="px-2 whitespace-nowrap">{t(`attendance.group.${g}`)}</span> }))}
         />
         {p && (
           <div className="flex flex-wrap items-center gap-2">

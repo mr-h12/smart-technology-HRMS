@@ -78,7 +78,7 @@ export function Offboarding({ emp }: { emp: Row }) {
                 <li>
                   {s.custody_held.length === 0
                     ? <Badge variant="success">{t('offboarding.custodyBack')}</Badge>
-                    : <><Badge variant="warning">{t('offboarding.custodyHeld', { count: s.custody_held.length })}</Badge> <span className="text-muted-foreground">{s.custody_held.map((i) => i.description).join('، ')}</span></>}
+                    : <><Badge variant="warning">{t('offboarding.custodyHeld', { count: s.custody_held.length })}</Badge> <span className="text-muted-foreground">{s.custody_held.map((i) => i.description).join(t('common.listSeparator'))}</span></>}
                 </li>
                 {s.open_items.length === 0
                   ? <li><Badge variant="success">{t('offboarding.noOpenItems')}</Badge></li>

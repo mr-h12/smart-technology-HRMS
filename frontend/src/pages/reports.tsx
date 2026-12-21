@@ -126,7 +126,7 @@ export function ReportsPage() {
       <ErrorBanner err={err ?? downloadErr} shown={[]} />
       {estimated.length > 0 && tab !== 'turnover' && <Alert tone="info" title={t('reports.estimateTitle')}>
           {t('reports.estimate')}{' '}
-          {estimated.map((m, i) => <span key={m}>{i > 0 && '، '}<bdi dir="ltr">{m}</bdi></span>)}
+          {estimated.map((m, i) => <span key={m}>{i > 0 && t('common.listSeparator')}<bdi dir="ltr">{m}</bdi></span>)}
         </Alert>}
       <Tabs value={tab} onValueChange={(v) => set({ tab: v })}>
         <div className="flex flex-wrap items-center justify-between gap-2">

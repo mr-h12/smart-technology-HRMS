@@ -47,6 +47,14 @@ test('before the last day nobody can be signed', async () => {
   expect(screen.queryByRole('button', { name: /توقيع الكل/ })).not.toBeInTheDocument()
 })
 
+test('each group button is named once, by its label alone', async () => {
+  mockFetch({ 'GET /api/v1/attendance/sign-off': () => json(200, { data: period(rows) }) })
+  renderWithAuth(<SiteSignoffPage />, ['attendance.record.own'])
+  await screen.findByRole('table', { name: 'توقيع حضور الفترة' })
+  const group = screen.getByRole('button', { pressed: true })
+  expect(group).toHaveAccessibleName(group.getAttribute('title')!)
+})
+
 test('payroll warns HR of the unsigned, with whoever signs for each, and only HR sees it', () => {
   const unsigned = [{ employee: person('l2', 'Laborer-2', 12), manager: { id: 'm', name: 'Manager-1' } }, { employee: person('l9', 'Laborer-9', 19), manager: null }]
   const { unmount } = renderWithAuth(<UnsignedWarning unsigned={unsigned} />, ['payroll.close.all'])

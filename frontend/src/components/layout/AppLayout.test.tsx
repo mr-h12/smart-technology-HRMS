@@ -200,6 +200,20 @@ test.each(['/settings', '/wage-proposals', '/team-fares', '/console/accounts', '
   expect(await screen.findByRole('heading', { name: 'الصفحة غير موجودة' })).toBeInTheDocument()
 })
 
+test.each(['/employees', '/employees/e1', '/leave'])('a user without the menu item\'s permission opening %s by URL sees the not-found page', async (path) => {
+  signedIn(['payroll.view.all'])
+  renderApp(path)
+  expect(await screen.findByRole('heading', { name: 'الصفحة غير موجودة' })).toBeInTheDocument()
+})
+
+test.each([['custody.view.all'], ['warning.view.all']])('the Settings link shows for %s alone, which opens one of its tabs', async (ability) => {
+  signedIn([ability])
+  renderApp('/settings')
+  const nav = await screen.findByRole('navigation', { name: 'القائمة الرئيسية' })
+  expect(await within(nav).findByRole('link', { name: 'الإعدادات' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { level: 1, name: 'الإعدادات' })).toBeInTheDocument()
+})
+
 test('a site manager has no Settings item in the nav', async () => {
   signedIn(MANAGER)
   renderApp('/employees')

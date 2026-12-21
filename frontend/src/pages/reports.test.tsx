@@ -49,7 +49,7 @@ test('opens on the last three months and shows each report in its tab, with the 
   const head = await screen.findByRole('table', { name: 'عدد الموظفين' })
   expect(urls('/reports?')).toEqual(['/api/v1/reports?from=2026-09&to=2026-11'])
   expect(within(head).getByRole('row', { name: /2026-11/ })).toHaveTextContent('2026-1166')
-  expect(screen.getByText(/أرقام تقديرية لفترات لسه مفتوحة/)).toHaveTextContent('أرقام تقديرية لفترات لسه مفتوحة: 2026-11')
+  expect(screen.getByText(/أرقام تقديرية لفترات ما زالت مفتوحة/)).toHaveTextContent('أرقام تقديرية لفترات ما زالت مفتوحة: 2026-11')
 
   await user.click(screen.getByRole('tab', { name: 'الحضور' }))
   expect(screen.getByRole('table', { name: 'الحضور' })).toHaveTextContent('120')

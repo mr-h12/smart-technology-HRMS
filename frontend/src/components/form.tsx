@@ -47,17 +47,20 @@ export function ErrorBanner({ err, shown }: { err: unknown; shown: string[] }) {
 /** The open items a refusal names, each a link to the screen where it is decided. */
 function OpenItems({ items }: { items: OpenItem[] }) {
   const { t } = useTranslation()
+  const money = useMoney()
   return (
     <ul>
       {items.map((it) => (
         <li key={`${it.kind}-${it.id}`}>
-          <Link to={it.kind === 'leave_request' ? `/leave?request=${it.id}` : it.kind === 'custody' ? '?tab=custody' : `/wage-proposals?proposal=${it.id}`} className={cn('inline-flex min-h-tap items-center font-medium text-primary underline underline-offset-4', FOCUS)}>
+          <Link to={it.kind === 'leave_request' ? `/leave?request=${it.id}` : it.kind === 'custody' ? '?tab=custody' : it.kind === 'advance_balance' ? '?tab=advances' : `/wage-proposals?proposal=${it.id}`} className={cn('inline-flex min-h-tap items-center font-medium text-primary underline underline-offset-4', FOCUS)}>
             <span>
               {it.kind === 'leave_request'
                 ? ltrDates(t('employee.openItems.leave_request', { from: it.from_date, to: it.to_date, status: t(`leave.status.${it.status}`) }))
                 : it.kind === 'custody'
                   ? t('employee.openItems.custody', { description: it.description })
-                  : t('employee.openItems.wage_proposal')}
+                  : it.kind === 'advance_balance'
+                    ? <>{t('employee.openItems.advance_balance')} <bdi dir="ltr">{money(it.amount)}</bdi></>
+                    : t('employee.openItems.wage_proposal')}
             </span>
           </Link>
         </li>
@@ -267,6 +270,16 @@ export function SelectField({ name, label, values, set, errs, options, groups, b
       )}
     </Field>
   )
+}
+
+/**
+ * After a refused save, moves focus to the first field the refusal marked invalid inside `ref` (and so scrolls it into view), so a
+ * Save at the foot of a long form never refuses out of sight. A refusal with no field error leaves focus alone: ErrorBanner shows it.
+ */
+export function useFocusFirstInvalid(ref: React.RefObject<HTMLElement | null>, err: unknown) {
+  useEffect(() => {
+    if (err) ref.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+  }, [ref, err])
 }
 
 export function useForm(initial: Row = {}) {

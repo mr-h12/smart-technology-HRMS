@@ -56,7 +56,7 @@ test('opens on the current month: headcount, payroll against last month, the est
   const head = await screen.findByRole('group', { name: 'عدد الموظفين' })
   expect(urls('/dashboard')).toEqual(['/api/v1/dashboard?month=2026-11'])
   expect(head).toHaveTextContent('+25% عن الشهر السابق')
-  expect(within(head).getByText('اتعيّنوا').parentElement).toHaveTextContent(/^اتعيّنوا2$/)
+  expect(within(head).getByText('عُيّنوا').parentElement).toHaveTextContent(/^عُيّنوا2$/)
   const pay = screen.getByRole('group', { name: 'صافي المرتبات' })
   expect(pay).toHaveTextContent(fmt(100000))
   expect(pay).toHaveTextContent('المهندسون (تقديري)')
@@ -64,7 +64,7 @@ test('opens on the current month: headcount, payroll against last month, the est
   expect(within(screen.getByRole('list', { name: 'أعلى المواقع تكلفة' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([`العامرية${fmt(9000)}`, `برج العرب${fmt(3000)}`])
   expect(screen.getByRole('link', { name: 'ملخص المواقع كامل' })).toHaveAttribute('href', '/site-cost?mode=month&month=2026-11')
   expect(screen.getByRole('link', { name: 'إجازات مرفوعة: 2' })).toHaveAttribute('href', '/leave')
-  expect(screen.getByRole('heading', { name: /النهارده/ })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: /^اليوم / })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /اعتماد المرتب، المهندسون/ })).toHaveAttribute('href', '/payroll?group=engineer&period=2026-09-26')
 })
 
@@ -79,8 +79,8 @@ test('a site asks for that site and shows who worked there, without the top site
   expect(await screen.findByRole('group', { name: 'تكلفة الموقع' })).toBeInTheDocument()
   expect(urls('/dashboard')).toContain('/api/v1/dashboard?month=2026-11&site_id=s1')
   expect(screen.queryByText('أعلى المواقع تكلفة')).not.toBeInTheDocument()
-  expect(screen.getByText('اشتغلوا في الموقع')).toBeInTheDocument()
-  expect(screen.queryByText('اتعيّنوا')).not.toBeInTheDocument()
+  expect(screen.getByText('عملوا في الموقع')).toBeInTheDocument()
+  expect(screen.queryByText('عُيّنوا')).not.toBeInTheDocument()
 })
 
 test('an earlier month has no today and the next arrow stops at the current month', async () => {
@@ -91,7 +91,7 @@ test('an earlier month has no today and the next arrow stops at the current mont
   await user.click(screen.getByRole('button', { name: 'الشهر السابق' }))
   expect(urls('/dashboard')).toContain('/api/v1/dashboard?month=2026-10')
   expect(await screen.findByRole('button', { name: 'الشهر التالي' })).toBeEnabled()
-  expect(screen.queryByRole('heading', { name: /النهارده/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: /^اليوم / })).not.toBeInTheDocument()
 })
 
 test('without the permission the page is not found', async () => {

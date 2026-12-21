@@ -48,7 +48,7 @@ test('lists the team with each source label', async () => {
   renderWithAuth(<TeamFaresPage />, HR.filter((p) => p !== 'employee.edit.all'))
   expect(await screen.findByRole('heading', { level: 1, name: 'مواصلات التيم' })).toBeInTheDocument()
   await screen.findByText('محمود عبد الله')
-  for (const label of ['تلقائي', 'معدّل للعامل', 'مفيش مبلغ للسكن ده', 'مستني السكن', 'المهندس بيتحدد له بالاسم', 'السكن مش متسجل', 'حسب اليوم'])
+  for (const label of ['تلقائي', 'معدّل للعامل', 'لا يوجد مبلغ لهذا السكن', 'ينتظر السكن', 'يُحدَّد للمهندس بالاسم', 'السكن غير مسجّل', 'حسب اليوم'])
     expect(screen.getByText(label)).toBeInTheDocument()
   expect(within(bodyRows()[0]).getByText(fmt(35))).toBeInTheDocument()
   expect(within(bodyRows()[1]).getByText(fmt(30))).toBeInTheDocument()
@@ -71,7 +71,7 @@ test('chips count and filter the rows', async () => {
   expect(site2).toHaveAttribute('aria-pressed', 'true')
   expect(bodyRows()).toHaveLength(1)
   expect(within(bodyRows()[0]).getByText('عادل منصور')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'من غير مبلغ (2)' }))
+  await user.click(screen.getByRole('button', { name: 'بلا مبلغ (2)' }))
   expect(bodyRows().map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual([expect.stringContaining('عادل منصور'), expect.stringContaining('فتحي سالم')])
   await user.click(all)
   expect(bodyRows()).toHaveLength(5)
@@ -93,7 +93,7 @@ const withEmployee = (permissions: string[], path = '/') =>
 test('a name opens the employee with the rows the chip shows, in order, to step through', async () => {
   mockFetch(hrTeam())
   withEmployee(HR)
-  await user.click(await screen.findByRole('button', { name: 'من غير مبلغ (2)' }))
+  await user.click(await screen.findByRole('button', { name: 'بلا مبلغ (2)' }))
   await user.click(screen.getByRole('link', { name: /فتحي سالم/ }))
   expect(await screen.findByText(`opened /employees/w4 ${JSON.stringify({ ids: ['w3', 'w4'], pos: 1, total: 2 })}`)).toBeInTheDocument()
 })
@@ -125,7 +125,7 @@ test('a chip in the URL that is not one of the team sites shows the whole team',
 test('an empty team says so', async () => {
   mockFetch(hrTeam([]))
   renderWithAuth(<TeamFaresPage />, HR)
-  expect(await screen.findByText('مفيش عمال في التيم النهارده.')).toBeInTheDocument()
+  expect(await screen.findByText('لا يوجد عمال في التيم اليوم.')).toBeInTheDocument()
 })
 
 test('a site manager gets not found and asks for nothing: HR alone sets fares (owner, 2026-12-15)', async () => {
@@ -158,7 +158,7 @@ test('an all-scope user lands on the first site manager with no click, and picki
   expect(second).toHaveAttribute('aria-pressed', 'false')
   expect(screen.queryByRole('combobox')).toBeNull()
   expect(urls('/team-fares')).toEqual(['/api/v1/team-fares?manager_id=m1'])
-  expect(screen.getByText('اختار مدير الموقع، سجّل السكن الناقص، وحدد المواصلات لكل سكن في كل موقع.')).toBeInTheDocument()
+  expect(screen.getByText('اختر مدير الموقع، وسجّل السكن الناقص، وحدد المواصلات لكل سكن في كل موقع.')).toBeInTheDocument()
 
   await user.click(second)
   await screen.findByText('حسن علي')
@@ -187,14 +187,14 @@ test('while the site managers load the page shows the skeleton, not an empty sta
   renderWithAuth(<TeamFaresPage />, HR)
   await screen.findByRole('group', { name: 'مدير الموقع' })
   expect(document.querySelector('[aria-busy="true"]')).not.toBeNull()
-  expect(screen.queryByText('لسه مفيش مديرين مواقع.')).toBeNull()
+  expect(screen.queryByText('لا يوجد مديرو مواقع بعد.')).toBeNull()
   expect(urls('/team-fares')).toEqual([])
 })
 
 test('with no site managers at all the page says so and asks for no team', async () => {
   mockFetch({ 'GET /api/v1/sites/manager-candidates': () => json(200, { data: [] }) })
   renderWithAuth(<TeamFaresPage />, HR)
-  expect(await screen.findByText('لسه مفيش مديرين مواقع.')).toBeInTheDocument()
+  expect(await screen.findByText('لا يوجد مديرو مواقع بعد.')).toBeInTheDocument()
   expect(urls('/team-fares')).toEqual([])
 })
 
@@ -232,7 +232,7 @@ test('editing a worker posts an override by default', async () => {
   await edit('سيد إبراهيم')
   const dialog = await screen.findByRole('dialog', { name: 'تعديل مواصلات سيد إبراهيم · كفر الدوار ← العامرية' })
   expect(within(dialog).getByText(`التلقائي ${fmt(35)}`)).toBeInTheDocument()
-  expect(within(dialog).getByRole('radio', { name: 'للعامل ده بس' })).toBeChecked()
+  expect(within(dialog).getByRole('radio', { name: 'لهذا العامل فقط' })).toBeChecked()
   const amount = within(dialog).getByLabelText('المبلغ اليومي')
   expect(amount).toHaveValue('30')
   await user.clear(amount)
@@ -247,7 +247,7 @@ test('the pair option posts the residence × site fare', async () => {
   await asHr()
   await edit('محمود عبد الله')
   const dialog = await screen.findByRole('dialog')
-  await user.click(within(dialog).getByRole('radio', { name: 'لكل اللي ساكنين في كفر الدوار وبيشتغلوا في العامرية (عاملين)' }))
+  await user.click(within(dialog).getByRole('radio', { name: 'لكل من يسكنون في كفر الدوار ويعملون في العامرية (عاملان)' }))
   await user.clear(within(dialog).getByLabelText('المبلغ اليومي'))
   await user.type(within(dialog).getByLabelText('المبلغ اليومي'), '40')
   await user.click(within(dialog).getByRole('button', { name: 'حفظ' }))
@@ -276,12 +276,12 @@ test('the amount starts from what applies, else the default, else empty', async 
 
 test('the pair option counts the workers in Arabic plural forms', async () => {
   const pairOf = (n: number) => Array.from({ length: n }, (_, i) => row(`w${i}`, `عامل ${i}`, 'permanent_worker', {}))
-  for (const [n, label] of [[1, 'عامل واحد'], [3, '3 عمال'], [11, '11 عامل']] as const) {
+  for (const [n, label] of [[1, 'عامل واحد'], [3, '3 عمال'], [11, '11 عاملًا']] as const) {
     queryClient.clear()
     saving({ 'GET /api/v1/team-fares': team(pairOf(n)) })
     const { unmount } = await asHr()
     await edit('عامل 0')
-    expect(within(await screen.findByRole('dialog')).getByRole('radio', { name: `لكل اللي ساكنين في كفر الدوار وبيشتغلوا في العامرية (${label})` })).toBeInTheDocument()
+    expect(within(await screen.findByRole('dialog')).getByRole('radio', { name: `لكل من يسكنون في كفر الدوار ويعملون في العامرية (${label})` })).toBeInTheDocument()
     unmount()
   }
 })
@@ -321,7 +321,7 @@ test('a worker with no residence has no pair option', async () => {
   await asHr()
   await edit('فتحي سالم')
   const dialog = await screen.findByRole('dialog', { name: 'تعديل مواصلات فتحي سالم · العامرية' })
-  expect(within(dialog).queryByRole('radio', { name: /لكل اللي ساكنين/ })).toBeNull()
+  expect(within(dialog).queryByRole('radio', { name: /لكل من يسكنون/ })).toBeNull()
   expect(within(dialog).queryByRole('combobox')).toBeNull()
 })
 
@@ -370,7 +370,7 @@ test('without employee.edit a row with no residence keeps the badge and has no b
   await asHr(['fare.manage.all', 'employee.view.all', 'site.view.all', 'site.manage.all'])
   await screen.findByText('م. كريم فتحي')
   expect(screen.queryByRole('button', { name: 'سجّل السكن' })).toBeNull()
-  for (const r of bodyRows()) expect(within(r).getByText('السكن مش متسجل')).toBeInTheDocument()
+  for (const r of bodyRows()) expect(within(r).getByText('السكن غير مسجّل')).toBeInTheDocument()
 })
 
 const patched = () => vi.mocked(fetch).mock.calls.filter(([, i]) => i?.method === 'PATCH').map(([u, i]) => [String(u), JSON.parse(String(i!.body))])

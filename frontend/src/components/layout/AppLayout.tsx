@@ -48,6 +48,7 @@ import { useTheme } from '@/hooks/useTheme'
 import { useAuth } from '@/lib/auth'
 import { cn, FOCUS } from '@/lib/utils'
 import { NotificationBell } from './NotificationBell'
+import { PageErrorBoundary } from './PageErrorBoundary'
 import { TableSkeleton } from './PageSkeleton'
 import { SegmentedControl } from './SegmentedControl'
 
@@ -86,7 +87,7 @@ export const NAV: { group: string; items: { path: string; key: string; icon: Luc
   },
   // no abilities: every signed-in user, site managers included
   { group: 'nav.group.notifications', items: [{ path: '/notifications', key: 'nav.notifications', icon: Bell, abilities: [] }] },
-  { group: 'nav.group.settings', items: [{ path: '/settings', key: 'nav.settings', icon: Settings, abilities: ['site.view.all', 'setting.view', 'attendance.view'] }] },
+  { group: 'nav.group.settings', items: [{ path: '/settings', key: 'nav.settings', icon: Settings, abilities: ['site.view.all', 'setting.view', 'attendance.view', 'custody.view.all', 'warning.view.all'] }] },
   {
     group: 'nav.group.admin',
     items: [
@@ -419,9 +420,11 @@ export function AppLayout() {
           <ViewAsBanner />
           <Navbar onOpenMobile={() => setMobileOpen(true)} />
           <main id="page-content" className="mx-auto w-full max-w-[1600px] flex-1 scroll-mt-20 p-4 sm:p-6">
-            <Suspense fallback={<TableSkeleton />}>
-              <Outlet />
-            </Suspense>
+            <PageErrorBoundary key={pathname}>
+              <Suspense fallback={<TableSkeleton />}>
+                <Outlet />
+              </Suspense>
+            </PageErrorBoundary>
           </main>
         </div>
 

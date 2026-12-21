@@ -566,7 +566,7 @@ describe('fares', () => {
     expect(r1.getByText('م. أحمد سامي')).toBeInTheDocument()
     // below 640 px each row is a card whose lines carry their column names
     for (const label of ['السكن', 'المبلغ اليومي', 'يسري من', 'حدده']) expect(r1.getByText(label)).toBeInTheDocument()
-    expect(screen.getByText('مبلغ كل سكن في كل موقع، ومين حدده.')).toBeInTheDocument()
+    expect(screen.getByText('مبلغ كل سكن في كل موقع، ومن حدّده.')).toBeInTheDocument()
     const r2 = within(screen.getByRole('row', { name: /برج العرب/ }))
     expect(r2.getByText('من الإكسيل')).toBeInTheDocument()
     expect(fareUrls()).toEqual(['/api/v1/fares?per_page=100&date=2026-11-05'])
@@ -681,7 +681,7 @@ test('the overtime approval switches send 1 or 0 per field type, and office has 
   const put = vi.fn((_u: string, _i?: RequestInit) => json(200, { data: { ...rules, overtime_needs_approval_permanent_worker: '1' } }))
   mockFetch({ 'GET /api/v1/settings': () => json(200, { data: rules }), 'PUT /api/v1/settings': put })
   renderWithAuth(<SettingsPage />, ['setting.view.all', 'setting.manage.all'], { path: '/settings?tab=rules' })
-  const group = await screen.findByRole('group', { name: 'الإضافي اللي بيسجّله مدير الموقع: محتاج موافقة الموارد البشرية' })
+  const group = await screen.findByRole('group', { name: 'العمل الإضافي الذي يسجّله مدير الموقع: يحتاج إلى موافقة الموارد البشرية' })
   expect(within(group).getByRole('checkbox', { name: 'المهندسون' })).toBeChecked()
   expect(within(group).getByRole('checkbox', { name: 'عمال اليومية' })).toBeChecked()
   expect(within(group).getAllByRole('checkbox')).toHaveLength(3)

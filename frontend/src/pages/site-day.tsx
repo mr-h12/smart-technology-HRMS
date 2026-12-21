@@ -208,7 +208,7 @@ export function SiteDayPage() {
     if (stopAtMissingPeriod(document.body)) return
     const bad = rows.filter((r) => { const d = drafts[r.employee.id]; return d && [d.in_time, d.out_time].some((v) => v !== null && !isHhmm(v)) })
     if (bad.length) {
-      setSaveErr(new Error(t('siteDay.badTime', { names: bad.map((r) => localName(r.employee as Row, lang)).join('، ') })))
+      setSaveErr(new Error(t('siteDay.badTime', { names: bad.map((r) => localName(r.employee as Row, lang)).join(t('common.listSeparator')) })))
       return
     }
     const invalidAdvance = rows.some((r) => {

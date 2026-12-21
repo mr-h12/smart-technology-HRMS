@@ -1,5 +1,6 @@
 {
   "common": {
+    "listSeparator": ", ",
     "all": "All",
     "close": "Close",
     "save": "Save",
@@ -88,6 +89,12 @@
     "title": "Page not found",
     "back": "Back to employees"
   },
+  "pageError": {
+    "title": "This page could not be shown",
+    "body": "Something unexpected went wrong while showing this page. Try again, or reload the page.",
+    "retry": "Try again",
+    "reload": "Reload page"
+  },
   "skip": "Skip to content",
   "employee": {
     "add": "Add employee",
@@ -133,6 +140,7 @@
       "training": "Training"
     },
     "subtitle": "Every employee and worker, of every type.",
+    "subtitleOwn": "The people you look after: the workers of your sites and the engineers assigned to you.",
     "stat": {
       "total": "Total",
       "office": "Office staff",
@@ -157,7 +165,8 @@
     "openItems": {
       "leave_request": "Leave request {{from}} – {{to}} ({{status}})",
       "wage_proposal": "Proposed daily wage awaiting a decision",
-      "custody": "Custody not returned: {{description}}"
+      "custody": "Custody not returned: {{description}}",
+      "advance_balance": "Advance balance left:"
     },
     "reactivate": {
       "button": "Reactivate",
@@ -402,7 +411,16 @@
       "fingerprint_device": "Fingerprint device",
       "leave_year_end": "Year-end leave balance",
       "site_cost": "Site labor cost",
-      "dashboard": "CEO dashboard"
+      "dashboard": "CEO dashboard",
+      "candidate": "Recruitment",
+      "custody": "Custody items",
+      "message": "Employee messages",
+      "offboarding": "Offboarding",
+      "performance": "Performance",
+      "probation": "Probation",
+      "report": "Reports",
+      "training": "Training",
+      "warning": "Warnings"
     },
     "action": {
       "view": "View",
@@ -429,7 +447,9 @@
       "close": "Close period",
       "pay": "Pay",
       "sign_hr": "Sign the HR line",
-      "sign_ceo": "Sign the CEO line"
+      "sign_ceo": "Sign the CEO line",
+      "rate": "Rate",
+      "send": "Send"
     }
   },
   "audit": {
@@ -466,7 +486,20 @@
       "ATTENDANCE_LOCKED": "Attendance period locked",
       "ATTENDANCE_REOPENED": "Attendance period reopened",
       "VIEW_AS_STARTED": "Started viewing as an account",
-      "VIEW_AS_ENDED": "Stopped viewing as an account"
+      "VIEW_AS_ENDED": "Stopped viewing as an account",
+      "ATTENDANCE_SIGNED": "Attendance signed",
+      "PAYROLL_PERIOD_CLOSED": "Payroll period closed",
+      "PAYROLL_PERIOD_WITHDRAWN": "Payroll period closing withdrawn",
+      "PAYROLL_PERIOD_APPROVED": "Payroll period approved",
+      "PAYROLL_PERIOD_REFUSED": "Payroll period refused",
+      "PAYROLL_PERIOD_REOPENED": "Payroll period reopened",
+      "PAYROLL_PAYMENT_RECORDED": "Payroll payment recorded",
+      "PAYROLL_PAYMENT_CANCELLED": "Payroll payment cancelled",
+      "GENERATED": "File generated",
+      "SIGNED": "Signed",
+      "RETRIED": "Retried",
+      "REPLACED": "Replaced",
+      "PRUNED": "Old records pruned"
     },
     "entity": {
       "employees": "Employees",
@@ -489,7 +522,41 @@
       "employee_site_assignments": "Home sites",
       "payroll_entries": "Payroll inputs",
       "payroll_overrides": "Payroll overrides",
-      "attendance_requests": "Attendance requests"
+      "attendance_requests": "Attendance requests",
+      "advance_installments": "Advance installments",
+      "advance_repayments": "Advance repayments",
+      "attendance_signoffs": "Attendance sign-offs",
+      "audit_log": "Audit log",
+      "candidate_interviews": "Candidate interviews",
+      "candidates": "Candidates",
+      "custody_items": "Custody items",
+      "custody_kinds": "Custody kinds",
+      "day_crew_changes": "Day crew changes",
+      "employee_advances": "Advances",
+      "employee_messages": "Employee messages",
+      "employee_offboardings": "Offboarding",
+      "employee_wage_proposals": "Wage proposals",
+      "employee_warnings": "Warnings",
+      "fare_change_requests": "Transport change requests",
+      "fingerprint_day_keeps": "Fingerprint days kept as recorded",
+      "fingerprint_devices": "Fingerprint device",
+      "hr_form_exports": "HR forms",
+      "hr_signature_images": "Signature images",
+      "job_openings": "Job openings",
+      "leave_requests": "Leave requests",
+      "leave_year_adjustments": "Leave balance adjustments",
+      "leave_year_closes": "Leave year closes",
+      "leave_year_decisions": "Year-end leave decisions",
+      "missed_punch_decisions": "Missed punch decisions",
+      "payroll_payments": "Payroll payments",
+      "payroll_periods": "Payroll periods",
+      "performance_criteria": "Performance criteria",
+      "performance_cycles": "Performance cycles",
+      "performance_reviews": "Performance reviews",
+      "probation_reviews": "Probation reviews",
+      "training_courses": "Training courses",
+      "training_enrolments": "Training enrolments",
+      "warning_templates": "Warning templates"
     },
     "onBehalfOf": "on behalf of {{name}}"
   },
@@ -2569,7 +2636,7 @@
       "body": "Write the message text."
     },
     "group": {
-      "title": "Group messages",
+      "title": "Message a group",
       "hint": "Pick employees, then write the message. It is logged on each file; then open each chat and press send, or copy the numbers and the text into a WhatsApp broadcast list.",
       "site": "Site",
       "allSites": "All sites",

@@ -162,6 +162,13 @@ test('without notes in the response there is no notes column', async () => {
   expect(screen.queryByRole('columnheader', { name: 'ملاحظات الموارد البشرية' })).toBeNull()
 })
 
+test('a site manager reads that the list holds the people they look after, not every employee', async () => {
+  mockFetch({ 'GET /api/v1/employees': () => json(200, { data: [row1], meta: { pagination } }) })
+  renderWithAuth(<EmployeesPage />, ['employee.view.own'])
+  expect(await screen.findByText('من تتابعهم: عمال مواقعك والمهندسون التابعون لك.')).toBeInTheDocument()
+  expect(screen.queryByText('سجل موظفي الشركة وعمالها بجميع أنواعهم.')).toBeNull()
+})
+
 test('the phone box turns Arabic digits into ASCII and stops at 11 digits', async () => {
   mockFetch({ 'GET /api/v1/residences': residences })
   renderWithAuth(<MemoryRouter initialEntries={['/employees/new']}><Routes><Route path="employees/new" element={<EmployeeFormPage />} /></Routes></MemoryRouter>, ALL, { router: false })
@@ -396,6 +403,18 @@ test('create form shows a server field error under its field', async () => {
   const err = await screen.findByText('الرقم القومي مستخدم')
   await waitFor(() => expect(screen.getByLabelText('الرقم القومي')).toHaveAccessibleDescription('الرقم القومي مستخدم'))
   expect(err).toBeInTheDocument()
+})
+
+test('a refused save puts the cursor on the first field the server marked, so the error is never out of sight', async () => {
+  mockFetch({
+    'GET /api/v1/residences': residences,
+    'POST /api/v1/employees': () =>
+      json(422, { error: { code: 'validation_failed', message: 'Invalid', details: [{ field: 'national_id', code: 'unique', message: 'الرقم القومي مستخدم' }, { field: 'effective_from', code: 'required', message: 'التاريخ مطلوب' }] } }),
+  })
+  createForm()
+  await userEvent.type(screen.getByLabelText('الاسم بالعربية'), 'أحمد')
+  await userEvent.click(screen.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(screen.getByLabelText('الرقم القومي')).toHaveFocus())
 })
 
 const createForm = () =>
@@ -836,7 +855,8 @@ test('an active employee’s page has no archive banner', async () => {
 })
 
 test('saving a termination date with open items shows the refusal and links to each item', async () => {
-  const items = [{ kind: 'leave_request', id: 'r1', status: 'pending', from_date: '2026-11-12', to_date: '2026-11-13' }, { kind: 'wage_proposal', id: 'p1' }]
+  const items = [{ kind: 'leave_request', id: 'r1', status: 'pending', from_date: '2026-11-12', to_date: '2026-11-13' }, { kind: 'wage_proposal', id: 'p1' },
+    { kind: 'advance_balance', id: 'a1', amount: '2500.000000' }]
   mockFetch({ 'GET /api/v1/residences': residences, 'GET /api/v1/employees/e1': () => json(200, { data: emp }),
     'PATCH /api/v1/employees/e1': () => json(409, { error: { code: 'employee_has_open_items', message: 'M', items } }) })
   renderWithAuth(<EmployeeDetailRoute id="e1" />, ALL, { router: false })
@@ -848,6 +868,8 @@ test('saving a termination date with open items shows the refusal and links to e
   expect(leave).toHaveAttribute('href', '/leave?request=r1')
   expect(within(leave).getByText('2026-11-12')).toHaveAttribute('dir', 'ltr')
   expect(within(alert).getByRole('link', { name: 'يومية مقترحة بانتظار القرار' })).toHaveAttribute('href', '/wage-proposals?proposal=p1')
+  // an advance left to repay is named as one, not as a wage proposal
+  expect(within(alert).getByRole('link', { name: /رصيد سلفة متبقٍ:.*2,500\.00/ })).toHaveAttribute('href', expect.stringMatching(/\?tab=advances$/))
 })
 
 test('a refused save brings its alert into view, without motion for those who ask for less', async () => {

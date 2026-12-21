@@ -6,7 +6,7 @@ export const Tabs = TabsPrimitive.Root
 
 /**
  * A strip that scrolls sideways on a phone keeps the selected tab in view, on mount and whenever the selection or the labels change.
- * It scrolls only the strip, never the page. scrollBy moves in screen pixels in both directions, so it is right in RTL too.
+ * It scrolls only the strip, never the page; `relative` keeps a tab's sr-only text inside the strip, or it widens the page on a phone. scrollBy moves in screen pixels in both directions, so it is right in RTL too.
  */
 export function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
   const ref = React.useRef<HTMLDivElement>(null)
@@ -31,7 +31,7 @@ export function TabsList({ className, ...props }: React.ComponentProps<typeof Ta
   return (
     <TabsPrimitive.List
       ref={ref}
-      className={cn('inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border bg-muted p-1 text-muted-foreground scrollbar-thin', className)}
+      className={cn('relative inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border bg-muted p-1 text-muted-foreground scrollbar-thin', className)}
       {...props}
     />
   )

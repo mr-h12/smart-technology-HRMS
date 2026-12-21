@@ -65,7 +65,7 @@ test('HR sends the payslips of an approved period, and an overridden net is name
   await vi.waitFor(() => expect(post).toHaveBeenCalled())
   expect(JSON.parse(String(post.mock.calls[0]?.[1]?.body))).toEqual({ group: 'engineer', period_start: '2026-09-26', idempotency_key: expect.stringMatching(/^[0-9a-f-]{36}$/) })
   expect(await screen.findByText('سُجّلت رسالة واحدة')).toBeInTheDocument()
-  expect(screen.getByText(/الصافي متعدّل يدوياً/)).toHaveTextContent('كريم')
+  expect(screen.getByText(/عُدِّل الصافي يدويًا/)).toHaveTextContent('كريم')
   expect(screen.queryByRole('button', { name: 'نسخ النص' })).toBeNull()   // each payslip has its own text
 })
 
@@ -90,13 +90,13 @@ test('HR emails the payslips: the email route, queued statuses and those without
   const dialog = await screen.findByRole('dialog', { name: 'إرسال مفردات المرتب' })
   expect(within(dialog).queryByRole('alert')).toBeNull()   // WhatsApp: no warning
   await user.selectOptions(within(dialog).getByRole('combobox', { name: 'طريقة الإرسال' }), 'email')
-  expect(within(dialog).getByText(/ومعاه ملف المفردات/)).toBeInTheDocument()
-  expect(within(dialog).getByRole('alert')).toHaveTextContent('اتبعتت قبل كده لـ 3 موظف')
+  expect(within(dialog).getByText(/ومعها ملف المفردات/)).toBeInTheDocument()
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('من قبل إلى 3 موظف')
   await user.click(within(dialog).getByRole('button', { name: 'سجّل الرسائل' }))
   await vi.waitFor(() => expect(post).toHaveBeenCalled())
   expect(await screen.findByText('mona@example.test')).toBeInTheDocument()
   expect(screen.getByText('في الانتظار')).toBeInTheDocument()
-  expect(screen.getByText(/ما لهمش إيميل/)).toHaveTextContent('سامي')
+  expect(screen.getByText(/ليس لهم بريد إلكتروني/)).toHaveTextContent('سامي')
   expect(screen.queryByRole('button', { name: 'نسخ الأرقام' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'فتح واتساب' })).toBeNull()
 })

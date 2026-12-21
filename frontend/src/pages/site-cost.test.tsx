@@ -41,7 +41,7 @@ test('opens on the current month of every group, names the periods left out, and
   renderWithAuth(<SiteCostPage />, VIEW)
   expect(await screen.findByRole('button', { name: /العامرية/ })).toBeInTheDocument()
   expect(urls('/site-cost?')).toEqual(['/api/v1/site-cost?month=2026-11'])
-  expect(screen.getByText('فترات لسه ما اتقفلتش ومش محسوبة في التقرير:')).toBeInTheDocument()
+  expect(screen.getByText('فترات لم تُقفل بعد ولم تُحسب في التقرير:')).toBeInTheDocument()
   expect(screen.getByText(/العمال المثبتون/)).toHaveTextContent('2026-10-26')
   const rows = bodyRows()
   expect(within(rows[0]).getByText(fmt(1160.5))).toBeInTheDocument()
@@ -70,7 +70,7 @@ test('the month arrows move the month', async () => {
   mockFetch({ 'GET /api/v1/site-cost': report() })
   renderWithAuth(<SiteCostPage />, VIEW)
   await screen.findByRole('button', { name: /العامرية/ })
-  await user.click(screen.getByRole('button', { name: 'الشهر اللي قبله' }))
+  await user.click(screen.getByRole('button', { name: 'الشهر السابق' }))
   await screen.findByText('2026-10')
   expect(urls('/site-cost')).toContain('/api/v1/site-cost?month=2026-10')
 })
@@ -83,13 +83,13 @@ test('the group period view reads the period of the group and asks for that peri
   renderWithAuth(<SiteCostPage />, VIEW, { path: '/?mode=period&group=day_laborer' })
   await screen.findByRole('button', { name: /العامرية/ })
   expect(urls('/site-cost?')).toEqual(['/api/v1/site-cost?group=day_laborer&period_start=2026-11-16'])
-  expect(screen.queryByText('فترات لسه ما اتقفلتش ومش محسوبة في التقرير:')).toBeNull()
+  expect(screen.queryByText('فترات لم تُقفل بعد ولم تُحسب في التقرير:')).toBeNull()
 })
 
 test('nothing closed says so and offers no export', async () => {
   mockFetch({ 'GET /api/v1/site-cost': report({ ...REPORT, rows: [], employees: [], total: '0.000000' }) })
   renderWithAuth(<SiteCostPage />, VIEW)
-  expect(await screen.findByText('مفيش ولا فترة مقفولة لسه في الاختيار ده.')).toBeInTheDocument()
+  expect(await screen.findByText('لا توجد أي فترة مقفلة بعد في هذا الاختيار.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /تصدير Excel/ })).toBeDisabled()
 })
 
@@ -141,7 +141,7 @@ test('PDF: a queued render shows it is building and offers a retry once it faile
   expect(screen.getByRole('button', { name: /تصدير PDF/ })).toBeDisabled()
   status = 'failed'
   queryClient.invalidateQueries()
-  expect(await screen.findByRole('alert')).toHaveTextContent('تجهيز الـ PDF فشل')
+  expect(await screen.findByRole('alert')).toHaveTextContent('تعذّر تجهيز ملف PDF')
   expect(screen.getByRole('button', { name: /إعادة تجهيز الـ PDF/ })).toBeEnabled()
   expect(urls('/site-cost/pdf/download')).toEqual([])
 })

@@ -46,7 +46,7 @@ test('the site manager rates the employees they reach and sends the draft to HR'
   })
   renderWithAuth(<PerformancePage />, ['performance.rate.own'])
 
-  expect(await screen.findByText('اتقيّم من حد تاني')).toBeInTheDocument()
+  expect(await screen.findByText('قيّمه شخص آخر')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'فتح دورة' })).toBeNull()
   expect(await menu('عامل مسودة')).toEqual(['عرض التقييم', 'تعديل التقييم', 'إرسال للموارد البشرية'])
   await user.click(screen.getByRole('menuitem', { name: 'إرسال للموارد البشرية' }))
@@ -59,7 +59,7 @@ test('the site manager rates the employees they reach and sends the draft to HR'
   expect(within(dialog).queryByRole('combobox', { name: 'معيار قديم' })).toBeNull()   // a stopped criterion leaves new reviews
   await user.selectOptions(within(dialog).getByRole('combobox', { name: 'الالتزام بالمواعيد' }), '3')
   await user.click(within(dialog).getByRole('button', { name: 'حفظ' }))
-  expect(await within(dialog).findByText('اختار درجة.')).toBeInTheDocument()
+  expect(await within(dialog).findByText('اختر درجة.')).toBeInTheDocument()
   await user.selectOptions(within(dialog).getByRole('combobox', { name: 'جودة الشغل' }), '4')
   expect(within(dialog).getByText('3.50')).toBeInTheDocument()
   await user.click(within(dialog).getByRole('button', { name: 'حفظ' }))

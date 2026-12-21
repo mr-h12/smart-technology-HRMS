@@ -666,7 +666,7 @@ test('an annual request on short notice says it files as casual', async () => {
   mockFetch({ [PREVIEW]: preview({ kind: 'casual', converted: true, unpaid: 0 }) })
   open()
   dates('2027-01-12', '2027-01-13')
-  expect(await screen.findByText(/فهيتسجل إجازة عارضة/)).toBeInTheDocument()
+  expect(await screen.findByText(/فسيُسجَّل إجازة عارضة/)).toBeInTheDocument()
 })
 
 test('a sick request takes a medical document, uploaded with the new version right after filing', async () => {
@@ -690,7 +690,7 @@ test('a sick request without its document cannot be approved until it is uploade
   const upload = vi.fn(() => json(200, { data: shown({ kind: 'sick', needs_document: false, document: { name: 'Medical-1.pdf', mime: 'application/pdf', size_bytes: 8, uploaded_by: 'u1', uploaded_at: '2027-01-10T10:00:00Z' } }) }))
   mockFetch({ [SHOW]: () => json(200, { data: shown({ kind: 'sick', needs_document: true, document: null }) }), 'POST /api/v1/leave/requests/r1/document': upload })
   decide([...HR, 'leave.request.all'])
-  expect(await screen.findByText('الإجازة المرضية ما تتعتمدش قبل رفع المستند الطبي.')).toBeInTheDocument()
+  expect(await screen.findByText('لا تُعتمد الإجازة المرضية قبل رفع المستند الطبي.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'موافقة' })).toBeDisabled()
   expect(term('المستند الطبي')).toHaveTextContent('لم يُرفع بعد')
   await user.upload(screen.getByLabelText('رفع المستند'), new File(['%PDF-1.4'], 'Medical-1.pdf', { type: 'application/pdf' }))

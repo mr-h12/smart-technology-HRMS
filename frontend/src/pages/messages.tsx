@@ -1,6 +1,7 @@
 import { Copy, FileText, MessageCircle, Send } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { PageHeader } from '@/components/common/PageHeader'
 import { type Errs, ErrorBanner, FormDialog, type Row, SelectField } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -40,7 +41,8 @@ export function MessagesPage() {
   const save = useSave()
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <PageHeader title={t('nav.messages')} />
       <Card>
         <CardHeader className="flex-wrap items-center">
           <CardTitle>{t('hrMessages.group.title')}</CardTitle>
@@ -109,7 +111,7 @@ export function MessagesPage() {
 function ResultCard({ result, text }: { result: Result; text: string }) {
   const { t } = useTranslation()
   const email = result.sent.some((m) => m.channel === 'email')
-  const named = (reason: string) => result.skipped.filter((s) => (s.reason ?? 'no_phone') === reason).map((s) => s.name_ar).join('، ')
+  const named = (reason: string) => result.skipped.filter((s) => (s.reason ?? 'no_phone') === reason).map((s) => s.name_ar).join(t('common.listSeparator'))
   return (
     <Card>
       <CardHeader className="flex-wrap items-center">
