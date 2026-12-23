@@ -16,6 +16,7 @@ use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Settings\Application\BusinessRules;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use stdClass;
 
 /**
  * What each day of an employee is: the stored row, else (open period only) the derived weekly off or holiday, else future or missing.
@@ -43,7 +44,8 @@ final class EffectiveDays
     {
         $locked = PeriodGuard::isLocked($p);
         $stored = [];
-        $rows = AttendanceDay::whereIn('employee_id', array_column($employees, 'id'))->whereBetween('date', [$p->start, $p->end])->get();
+        $rows = AttendanceDay::whereIn('employee_id', array_column($employees, 'id'))->whereBetween('date', [$p->start, $p->end])
+            ->toBase()->get(['employee_id', 'date', 'source', 'version', 'site_id', ...self::VALUES]);   // plain rows, not models: a day-laborer sheet reads thousands
         foreach ($rows as $row) {
             $stored[$row->employee_id][$row->date] = $row;
         }
@@ -150,11 +152,11 @@ final class EffectiveDays
     }
 
     /** @return array<string, mixed> */
-    private function storedValues(AttendanceDay $row): array
+    private function storedValues(stdClass $row): array
     {
         $values = ['source' => $row->source, 'version' => $row->version, 'site_id' => $row->site_id];
         foreach (self::VALUES as $field) {
-            $value = $row->getAttribute($field);
+            $value = $row->{$field};
             $values[$field] = in_array($field, self::TIMES, true) && $value !== null ? substr($value, 0, 5) : $value;
         }
 

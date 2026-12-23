@@ -107,9 +107,10 @@ final class FareLookup
         $inPeriod = "(effective_from >= ? or effective_from = (select max(r.effective_from) from {$table} r
             where r.{$owner} = {$table}.{$owner} and r.site_id = {$table}.site_id and r.deleted_at is null and r.effective_from <= ?))";
         $rows = [];
-        foreach ($query->where('effective_from', '<=', $to)->whereRaw($inPeriod, [$from, $from])->orderBy('effective_from')->get() as $r) {
-            $rows[(string) $r->getAttribute($owner)][(string) $r->getAttribute('site_id')][] = [
-                'effective_from' => (string) $r->getAttribute('effective_from'), 'amount' => (string) $r->getAttribute('amount'),
+        foreach ($query->where('effective_from', '<=', $to)->whereRaw($inPeriod, [$from, $from])->orderBy('effective_from')
+            ->toBase()->get([$owner, 'site_id', 'effective_from', 'amount']) as $r) {   // plain rows: thousands of models a period cost a third of a year report
+            $rows[(string) $r->{$owner}][(string) $r->site_id][] = [
+                'effective_from' => (string) $r->effective_from, 'amount' => (string) $r->amount,
             ];
         }
 
