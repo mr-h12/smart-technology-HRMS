@@ -253,3 +253,27 @@ test('another tab writing an unrelated key keeps the cache and user', async () =
   expect(queryClient.getQueryCache().getAll()).toHaveLength(1)
   expect(screen.getByText('A')).toBeInTheDocument()
 })
+
+const paged = (all: { id: string }[]) => vi.fn(async (u: RequestInfo | URL) => {
+  const q = new URL(String(u), 'http://x').searchParams
+  const [page, size] = [Number(q.get('page') ?? 1), Number(q.get('per_page'))]
+  const total_pages = Math.ceil(all.length / size)
+  return json(200, { data: all.slice((page - 1) * size, page * size), meta: { pagination: { page, per_page: size, total: all.length, total_pages, has_next_page: page < total_pages, has_previous_page: page > 1 } } })
+})
+
+test('a whole list of more than 100 rows is fetched page by page and joined in order', async () => {
+  const all = Array.from({ length: 254 }, (_, i) => ({ id: `s${i}` }))
+  vi.stubGlobal('fetch', paged(all))
+  const { result } = renderHook(() => ({ list: useList('/many?per_page=100'), one: useApi<{ id: string }[]>('/many?kind=work&per_page=100') }), { wrapper })
+  await waitFor(() => expect(result.current.list.rows).toEqual(all))
+  await waitFor(() => expect(result.current.one.data).toEqual(all))
+  expect(result.current.list.total).toBe(254)
+})
+
+test('a page the screen asked for stays one page', async () => {
+  const fetch = paged(Array.from({ length: 254 }, (_, i) => ({ id: `s${i}` })))
+  vi.stubGlobal('fetch', fetch)
+  const { result } = renderHook(() => useList('/paged?page=2&per_page=100'), { wrapper })
+  await waitFor(() => expect(result.current.rows).toHaveLength(100))
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
