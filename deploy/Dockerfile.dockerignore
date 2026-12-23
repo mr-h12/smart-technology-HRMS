@@ -1,0 +1,21 @@
+# Only what the images need goes in: never a .env, a key, client data or the tests.
+*
+!backend
+!frontend
+!deploy/entrypoint.sh
+!deploy/php.ini
+!deploy/php-fpm.conf
+!deploy/nginx
+**/.env
+**/.env.*
+**/node_modules
+backend/vendor
+backend/storage
+backend/bootstrap/cache/*
+backend/tests
+backend/.phpunit*
+frontend/dist
+frontend/e2e/.auth
+frontend/playwright-report
+frontend/test-results
+**/.DS_Store

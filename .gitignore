@@ -24,3 +24,6 @@ backups/
 .claude/*
 !.claude/skills/
 !.claude/launch.json
+# The server's secrets, certificate keys and backups
+deploy/certs/
+deploy/backups/
