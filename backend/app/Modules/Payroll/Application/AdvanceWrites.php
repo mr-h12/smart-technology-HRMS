@@ -7,6 +7,7 @@ namespace App\Modules\Payroll\Application;
 use App\Modules\Attendance\Domain\Employment;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
+use App\Modules\Attendance\Infrastructure\PeriodGuard;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceInstallment;
@@ -104,6 +105,8 @@ final class AdvanceWrites
      * Replaces the advance's stored installments with HR's own dates and amounts. They must sum to the advance's amount, none before its date,
      * no two on one date. Any row removed, changed or added (by date, amount and salary flag) inside a closed or approved period of the employee is refused (423),
      * also when the advance had no rows yet. Needs the advance's current $version (409 when stale) and bumps it.
+     * $dayAmount (a day advance only, #187) sets the day's advance amount in the same write: the rows then sum to it, the day's attendance
+     * period must be open (423), and the day's own rules still apply (AdvanceDayPlans: not below what was repaid).
      *
      * @param  list<array{due_date: string, amount: string, deduct_from_salary?: bool}>  $rows
      * @return array<string, mixed>
@@ -112,12 +115,20 @@ final class AdvanceWrites
      * @throws ConcurrencyConflict
      * @throws ModelNotFoundException
      */
-    public function setInstallments(string $employeeId, string $advanceId, array $rows, int $version): array
+    public function setInstallments(string $employeeId, string $advanceId, array $rows, int $version, ?string $dayAmount = null): array
     {
-        return $this->write($employeeId, function () use ($employeeId, $advanceId, $rows, $version): void {
+        return $this->write($employeeId, function () use ($employeeId, $advanceId, $rows, $version, $dayAmount): void {
             $advance = EmployeeAdvance::where('employee_id', $employeeId)->lockForUpdate()->findOrFail($advanceId);
             $advance->version !== $version && throw new ConcurrencyConflict;
-            $total = Decimal::of((string) ($advance->amount ?? AttendanceDay::where(['employee_id' => $employeeId, 'date' => $advance->date])->value('advance_amount')), 'amount');
+            $day = null;
+            if ($dayAmount !== null) {
+                $advance->source !== 'day' && throw ValidationException::withMessages(['day_amount' => __('errors.day_amount_day_advance_only')]);
+                $day = AttendanceDay::where(['employee_id' => $employeeId, 'date' => (string) $advance->date])->lockForUpdate()->firstOrFail();
+                $type = Employment::typeOn($this->roster->find($employeeId, true) ?? throw new ModelNotFoundException, (string) $advance->date)
+                    ?? throw new AdvanceRefused('employee_not_employed');
+                PeriodGuard::assertOpen(Period::containing($type, (string) $advance->date));
+            }
+            $total = Decimal::of($dayAmount ?? (string) ($advance->amount ?? AttendanceDay::where(['employee_id' => $employeeId, 'date' => $advance->date])->value('advance_amount')), 'amount');
             $new = [];
             $sum = '0';
             $seen = [];
@@ -143,6 +154,12 @@ final class AdvanceWrites
             }
             foreach ($new as $n) {
                 AdvanceInstallment::create(['advance_id' => $advance->id, 'due_date' => $n['date'], 'amount' => $n['amount'], 'deduct_from_salary' => $n['salary']]);
+            }
+            // After the rows: AdvanceDayPlans then finds them summing to the new amount.
+            if ($day !== null && bccomp(Decimal::of((string) $day->advance_amount, 'advance_amount'), $total, 6) !== 0) {
+                $day->advance_amount = $total;
+                $day->version++;
+                $day->save();
             }
         });
     }

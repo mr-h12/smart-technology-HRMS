@@ -9,6 +9,7 @@ use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Application\EmployeeService;
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
+use App\Modules\Payroll\Application\AdvanceWrites;
 use App\Modules\Sites\Infrastructure\Eloquent\Residence;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -674,6 +675,21 @@ class SiteWorkbookImportTest extends TestCase
             ->assertJsonPath('data.advances_total', '700.000000')->assertJsonPath('data.applied', 2)->assertJsonPath('data.kept', 1);
 
         $this->assertSame('500.000000', DB::table('attendance_days')->where(['employee_id' => $a, 'date' => '2026-11-07'])->value('advance_amount'));
+    }
+
+    /** #187: a day whose advance has stored installments keeps its amount; the file's other amount is that row's error. */
+    public function test_an_advance_with_a_stored_schedule_keeps_its_amount(): void
+    {
+        $laborer = $this->homed('day_laborer', $this->site);
+        $this->putDay($laborer, '2026-11-07', ['site_id' => $this->site, 'in_time' => '08:00', 'out_time' => '17:00', 'advance_amount' => '300'])->assertOk();
+        app(AdvanceWrites::class)->setPlan($laborer, null, '2026-11-07', 3, null, '2026-11-16', false);
+        $file = $this->fill($this->download(), [self::SAT => [[$this->entry($laborer), 'حاضر', '08:00', '', '17:00', '', '600']]]);
+
+        $data = $this->confirm($file, ["{$laborer}/2026-11-07" => 'replace'])->assertOk()->json('data');
+
+        $this->assertSame(0, $data['applied']);
+        $this->assertSame('advance_schedule_mismatch', $data['errors'][0]['error']);
+        $this->assertSame('300.000000', DB::table('attendance_days')->where(['employee_id' => $laborer, 'date' => '2026-11-07'])->value('advance_amount'));
     }
 
     /** W15: a stored day changed after the preview gives another token: 409 preview_stale, and nothing is saved. */

@@ -8,6 +8,7 @@ use App\Modules\Attendance\Domain\AttendanceRefusal;
 use App\Modules\Attendance\Domain\AttendanceRefused;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
+use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceInstallment;
 use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
 use App\Modules\Payroll\Infrastructure\PayrollGuard;
@@ -17,7 +18,9 @@ use WeakMap;
 /**
  * Keeps a day advance's installment plan in step with its day (spec 2026-11-28, "The plan follows the day"). Runs inside the day write's
  * transaction, on the AttendanceDay saving and deleting events: it never creates a plan row, drops the plan when the advance goes, and
- * refuses (409) a drop or a cut below what was repaid. A restored day (the attendance lock) has no plan row left, so it passes.
+ * refuses (409) a drop or a cut below what was repaid. A plan with stored installments pins the day's amount to their sum (#187, owner
+ * 2026-12-16): any other amount but none is refused (422); HR changes both through AdvanceWrites::setInstallments' day amount.
+ * A restored day (the attendance lock) has no plan row left, so it passes.
  */
 final class AdvanceDayPlans
 {
@@ -60,6 +63,16 @@ final class AdvanceDayPlans
         $plan = EmployeeAdvance::where(['employee_id' => $employeeId, 'source' => 'day', 'date' => (string) $day->date])->first();
         if ($plan === null) {
             return;
+        }
+        if (bccomp($new, '0', 6) > 0) {
+            $rows = AdvanceInstallment::where('advance_id', $plan->id)->pluck('amount');
+            $sum = '0';
+            foreach ($rows as $amount) {
+                $sum = bcadd($sum, Decimal::of((string) $amount, 'amount'), 6);
+            }
+            if ($rows->isNotEmpty() && bccomp($sum, $new, 6) !== 0) {
+                throw AttendanceRefused::because(AttendanceRefusal::AdvanceScheduleMismatch);
+            }
         }
         // A plan row means the amount is spread over later periods: settled() compares them after the day row is written.
         self::$before ??= new WeakMap;

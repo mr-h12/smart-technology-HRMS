@@ -36,6 +36,7 @@ return [
         'early_leave_permission_month_limit' => 'The employee has reached this month\'s early-leave permission limit (:max).',
         'preview_stale' => 'The stored attendance changed after the preview. Preview the file again.',
         'advance_has_repayments' => "This day's advance cannot be removed or lowered below what was repaid; delete the repayments first.",
+        'advance_schedule_mismatch' => "This day's advance has a stored installment schedule; change the advance's schedule with the new amount first.",
         'signed_period' => 'You signed this period; after signing only HR edits it.',
         'signoff_too_early' => 'Signing opens on the period\'s last day (:end).',
         'signoff_incomplete' => 'Complete the period first: some days are missing or have an arrival and no departure.',

@@ -280,6 +280,42 @@ test('each installment row has its own «من المرتب» checkbox, prefilled
   expect(body(put)).toEqual({ version: 2, installments: [{ due_date: '2026-09-30', amount: '33.33', deduct_from_salary: true }, { due_date: '2026-10-30', amount: '33.33', deduct_from_salary: true }, { due_date: '2026-11-30', amount: '33.34', deduct_from_salary: false }] })
 })
 
+test('a day advance with stored installments changes its day amount and its rows together (#187)', async () => {
+  const put = vi.fn(saved)
+  const planned: Advance = { ...day, id: 'p1', amount: '300.000000', installments: 3, version: 2, balance: '300.000000', due_date: '2026-11-26', installments_schedule: [row('2026-11-26', '100.000000'), row('2026-12-26', '100.000000'), row('2027-01-26', '100.000000')] }
+  setup(ledger([planned]), { 'PUT /api/v1/advances/employees/e1/advances/p1/installments': put })
+  const user = u()
+  await user.click(within(await rowOf('2026-11-20')).getByRole('button', { name: 'تعديل الأقساط' }))
+  const d = await dialog('تعديل الأقساط')
+  const dayAmount = d.getByRole('textbox', { name: 'مبلغ سلفة اليوم' })
+  expect(dayAmount).toHaveValue('300')
+  await user.clear(dayAmount)
+  await user.type(dayAmount, '٦٠٠')
+  expect(d.getByRole('alert')).toBeInTheDocument() // the rows still add up to 300
+  expect(d.getByRole('button', { name: 'حفظ' })).toBeDisabled()
+  for (const n of [1, 2, 3]) {
+    const box = d.getByRole('textbox', { name: `مبلغ القسط ${n}` })
+    await user.clear(box)
+    await user.type(box, '200')
+  }
+  expect(d.getByTestId('schedule-total')).toHaveTextContent('600.00')
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put)).toEqual({ version: 2, day_amount: '600', installments: [{ due_date: '2026-11-26', amount: '200', deduct_from_salary: true }, { due_date: '2026-12-26', amount: '200', deduct_from_salary: true }, { due_date: '2027-01-26', amount: '200', deduct_from_salary: true }] })
+})
+
+test('a day advance saved with its day amount untouched sends no day_amount', async () => {
+  const put = vi.fn(saved)
+  const planned: Advance = { ...day, id: 'p1', amount: '300.000000', installments: 2, version: 2, balance: '300.000000', due_date: '2026-11-26', installments_schedule: [row('2026-11-26', '150.000000'), row('2026-12-26', '150.000000')] }
+  setup(ledger([planned]), { 'PUT /api/v1/advances/employees/e1/advances/p1/installments': put })
+  const user = u()
+  await user.click(within(await rowOf('2026-11-20')).getByRole('button', { name: 'تعديل الأقساط' }))
+  const d = await dialog('تعديل الأقساط')
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(put).toHaveBeenCalled())
+  expect(body(put)).not.toHaveProperty('day_amount')
+})
+
 test('a day advance with no plan is planned by its day', async () => {
   const put = vi.fn(saved)
   setup(ledger([day]), { 'PUT /api/v1/advances/employees/e1/plan': put })

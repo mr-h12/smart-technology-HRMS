@@ -60,7 +60,7 @@ final class AdvanceController
     {
         $d = $request->validate(AdvanceRules::installments());
 
-        return ApiEnvelope::single($request, $this->writes->setInstallments($employee, $advance, array_values($d['installments']), (int) $d['version']));
+        return ApiEnvelope::single($request, $this->writes->setInstallments($employee, $advance, array_values($d['installments']), (int) $d['version'], $d['day_amount'] ?? null));
     }
 
     public function repay(Request $request, string $employee): JsonResponse
