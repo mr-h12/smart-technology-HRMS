@@ -13,6 +13,7 @@ step() { echo; echo "==> $*"; }
 dc() { docker compose -f compose.yml "$@"; }
 ready() { [ -f .env ] || die "run first: deploy/hrms.sh init HOST"; }
 value() { grep -E "^$1=" .env | tail -1 | cut -d= -f2-; }
+image() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null || true; }
 healthy() {
   local port; port=$(value HTTPS_PORT); port=${port:-443}
   for _ in $(seq 60); do curl -fsSk -o /dev/null "https://127.0.0.1:$port/api/v1/health" 2>/dev/null && return; sleep 2; done
@@ -69,10 +70,11 @@ case "$cmd" in
     step "Build"
     docker build -q -t hrms-php ../docker/php >/dev/null
     for t in app web; do
-      old=$(docker image inspect -f '{{.Id}}' "hrms-$t" 2>/dev/null || true)
-      docker build -q --target "$t" -t "hrms-$t" -f Dockerfile .. >/dev/null
+      # Tagged before the build: an image without a tag may be gone after it.
+      ! docker image inspect "hrms-$t" >/dev/null 2>&1 || docker tag "hrms-$t" "hrms-$t:old"
+      docker build -q --provenance=false --target "$t" -t "hrms-$t" -f Dockerfile .. >/dev/null
       # Running update again on the same code must not lose the version to go back to.
-      [ -z "$old" ] || [ "$old" = "$(docker image inspect -f '{{.Id}}' "hrms-$t")" ] || docker tag "$old" "hrms-$t:previous"
+      if [ -n "$(image "hrms-$t:old")" ] && [ "$(image "hrms-$t:old")" != "$(image "hrms-$t")" ]; then docker tag "hrms-$t:old" "hrms-$t:previous"; fi
     done
     step "Database"
     dc up -d postgres redis

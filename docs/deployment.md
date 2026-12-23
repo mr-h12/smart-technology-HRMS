@@ -16,7 +16,7 @@ The code is inside the images: editing a file on the server changes nothing unti
 
 ## Before you start
 
-- A Linux virtual machine: 4 cores, 8 GB of memory, 80 GB of disk, Docker with the compose plugin, git, curl, openssl.
+- A Linux virtual machine: 4 cores, 8 GB of memory, 80 GB of disk, Docker with the compose and buildx plugins, git, curl, openssl.
 - A fixed address or name on the company network. The certificate is made for it, so choose it first.
 - Ports 80 and 443 free on that machine. Do not forward them from the internet.
 - Internet access while installing and updating.
