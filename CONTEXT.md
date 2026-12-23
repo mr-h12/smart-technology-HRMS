@@ -212,11 +212,11 @@ The PDF of one employee's pay for one approved payroll period, with its own seri
 _Avoid_: payroll sheet (that is a whole group's period)
 
 **Payroll close** (إغلاق المرتبات):
-HR's freeze of one group's payroll period, after the attendance lock. The CEO then approves it (mandatory for every period) or refuses it with a reason, which reopens it to HR; HR can withdraw a closed period, and reopen an approved one with a reason. A frozen period (closed or approved) refuses entries, overrides and advance changes that alter its deduction.
+HR's freeze of one group's payroll period, after the attendance lock. The CEO then approves it (mandatory for every period) or refuses it with a reason, which reopens it to HR; HR can withdraw a closed period. An approved one is final (owner, 2026-12-23). A frozen period (closed or approved) refuses entries, overrides and advance changes that alter its deduction.
 _Avoid_: lock (that is the attendance lock)
 
 **Payout** (الصرف):
-HR's recording of how and when each employee's net was paid, line by line, while the group's payroll period is approved. The system sends nothing to a bank. Payments survive withdraw, refuse and reopen.
+HR's recording of how and when each employee's net was paid, line by line, while the group's payroll period is approved. The system sends nothing to a bank. Payments stay on the approved period; only cancelling removes one.
 _Avoid_: payslip (item 7), advance (a loan)
 
 **Payment** (دفعة):
@@ -230,10 +230,10 @@ How a payment was made: cash or bank transfer.
 A line's due (the net, rounded to 2 decimals, never below zero) minus its active payments, never below zero. A payment cannot exceed it.
 
 **Payout difference** (فرق الصرف):
-A line whose payments no longer match its approved net after a reopen: remaining to pay, or overpaid (مدفوع زيادة). The system never recovers an overpayment.
+A line whose payments no longer match its approved net after a reopen (none since 2026-12-23): remaining to pay, or overpaid (مدفوع زيادة). The system never recovers an overpayment.
 
 **Payroll snapshot** (لقطة المرتبات):
-The sheet, settings and rates stored when HR closes a period; the frozen period is served from it. Withdraw, refusal and reopen keep it as an old version and the next close stores a new one.
+The sheet, settings and rates stored when HR closes a period; the frozen period is served from it. Withdraw and refusal keep it as an old version and the next close stores a new one.
 
 **Payroll entry** (مدخلات المرتبات):
 HR's inputs for one employee in one period, the values payroll cannot compute: a bonus (office, day laborers); a deduction with its reason (field types); office's negligence deduction, lateness exemption, travel and Borg El Arab days and overtime minutes (advances are no entry field: they come from the Advances ledger); the insurance shares and income tax (monthly staff); a note. A type takes only its own fields; blank counts as 0. The English UI calls it Payroll inputs or HR's inputs; in code: the table `payroll_entries`.

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Payroll\Presentation;
 
 use App\Modules\Payroll\Application\AdvanceLedger;
+use App\Modules\Payroll\Application\AdvanceLimit;
+use App\Modules\Payroll\Application\AdvanceRefused;
 use App\Modules\Payroll\Application\AdvanceWrites;
 use App\Support\Http\ApiEnvelope;
 use Illuminate\Http\JsonResponse;
@@ -16,13 +18,19 @@ use Illuminate\Http\Request;
  */
 final class AdvanceController
 {
-    public function __construct(private readonly AdvanceLedger $ledger, private readonly AdvanceWrites $writes) {}
+    public function __construct(private readonly AdvanceLedger $ledger, private readonly AdvanceWrites $writes, private readonly AdvanceLimit $limit) {}
 
     public function show(Request $request, string $employee): JsonResponse
     {
         $q = $request->validate(AdvanceRules::SHOW);
 
         return ApiEnvelope::single($request, $this->ledger->ledger($employee, $q['as_of'] ?? self::today()));
+    }
+
+    /** What the employee may still take on a date, per kind of advance; 422 when not employed then. */
+    public function limit(Request $request, string $employee): JsonResponse
+    {
+        return ApiEnvelope::single($request, $this->limit->on($employee, $request->validate(AdvanceRules::LIMIT)['date']) ?? throw new AdvanceRefused('employee_not_employed'));
     }
 
     /** Everyone who still owes, by code; `q` matches the code or either name. */

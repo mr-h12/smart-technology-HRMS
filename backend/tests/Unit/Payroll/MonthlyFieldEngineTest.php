@@ -124,7 +124,7 @@ class MonthlyFieldEngineTest extends TestCase
         $this->assertSame('11000.000000', $this->component($this->engineer($days(31)), Component::Salary));   // calendar days, never 31 rates
     }
 
-    public function test_not_employed_days_deduct_a_day_rate_each(): void
+    public function test_a_part_month_pays_its_employed_days(): void
     {
         // Hired on the 11th day of a 31-day period (no pay row before the hire), terminated after the 25th.
         $days = array_map(fn (int $i) => $this->day(
@@ -135,18 +135,19 @@ class MonthlyFieldEngineTest extends TestCase
         $line = $this->engineer($days);
 
         $this->assertSame('9000.000000', $this->component($line, Component::Salary));
-        $this->assertSame('4800.000000', $this->component($line, Component::NotEmployed));   // 16 × 300
-        $this->assertSame('4200.000000', $this->component($line, Component::Net));
+        $this->assertSame('4500.000000', $this->component($line, Component::NotEmployed));   // the salary less 15 × 300
+        $this->assertSame('4500.000000', $this->component($line, Component::Net));
         $this->assertSame('0.000000', $line->days[0]->dayCost);
         $this->assertSame([], $line->flags);
 
-        // Hired on the last day of a 31-day period: 30 not-employed days take the whole salary, never more.
+        // Hired on the last day of a 31-day period: one day's pay (owner, 2026-12-23).
         $late = array_map(fn (int $i) => $this->day(date: $this->date('2026-10-26', $i), state: $i < 30 ? 'not_employed' : 'work'), range(0, 30));
-        $this->assertSame('9000.000000', $this->component($this->engineer($late), Component::NotEmployed));
+        $this->assertSame('300.000000', $this->component($this->engineer($late), Component::Net));
 
-        // The floor itself, which month_days 30 never reaches: at 28, those 30 days would deduct 9,642.86 from a 9,000 salary.
-        $floored = MonthlyBase::salary($late, new Rates(monthDays: '28', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '1.5', sickPercent: '100', towerDivisor: '4', nightWindow: 240));
-        $this->assertSame($floored['salary'], $floored['not_employed']);
+        // Never more than the salary: at month_days 28, 30 employed days of 31 would pay 9,642.86 on a 9,000 salary.
+        $most = array_map(fn (int $i) => $this->day(date: $this->date('2026-10-26', $i), state: $i < 1 ? 'not_employed' : 'work'), range(0, 30));
+        $capped = MonthlyBase::salary($most, new Rates(monthDays: '28', dayHours: '8', overtime: '1.5', grace: 15, multiplier: '1.5', sickPercent: '100', towerDivisor: '4', nightWindow: 240));
+        $this->assertSame('0', $capped['not_employed']);
     }
 
     public function test_a_not_employed_day_ignores_its_own_wage(): void

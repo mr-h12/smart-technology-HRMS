@@ -34,7 +34,7 @@ final class SiteService
      */
     public function list(array $filters, ?string $ownerId = null): array
     {
-        $query = $this->visibleTo($ownerId)->orderBy('name_ar');
+        $query = $this->visibleTo($ownerId)->orderBy('name_ar')->orderBy('id');   // id: two sites of one name keep one order across pages
         if (isset($filters['kind'])) {
             $query->where('kind', $filters['kind']);
         }

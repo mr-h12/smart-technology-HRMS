@@ -617,7 +617,8 @@
       "reminders": "Reminders",
       "company": "Company",
       "overtimeApproval": "Overtime the site manager records: needs HR approval",
-      "missedPunch": "Forgot-to-punch deduction (office staff)"
+      "missedPunch": "Forgot-to-punch deduction (office staff)",
+      "advanceLimit": "Largest advance allowed (% of pay, blank = no limit)"
     },
     "month_days": "Days per month",
     "day_hours": "Hours per day",
@@ -662,7 +663,9 @@
     "leave_days_under_one_year_2027": "Leave days under 1 year of service (from 2027)",
     "leave_days_one_year_plus_2027": "Leave days from 1 year of service (from 2027)",
     "leave_days_casual_2027": "Casual leave days (from 2027)",
-    "leave_annual_notice_days": "Fewest days before annual leave starts (else it files as casual)"
+    "leave_annual_notice_days": "Fewest days before annual leave starts (else it files as casual)",
+    "advance_limit_percent_same_period": "Advance repaid whole in the same pay period (%)",
+    "advance_limit_percent_installments": "Advance in installments or due later (%)"
   },
   "weekday": {
     "saturday": "Saturday",
@@ -1819,17 +1822,9 @@
       "action": "Withdraw close",
       "confirm": "Withdraw the close and edit the period again?"
     },
-    "reopen": {
-      "title": "Reopen period",
-      "action": "Reopen",
-      "body": "The approved period becomes editable again and goes back to open. The reason is kept in the audit log.",
-      "reason": "Reason",
-      "reasonRequired": "Write the reason for reopening.",
-      "paymentsStay": "Recorded payments stay as they are after reopening; they are removed only by cancelling them."
-    },
     "approve": {
       "action": "Approve",
-      "confirm": "Approve this period's payroll? The figures stay frozen."
+      "confirm": "Approve this period's payroll? Approval is final: its figures cannot be changed or reopened afterwards."
     },
     "refuse": {
       "title": "Refuse the close",
@@ -2204,7 +2199,15 @@
       "advances_override_exceeds_balance": "The manual Advances amount on the payroll sheet cannot be more than the employee owes by the end of that period. Revert or lower it first.",
       "amount_required": "Enter the amount."
     },
-    "payrollLink": "Advances of {{name}}"
+    "payrollLink": "Advances of {{name}}",
+    "limit": {
+      "title": "Available to the employee on this date",
+      "same_period": "Repaid in the same period",
+      "installments": "In installments or due later",
+      "value": "{{available}} (limit {{limit}})",
+      "none": "No limit",
+      "owed": "Owed now"
+    }
   },
   "reminder": {
     "page": "Upcoming dates",

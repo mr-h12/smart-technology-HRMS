@@ -18,13 +18,17 @@ use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollSnapshot;
 use App\Modules\Payroll\Infrastructure\PayrollGuard;
 use App\Support\Database\ConcurrencyConflict;
+use App\Support\Money\Decimal;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
-/** The state machine of one group's payroll period (design 2026-11-28): open, closed, approved. Transitions return nothing; the caller re-reads the sheet. */
+/**
+ * The state machine of one group's payroll period (design 2026-11-28): open, closed, approved. Approved is final: nothing leaves it
+ * (owner, 2026-12-23). Transitions return nothing; the caller re-reads the sheet.
+ */
 final class PayrollClose
 {
     public function __construct(private readonly PayrollSheet $sheet, private readonly Notifier $notifier, private readonly PermissionHolders $holders) {}
@@ -37,6 +41,7 @@ final class PayrollClose
                 PeriodGuard::assertLocked($p);
                 $this->transition($p, $version, 'open', 'closed', PayrollAuditEvents::CLOSED, function (PayrollPeriod $row) use ($p): array {
                     $sheet = $this->sheet->compute($p);
+                    self::assertAdvancesCovered($sheet['lines']);
                     $net = $sheet['totals'][Component::Net->value] ?? Money::round6('0');
                     $count = count($sheet['lines']);
                     $number = (int) PayrollSnapshot::where('payroll_period_id', $row->getKey())->max('number') + 1;
@@ -88,10 +93,24 @@ final class PayrollClose
         $this->decide($p, $version, 'closed', 'open', PayrollAuditEvents::REFUSED, 'refused', true, $this->required($reason), 'payroll_refused');
     }
 
-    /** HR reopens an approved period with a required reason; the next close writes the next snapshot number. */
-    public function reopen(Period $p, int $version, string $reason): void
+    /**
+     * A net below 0 pays 0, but its whole advance deduction would count as repaid, so the company would lose the difference: the close
+     * is refused until HR lowers the installment (owner, 2026-12-23).
+     *
+     * @param  list<array<string, mixed>>  $lines
+     */
+    private static function assertAdvancesCovered(array $lines): void
     {
-        $this->decide($p, $version, 'approved', 'open', PayrollAuditEvents::REOPENED, 'reopened', true, $this->required($reason));
+        $codes = [];
+        foreach ($lines as $l) {
+            $final = fn (Component $c): string => Decimal::of((string) ($l['components'][$c->value]['final'] ?? '0'), $c->value);
+            if (bccomp($final(Component::Net), '0', 6) < 0 && bccomp($final(Component::Advances), '0', 6) > 0) {
+                $codes[] = (string) $l['employee']['code'];
+            }
+        }
+        if ($codes !== []) {
+            throw PayrollRefused::because(PayrollRefusal::AdvanceExceedsNet, ['codes' => implode('، ', $codes)]);
+        }
     }
 
     private function required(string $reason): string

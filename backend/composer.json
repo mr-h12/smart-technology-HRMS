@@ -13,7 +13,7 @@
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "msaied/zkteco": "0.2.2",
-        "openspout/openspout": "5.12.2",
+        "openspout/openspout": "5.16.2",
         "spatie/browsershot": "^5.5"
     },
     "require-dev": {

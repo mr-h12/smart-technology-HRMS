@@ -36,7 +36,7 @@ final class PayrollRules
 
     public const APPROVE = ['version' => ['required', 'integer', 'min:0']];
 
-    /** Refuse and reopen: the reason is required; withdraw: optional. A blank one is null by the app's trim middleware. */
+    /** Refuse: the reason is required; withdraw: optional. A blank one is null by the app's trim middleware. */
     public const REFUSE = ['version' => ['required', 'integer', 'min:0'], 'reason' => self::REASON];
 
     public const WITHDRAW = ['version' => ['required', 'integer', 'min:0'], 'reason' => self::TEXT];

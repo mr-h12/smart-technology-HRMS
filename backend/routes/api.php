@@ -379,7 +379,6 @@ Route::middleware('auth')->group(function (): void {
         Route::delete('employees/{employee}/overrides/{override}', 'revertOverride')->middleware('permission:payroll.manage');
         Route::post('close', 'close')->middleware('permission:payroll.close');
         Route::post('withdraw', 'withdraw')->middleware('permission:payroll.close');
-        Route::post('reopen', 'reopen')->middleware('permission:payroll.close');
         Route::post('approve', 'approve')->middleware('permission:payroll.approve');
         Route::post('refuse', 'refuse')->middleware('permission:payroll.approve');
         Route::post('payments', 'recordPayment')->middleware('permission:payroll.pay');
@@ -407,6 +406,7 @@ Route::middleware('auth')->group(function (): void {
     Route::prefix('advances')->controller(AdvanceController::class)->whereUuid(['employee', 'advance', 'repayment'])->group(function (): void {
         Route::get('open', 'open')->middleware('permission:payroll.view');
         Route::get('employees/{employee}', 'show')->middleware('permission:payroll.view');
+        Route::get('employees/{employee}/limit', 'limit')->middleware('permission:payroll.view');
         Route::post('employees/{employee}/advances', 'add')->middleware('permission:payroll.manage');
         Route::put('employees/{employee}/plan', 'plan')->middleware('permission:payroll.manage');
         Route::put('employees/{employee}/advances/{advance}/installments', 'installments')->middleware('permission:payroll.manage');

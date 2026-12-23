@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class AdvanceWrites
 {
-    public function __construct(private readonly AdvanceLedger $ledger, private readonly EmployeeRoster $roster) {}
+    public function __construct(private readonly AdvanceLedger $ledger, private readonly EmployeeRoster $roster, private readonly AdvanceLimit $limit) {}
 
     /** Call inside the caller's transaction: serialises the employee's plan writes, repayments, override writes and termination check. */
     public static function lock(string $employeeId): void
@@ -47,6 +47,7 @@ final class AdvanceWrites
             ! $deduct && $dueDate === null && throw ValidationException::withMessages(['due_date' => __('errors.due_date_required_for_cash')]);
             $row = EmployeeAdvance::create(['employee_id' => $employeeId, 'source' => 'manual', 'date' => $date, 'amount' => $amount, 'installments' => $installments, 'note' => $note, 'version' => 1]);
             $dueDate !== null && $this->storeInstallments($employee, $row, $dueDate, Decimal::of($amount, 'amount'), $deduct);
+            $this->assertWithinLimit($row);
         });
     }
 
@@ -66,6 +67,7 @@ final class AdvanceWrites
             if ($row?->version !== $version) {
                 throw new ConcurrencyConflict;
             }
+            $was = $row === null ? AdvanceLimit::SAME_PERIOD : $this->limit->kindOf($row);
             $stored = $row === null ? 0 : AdvanceInstallment::where('advance_id', $row->id)->count();
             $first = $row === null ? null : AdvanceInstallment::where('advance_id', $row->id)->min('due_date');
             $due = $dueDate ?? $first;
@@ -88,6 +90,8 @@ final class AdvanceWrites
                 $row->save();
             }
             if ($due === null) {
+                $this->assertPlanWithinLimit($row, $was);
+
                 return;
             }
             $employee = $this->roster->find($employeeId, true) ?? throw new ModelNotFoundException;
@@ -98,6 +102,7 @@ final class AdvanceWrites
                 $amount = $row->amount ?? AttendanceDay::where(['employee_id' => $employeeId, 'date' => $row->date])->value('advance_amount');
                 $this->storeInstallments($employee, $row, (string) $due, Decimal::of((string) $amount, 'amount'), $deduct);
             }
+            $this->assertPlanWithinLimit($row, $was);
         });
     }
 
@@ -120,6 +125,7 @@ final class AdvanceWrites
         return $this->write($employeeId, function () use ($employeeId, $advanceId, $rows, $version, $dayAmount): void {
             $advance = EmployeeAdvance::where('employee_id', $employeeId)->lockForUpdate()->findOrFail($advanceId);
             $advance->version !== $version && throw new ConcurrencyConflict;
+            $was = $this->limit->kindOf($advance);
             $day = null;
             if ($dayAmount !== null) {
                 $advance->source !== 'day' && throw ValidationException::withMessages(['day_amount' => __('errors.day_amount_day_advance_only')]);
@@ -161,6 +167,7 @@ final class AdvanceWrites
                 $day->version++;
                 $day->save();
             }
+            $this->assertPlanWithinLimit($advance, $was);
         });
     }
 
@@ -239,6 +246,22 @@ final class AdvanceWrites
 
             return $this->ledger->ledger($employeeId, now('Africa/Cairo')->toDateString());
         });
+    }
+
+    private function assertPlanWithinLimit(EmployeeAdvance $advance, string $was): void
+    {
+        if ($this->limit->tightens($was, $this->limit->kindOf($advance))) {
+            $this->assertWithinLimit($advance);
+        }
+    }
+
+    /** @throws AdvanceRefused advance_over_limit */
+    private function assertWithinLimit(EmployeeAdvance $advance): void
+    {
+        $over = $this->limit->exceeded((string) $advance->employee_id, (string) $advance->date, $this->limit->kindOf($advance));
+        if ($over !== null) {
+            throw new AdvanceRefused('advance_over_limit', params: AdvanceLimit::params($over));
+        }
     }
 
     /** The advance named by id, or the day's plan row (null while the day has none); a day that holds no advance is a 404. */

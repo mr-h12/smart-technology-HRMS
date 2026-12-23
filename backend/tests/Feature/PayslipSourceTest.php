@@ -15,6 +15,7 @@ use App\Support\Database\ConcurrencyConflict;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\PayoutFixtures;
+use Tests\ReopenedPayroll;
 use Tests\TestCase;
 
 /** The Payroll read port of the payslip: the approved snapshot's lines and the active payments, never live data. */
@@ -56,7 +57,7 @@ final class PayslipSourceTest extends TestCase
         $this->assertTrue($this->wrongState(fn () => $this->source()->approved($p, $this->periodVersion($p))), 'closed');
 
         app(PayrollClose::class)->approve($p, $this->periodVersion($p));
-        app(PayrollClose::class)->reopen($p, $this->periodVersion($p), 'fixture');
+        ReopenedPayroll::of($p);
         app(PayrollClose::class)->close($p, $this->periodVersion($p));
         $this->assertTrue($this->wrongState(fn () => $this->source()->approved($p, $this->periodVersion($p))), 'reopened then closed: the first snapshot is stale');
         $this->assertNull($this->source()->currentNumber($this->periodId($p)));

@@ -110,15 +110,6 @@ final class PayrollController
         return ApiEnvelope::single($request, $this->sheet->sheet($p));
     }
 
-    public function reopen(Request $request, string $group, string $periodStart): JsonResponse
-    {
-        $p = $this->period($group, $periodStart);
-        $data = $request->validate(PayrollRules::REFUSE);
-        $this->closing->reopen($p, (int) $data['version'], $data['reason']);
-
-        return ApiEnvelope::single($request, $this->sheet->sheet($p));
-    }
-
     public function recordPayment(Request $request, string $group, string $periodStart): JsonResponse
     {
         $p = $this->period($group, $periodStart);

@@ -92,8 +92,8 @@ class PayrollSheetTest extends TestCase
             array_column($engineer['days'], 'state'),
         );
         $this->assertSame('9000.000000', $engineer['components']['salary']['final']);
-        $this->assertSame('7500.000000', $engineer['components']['not_employed']['final']);   // 25 × 300
-        $this->assertSame('1500.000000', $engineer['components']['net']['final']);
+        $this->assertSame('7200.000000', $engineer['components']['not_employed']['final']);   // the salary less 6 × 300
+        $this->assertSame('1800.000000', $engineer['components']['net']['final']);
 
         $laborers = $this->sheet()->sheet(Period::startingAt(EmployeeType::DayLaborer, '2026-08-01'));
         $this->assertSame([$id], array_column(array_column($laborers['lines'], 'employee'), 'id'));

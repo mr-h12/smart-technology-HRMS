@@ -33,7 +33,7 @@ final class FareService
      */
     public function listResidences(array $filters): array
     {
-        return $this->page(Residence::query()->orderBy('name_ar'), $filters['per_page'] ?? 20);
+        return $this->page(Residence::query()->orderBy('name_ar')->orderBy('id'), $filters['per_page'] ?? 20);
     }
 
     /**

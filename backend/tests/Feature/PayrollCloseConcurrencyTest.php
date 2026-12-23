@@ -68,7 +68,7 @@ class PayrollCloseConcurrencyTest extends TestCase
         $this->assertTrue(PeriodGuard::isLocked($this->p()));
     }
 
-    public function test_attendance_reopen_allowed_after_withdraw_refuse_and_reopen(): void
+    public function test_attendance_reopen_allowed_after_withdraw_and_refuse(): void
     {
         $this->payroll()->close($this->p(), null);
         $this->payroll()->withdraw($this->p(), 1, null);
@@ -79,12 +79,7 @@ class PayrollCloseConcurrencyTest extends TestCase
         $this->payroll()->refuse($this->p(), 3, 'no');
         $this->reopen();
         $this->relock();
-
-        $this->payroll()->close($this->p(), 4);
-        $this->payroll()->approve($this->p(), 5);
-        $this->payroll()->reopen($this->p(), 6, 'again');
-        $this->reopen();
-        $this->assertFalse(PeriodGuard::isLocked($this->p()));
+        $this->assertTrue(PeriodGuard::isLocked($this->p()));
     }
 
     /**

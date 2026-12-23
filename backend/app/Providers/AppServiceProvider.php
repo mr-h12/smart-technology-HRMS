@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Modules\Attendance\Domain\Contracts\PunchFileReaderInterface;
 use App\Modules\Attendance\Domain\Contracts\PunchSourceInterface;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
+use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceRequest;
 use App\Modules\Attendance\Infrastructure\XlsxPunchFileReader;
 use App\Modules\Attendance\Infrastructure\ZkTecoPunchSource;
 use App\Modules\Custody\Application\CustodyRegister;
@@ -80,6 +81,9 @@ class AppServiceProvider extends ServiceProvider
         AttendanceDay::deleting(fn (AttendanceDay $d) => app(AdvanceDayPlans::class)->follow($d, true));
         AttendanceDay::saved(fn (AttendanceDay $d) => app(AdvanceDayPlans::class)->settled($d));
         AttendanceDay::deleted(fn (AttendanceDay $d) => app(AdvanceDayPlans::class)->settled($d, true));
+
+        // A site manager's advance request stays within the employee's advance limit (owner, 2026-12-23).
+        AttendanceRequest::saving(fn (AttendanceRequest $r) => app(AdvanceDayPlans::class)->requested($r));
 
         Auth::viaRequest('hrms-bearer-session', fn (Request $r) => app(BearerSessionResolver::class)->forRequest($r));
 

@@ -499,7 +499,8 @@ final class AdvanceLedger
         $state = [];
         $cells = [];
         for ($i = 0; $i < self::MAX_PERIODS; $i++) {
-            if ($stop !== null && $period->start > $stop->start) {
+            // A day laborer's half-month can start inside $stop and come before it (a mid-period change to permanent worker, §10).
+            if ($stop !== null && $period->start > $stop->end) {
                 break;
             }
             $open = false;
@@ -538,7 +539,7 @@ final class AdvanceLedger
                 $open = $open || ! $state[$key]['settled'];
                 $cells[] = ['key' => $key, 'k' => $r['k'], 'period' => $period, 'scheduled' => $r['scheduled'], 'deducted' => $deducted[$key], 'overridden' => $override !== null];
             }
-            if (! $open) {
+            if (! $open || $isStop) {
                 break;
             }
             $next = $period->next()->start;   // the day after this period, whatever its group

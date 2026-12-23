@@ -42,7 +42,7 @@ final class SettingController
     private const OPTIONAL_INTEGER = 'regex:/^\d{1,3}$/D';
 
     /** The settings that may be blank; a blank value is stored as ''. */
-    public const OPTIONAL = ['late_permission_max_minutes', 'late_permission_max_per_month', 'early_leave_permission_max_minutes', 'early_leave_permission_max_per_month'];
+    public const OPTIONAL = ['late_permission_max_minutes', 'late_permission_max_per_month', 'early_leave_permission_max_minutes', 'early_leave_permission_max_per_month', 'advance_limit_percent_same_period', 'advance_limit_percent_installments'];
 
     public const RULES = [
         'month_days' => self::POSITIVE_INTEGER,
@@ -85,6 +85,9 @@ final class SettingController
         'late_permission_max_per_month' => self::OPTIONAL_INTEGER,
         'early_leave_permission_max_minutes' => self::OPTIONAL_INTEGER,
         'early_leave_permission_max_per_month' => self::OPTIONAL_INTEGER,
+        // percent of pay, above 100 allowed (an advance of two salaries is 200)
+        'advance_limit_percent_same_period' => self::OPTIONAL_INTEGER,
+        'advance_limit_percent_installments' => self::OPTIONAL_INTEGER,
         'early_leave_hr_signs_office' => self::SWITCH,
         // leave_carry_first_year is not here: the owner set it (2027) and only a migration changes it
         'leave_cashout_min_years' => self::INTEGER,

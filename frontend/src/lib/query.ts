@@ -27,7 +27,15 @@ export const SITES = '/sites?per_page=100'
 export const WORK_SITES = '/sites?per_page=100&kind=work&active=true' // active work sites only
 
 // Both hooks cache the whole envelope ({data, meta}) under the same key shape, so they never collide.
-const fetchEnvelope = (path: string) => ({ signal }: { signal: AbortSignal }) => apiList<Row>(path, { signal })
+// `per_page=100` with no `page` means "the whole list" (100 is the server's page limit), so the pages after the first are fetched and joined.
+const fetchEnvelope = (path: string) => async ({ signal }: { signal: AbortSignal }) => {
+  const first = await apiList<Row>(path, { signal })
+  const query = new URLSearchParams(path.split('?')[1])
+  const pages = query.get('per_page') === '100' && !query.has('page') ? (first.meta?.pagination?.total_pages ?? 1) : 1
+  if (pages <= 1) return first
+  const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => apiList<Row>(`${path}&page=${i + 2}`, { signal })))
+  return { ...first, data: [first, ...rest].flatMap((e) => e.data) }
+}
 const none: Row[] = []
 
 /** Loads a list endpoint; `total` lets pages warn when more rows exist than were fetched; `loading` is true until the first answer; `refetchInterval` (ms) polls. */
