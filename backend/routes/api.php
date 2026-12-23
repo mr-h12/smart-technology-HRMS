@@ -32,6 +32,7 @@ use App\Modules\Onboarding\Presentation\InterviewController;
 use App\Modules\Onboarding\Presentation\JobController;
 use App\Modules\Onboarding\Presentation\ProbationController;
 use App\Modules\Payroll\Presentation\AdvanceController;
+use App\Modules\Payroll\Presentation\InsuranceAmountController;
 use App\Modules\Payroll\Presentation\PayrollController;
 use App\Modules\Pdf\Presentation\AttendanceSheetController;
 use App\Modules\Pdf\Presentation\PayslipController;
@@ -397,6 +398,10 @@ Route::middleware('auth')->group(function (): void {
     // One employee's attendance sheet (E1, #170): any group and any period state, so no approved period; the payslip's two permissions, no scope.
     Route::post('payroll/{group}/{period_start}/employees/{employee}/attendance-pdf', [AttendanceSheetController::class, 'store'])
         ->whereUuid('employee')->middleware(['permission:hr_forms.generate', 'permission:payroll.view']);
+
+    // The monthly insurance deduction per employee type (owner, 2026-12-23): payroll's permissions, no `.own` scope.
+    Route::get('insurance-amounts', [InsuranceAmountController::class, 'index'])->middleware('permission:payroll.view');
+    Route::put('insurance-amounts/{type}', [InsuranceAmountController::class, 'update'])->whereIn('type', ['office', 'engineer', 'permanent_worker'])->middleware('permission:payroll.manage');
 
     // Payroll's permissions, no `.own` scope: site managers get 403 on every route (spec 2026-11-28, "API").
     Route::prefix('advances')->controller(AdvanceController::class)->whereUuid(['employee', 'advance', 'repayment'])->group(function (): void {

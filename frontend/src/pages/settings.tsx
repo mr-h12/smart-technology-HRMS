@@ -1,4 +1,4 @@
-import { Bus, CalendarDays, CalendarOff, House, MapPin, Package, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import { Bus, CalendarDays, CalendarOff, House, MapPin, Package, ShieldCheck, SlidersHorizontal, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
 import { CustodyKindsTab } from './custody-kinds'
 import { HolidaysTab } from './holidays'
+import { InsuranceTab } from './insurance-amounts'
 import { FaresTab, LeaveTypesTab, ResidencesTab, SitesTab } from './sites'
 import { WarningTemplatesTab } from './warning-templates'
 
@@ -138,6 +139,7 @@ const TABS = [
   { value: 'holidays', key: 'settings.tab.holidays', icon: CalendarDays, ability: 'attendance.view', Body: HolidaysTab },
   { value: 'custody-kinds', key: 'settings.tab.custodyKinds', icon: Package, ability: 'custody.view.all', Body: CustodyKindsTab },
   { value: 'warning-templates', key: 'settings.tab.warningTemplates', icon: TriangleAlert, ability: 'warning.view.all', Body: WarningTemplatesTab },
+  { value: 'insurance', key: 'settings.tab.insurance', icon: ShieldCheck, ability: 'payroll.view', Body: InsuranceTab },
   { value: 'rules', key: 'settings.tab.rules', icon: SlidersHorizontal, ability: 'setting.view', Body: RulesTab },
 ]
 /** One page of tabs synced to `?tab=`; a missing, unknown or hidden tab shows the first visible one. */

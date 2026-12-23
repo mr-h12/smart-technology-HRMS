@@ -76,6 +76,7 @@ final class EmployeeRules
             'salary' => ['nullable', self::MONEY],
             'raise' => ['nullable', self::MONEY],
             'insured_basic' => ['nullable', self::MONEY],
+            'insurance_deduction' => ['nullable', self::MONEY],
             'daily_wage' => ['nullable', self::MONEY],
             'shift_start' => ['nullable', 'date_format:H:i'],
             'shift_end' => ['nullable', 'date_format:H:i'],

@@ -146,6 +146,10 @@ _Avoid_: basic (on its own), wage
 The part of salary shown as "basic" on the payslip; the rest is incentives.
 _Avoid_: basic salary
 
+**Monthly insurance deduction** (خصم التأمينات الشهري):
+The fixed amount taken from a monthly employee's pay every period for social insurance (the employee share), the employee's own (dated with the pay; in code `insurance_deduction`) or else their type's (dated by payroll period; `insurance_type_amounts`).
+_Avoid_: insured basic (that splits the salary and deducts nothing)
+
 **Incentives** (حوافز):
 Salary minus insured basic.
 _Avoid_: allowances

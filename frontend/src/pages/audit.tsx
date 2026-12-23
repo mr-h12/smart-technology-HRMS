@@ -20,7 +20,7 @@ const ENTITIES = [
   'attendance_requests', 'advance_installments', 'advance_repayments', 'attendance_signoffs', 'audit_log', 'candidate_interviews', 'candidates',
   'custody_items', 'custody_kinds', 'day_crew_changes', 'employee_advances', 'employee_messages', 'employee_offboardings',
   'employee_wage_proposals', 'employee_warnings', 'fare_change_requests', 'fingerprint_day_keeps', 'fingerprint_devices', 'hr_form_exports',
-  'hr_signature_images', 'job_openings', 'leave_requests', 'leave_year_adjustments', 'leave_year_closes', 'leave_year_decisions',
+  'hr_signature_images', 'insurance_type_amounts', 'job_openings', 'leave_requests', 'leave_year_adjustments', 'leave_year_closes', 'leave_year_decisions',
   'missed_punch_decisions', 'payroll_payments', 'payroll_periods', 'performance_criteria', 'performance_cycles', 'performance_reviews',
   'probation_reviews', 'training_courses', 'training_enrolments', 'warning_templates',
 ]

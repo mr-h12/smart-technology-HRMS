@@ -207,7 +207,7 @@ Do not hand off work until:
 
 - Floating-point money, intermediate rounding, or client-owned financial calculations.
 - Hard-coded business numbers, permissions, role-name checks, business enums, user-facing strings, theme values, or regional assumptions.
-- Computing social insurance or income tax; they are manual HR fields.
+- Computing social insurance or income tax from a rate; they are amounts HR types (the employee's insurance share once per employee type or in their pay, `docs/calculations.md` §5).
 - Overwriting a computed value with an override in place, or an override without a reason.
 - Any write to a closed payroll period, or a reopen without a reason.
 - Correcting imported historical Excel data instead of flagging it.

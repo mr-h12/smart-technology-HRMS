@@ -135,6 +135,17 @@ test('editing an input cell sends PUT …/entry with the version, and a row save
   expect(sent(put2)).toMatchObject({ version: null, insurance_employee: '250', deduction: null })
 })
 
+test('a fixed insurance deduction is a computed cell HR overrides, not an input', async () => {
+  const fixed = { ...lines[0], components: { ...lines[0].components, insurance_employee: c('300.000000') }, insurance_fixed: true }
+  mockFetch({ ...routes, [`GET ${BASE}`]: () => json(200, { data: { ...sheet, lines: [fixed, lines[1]] } }) })
+  open()
+  await table()
+  expect(screen.queryByRole('textbox', { name: 'التأمينات (حصة الموظف) - Engineer-1' })).toBeNull()
+  expect(screen.getByRole('textbox', { name: 'التأمينات (حصة الموظف) - Engineer-2' })).toBeInTheDocument()
+  await user.click(within(rowOf('Engineer-1')).getByRole('button', { name: /^التأمينات \(حصة الموظف\) - Engineer-1: 300\.00/ }))
+  expect(await screen.findByRole('dialog')).toHaveTextContent('التأمينات (حصة الموظف)')
+})
+
 test('an input amount shows formatted like the computed cells, and the stored value while it is edited', async () => {
   mockFetch(routes)
   open()

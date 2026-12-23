@@ -285,6 +285,22 @@ class PayrollApiTest extends TestCase
         $this->refused($this->postJson(self::PERIOD['office']."/employees/{$office}/overrides", ['component' => 'bonus', 'amount' => '1', 'reason' => 'x']), 'component');
     }
 
+    public function test_the_insurance_share_is_overridden_only_when_the_pay_fixes_it(): void
+    {
+        $fixed = $this->employee('engineer', '2026-01-01', ['insurance_deduction' => '300']);
+        $typed = $this->employee('engineer');
+        $body = ['component' => 'insurance_employee', 'amount' => '100', 'reason' => 'Unpaid month'];
+        $url = '/api/v1/payroll/engineer/2026-11-26/employees/';
+        $this->cairo('2026-12-20 10:00');
+        $this->signIn('hr');
+
+        $this->postJson("{$url}{$fixed}/overrides", $body)->assertCreated()
+            ->assertJsonPath('data.components.insurance_employee.computed', '300.000000')
+            ->assertJsonPath('data.components.insurance_employee.final', '100.000000');
+        $this->refused($this->postJson("{$url}{$typed}/overrides", $body), 'component');
+        $this->refused($this->postJson(self::PERIOD['engineer']."/employees/{$fixed}/overrides", $body), 'component');   // before December 2026
+    }
+
     public function test_bad_period_start_is_422(): void
     {
         $id = $this->employee('engineer');

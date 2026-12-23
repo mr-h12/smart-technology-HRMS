@@ -47,11 +47,11 @@ const SITED = [...WORKERS, 'office'] // an office employee's site only lists the
 const GENDERS = ['male', 'female']
 const PAY_METHODS = ['cash', 'bank']
 const IDENTITY = ['name_ar', 'name_en', 'fingerprint_name', 'gender', 'national_id', 'insurance_no', 'phone', 'email', 'address', 'department', 'residence_id', 'pay_method', 'bank_account', 'hire_date', 'contract_end_date', 'termination_date', 'termination_reason', 'hr_notes']
-const PAY = ['salary', 'raise', 'insured_basic', 'daily_wage', 'shift_start', 'shift_end']
+const PAY = ['salary', 'raise', 'insured_basic', 'insurance_deduction', 'daily_wage', 'shift_start', 'shift_end']
 
 
 /** Fields PayFields renders for a type; also what create/dialog submit. */
-const payFields = (type: string) => [...(type === 'day_laborer' ? ['daily_wage'] : ['salary', 'raise', 'insured_basic']), 'shift_start', 'shift_end']
+const payFields = (type: string) => [...(type === 'day_laborer' ? ['daily_wage'] : ['salary', 'raise', 'insured_basic', 'insurance_deduction']), 'shift_start', 'shift_end']
 
 
 /** Pay inputs; day laborers are paid a daily wage, everyone else a monthly salary. */
@@ -63,6 +63,7 @@ function PayFields({ type, values, set, errs }: { type: string; values: Row; set
   return (
     <>
       {payFields(type).filter((n) => !n.startsWith('shift')).map(money)}
+      {type !== 'day_laborer' && <p className="text-sm text-muted-foreground">{t('pay.insurance_deduction_hint')}</p>}
       <TextField name="shift_start" label={t('pay.shift_start')} type="time" values={values} set={set} errs={errs} />
       <TextField name="shift_end" label={t('pay.shift_end')} type="time" values={values} set={set} errs={errs} />
     </>
@@ -1009,7 +1010,7 @@ function History({ emp, readOnly }: { emp: Row; readOnly: boolean }) {
               {emp.pay_changes.map((c: Row) => (
                 <TableRow key={c.id}>
                   <TableCell>{c.effective_from}</TableCell>
-                  {['salary', 'raise', 'insured_basic', 'daily_wage'].map((k) => (
+                  {['salary', 'raise', 'insured_basic', 'insurance_deduction', 'daily_wage'].map((k) => (
                     <TableCell key={k}>{money(c[k])}</TableCell>
                   ))}
                   <TableCell>{formatTime(c.shift_start, i18n.language)}</TableCell>

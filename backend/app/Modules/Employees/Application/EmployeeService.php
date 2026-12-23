@@ -42,7 +42,7 @@ final class EmployeeService
 
     private const CURRENT_SITE = '(select s.site_id from employee_site_assignments s where s.employee_id = employees.id and s.deleted_at is null and s.effective_from <= ? order by s.effective_from desc limit 1)';
 
-    private const PAY_FIELDS = ['effective_from', 'salary', 'raise', 'insured_basic', 'daily_wage', 'shift_start', 'shift_end'];
+    private const PAY_FIELDS = ['effective_from', 'salary', 'raise', 'insured_basic', 'insurance_deduction', 'daily_wage', 'shift_start', 'shift_end'];
 
     /**
      * Everything an own-scoped caller (a site manager) receives about an employee they reach (owner, 2026-11-19): name, phone, address,
@@ -381,7 +381,7 @@ final class EmployeeService
         }
         // M2: a row is a full snapshot, so it starts from the row in force on its date and takes only the fields sent (a blank sent clears).
         // Only the pay fields of the type in force are kept: a row after a type change does not inherit the other type's wage.
-        $kept = [...($type['type'] === EmployeeType::DayLaborer->value ? ['daily_wage'] : ['salary', 'raise', 'insured_basic']), 'shift_start', 'shift_end'];
+        $kept = [...($type['type'] === EmployeeType::DayLaborer->value ? ['daily_wage'] : ['salary', 'raise', 'insured_basic', 'insurance_deduction']), 'shift_start', 'shift_end'];
         $inForce = Arr::only(EffectiveDated::at($employee->payChanges->map(fn ($p) => $this->row($p))->all(), $data['effective_from']) ?? [], $kept);
         $pay = $this->payRow([...$inForce, ...$data]);
         $this->assertPay(EmployeeType::from($type['type']), $pay);

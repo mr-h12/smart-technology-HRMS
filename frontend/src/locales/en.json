@@ -185,6 +185,8 @@
     "salary": "Salary",
     "raise": "Raise",
     "insured_basic": "Insured basic",
+    "insurance_deduction": "Monthly insurance deduction",
+    "insurance_deduction_hint": "Insurance deduction: leave it blank to use the type's amount (if the employee has an insurance number), type the employee's own amount, or 0 for no deduction.",
     "daily_wage": "Daily wage",
     "shift_start": "Shift start",
     "shift_end": "Shift end"
@@ -521,6 +523,7 @@
       "notifications": "Notifications",
       "employee_site_assignments": "Home sites",
       "payroll_entries": "Payroll inputs",
+      "insurance_type_amounts": "Insurance amounts by type",
       "payroll_overrides": "Payroll overrides",
       "attendance_requests": "Attendance requests",
       "advance_installments": "Advance installments",
@@ -568,11 +571,13 @@
       "fares": "Transport fares",
       "rules": "Business rules",
       "holidays": "Official holidays",
+      "insurance": "Insurance",
       "custodyKinds": "Custody kinds",
       "warningTemplates": "Warning texts"
     },
     "subtitle": "Manage sites, residences, leave types, transport fares and business rules.",
     "desc": {
+      "insurance": "The fixed monthly amount per employee type. It is deducted from every employee with an insurance number, unless their pay has its own amount.",
       "sites": "Places where attendance days are recorded.",
       "residences": "Areas employees travel from to reach a site.",
       "leaveTypes": "Days recorded instead of a work site, such as Fridays, official holidays and absences.",
@@ -2403,6 +2408,23 @@
     },
     "bodyHint": "This text prints as written on the warning form.",
     "freeText": "Free text"
+  },
+  "insuranceAmount": {
+    "title": "Insurance deduction: {{type}}",
+    "hint": "Deducted every month from the chosen month's payroll until you set a new amount. Type 0 to stop it.",
+    "set": "Set amount",
+    "amount": "Monthly amount",
+    "from": "Starting with the payroll of",
+    "since": "{{amount}} from the {{month}} payroll",
+    "none": "Not set yet",
+    "employees": "Employees",
+    "insured": "With an insurance number: {{count}}",
+    "uninsured": "Without an insurance number: {{count}} (the type's amount is not deducted)",
+    "type": {
+      "office": "Office staff",
+      "engineer": "Engineers",
+      "permanent_worker": "Permanent workers"
+    }
   },
   "warningTemplates": {
     "add": "Add a text",

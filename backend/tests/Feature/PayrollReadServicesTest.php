@@ -35,9 +35,9 @@ class PayrollReadServicesTest extends TestCase
         $pays = app(EmployeeRoster::class)->find($id)['pays'];
 
         $this->assertSame([
-            ['effective_from' => '2026-01-01', 'salary' => '9000.000000', 'raise' => '0.000000', 'insured_basic' => null, 'daily_wage' => null],
-            ['effective_from' => '2026-06-01', 'salary' => '9000.000000', 'raise' => '500.000000', 'insured_basic' => '5000.000000', 'daily_wage' => null],
-            ['effective_from' => '2026-09-01', 'salary' => '10000.000000', 'raise' => '0.000000', 'insured_basic' => null, 'daily_wage' => null],
+            ['effective_from' => '2026-01-01', 'salary' => '9000.000000', 'raise' => '0.000000', 'insured_basic' => null, 'insurance_deduction' => null, 'daily_wage' => null],
+            ['effective_from' => '2026-06-01', 'salary' => '9000.000000', 'raise' => '500.000000', 'insured_basic' => '5000.000000', 'insurance_deduction' => null, 'daily_wage' => null],
+            ['effective_from' => '2026-09-01', 'salary' => '10000.000000', 'raise' => '0.000000', 'insured_basic' => null, 'insurance_deduction' => null, 'daily_wage' => null],
         ], $pays);
         $this->assertSame('500.000000', EffectiveDated::at($pays, '2026-08-31')['raise']);
         $this->assertSame('10000.000000', EffectiveDated::at($pays, '2026-09-01')['salary']);
@@ -48,7 +48,7 @@ class PayrollReadServicesTest extends TestCase
         $id = $this->employee('day_laborer', '2026-01-01');
 
         $this->assertSame(
-            [['effective_from' => '2026-01-01', 'salary' => null, 'raise' => '0.000000', 'insured_basic' => null, 'daily_wage' => '330.000000']],
+            [['effective_from' => '2026-01-01', 'salary' => null, 'raise' => '0.000000', 'insured_basic' => null, 'insurance_deduction' => null, 'daily_wage' => '330.000000']],
             app(EmployeeRoster::class)->find($id)['pays'],
         );
     }

@@ -30,6 +30,9 @@ use App\Support\Money\Decimal;
  */
 final class PayrollInputs
 {
+    /** The first monthly period that takes the employee's fixed insurance deduction (owner, 2026-12-23): December 2026. Earlier ones keep HR's typed share. */
+    public const FIXED_INSURANCE_FROM = '2026-11-26';
+
     public function __construct(
         private readonly EffectiveDays $effectiveDays,
         private readonly FareLookup $fares,
@@ -150,6 +153,29 @@ final class PayrollInputs
         }
 
         return $inputs;
+    }
+
+    /**
+     * The employee's fixed monthly insurance deduction (calculations §5): the one on the pay row in force on their last day of the group's
+     * type in the period (0 deducts nothing), else their type's amount when they have an insurance number; whole whatever the days employed.
+     * Null (HR types the period's share) for day laborers, for a period before FIXED_INSURANCE_FROM and with neither amount.
+     *
+     * @param  array<string, mixed>  $employee  an EmployeeRoster row
+     * @param  numeric-string|null  $typeAmount  InsuranceAmounts::inForce for the period
+     * @return numeric-string|null
+     */
+    public static function fixedInsurance(Period $p, array $employee, ?string $typeAmount): ?string
+    {
+        if ($p->group === EmployeeType::DayLaborer || $p->start < self::FIXED_INSURANCE_FROM) {
+            return null;
+        }
+        foreach (array_reverse($p->days()) as $date) {
+            if (Employment::typeOn($employee, $date) === $p->group) {
+                return self::amount(EffectiveDated::at($employee['pays'], $date)['insurance_deduction'] ?? null) ?? ($employee['insured'] ? $typeAmount : null);
+            }
+        }
+
+        return null;
     }
 
     /**
