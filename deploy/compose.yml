@@ -1,0 +1,171 @@
+# The server's stack. Run it through deploy/hrms.sh, which reads deploy/.env. The repo's docker-compose.yml is for development only.
+name: hrms-prod
+
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
+x-app: &app
+  image: hrms-app
+  restart: unless-stopped
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging: *logs
+  env_file: .env
+  environment: &app-env
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_URL: https://${HRMS_HOST:?HRMS_HOST is required}
+    APP_LOCALE: ar
+    APP_FALLBACK_LOCALE: en
+    LOG_CHANNEL: daily
+    LOG_LEVEL: warning
+    LOG_DAILY_DAYS: "30"
+    DB_CONNECTION: pgsql
+    DB_HOST: postgres
+    DB_PORT: "5432"
+    DB_DATABASE: hrms
+    DB_USERNAME: hrms
+    DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    REDIS_CLIENT: phpredis
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    CACHE_STORE: redis
+    QUEUE_CONNECTION: redis
+    SESSION_DRIVER: redis
+    FILESYSTEM_DISK: local
+    # only the backup and restore containers need it
+    BACKUP_PASSPHRASE: ""
+  volumes:
+    - app-storage:/var/www/html/storage
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+x-backup: &backup
+  image: postgres:17-bookworm
+  logging: *logs
+  security_opt: ["no-new-privileges:true"]
+  entrypoint: ["bash", "/opt/backup.sh"]
+  environment:
+    PGHOST: postgres
+    PGUSER: hrms
+    PGPASSWORD: ${DB_PASSWORD}
+    PGDATABASE: hrms
+    BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?BACKUP_PASSPHRASE is required}
+    BACKUP_AT: ${BACKUP_AT:-02:30}
+    BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+    TZ: Africa/Cairo
+  depends_on:
+    postgres: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    logging: *logs
+    shm_size: 256m
+    command: postgres -c shared_buffers=1GB -c effective_cache_size=3GB -c max_connections=60
+    environment:
+      POSTGRES_DB: hrms
+      POSTGRES_USER: hrms
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8 --data-checksums"
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hrms -d hrms -q"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    logging: *logs
+    command: sh -c 'exec redis-server --requirepass "$$REDISCLI_AUTH" --appendonly yes --save ""'
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    <<: *app
+
+  # Only this service opens ports.
+  web:
+    image: hrms-web
+    restart: unless-stopped
+    logging: *logs
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./certs/server.crt:/etc/nginx/certs/server.crt:ro
+      - ./certs/server.key:/etc/nginx/certs/server.key:ro
+    depends_on: [app]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --no-check-certificate -O /dev/null https://127.0.0.1/api/v1/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+
+  worker-pdf:
+    <<: *app
+    command: ["php", "artisan", "queue:work", "redis", "--queue=pdf", "--tries=3", "--max-time=3600"]
+    stop_grace_period: 90s
+
+  worker:
+    <<: *app
+    command: ["php", "artisan", "queue:work", "redis", "--queue=critical,maintenance,reports,default", "--tries=3", "--max-time=3600"]
+    stop_grace_period: 90s
+
+  scheduler:
+    <<: *app
+    command: ["php", "artisan", "schedule:work"]
+
+  # One encrypted file a day in BACKUP_DIR. Unhealthy when the last good one is older than 26 hours.
+  backup:
+    <<: *backup
+    restart: unless-stopped
+    init: true
+    command: ["daily"]
+    volumes:
+      - app-storage:/storage:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+      - ./backup.sh:/opt/backup.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "find /backups/.last-good -mmin -1560 | grep -q ."]
+      interval: 10m
+      timeout: 5s
+      retries: 1
+      start_period: 26h
+
+  restore:
+    <<: *backup
+    profiles: [restore]
+    volumes:
+      - app-storage:/storage
+      - ${BACKUP_DIR:-./backups}:/backups
+      - ./backup.sh:/opt/backup.sh:ro
+
+volumes:
+  postgres-data:
+  redis-data:
+  app-storage:
+
+# Far from the company's 192.168.x network.
+networks:
+  default:
+    ipam:
+      config: [{ subnet: "${DOCKER_SUBNET:-10.87.60.0/24}" }]

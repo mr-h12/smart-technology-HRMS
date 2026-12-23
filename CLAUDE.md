@@ -68,7 +68,7 @@ Payroll must reproduce the Excel results. The October 2026 totals (engineers net
 ## Working agreement
 - Payroll, leave-balance, insurance and permission logic ships with tests (PHPUnit) before merge. A change to a payroll formula updates the October fixtures in the same PR, and the PR explains the difference.
 - One branch per feature, a PR into `main`, and the other developer reviews it.
-- Backups are not configured; they are manual until the owner confirms. Do not add backup automation unprompted.
+- The server version lives in `deploy/` (`docs/deployment.md`), with a daily encrypted backup (owner, 2026-12-24). The dev and test stacks have no backups.
 - Out of scope for the 4 months: employee self-service, a WhatsApp API, a live fingerprint-device connection, CRM integration (an optional `crm_user_id` on the employee is allowed).
 
 ## Claude workflow (agreed 2026-10-31, revised 2026-11-17)
