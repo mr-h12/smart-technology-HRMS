@@ -204,6 +204,18 @@ class EmployeesApiTest extends TestCase
             ->assertJsonPath('data.pay_changes.1.insured_basic', '6000.000000');
     }
 
+    public function test_the_fixed_insurance_deduction_is_dated_with_the_pay(): void
+    {
+        $id = $this->make(['salary' => '9000']);
+        $this->postJson("/api/v1/employees/$id/pay-changes", ['effective_from' => '2026-11-26', 'insurance_deduction' => '٣٠٠'])->assertCreated()
+            ->assertJsonPath('data.pay_changes.0.insurance_deduction', null)
+            ->assertJsonPath('data.pay_changes.1.insurance_deduction', '300.000000');
+        // a later raise keeps it, so it stays fixed until HR changes it
+        $this->postJson("/api/v1/employees/$id/pay-changes", ['effective_from' => '2027-01-26', 'salary' => '9500'])->assertCreated()
+            ->assertJsonPath('data.pay_changes.2.insurance_deduction', '300.000000');
+        $this->postJson("/api/v1/employees/$id/pay-changes", ['effective_from' => '2027-02-26', 'insurance_deduction' => '-5'])->assertUnprocessable();
+    }
+
     public function test_pay_change_after_a_type_change_keeps_only_that_types_fields(): void
     {
         $id = $this->make(['salary' => '9000', 'raise' => '500', 'insured_basic' => '5000', 'shift_start' => '10:00', 'shift_end' => '18:00']);

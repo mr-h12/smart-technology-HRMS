@@ -260,6 +260,61 @@ class PayrollSheetTest extends TestCase
         $this->assertSame('100.000000', $line['entry']['negligence']);
     }
 
+    public function test_the_fixed_insurance_deduction_comes_off_every_month_from_december(): void
+    {
+        $this->cairo('2027-01-20 10:00');
+        foreach (['office', 'engineer', 'permanent_worker'] as $type) {
+            $group = EmployeeType::from($type);
+            $id = $this->employee($type, '2026-01-01', ['insurance_deduction' => '300']);
+            $none = $this->employee($type);
+            foreach (['2026-11-26', '2026-12-26'] as $start) {
+                $p = Period::startingAt($group, $start);
+                $line = $this->sheet()->employee($p, $id);
+                $this->assertTrue($line['insurance_fixed']);
+                $this->assertSame('300.000000', $line['components']['insurance_employee']['final']);
+                // the same employee without it nets exactly 300 more
+                $this->assertSame(bcadd($line['components']['net']['final'], '300', 6), $this->sheet()->employee($p, $none)['components']['net']['final']);
+            }
+            // November (26 October to 25 November) keeps HR's typed share, blank here
+            $before = $this->sheet()->employee(Period::startingAt($group, '2026-10-26'), $id);
+            $this->assertFalse($before['insurance_fixed']);
+            $this->assertSame('0.000000', $before['components']['insurance_employee']['final']);
+        }
+    }
+
+    public function test_the_fixed_insurance_deduction_is_whole_for_a_joiner_and_a_leaver_and_follows_the_pay_row(): void
+    {
+        $this->cairo('2027-01-20 10:00');
+        $joiner = $this->employee('engineer', '2026-12-16', ['insurance_deduction' => '300']);
+        $leaver = $this->employee('engineer', '2026-01-01', ['insurance_deduction' => '300', 'termination_date' => '2026-12-05']);
+        $changed = $this->employee('engineer', '2026-01-01', ['insurance_deduction' => '300']);
+        app(EmployeeService::class)->addPayChange($changed, ['effective_from' => '2026-12-10', 'insurance_deduction' => '450']);
+        $p = Period::startingAt(EmployeeType::Engineer, '2026-11-26');
+
+        foreach ([$joiner => '300.000000', $leaver => '300.000000', $changed => '450.000000'] as $id => $amount) {
+            $this->assertSame($amount, $this->sheet()->employee($p, (string) $id)['components']['insurance_employee']['final']);
+        }
+    }
+
+    public function test_the_fixed_insurance_deduction_replaces_the_typed_share(): void
+    {
+        $this->cairo('2026-12-20 10:00');
+        $id = $this->employee('engineer');
+        $p = Period::startingAt(EmployeeType::Engineer, '2026-11-26');
+        $this->sheet()->saveEntry($p, $id, ['insurance_employee' => '250'], null);
+        $this->assertSame('250.000000', $this->sheet()->employee($p, $id)['components']['insurance_employee']['final']);   // no fixed amount: typed as before
+
+        app(EmployeeService::class)->addPayChange($id, ['effective_from' => '2026-11-26', 'insurance_deduction' => '300']);
+        $this->assertSame('300.000000', $this->sheet()->employee($p, $id)['components']['insurance_employee']['final']);
+        // resending the stored share with another field saves; a new share is refused, never silently dropped
+        $line = $this->sheet()->saveEntry($p, $id, ['insurance_employee' => '250', 'bonus' => '10'], 1);
+        $this->assertSame('300.000000', $line['components']['insurance_employee']['final']);
+        $this->assertThrows(fn () => $this->sheet()->saveEntry($p, $id, ['insurance_employee' => '260'], 2), ValidationException::class);
+
+        app(EmployeeService::class)->addPayChange($id, ['effective_from' => '2026-12-01', 'insurance_deduction' => '0']);
+        $this->assertSame('0.000000', $this->sheet()->employee($p, $id)['components']['insurance_employee']['final']);
+    }
+
     public function test_entry_is_versioned(): void
     {
         $id = $this->employee('engineer');

@@ -192,6 +192,7 @@ return [
         'salary' => 'المرتب',
         'raise' => 'العلاوة',
         'insured_basic' => 'الأساسي التأميني',
+        'insurance_deduction' => 'خصم التأمينات الشهري',
         'daily_wage' => 'الأجر اليومي',
         'shift_start' => 'بداية الوردية',
         'shift_end' => 'انتهاء الوردية',

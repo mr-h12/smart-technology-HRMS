@@ -16,7 +16,7 @@ class LogMaskerTest extends TestCase
 
     public function test_money_and_id_keys_are_masked_exactly(): void
     {
-        $masked = ['salary', 'raise', 'insured_basic', 'daily_wage', 'value', 'amount', 'current_pay', 'national_id', 'insurance_no',
+        $masked = ['salary', 'raise', 'insured_basic', 'insurance_deduction', 'daily_wage', 'value', 'amount', 'current_pay', 'national_id', 'insurance_no',
             'bank_account', 'phone', 'advance_amount', 'outside_amount'];
         $kept = ['pay_method' => 'bank', 'allowance_mode' => 'percent', 'kind' => 'fixed', 'effective_from' => '2026-01-01'];
 

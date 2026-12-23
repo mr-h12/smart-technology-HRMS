@@ -571,7 +571,7 @@ test('the type history shows the first month pay HR chose', async () => {
 
 test('pay dialog opens with the current pay', async () => {
   const post = vi.fn(() => json(201, { data: {} }))
-  const current_pay = { id: 'p1', effective_from: '2026-01-01', salary: '9000.000000', raise: '500.000000', insured_basic: '5000.000000', daily_wage: null, shift_start: '10:00:00', shift_end: '18:00:00' }
+  const current_pay = { id: 'p1', effective_from: '2026-01-01', salary: '9000.000000', raise: '500.000000', insured_basic: '5000.000000', insurance_deduction: '300.000000', daily_wage: null, shift_start: '10:00:00', shift_end: '18:00:00' }
   mockFetch({ 'GET /api/v1/residences': residences, 'POST /api/v1/employees/e1/pay-changes': post,
     'GET /api/v1/employees/e1': () => json(200, { data: { ...emp, current_pay, pay_changes: [current_pay] } }) })
   renderWithAuth(<EmployeeDetailRoute id="e1" tab="history" />, ALL, { router: false })
@@ -579,6 +579,7 @@ test('pay dialog opens with the current pay', async () => {
   expect(screen.getByLabelText('المرتب')).toHaveValue('9000')
   expect(screen.getByLabelText('العلاوة')).toHaveValue('500')
   expect(screen.getByLabelText('الأساسي التأميني')).toHaveValue('5000')
+  expect(screen.getByLabelText('خصم التأمينات الشهري')).toHaveValue('300')
   expect(screen.getByLabelText('بداية الوردية')).toHaveValue('10:00')
   expect(screen.getByLabelText('انتهاء الوردية')).toHaveValue('6:00')
   // a cleared field goes out blank, so the server clears it instead of keeping the pay in force
@@ -587,7 +588,7 @@ test('pay dialog opens with the current pay', async () => {
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'حفظ' }))
   await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
   expect(JSON.parse((post.mock.calls[0] as unknown as [string, RequestInit])[1].body as string))
-    .toEqual({ effective_from: '2026-11-01', salary: '9000', raise: '500', insured_basic: '', shift_start: '10:00', shift_end: '18:00' })
+    .toEqual({ effective_from: '2026-11-01', salary: '9000', raise: '500', insured_basic: '', insurance_deduction: '300', shift_start: '10:00', shift_end: '18:00' })
 })
 
 const now = { id: 'p1', effective_from: '2026-01-01', salary: '9000.000000', raise: '500.000000', insured_basic: '5000.000000', daily_wage: null, shift_start: '10:00:00', shift_end: '18:00:00' }
@@ -609,7 +610,7 @@ test('pay dialog fills from the pay in force on the chosen date', async () => {
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'حفظ' }))
   await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
   expect(JSON.parse((post.mock.calls[0] as unknown as [string, RequestInit])[1].body as string))
-    .toEqual({ effective_from: '2027-01-01', salary: '10000', raise: '600', insured_basic: '5500', shift_start: '08:00', shift_end: '16:00' })
+    .toEqual({ effective_from: '2027-01-01', salary: '10000', raise: '600', insured_basic: '5500', insurance_deduction: '', shift_start: '08:00', shift_end: '16:00' })
 })
 
 test('a date change keeps the pay HR typed and refills only the untouched fields', async () => {
@@ -626,7 +627,7 @@ test('a date change keeps the pay HR typed and refills only the untouched fields
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'حفظ' }))
   await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
   expect(JSON.parse((post.mock.calls[0] as unknown as [string, RequestInit])[1].body as string))
-    .toEqual({ effective_from: '2027-01-01', salary: '9500', raise: '600', insured_basic: '5500', shift_start: '08:00', shift_end: '16:00' })
+    .toEqual({ effective_from: '2027-01-01', salary: '9500', raise: '600', insured_basic: '5500', insurance_deduction: '', shift_start: '08:00', shift_end: '16:00' })
 })
 
 test('a reopened pay dialog drops the last error', async () => {

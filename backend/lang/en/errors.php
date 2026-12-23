@@ -58,6 +58,8 @@ return [
     'dated_change_period_locked' => 'This change would alter a locked attendance period. Reopen the period first.',
     'type_change_not_period_start' => 'A type change must start on the first day of a period of the new type.',
     'first_month_pay_required' => 'Choose the first month\'s pay: full or prorated.',
+    'payroll_insurance_fixed' => 'This employee has a fixed insurance deduction (from their pay or their type). To change it for this period only, override the amount with a reason.',
+    'insurance_from_not_period_start' => 'The amount starts on the first day of a payroll period (the 26th), from the December 2026 payroll on.',
     'payroll_field_not_used' => ':attribute is not used for :type.',
     'already_site_manager' => 'This employee already has a site manager account.',
     'site_one_manager' => 'The site «:site» can have one manager only. Choose one manager.',

@@ -79,7 +79,7 @@ lateness deduction      = chargeable late minutes × wage ÷ divisor × multipli
   - «مأمورية» (mission): a day worked at the employee's shift times, so no lateness and no deduction; an optional note.
   - «نسي البصمة»: a day worked; the punch the day has stays (a late arrival stays late) and the missing time is the shift's. It deducts **days × day rate**, where days = `missed_punch_deduction_days`, one fraction of a day for everyone, no punch or half a punch alike (owner, 2026-12-14), seeded **0** (no deduction until HR sets it in Settings → Rules, 0 to 1). The deduction is counted in the absence, like an absence fraction, and the day carries the `missed_punch` flag. Example (S = 9,000, day rate 300, setting 0.5): 0.5 × 300 = **150**, with no punch or half a punch.
   - The fraction is the setting's value when HR chooses (stored on the choice); a later change of the setting does not change a choice already made. HR may change a choice until the period locks. A later edit of the day by hand voids the choice: it then deducts nothing and the day leaves the list.
-- Social insurance (employee share) = entered by HR; blank = 0 (section 5)
+- Social insurance (employee share) = the fixed amount in the employee's pay, else the amount of their type, else entered by HR; blank = 0 (section 5)
 - Income tax = entered by HR; blank = 0
 - Advance installment = section 6 (the ledger; no longer typed on the entry)
 - Negligence deduction = entered by HR. Office has no general deduction (the penalty of §2): the negligence deduction is HR's only penalty for office staff, as in the net below. ⚠️ (client question 26)
@@ -233,7 +233,16 @@ A worker's wage itself never changes by site; only the site allowance does (owne
 Example: daily wage 330 at a site with no allowance, fare 35, 60 OT minutes → 330 + 0 + 35 + (60 × 330/480 × 1.5 = 61.875) = **426.875** for that day (shown 426.88).
 
 ## 5. Social insurance and income tax
-- Employee insurance share, company insurance share and income tax are typed by HR per employee per period. Blank = 0. Nothing carries over from the previous period (owner, 2026-11-09, client question 11).
+- **Employee insurance share = the fixed monthly insurance deduction** in the employee's pay (`insurance_deduction`, خصم التأمينات الشهري): HR types the amount once and payroll deducts it every month as it is, not as a percentage (owner, 2026-12-23; it replaces the monthly typing of 2026-11-09).
+  - It starts with the December 2026 payroll (26 November to 25 December). An earlier period keeps the share HR typed.
+  - It is dated with the pay row. A period takes the amount on the row in force on the employee's last day of the type in the period, as the insured basic does (§10).
+  - **The amount per employee type** (owner, 2026-12-23): HR sets one amount for office staff, one for engineers and one for permanent workers (Settings → Insurance). An employee takes, in this order: the amount in their own pay (0 deducts nothing); else their type's amount, **only if they have an insurance number**; else the share HR typed for the period.
+  - A type's amount is dated from the first day of a payroll period (December 2026 or later) and runs until its next dated amount. The system refuses one that would change a closed payroll. Example: engineers 300 from December and 350 from January; an insured engineer pays 300 then 350, one with 450 in their pay pays 450 in both, and one without an insurance number pays nothing.
+  - The insurance number has no date: adding or clearing it changes every open period.
+  - The fixed amount, own or by type, replaces the share typed for that period.
+  - HR changes it for one period by an override with a reason, like any computed value.
+  - ⚠️ **[default]** A joiner or leaver in the period pays the whole amount, not a share of it by days (client question R33, open with HR).
+- The company insurance share and income tax are typed by HR per employee per period. Blank = 0. Nothing carries over from the previous period (owner, 2026-11-09, client question 11).
 - The employee share and tax are deducted from net. The company share is a company cost (section 9).
 - Day laborers have no insurance fields.
 

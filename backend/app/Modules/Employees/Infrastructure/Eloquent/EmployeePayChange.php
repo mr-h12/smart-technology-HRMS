@@ -20,6 +20,7 @@ class EmployeePayChange extends Model
         'salary' => Precision::CAST_MONEY,
         'raise' => Precision::CAST_MONEY,
         'insured_basic' => Precision::CAST_MONEY,
+        'insurance_deduction' => Precision::CAST_MONEY,
         'daily_wage' => Precision::CAST_MONEY,
     ];
 }

@@ -17,9 +17,9 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Read model of live employees with their dated types and shifts, so other modules never query Employees' tables.
- * A row is {id: string, code: int, name_ar: string, name_en: ?string, department: ?string, hire_date: ?string, termination_date: ?string, archived: bool,
+ * A row is {id: string, code: int, name_ar: string, name_en: ?string, department: ?string, hire_date: ?string, termination_date: ?string, archived: bool, insured: bool (has an insurance number),
  * types: list<{type, effective_from, first_month_pay: ?full|prorated}>, shifts: list<{effective_from, shift_start: ?HH:MM, shift_end: ?HH:MM}>,
- * pays: list<{effective_from, salary: ?string, raise: string, insured_basic: ?string, daily_wage: ?string}> (as stored: a row may hold another type's fields; callers pick theirs),
+ * pays: list<{effective_from, salary: ?string, raise: string, insured_basic: ?string, insurance_deduction: ?string, daily_wage: ?string}> (as stored: a row may hold another type's fields; callers pick theirs),
  * sites: list<{site_id, effective_from}>, crew: list<{date, site_id: ?string}>}.
  * Every method returning a set of employees leaves archived ones out (owner, 2026-11-11) unless the caller asks with withArchived();
  * the by-id reads (find, findMany, names), byFingerprintNames and hiredBetween are unchanged.
@@ -312,6 +312,7 @@ final class EmployeeRoster
             'hire_date' => $e->hire_date,
             'termination_date' => $e->termination_date,
             'archived' => Employee::isArchived($e->termination_date),
+            'insured' => trim((string) $e->insurance_no) !== '',
             'types' => array_values($e->typeChanges->sortBy('effective_from')->map(fn (EmployeeTypeChange $t) => [
                 'type' => (string) $t->type, 'effective_from' => (string) $t->effective_from, 'first_month_pay' => $t->first_month_pay,
             ])->all()),
@@ -320,7 +321,7 @@ final class EmployeeRoster
             ])->all()),
             'pays' => array_values($e->payChanges->sortBy('effective_from')->map(fn (EmployeePayChange $p) => [
                 'effective_from' => (string) $p->effective_from, 'salary' => $p->salary, 'raise' => (string) $p->raise,
-                'insured_basic' => $p->insured_basic, 'daily_wage' => $p->daily_wage,
+                'insured_basic' => $p->insured_basic, 'insurance_deduction' => $p->getAttribute('insurance_deduction'), 'daily_wage' => $p->daily_wage,
             ])->all()),
             'sites' => array_values($e->siteAssignments->sortBy('effective_from')->map(fn (EmployeeSiteAssignment $s) => [
                 'site_id' => (string) $s->site_id, 'effective_from' => (string) $s->effective_from,

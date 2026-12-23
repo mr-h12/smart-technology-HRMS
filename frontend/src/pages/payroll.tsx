@@ -50,7 +50,7 @@ const PIN_END = 'md:sticky md:end-0 md:z-10 md:border-s md:after:pointer-events-
 type Override = { id: string; amount: string; reason: string; inputs_changed: boolean }
 type Amount = { computed: string; override: Override | null; final: string }
 type Entry = Record<string, string | number | null>
-type Line = { employee: Row; components: Record<string, Amount>; entry: Entry; flags: string[]; payout?: Payout; not_in_sheet?: undefined }
+type Line = { employee: Row; components: Record<string, Amount>; entry: Entry; insurance_fixed?: boolean; flags: string[]; payout?: Payout; not_in_sheet?: undefined }
 /** A payment kept for someone the sheet no longer lists: no components, no entry, never expandable. */
 type Synthetic = { employee: Row; not_in_sheet: true; payout: Payout }
 type Sheet = { lines: (Line | Synthetic)[]; totals: Record<string, string>; locked: boolean; payroll: PayrollStatus; payout?: PayoutTotals; unsigned?: Unsigned[] }
@@ -326,7 +326,9 @@ function LineRow({ line, cols, group, path, editable, payoutState, write, slip, 
     const [kind, key] = col
     const label = t('payroll.cellLabel', { label: colLabel(t, col), name })
     const text = TEXTS.includes(key)
-    if (kind === 'field' || FIELDS[group].includes(key)) {
+    // the employee's fixed insurance deduction comes from their pay: a computed cell HR overrides with a reason, not an input
+    const fixed = key === 'insurance_employee' && (line.insurance_fixed || line.components[key].override)
+    if (kind === 'field' || (FIELDS[group].includes(key) && !fixed)) {
       if (!editable) {
         const shown = kind === 'component' ? money(line.components[key].final) : asText(key, line.entry[key])
         return <TableCell key={key} className={cn(text ? 'max-w-48 truncate' : 'text-end')} title={text ? shown : undefined}>{shown}</TableCell>

@@ -19,7 +19,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 | Payroll types | Office staff (monthly; 26→25, owner 2026-12-20), engineers/permanent workers (26→25), day laborers (half-month). Lateness/OT multipliers are settings per type (1× / 1.5× / 2×, OT 1.5×) |
 | Rates | Day laborer's daily wage on the worker (effective-dated, `docs/adr/0002-daily-wage-on-worker.md`); site allowance rule per site; residence × site fare + per-worker override. Permanent workers' transport is paid (full/half per day) |
 | Leave | <1 year on Jan 1 → 10 days, ≥1 year → 21, of which 6 casual (both). Year from Jan 1; carry-over only by HR's per-employee decision from 2027, cash-out at 3+ years with HR then CEO approval (owner, 2026-12-13); crossing 1 year mid-year alerts HR. Day laborers: none. Leave pay and request rules: `docs/superpowers/specs/2026-11-03-leave-design.md` (owner, 2026-11-03; L1–L3 are defaults until the client answers questions 8–10). All values are settings |
-| Insurance / tax | Manual: HR types employee share, company share and income tax per employee per period; blank = 0. Insured basic only splits the payslip |
+| Insurance / tax | Employee share: a fixed monthly amount per employee type for employees with an insurance number, or the employee's own amount in their pay, deducted automatically from the December 2026 payroll (owner, 2026-12-23). Company share and income tax: HR types them per employee per period; blank = 0. Insured basic only splits the payslip |
 | End-of-service | System suggests ½ month × years × last total wage; HR edits (rule pending client) |
 | HR override | System computes everything; HR can override any computed value (reason, highlighted, survives recompute, revertible) |
 | Rounding | None, as in the Excel; NUMERIC(18,6), display 2 dp |
@@ -295,7 +295,7 @@ Status is verified against `main` at `7be93b9` (PR #3 merged) by reading the cod
 ### Payroll engines: owner decisions of 2026-11-09
 Answers before Release 2 item 2. Formulas: `docs/calculations.md`; spec: `docs/superpowers/specs/2026-11-09-payroll-engines-design.md`.
 - **Review findings first:** M1 (dated changes accepted inside a locked period; a type change not starting at a period boundary) and M2 (a pay change drops insured basic, raise and shift override) from `docs/reviews/2026-11-08-release-1-review.md` are fixed in their own PR before any engine code, because payroll reads those records. The other findings stay debt.
-- **Insurance and tax (question 11):** typed by HR per employee per period (employee share, company share, income tax); blank = 0; nothing carries over.
+- **Insurance and tax (question 11):** typed by HR per employee per period (employee share, company share, income tax); blank = 0; nothing carries over. *(Owner, 2026-12-23: the employee share is now a fixed monthly amount, per employee type or in the employee's own pay, `docs/calculations.md` §5.)*
 - **Rounding (question 12):** none, the net included; paid as computed, shown to 2 decimals.
 - **Excel-difference report (question 13):** one Arabic document for October 2026, generated from the October regression test; each line names the employee label, the amount and the Excel error number or decision behind it. The client signs it once before go-live. No comparison screen.
 - **Midnight (question 14):** lateness does not wrap around midnight.

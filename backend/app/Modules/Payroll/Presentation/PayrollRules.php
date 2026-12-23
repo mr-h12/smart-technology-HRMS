@@ -93,14 +93,15 @@ final class PayrollRules
 
     /**
      * Any Component value but the type's entry fields (HR types those on the entry: an override of one would move the net with no
-     * marker on the page); PayrollSheet refuses one the type's line does not carry.
+     * marker on the page); the insurance share passes here, since it is computed when the pay or the type holds a fixed amount: PayrollSheet refuses
+     * it otherwise, and any component the type's line does not carry.
      *
      * @return array<string, array<mixed>>
      */
     public static function override(EmployeeType $group, mixed $component): array
     {
         return [
-            'component' => ['required', Rule::enum(Component::class), Rule::notIn(self::ENTRY_FIELDS[$group->value])],
+            'component' => ['required', Rule::enum(Component::class), Rule::notIn(array_diff(self::ENTRY_FIELDS[$group->value], [Component::InsuranceEmployee->value]))],
             // The net alone may be negative: every other component is a magnitude its sign adds or deducts (Component::sign).
             'amount' => ['required', 'string', $component === Component::Net->value ? EmployeeRules::SIGNED_MONEY : EmployeeRules::MONEY],
             'reason' => self::REASON,

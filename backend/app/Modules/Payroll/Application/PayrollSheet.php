@@ -46,7 +46,7 @@ final class PayrollSheet
 
     public const FIELDS = [...self::AMOUNTS, ...self::COUNTS, 'deduction_reason', 'note'];
 
-    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs, private readonly AdvanceLedger $advances, private readonly BusinessRules $rules, private readonly PayrollPayouts $payouts, private readonly AttendanceSignoffs $signoffs, private readonly LeaveYearEnds $yearEnds) {}
+    public function __construct(private readonly EmployeeRoster $roster, private readonly PayrollInputs $inputs, private readonly AdvanceLedger $advances, private readonly BusinessRules $rules, private readonly PayrollPayouts $payouts, private readonly AttendanceSignoffs $signoffs, private readonly LeaveYearEnds $yearEnds, private readonly InsuranceAmounts $insurance) {}
 
     /**
      * A line per employee employed as the group's type on some day of the period (leavers archived since included), by code, the
@@ -125,7 +125,7 @@ final class PayrollSheet
     /**
      * The employee's line plus its days.
      *
-     * @return array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>, payroll: array<string, mixed>, payout: array<string, mixed>}
+     * @return array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, insurance_fixed?: bool, flags: list<string>, days: list<array<string, mixed>>, payroll: array<string, mixed>, payout: array<string, mixed>}
      *
      * @throws ModelNotFoundException when the employee holds the group's type on no day of the period
      */
@@ -136,7 +136,7 @@ final class PayrollSheet
             return $this->withPayout($p, $payroll, $this->lines($p, [$this->employeeOn($p, $employeeId)], $this->rules->all())[0]);
         }
         foreach (self::rekeyed($stored)['lines'] as $line) {
-            /** @var array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>} $line */
+            /** @var array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, insurance_fixed?: bool, flags: list<string>, days: list<array<string, mixed>>} $line */
             if ($line['employee']['id'] === $employeeId) {
                 return $this->withPayout($p, $payroll, $line);
             }
@@ -147,8 +147,8 @@ final class PayrollSheet
 
     /**
      * @param  array<string, mixed>  $payroll
-     * @param  array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>}  $line  a line with its components
-     * @return array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>, payroll: array<string, mixed>, payout: array<string, mixed>}
+     * @param  array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, insurance_fixed?: bool, flags: list<string>, days: list<array<string, mixed>>}  $line  a line with its components
+     * @return array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, insurance_fixed?: bool, flags: list<string>, days: list<array<string, mixed>>, payroll: array<string, mixed>, payout: array<string, mixed>}
      */
     private function withPayout(Period $p, array $payroll, array $line): array
     {
@@ -214,14 +214,20 @@ final class PayrollSheet
      */
     public function saveEntry(Period $p, string $employeeId, array $fields, ?int $version): array
     {
-        $this->employeeOn($p, $employeeId);
+        $fixedInsurance = PayrollInputs::fixedInsurance($p, $this->employeeOn($p, $employeeId), $this->insurance->inForce($p)) !== null;
         $key = ['employee_id' => $employeeId, 'employee_type' => $p->group->value, 'period_start' => $p->start];
         try {
-            DB::transaction(function () use ($p, $key, $fields, $version): void {
+            DB::transaction(function () use ($p, $key, $fields, $version, $fixedInsurance): void {
                 PayrollGuard::assertOpen($p);
                 $row = PayrollEntry::where($key)->lockForUpdate()->first();
                 if ($row?->version !== $version) {
                     throw new ConcurrencyConflict;
+                }
+                // The fixed amount is what is deducted, so a newly typed share would be dropped silently; the stored one may be resent.
+                $typed = $fields['insurance_employee'] ?? null;
+                $stored = self::engineEntry($row)['insurance_employee'];
+                if ($fixedInsurance && $typed !== null && ($stored === null || bccomp(Decimal::of((string) $typed, 'insurance_employee'), $stored, 6) !== 0)) {
+                    throw ValidationException::withMessages(['insurance_employee' => __('errors.payroll_insurance_fixed')]);
                 }
                 $row ??= new PayrollEntry([...$key, 'version' => 0]);
                 $row->fill(array_map(fn (string $f) => $fields[$f] ?? null, array_combine(self::FIELDS, self::FIELDS)));
@@ -245,15 +251,18 @@ final class PayrollSheet
      * @param  numeric-string  $amount
      * @return array<string, mixed> employee() after the write
      *
-     * @throws ValidationException when the type's line has no such component
+     * @throws ValidationException when the type's line has no such component, or for the insurance share HR types (no fixed amount)
      * @throws ConcurrencyConflict when the component already has a live override
      * @throws AdvanceRefused when an Advances override is above what the employee owes by the period's end
      * @throws ModelNotFoundException
      */
     public function addOverride(Period $p, string $employeeId, string $component, string $amount, string $reason): array
     {
-        $computed = $this->employee($p, $employeeId)['components'][$component]['computed']
-            ?? throw ValidationException::withMessages(['component' => __('validation.in', ['attribute' => __('validation.attributes.component')])]);
+        $refused = fn () => ValidationException::withMessages(['component' => __('validation.in', ['attribute' => __('validation.attributes.component')])]);
+        $computed = $this->employee($p, $employeeId)['components'][$component]['computed'] ?? throw $refused();
+        if ($component === Component::InsuranceEmployee->value && PayrollInputs::fixedInsurance($p, $this->employeeOn($p, $employeeId), $this->insurance->inForce($p)) === null) {
+            throw $refused();
+        }
         try {
             DB::transaction(function () use ($p, $employeeId, $component, $amount, $reason, $computed): void {
                 // The Advances override is the amount deducted, so it may not exceed what is owed; the lock keeps a ledger write from moving the balance meanwhile.
@@ -322,7 +331,7 @@ final class PayrollSheet
     /**
      * @param  list<array<string, mixed>>  $employees  EmployeeRoster rows
      * @param  array<string, string>  $settings  the one BusinessRules::all() read
-     * @return list<array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, flags: list<string>, days: list<array<string, mixed>>}>
+     * @return list<array{employee: array<string, mixed>, components: array<string, array{computed: numeric-string, override: array{id: string, amount: string, reason: string, inputs_changed: bool}|null, final: numeric-string}>, entry: array<string, mixed>, insurance_fixed?: bool, flags: list<string>, days: list<array<string, mixed>>}>
      */
     private function lines(Period $p, array $employees, array $settings): array
     {
@@ -336,12 +345,17 @@ final class PayrollSheet
         // approved leave cash-outs land on the sheet the employee is on from Jan 26 of the next year (calculations §7, "Year end")
         $cashouts = $this->yearEnds->approvedCashouts($p, $employees);
 
+        $typeInsurance = $this->insurance->inForce($p);
+
         $lines = [];
         foreach ($employees as $e) {
             $id = (string) $e['id'];
             $in = $inputs[$id];
             $entry = $entries->get($id);
-            $values = [...self::engineEntry($entry), 'advances' => $advances[$id], 'insured_basic' => $in['insured_basic'], 'first_month_pay' => $in['first_month_pay'], 'leave_cashout' => $cashouts[$id] ?? null];
+            // The fixed insurance deduction (the pay's, else the type's) replaces the share typed for the period (calculations §5).
+            $typed = self::engineEntry($entry);
+            $fixedInsurance = PayrollInputs::fixedInsurance($p, $e, $typeInsurance);
+            $values = [...$typed, 'insurance_employee' => $fixedInsurance ?? $typed['insurance_employee'], 'advances' => $advances[$id], 'insured_basic' => $in['insured_basic'], 'first_month_pay' => $in['first_month_pay'], 'leave_cashout' => $cashouts[$id] ?? null];
             $computed = match ($p->group) {
                 EmployeeType::Office => OfficeEngine::compute($in['days'], $rates, $values),
                 EmployeeType::Engineer, EmployeeType::PermanentWorker => MonthlyFieldEngine::compute($p->group, $in['days'], $rates, $values),
@@ -352,6 +366,7 @@ final class PayrollSheet
                 'employee' => ['id' => $id, 'code' => $e['code'], 'name_ar' => $e['name_ar'], 'name_en' => $e['name_en']],
                 'components' => $components,
                 'entry' => ['version' => $entry?->getAttribute('version'), ...array_combine(self::FIELDS, array_map(fn (string $f) => $entry?->getAttribute($f), self::FIELDS))],
+                'insurance_fixed' => $fixedInsurance !== null,
                 'flags' => $flags,
                 'days' => array_map(fn (DayLine $d, DayInput $i) => [
                     'date' => $d->date, 'state' => $i->state, 'leave_code' => $i->leaveCode, 'site_id' => $d->siteId,

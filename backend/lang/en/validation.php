@@ -37,6 +37,7 @@ return [
         'salary' => 'Salary',
         'raise' => 'Raise',
         'insured_basic' => 'Insured basic',
+        'insurance_deduction' => 'Monthly insurance deduction',
         'daily_wage' => 'Daily wage',
         'shift_start' => 'Shift start',
         'shift_end' => 'Shift end',
