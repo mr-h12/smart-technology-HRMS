@@ -26,6 +26,8 @@ final class AdvanceRules
 
     public const SHOW = ['as_of' => ['sometimes', 'date_format:Y-m-d']];
 
+    public const LIMIT = ['date' => self::DATE];
+
     public const OPEN = [
         'q' => ['sometimes', 'nullable', 'string', 'max:100'],
         'page' => ['sometimes', 'integer', 'min:1'],

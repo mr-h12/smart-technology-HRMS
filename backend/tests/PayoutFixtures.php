@@ -54,7 +54,7 @@ trait PayoutFixtures
     {
         $close = app(PayrollClose::class);
         $sheet = app(PayrollSheet::class);
-        $close->reopen($p, $this->periodVersion($p), 'fixture');
+        ReopenedPayroll::of($p);
         $old = $sheet->employee($p, $employeeId)['components']['net']['override']['id'];
         $sheet->revertOverride($p, $employeeId, $old, 'fixture');
         $sheet->addOverride($p, $employeeId, 'net', $net, 'fixture');

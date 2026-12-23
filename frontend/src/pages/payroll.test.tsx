@@ -579,19 +579,11 @@ test('withdraw shows only when closed and posts without a reason', async () => {
   expect(sent(post)).toEqual({ version: 2 })
 })
 
-test('reopen dialog blocks an empty reason and posts version and reason', async () => {
-  const post = vi.fn(() => json(200, { data: { ...sheet, locked: true, payroll: openStatus } }))
-  mockFetch({ ...lockedSheet({ state: 'approved', version: 3, number: 1 }), [`POST ${BASE}/reopen`]: post })
+test('an approved period offers HR no way back', async () => {
+  mockFetch(lockedSheet({ state: 'approved', version: 3, number: 1 }))
   open(HR_CLOSE)
-  await user.click(await button('إعادة الفتح'))
-  const dialog = await screen.findByRole('dialog')
-  await user.click(within(dialog).getByRole('button', { name: 'إعادة الفتح' }))
-  expect(await within(dialog).findByText('اكتب سبب إعادة الفتح.')).toBeInTheDocument()
-  expect(post).not.toHaveBeenCalled()
-  await user.type(within(dialog).getByRole('textbox'), 'Correct an advance')
-  await user.click(within(dialog).getByRole('button', { name: 'إعادة الفتح' }))
-  await waitFor(() => expect(post).toHaveBeenCalled())
-  expect(sent(post)).toEqual({ version: 3, reason: 'Correct an advance' })
+  await screen.findByRole('table')
+  for (const name of ['إعادة الفتح', 'سحب', 'إغلاق']) expect(screen.queryByRole('button', { name })).toBeNull()
 })
 
 test('a user without payroll.close sees none of the three', async () => {

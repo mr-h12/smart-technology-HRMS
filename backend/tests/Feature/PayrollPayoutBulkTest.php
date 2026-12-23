@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Modules\Attendance\Domain\Period;
-use App\Modules\Payroll\Application\PayrollClose;
 use App\Modules\Payroll\Application\PayrollPayouts;
 use App\Modules\Payroll\Domain\PayrollRefused;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPayment;
@@ -14,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\PayoutFixtures;
+use Tests\ReopenedPayroll;
 use Tests\TestCase;
 
 /** Payout bulk: pay every listed line's remaining in one transaction (design 2026-11-28-payout, "Bulk"). */
@@ -98,7 +98,7 @@ class PayrollPayoutBulkTest extends TestCase
         $this->assertSame('validation', $refused(fn () => $this->bulk($p, [$id], null, '2026-09-25')));
         $this->assertSame('validation', $refused(fn () => $this->bulk($p, [$id], null, '2026-11-05', 'card')));
         $this->assertSame('validation', $refused(fn () => $this->bulk($p, [$id], null, '2026-11-05', 'cash', str_repeat('x', 501))));
-        app(PayrollClose::class)->reopen($p, $version, 'fixture');
+        ReopenedPayroll::of($p);
         $this->assertSame('payroll_wrong_state', $refused(fn () => $this->bulk($p, [$id])));
         $this->assertSame(0, PayrollPayment::count());
         $this->assertSame(0, DB::table('audit_log')->where('event', 'PAYROLL_PAYMENT_RECORDED')->count());

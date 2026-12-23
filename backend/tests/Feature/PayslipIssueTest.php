@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\PayoutFixtures;
+use Tests\ReopenedPayroll;
 use Tests\TestCase;
 
 /** Issuing the payslips of an approved period: one transaction, consecutive serials, the owner's skip rule for an overridden net. */
@@ -177,7 +178,7 @@ final class PayslipIssueTest extends TestCase
         $this->issue($p)->assertStatus(409)->assertJsonPath('error.code', 'payroll_wrong_state');
 
         app(PayrollClose::class)->approve($p, $this->periodVersion($p));
-        app(PayrollClose::class)->reopen($p, $this->periodVersion($p), 'fixture');
+        ReopenedPayroll::of($p);
         app(PayrollClose::class)->close($p, $this->periodVersion($p));
         $this->issue($p)->assertStatus(409)->assertJsonPath('error.code', 'payroll_wrong_state');
 
@@ -359,7 +360,7 @@ final class PayslipIssueTest extends TestCase
     {
         [$p] = $this->approved(2);
         $this->issue($p)->assertStatus(202);
-        app(PayrollClose::class)->reopen($p, $this->periodVersion($p), 'fixture');
+        ReopenedPayroll::of($p);
 
         $this->issue($p)->assertStatus(409)->assertJsonPath('error.code', 'payroll_wrong_state');
         $this->assertCount(2, $this->rows());

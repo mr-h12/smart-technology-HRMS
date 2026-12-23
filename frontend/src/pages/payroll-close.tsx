@@ -82,7 +82,6 @@ function TransitionButton({ action, path, version, reason = false, disabled, des
       }}>
       {({ values, set, errs }) => (
         <>
-          {action === 'reopen' && <p className="text-sm text-muted-foreground">{t('payroll.reopen.paymentsStay')}</p>}
           {reason && (
             <Field name="reason" label={k('reason')} errs={errs}>
               {(p) => <Textarea {...p} required maxLength={REASON_MAX} value={values.reason} onChange={(e) => set('reason', e.target.value)} />}
@@ -94,7 +93,7 @@ function TransitionButton({ action, path, version, reason = false, disabled, des
   )
 }
 
-/** The period's transitions for who may make them: HR close, withdraw and reopen; the CEO approve and refuse. Nothing renders when none applies. */
+/** The period's transitions for who may make them: HR close and withdraw; the CEO approve and refuse. Approved is final. Nothing renders when none applies. */
 export function PayrollActions({ payroll: p, locked, path }: { payroll: PayrollStatus; locked: boolean; path: string }) {
   const { t } = useTranslation()
   const { can } = useAuth()
@@ -104,7 +103,6 @@ export function PayrollActions({ payroll: p, locked, path }: { payroll: PayrollS
   const buttons = [
     hr && p.state === 'open' && <TransitionButton key="close" action="close" {...common} disabled={!locked} describedBy={locked ? undefined : 'payroll-close-blocked'} />,
     hr && p.state === 'closed' && <TransitionButton key="withdraw" action="withdraw" {...common} variant="outline" />,
-    hr && p.state === 'approved' && <TransitionButton key="reopen" action="reopen" {...common} reason variant="outline" />,
     ceo && <TransitionButton key="approve" action="approve" {...common} />,
     ceo && <TransitionButton key="refuse" action="refuse" {...common} reason variant="outline" />,
   ].filter(Boolean)

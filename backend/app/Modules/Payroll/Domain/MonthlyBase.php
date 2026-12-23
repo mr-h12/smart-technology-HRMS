@@ -10,12 +10,13 @@ final class MonthlyBase
     /**
      * The salary pays monthDays day rates for the period, each calendar day at the salary in force that day: the days before
      * a change at the old salary ÷ monthDays and the rest of the monthDays at the new one, whatever the period's length.
-     * Each not-employed day deducts one day rate, floored so the salary part is never below 0 (calculations §10).
+     * A joiner or leaver is paid the day rate of each employed day, whatever the period's length, and never more than the period's
+     * salary (owner, 2026-12-23): `not_employed` is the salary less that pay (calculations §10).
      *
      * $firstMonthPay is set when the employee became a permanent worker from a day laborer inside the period (F2, owner 2026-12-13):
      * the not-employed days before the change are his day-laborer days, paid in his half-month, so they deduct nothing. `full` pays
      * the salary as above; `prorated` pays each day from the change to the period end, both counted, at its day rate (salary ÷ monthDays
-     * × those days at one salary), with no make-up to monthDays days. A not-employed day after the change (a leaver) still deducts.
+     * × those days at one salary), with no make-up to monthDays days. A not-employed day after the change (a leaver) deducts its day rate.
      *
      * @param  list<DayInput>  $days  the period's days in date order
      * @param  'full'|'prorated'|null  $firstMonthPay
@@ -37,6 +38,17 @@ final class MonthlyBase
         $before = $firstMonthPay === null ? 0 : self::leadingNotEmployed($days);
         if ($firstMonthPay === 'prorated' && $before > 0) {
             $salary = Money::div(Money::sum(...array_slice($wages, $before)), $r->monthDays);
+        }
+
+        $employed = array_filter($days, fn (DayInput $d) => $d->state !== 'not_employed');
+        if ($before === 0 && count($employed) < count($days)) {
+            $pay = Money::div(Money::sum('0', ...array_values(array_intersect_key($wages, $employed))), $r->monthDays);
+            if (bccomp($pay, $salary, 12) < 0) {
+                return ['salary' => $salary, 'not_employed' => Money::sub($salary, $pay)];
+            }
+
+            // More days than monthDays pay the salary, no more. Fewer pay every day, even when a pay change late in the period leaves the salary below them.
+            return ['salary' => bccomp((string) count($employed), $r->monthDays, 12) > 0 ? $salary : $pay, 'not_employed' => '0'];
         }
 
         $notEmployed = '0';

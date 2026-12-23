@@ -79,21 +79,20 @@ class PayrollFrozenWritesTest extends TestCase
     /** @return array<string, array{string}> */
     public static function unfreezes(): array
     {
-        return ['withdraw' => ['withdraw'], 'refuse' => ['refuse'], 'reopen' => ['reopen']];
+        return ['withdraw' => ['withdraw'], 'refuse' => ['refuse']];
     }
 
     #[DataProvider('unfreezes')]
-    public function test_writes_allowed_again_after_withdraw_after_refuse_after_reopen(string $how): void
+    public function test_writes_allowed_again_after_withdraw_after_refuse(string $how): void
     {
         $e = $this->employee('office');
         $p = $this->period();
-        $this->freeze($p, $how === 'reopen');
+        $this->freeze($p, false);
         $svc = app(PayrollClose::class);
         $v = PayrollPeriod::sole()->version;
         match ($how) {
             'withdraw' => $svc->withdraw($p, $v, null),
             'refuse' => $svc->refuse($p, $v, 'Fix it'),
-            'reopen' => $svc->reopen($p, $v, 'Late'),
         };
 
         $this->putJson(self::OCTOBER."{$e}/entry", ['version' => null, 'bonus' => '10'])->assertOk();

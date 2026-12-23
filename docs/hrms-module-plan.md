@@ -30,7 +30,7 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 | Signing | Manager marks "signed" for the employee (electronic) or uploads a scanned paper copy. HR/CEO saved signature images are stamped on approval |
 | Communication | HR picks the recipient (manager or employee). Channels: in-app to manager, email, and a wa.me WhatsApp button. Every message is logged on the employee file. WhatsApp API → phase 2 |
 | Migration | Master data only (employees, sites, rates, fares) from the Excel files. No Excel history is imported (owner, 2026-12-05, R29): the old Excel files stay the reference for periods before go-live. HR enters opening advances as a manual advance and records leave days already taken manually |
-| Period lock | Locked after HR close + CEO approval (CEO approval is mandatory); only HR can reopen, with a reason (audit-logged) |
+| Period lock | Locked after HR close + CEO approval (CEO approval is mandatory). An approved period is final: nobody reopens it (owner, 2026-12-23) |
 | Extra demo modules | Recruitment, performance, training and assets are IN scope as lite versions (no applicant portal, no self-review) |
 | Attendance entry (1c) | For now HR alone records attendance, for every employee type including office staff. The manager screen is a later item (Release 1, item 5). HR gets a day sheet per group and date with bulk marking (cohort sweeps, ID lists, ranges, paste) and a session undo; the period grid stays |
 | Attendance day | One record per employee per day: one site or one leave day-type (office staff: present, with no site, or a leave day-type). A second site goes in the note. Absent (غ) is a leave day-type, never a flag. A day with no record is missing, never absence |

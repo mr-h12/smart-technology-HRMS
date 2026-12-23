@@ -117,7 +117,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->dontReport([ConcurrencyConflict::class, NoLeaveBalance::class, LeaveRefused::class, AdvanceRefused::class]);
 
-        $exceptions->render(fn (AdvanceRefused $e, Request $request) => ApiEnvelope::error($request, $e->status, $e->reason, __('errors.'.$e->reason)));
+        $exceptions->render(fn (AdvanceRefused $e, Request $request) => ApiEnvelope::error($request, $e->status, $e->reason, __('errors.'.$e->reason, $e->params)));
 
         $exceptions->render(fn (ConcurrencyConflict $e, Request $request) => ApiEnvelope::error(
             $request, 409, ConcurrencyConflict::CODE, ConcurrencyConflict::message(), $e->details,

@@ -60,7 +60,7 @@ Payroll must reproduce the Excel results. The October 2026 totals (engineers net
 - Money: PostgreSQL `NUMERIC(18,6)` with bcmath decimal strings (as the CRM's `Precision`/`Decimal`). Never use floats. Do not round intermediate values (the Excel doesn't); display 2 decimals.
 - Time zone `Africa/Cairo`; store UTC.
 - Every create/update/delete, approval, override, login and period lock/reopen writes an audit-log entry with before/after values.
-- A closed payroll period is read-only. Only HR can reopen it, and must give a reason.
+- A closed payroll period is read-only: HR can withdraw it, or the CEO refuse it, until the CEO approves it. An approved one is final and nobody reopens it (owner, 2026-12-23). A locked attendance period is reopened only by HR, with a reason.
 - Historical data imported from Excel is kept as-is. Rows matching a known Excel error carry a visible warning flag; do not correct them.
 - Every UI string goes through i18n keys in both Arabic (RTL, default) and English.
 - Generated PDFs are Arabic, use embedded fonts, are auto-filled from the employee record (with masculine/feminine wording from gender), carry a per-form-type serial number, and are stamped with the stored HR/CEO signature image on approval.

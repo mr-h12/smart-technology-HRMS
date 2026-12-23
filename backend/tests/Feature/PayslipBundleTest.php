@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\PayoutFixtures;
+use Tests\ReopenedPayroll;
 use Tests\TestCase;
 
 /** The combined payslip PDF of a period: the key of the current set, the cache, the queued render and the two routes. */
@@ -145,7 +146,7 @@ final class PayslipBundleTest extends TestCase
 
         // A reopen and a second close: the snapshot number moves on, the old rows hold no place in the combined PDF.
         $close = app(PayrollClose::class);
-        $close->reopen($p, $this->periodVersion($p), 'fixture');
+        ReopenedPayroll::of($p);
         $close->close($p, $this->periodVersion($p));
         $close->approve($p, $this->periodVersion($p));
         $this->assertSame([], $this->current($p));
@@ -208,8 +209,7 @@ final class PayslipBundleTest extends TestCase
         $this->postJson($this->url('/bundle'))->assertConflict()->assertJsonPath('error.code', 'payroll_wrong_state');
 
         [$p] = $this->issued(1);
-        $close = app(PayrollClose::class);
-        $close->reopen($p, $this->periodVersion($p), 'fixture');
+        ReopenedPayroll::of($p);
         $this->postJson($this->url('/bundle'))->assertConflict()->assertJsonPath('error.code', 'payroll_wrong_state');
     }
 

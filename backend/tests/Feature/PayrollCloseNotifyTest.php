@@ -111,18 +111,11 @@ class PayrollCloseNotifyTest extends TestCase
         $this->assertSame($reason, PayrollSnapshot::sole()->decision_reason);   // only the notice is cut
     }
 
-    public function test_withdraw_and_reopen_notify_nobody(): void
+    public function test_withdraw_notifies_nobody(): void
     {
         $this->svc()->close($this->p(), null);
         Notification::query()->forceDelete();
         $this->svc()->withdraw($this->p(), 1, 'Wrong site');
-        $this->svc()->close($this->p(), 2);
-        $this->as($this->ceo);
-        $this->svc()->approve($this->p(), 3);
-        Notification::query()->forceDelete();
-        $this->as($this->hr);
-
-        $this->svc()->reopen($this->p(), 4, 'Late correction');
 
         $this->assertSame(0, Notification::count());
     }

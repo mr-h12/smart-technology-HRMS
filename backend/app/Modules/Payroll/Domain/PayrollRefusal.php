@@ -13,13 +13,14 @@ enum PayrollRefusal: string
     case PaymentCancelled = 'payment_cancelled';
     case PayslipNetMismatch = 'payslip_net_mismatch';
     case PayslipsNotReady = 'payslips_not_ready';
+    case AdvanceExceedsNet = 'payroll_advance_exceeds_net';
 
     public function status(): int
     {
         return match ($this) {
             self::PeriodClosed => 423,
             self::WrongState, self::PaymentCancelled, self::PayslipsNotReady => 409,
-            self::PaymentExceedsRemaining, self::PayslipNetMismatch => 422,
+            self::PaymentExceedsRemaining, self::PayslipNetMismatch, self::AdvanceExceedsNet => 422,
         };
     }
 }

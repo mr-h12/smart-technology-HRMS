@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\PayoutFixtures;
+use Tests\ReopenedPayroll;
 use Tests\TestCase;
 
 /** Payout write side: record and cancel one payment (design 2026-11-28-payout). */
@@ -188,7 +189,7 @@ class PayrollPayoutWriteTest extends TestCase
             $this->assertSame(0, PayrollPayment::count());
         }
         $old = $this->periodVersion($p);
-        app(PayrollClose::class)->reopen($p, $old, 'fixture');
+        ReopenedPayroll::of($p);
         $this->expectException(ConcurrencyConflict::class);   // the state is now open, yet the stale page gets 409 conflict, not wrong_state
         $this->payouts()->record($p, $old, $id, '1', '2026-11-05', 'cash', null);
     }
@@ -212,7 +213,7 @@ class PayrollPayoutWriteTest extends TestCase
         $this->record($p, $id, '100');
         $this->dropFromSheet($id);
         $close = app(PayrollClose::class);
-        $close->reopen($p, $this->periodVersion($p), 'fixture');
+        ReopenedPayroll::of($p);
         $close->close($p, $this->periodVersion($p));
         $close->approve($p, $this->periodVersion($p));
 
@@ -283,7 +284,7 @@ class PayrollPayoutWriteTest extends TestCase
         $c = $this->recorded2($p, $id);
         $this->dropFromSheet($id);
         $close = app(PayrollClose::class);
-        $close->reopen($p, $this->periodVersion($p), 'fixture');
+        ReopenedPayroll::of($p);
         $close->close($p, $this->periodVersion($p));
         $close->approve($p, $this->periodVersion($p));
         $this->payouts()->cancel($p, $this->periodVersion($p), $c->id, 'synthetic ok');
@@ -321,7 +322,7 @@ class PayrollPayoutWriteTest extends TestCase
         [$p, $id] = $this->payoutPeriod();
         $this->record($p, $id, '100');
         $close = app(PayrollClose::class);
-        $close->reopen($p, $this->periodVersion($p), 'r');
+        ReopenedPayroll::of($p);
         $close->close($p, $this->periodVersion($p));
         $close->withdraw($p, $this->periodVersion($p), null);
         $close->close($p, $this->periodVersion($p));

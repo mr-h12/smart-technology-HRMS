@@ -113,8 +113,8 @@ class OfficeEngineTest extends TestCase
         $line = $this->office($this->october(first: 11, last: 31));
 
         $this->assertSame('9000.000000', $this->component($line, Component::Salary));
-        $this->assertSame('3000.000000', $this->component($line, Component::NotEmployed));   // Oct 1–10: 10 × 300
-        $this->assertSame('6000.000000', $this->component($line, Component::Net));
+        $this->assertSame('2700.000000', $this->component($line, Component::NotEmployed));   // the salary less 21 × 300
+        $this->assertSame('6300.000000', $this->component($line, Component::Net));   // Oct 11–31: 21 days
         $this->assertSame('0.000000', $line->days[0]->dayCost);
     }
 
@@ -135,19 +135,25 @@ class OfficeEngineTest extends TestCase
         // Review Focus 5: terminated Oct 5, an advance larger than what is left: the net is shown below 0, never clipped.
         $line = $this->office($this->october(first: 1, last: 5), ['advances' => '5000']);
 
-        $this->assertSame('7800.000000', $this->component($line, Component::NotEmployed));   // Oct 6–31: 26 × 300
-        $this->assertSame('-3800.000000', $this->component($line, Component::Net));
+        $this->assertSame('7500.000000', $this->component($line, Component::NotEmployed));   // the salary less 5 × 300
+        $this->assertSame('-3500.000000', $this->component($line, Component::Net));
         $this->assertSame(['negative_net'], $line->flags);
     }
 
-    public function test_not_employed_floors_the_salary_at_zero(): void
+    public function test_a_part_month_pays_its_days_over_30_whatever_the_period_length(): void
     {
-        $line = $this->office($this->october(first: 31, last: 31));
+        // Owner 2026-12-23: one worked day on 9,000 is 300 in a 28-, 30- or 31-day period, and a part month never pays more than the salary.
+        $net = fn (int $length, int $employed): string => $this->component($this->office(array_map(
+            fn (int $n) => $n > $employed ? $this->day($n, state: 'not_employed', wage: null) : $this->day($n), range(1, $length),
+        )), Component::Net);
 
-        $this->assertSame('9000.000000', $this->component($line, Component::NotEmployed));   // Oct 1–30: 30 × 300, the whole salary
-        $this->assertSame('0.000000', bcsub($this->component($line, Component::Salary), $this->component($line, Component::NotEmployed), 6));
-        $this->assertSame('0.000000', $this->component($line, Component::Net));
-        $this->assertSame([], $line->flags);
+        $this->assertSame(['300.000000', '300.000000', '300.000000'], [$net(28, 1), $net(30, 1), $net(31, 1)]);
+        $this->assertSame(['8100.000000', '8700.000000', '9000.000000'], [$net(28, 27), $net(30, 29), $net(31, 30)]);
+        $this->assertSame(['9000.000000', '9000.000000', '9000.000000'], [$net(28, 28), $net(30, 30), $net(31, 31)]);
+
+        // Joined on day 30 of 31 with the pay in force from day 31 only: that one paid day still pays, though the period's salary comes to 0.
+        $late = array_map(fn (int $n) => $n < 30 ? $this->day($n, state: 'not_employed', wage: null) : $this->day($n, wage: $n === 30 ? null : '9000'), range(1, 31));
+        $this->assertSame('300.000000', $this->component($this->office($late), Component::Net));
     }
 
     public function test_leave_pay_and_flags(): void

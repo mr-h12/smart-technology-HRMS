@@ -39,6 +39,9 @@ enum AttendanceRefusal: string
     // the advances ledger: the day's advance has repayments recorded against its installment plan
     case AdvanceHasRepayments = 'advance_has_repayments';
     case AdvanceScheduleMismatch = 'advance_schedule_mismatch';
+    // the advance limit (owner, 2026-12-23): HR's message has the amounts, the site manager's does not
+    case AdvanceOverLimit = 'advance_over_limit';
+    case AdvanceRequestOverLimit = 'advance_request_over_limit';
     // the fingerprint import: no sheet's row 1 is the device's header
     case NotFingerprintFile = 'not_fingerprint_file';
     // the site manager's sign-off (owner, 2026-12-02): a signed period is HR's; signing waits for the period's last day and complete days
@@ -64,7 +67,7 @@ enum AttendanceRefusal: string
             self::ArrivalRequired, self::DepartureOnly, self::CrewOnOtherSite, self::CrewHasDay, self::CrewMovedHasDay, self::NotFingerprintFile,
             self::SignedPeriod, self::SignoffTooEarly, self::SignoffIncomplete,
             self::LatePermissionTooLong, self::LatePermissionMonthLimit, self::EarlyLeavePermissionTooLong, self::EarlyLeavePermissionMonthLimit,
-            self::AdvanceScheduleMismatch => 422,
+            self::AdvanceScheduleMismatch, self::AdvanceOverLimit, self::AdvanceRequestOverLimit => 422,
         };
     }
 }

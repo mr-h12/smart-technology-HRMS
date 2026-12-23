@@ -19,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\PayoutFixtures;
+use Tests\ReopenedPayroll;
 use Tests\TestCase;
 
 /** Payout read side and shared pieces (design 2026-11-28-payout). */
@@ -269,7 +270,7 @@ class PayrollPayoutReadTest extends TestCase
         $this->pay($p, $dropped, '60', snapshot: 1);
         $this->pay($p, $dropped, '10', snapshot: 1, cancelled: true);
         $close = app(PayrollClose::class);
-        $close->reopen($p, $this->periodVersion($p), 'fixture');
+        ReopenedPayroll::of($p);
         $this->dropFromSheet($dropped);
         $close->close($p, $this->periodVersion($p));
         $close->approve($p, $this->periodVersion($p));
@@ -299,7 +300,7 @@ class PayrollPayoutReadTest extends TestCase
         [$p, , [, $dropped]] = $this->payoutPeriod('100.000000', 2);
         $this->pay($p, $dropped, '60', snapshot: 1);
         $close = app(PayrollClose::class);
-        $close->reopen($p, $this->periodVersion($p), 'fixture');
+        ReopenedPayroll::of($p);
         $this->dropFromSheet($dropped);
         $close->close($p, $this->periodVersion($p));
         $close->approve($p, $this->periodVersion($p));
@@ -316,8 +317,7 @@ class PayrollPayoutReadTest extends TestCase
     {
         [$p, , [, $dropped]] = $this->payoutPeriod('100.000000', 2);
         $this->pay($p, $dropped, '60', snapshot: 1);
-        $close = app(PayrollClose::class);
-        $close->reopen($p, $this->periodVersion($p), 'fixture');
+        ReopenedPayroll::of($p);
         $this->dropFromSheet($dropped);
 
         $line = app(PayrollSheet::class)->sheet($p)['lines'];

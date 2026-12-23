@@ -440,3 +440,19 @@ test('an advance dated outside the employment (employee_not_employed) shows its 
   await user.click(d.getByRole('button', { name: 'حفظ' }))
   expect(await d.findByText('الموظف غير مُعيَّن في هذا التاريخ.')).toBeInTheDocument()
 })
+
+test('the add dialog shows what the employee may still take on the date, per kind, and nothing without a limit', async () => {
+  const kind = (limit: string, available: string) => ({ percent: '50', limit, available })
+  let limit: unknown = { date: '2026-11-28', base: '9000.000000', owed: '1000.000000', same_period: kind('4500.00', '3500.000000'), installments: null }
+  mockFetch({ [LEDGER]: () => json(200, { data: ledger() }), 'GET /api/v1/advances/employees/e1/limit': () => json(200, { data: limit }) })
+  const { unmount } = renderWithAuth(<Advances emp={emp} />, [...VIEW, 'payroll.manage'], { router: false })
+  await userEvent.setup().click(await screen.findByRole('button', { name: 'إضافة سلفة' }))
+  const box = await screen.findByTestId('advance-limit')
+  expect(box).toHaveTextContent('3,500.00 (الحد 4,500.00)')
+  expect(box).toHaveTextContent('بدون حد')
+  unmount()
+  limit = { date: '2026-11-28', base: '9000.000000', owed: '0', same_period: null, installments: null }
+  renderWithAuth(<Advances emp={emp} />, [...VIEW, 'payroll.manage'], { router: false })
+  await userEvent.setup().click(await screen.findByRole('button', { name: 'إضافة سلفة' }))
+  expect(screen.queryByTestId('advance-limit')).not.toBeInTheDocument()
+})

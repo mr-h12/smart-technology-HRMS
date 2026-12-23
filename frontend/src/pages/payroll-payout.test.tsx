@@ -271,7 +271,7 @@ test('the payout filter resets to all when the group changes', async () => {
   expect(await screen.findByRole('combobox', { name: 'تصفية الصرف' })).toHaveValue('all')
 })
 
-// ---- Task 11: bulk, totals card, reopen warning
+// ---- Task 11: bulk, totals card
 const bulkBtn = () => screen.getByRole('button', { name: /صرف المحدد/ })
 const BULK = 'POST /api/v1/payroll/engineer/2026-09-26/payments/bulk'
 
@@ -351,13 +351,6 @@ test('CEO sees the totals card and columns but no pay, bulk or cancel action', a
   expect(within(screen.getByRole('table')).queryByRole('button', { name: 'صرف' })).toBeNull()
   await user.click(within(rowOf('Partial-Two')).getByRole('button', { name: /الدفعات/ }))
   expect(within(await screen.findByRole('dialog')).queryByRole('button', { name: 'إلغاء' })).toBeNull()
-})
-
-test('reopen dialog shows that recorded payments stay', async () => {
-  openWith('approved', [...PAY, 'payroll.close.all'])
-  await screen.findByRole('table')
-  await user.click(screen.getByRole('button', { name: 'إعادة الفتح' }))
-  expect(await within(await screen.findByRole('dialog')).findByText(/الدفعات المسجلة تبقى/)).toBeInTheDocument()
 })
 
 test('bulk never includes a ticked line the filter now hides', async () => {

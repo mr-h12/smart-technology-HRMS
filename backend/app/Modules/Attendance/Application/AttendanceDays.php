@@ -175,7 +175,7 @@ final class AttendanceDays
                     $conflicts[$i] = "rows.{$i}";
                 } catch (AttendanceRefused $e) {
                     // A locked period or a future date refuses the whole request, so it names no row.
-                    $named = in_array($e->reason, [AttendanceRefusal::EmployeeNotActive, AttendanceRefusal::SiteNotInReach, AttendanceRefusal::LeaveNeedsRequest, AttendanceRefusal::SickNeedsRequest], true);
+                    $named = in_array($e->reason, [AttendanceRefusal::EmployeeNotActive, AttendanceRefusal::SiteNotInReach, AttendanceRefusal::LeaveNeedsRequest, AttendanceRefusal::SickNeedsRequest, AttendanceRefusal::AdvanceOverLimit], true);
                     $detail = ['field' => "rows.{$i}", 'code' => $e->reason->value, 'message' => __('attendance.refusal.'.$e->reason->value, $e->params)];
                     throw AttendanceRefused::because($e->reason, $e->params, $named ? [$detail] : []);
                 } catch (UniqueConstraintViolationException) {

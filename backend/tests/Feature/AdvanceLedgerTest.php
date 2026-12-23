@@ -47,6 +47,24 @@ class AdvanceLedgerTest extends TestCase
         );
     }
 
+    /**
+     * A day laborer made a permanent worker inside a half-month: the monthly period holding the change (26 Jan) starts before the day laborer
+     * period that comes first (1 Feb), and it still deducts its installment, once, so what is deducted adds up to the advance.
+     */
+    public function test_a_mid_period_change_to_permanent_worker_deducts_in_its_first_monthly_period(): void
+    {
+        $e = $this->employee('day_laborer');
+        app(EmployeeService::class)->addTypeChange($e, ['type' => 'permanent_worker', 'effective_from' => '2027-02-10', 'first_month_pay' => 'prorated']);
+        $this->manual($e, '2027-02-03', '3000', 3);
+        $first = Period::startingAt(EmployeeType::PermanentWorker, '2027-01-26');
+
+        $this->assertSame(['1000.000000', '1000.000000', '1000.000000', '0'], [
+            $this->due($e, EmployeeType::DayLaborer, '2027-02-01'), $this->due($e, EmployeeType::PermanentWorker, '2027-01-26'),
+            $this->due($e, EmployeeType::PermanentWorker, '2027-02-26'), $this->due($e, EmployeeType::PermanentWorker, '2027-03-26'),
+        ]);
+        $this->assertSame('2000.000000', app(AdvanceLedger::class)->balanceDueAt($e, $first));   // the most HR may override that month's advances to
+    }
+
     public function test_engineer_installments_cross_the_25th_26th_boundary(): void
     {
         $e = $this->employee('engineer');

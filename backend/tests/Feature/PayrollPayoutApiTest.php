@@ -7,6 +7,7 @@ use App\Modules\Payroll\Application\PayrollClose;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\PayoutFixtures;
+use Tests\ReopenedPayroll;
 use Tests\TestCase;
 
 /** The payout API (design 2026-11-28-payout, "API" and "Permissions"). */
@@ -143,12 +144,12 @@ class PayrollPayoutApiTest extends TestCase
         // A synthetic line (left the sheet) is 404 to pay.
         $this->dropFromSheet($id);
         $close = app(PayrollClose::class);
-        $close->reopen($p, $this->periodVersion($p), 'fixture');
+        ReopenedPayroll::of($p);
         $close->close($p, $this->periodVersion($p));
         $close->approve($p, $this->periodVersion($p));
         $this->postJson(self::URL.'/payments', $this->body($p, $id))->assertNotFound();
         // Not approved: refused. The period reopened, so wrong state.
-        $close->reopen($p, $this->periodVersion($p), 'fixture');
+        ReopenedPayroll::of($p);
         $this->postJson(self::URL.'/payments', $this->body($p, $ids[1]))->assertStatus(409)->assertJsonPath('error.code', 'payroll_wrong_state');
     }
 

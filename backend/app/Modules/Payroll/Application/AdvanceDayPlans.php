@@ -8,6 +8,7 @@ use App\Modules\Attendance\Domain\AttendanceRefusal;
 use App\Modules\Attendance\Domain\AttendanceRefused;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
+use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceRequest;
 use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceInstallment;
 use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
@@ -27,9 +28,9 @@ final class AdvanceDayPlans
     /** @var WeakMap<AttendanceDay, array<string, array{period: Period, amount: numeric-string}>>|null the deductions before a planned day's write, per day model */
     private static ?WeakMap $before = null;
 
-    public function __construct(private readonly AdvanceLedger $ledger) {}
+    public function __construct(private readonly AdvanceLedger $ledger, private readonly AdvanceLimit $limit) {}
 
-    /** After the day is written: a lowered or cleared advance may not leave an Advances override above what is owed. */
+    /** After the day is written: a new or raised advance stays within the limit, and a lowered or cleared one may not leave an Advances override above what is owed. */
     public function settled(AttendanceDay $day, bool $deleted = false): void
     {
         [$old, $new] = $this->amounts($day, $deleted);
@@ -37,10 +38,37 @@ final class AdvanceDayPlans
             AdvanceWrites::lock((string) $day->employee_id);
             $this->ledger->assertOverridesWithinBalance((string) $day->employee_id);
         }
+        if (bccomp($new, $day->getOriginal('deleted_at') === null ? $old : '0', 6) > 0) {
+            $this->assertWithinLimit($day);
+        }
         $before = self::$before[$day] ?? null;
         if ($before !== null) {
             unset(self::$before[$day]);
             AdvanceLedger::assertChangedPeriodsOpen($before, $this->ledger->deductionsByPeriod((string) $day->employee_id), PayrollGuard::assertOpen(...));
+        }
+    }
+
+    /** A site manager's advance request, before HR decides it. The refusal names no amount: a manager does not see pay. */
+    public function requested(AttendanceRequest $request): void
+    {
+        if ($request->type !== 'advance' || $request->status !== 'pending') {
+            return;
+        }
+        AdvanceWrites::lock((string) $request->employee_id);
+        $amount = Decimal::of((string) $request->getAttribute('amount'), 'amount');
+        if ($this->limit->exceeded((string) $request->employee_id, (string) $request->date, AdvanceLimit::SAME_PERIOD, $amount) !== null) {
+            throw AttendanceRefused::because(AttendanceRefusal::AdvanceRequestOverLimit);
+        }
+    }
+
+    private function assertWithinLimit(AttendanceDay $day): void
+    {
+        $employeeId = (string) $day->employee_id;
+        AdvanceWrites::lock($employeeId);
+        $plan = EmployeeAdvance::where(['employee_id' => $employeeId, 'source' => 'day', 'date' => (string) $day->date])->first();
+        $over = $this->limit->exceeded($employeeId, (string) $day->date, $plan === null ? AdvanceLimit::SAME_PERIOD : $this->limit->kindOf($plan));
+        if ($over !== null) {
+            throw AttendanceRefused::because(AttendanceRefusal::AdvanceOverLimit, AdvanceLimit::params($over));
         }
     }
 

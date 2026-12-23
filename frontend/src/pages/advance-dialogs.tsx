@@ -5,7 +5,7 @@ import { Input, Textarea } from '@/components/ui/input'
 import { Plus, X } from 'lucide-react'
 import { ADVANCES, addsUp, type Advance, ledgerPath, repayKind, sumMoney, previewSchedule, type Repayment, splitEqual } from '@/lib/advances'
 import { ApiError } from '@/lib/api'
-import { useSave } from '@/lib/query'
+import { useApi, useSave } from '@/lib/query'
 
 const REFUSALS = ['repayment_exceeds_balance', 'employee_not_employed', 'advance_has_repayments', 'date_out_of_range', 'due_date_before_advance', 'advances_override_exceeds_balance']
 /** The «الخصم من المرتب» shortcut: on is the default; off makes every open installment a cash one. */
@@ -68,6 +68,26 @@ function Preview({ amounts }: { amounts: string[] | null }) {
   )
 }
 
+type KindLimit = { percent: string; limit: string; available: string } | null
+type Limit = { base: string; owed: string; same_period: KindLimit; installments: KindLimit } | null
+
+/** What the employee may still take on the advance's date; nothing while no limit is set. The server decides, this only tells HR first. */
+function LimitHint({ employeeId, date }: { employeeId: string; date: string }) {
+  const { t } = useTranslation()
+  const money = useMoney()
+  const { data } = useApi<Limit>(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${ledgerPath(employeeId)}/limit?date=${date}` : null, { fresh: true })
+  if (!data || (!data.same_period && !data.installments)) return null
+  const row = (k: KindLimit) => (k ? t('advances.limit.value', { available: money(k.available), limit: money(k.limit) }) : t('advances.limit.none'))
+  return (
+    <div className="grid gap-1 rounded-md bg-muted p-3 text-sm" data-testid="advance-limit">
+      <p className="font-medium">{t('advances.limit.title')}</p>
+      <p>{t('advances.limit.same_period')}: {row(data.same_period)}</p>
+      <p>{t('advances.limit.installments')}: {row(data.installments)}</p>
+      <p className="text-muted-foreground">{t('advances.limit.owed')}: {money(data.owed)}</p>
+    </div>
+  )
+}
+
 export function AddAdvance({ employeeId }: { employeeId: string }) {
   const { t } = useTranslation()
   const write = useWrite(employeeId)
@@ -85,6 +105,7 @@ export function AddAdvance({ employeeId }: { employeeId: string }) {
       {({ values, set, errs }) => (
         <>
           <TextField name="date" ns={ns} type="date" label={t('advances.field.date')} values={values} set={set} errs={errs} />
+          <LimitHint employeeId={employeeId} date={values.date} />
           <TextField name="amount" ns={ns} label={t('advances.field.amount')} inputMode="decimal" dir="ltr" values={values} set={set} errs={errs} />
           <TextField name="installments" ns={ns} label={t('advances.plan.count')} inputMode="numeric" dir="ltr" values={values} set={set} errs={errs} />
           <TextField name="due_date" ns={ns} type="date" label={t('advances.field.dueDate')} values={values} set={set} errs={errs} />
