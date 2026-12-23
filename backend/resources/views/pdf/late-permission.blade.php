@@ -21,7 +21,7 @@
 <x-pdf.line label="الاسم/" :value="$snapshot['name_ar']" />
 <x-pdf.line label="التوقيع/" hand />
 <x-pdf.line label="الوظيفة/" :value="$snapshot['job_title']" />
-<x-pdf.line label="المدير المسئول/" :value="$snapshot['manager']" />
+<x-pdf.line label="المدير المسئول/" :value="$snapshot['manager']" :stamp="$stamps['manager'] ?? null" />
 <p class="written">تحريراً في <bdi>{{ $written }}</bdi></p>
 <x-pdf.sign-line label="الموارد البشرية/" :stamp="$stamps['hr'] ?? null" />
 <x-pdf.sign-line label="مدير الشركة/" :stamp="$stamps['ceo'] ?? null" />

@@ -52,7 +52,7 @@ class HrSignatureTest extends TestCase
         $this->postJson('/api/v1/me/hr-signature', ['file' => UploadedFile::fake()->createWithContent('wrong.png', 'not an image')])
             ->assertUnprocessable();
         $this->signIn('manager');
-        $this->get('/api/v1/me/hr-signature/file')->assertForbidden();
+        $this->get('/api/v1/me/hr-signature/file')->assertNotFound();   // may keep one since 2026-12-23, has none yet
         $this->signIn('developer');
         $this->getJson('/api/v1/me/hr-signature')->assertForbidden();
     }

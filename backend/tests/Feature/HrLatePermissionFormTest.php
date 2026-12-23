@@ -9,6 +9,7 @@ use App\Modules\Pdf\Application\Types\LatePermissionPdf;
 use App\Modules\Pdf\Domain\Contracts\PdfRendererInterface;
 use App\Modules\Settings\Application\BusinessRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -74,6 +75,28 @@ final class HrLatePermissionFormTest extends TestCase
             'سارة مثال للاختبار', 'فني تركيبات', 'مدير موقع للاختبار', 'يوم الثلاثاء الموافق 10 / 11 / 2026م'] as $value) {
             $this->assertStringContainsString("<bdi>{$value}</bdi>", $html);
         }
+    }
+
+    public function test_only_the_manager_named_on_the_letter_signs_its_manager_line(): void
+    {
+        $id = $this->actingAs($this->manager, 'api')->postJson('/api/v1/attendance/late-permissions', [
+            'employee_id' => $this->worker, 'date' => self::DATE, 'from' => '09:00', 'to' => '10:30', 'site_id' => $this->site,
+        ])->assertCreated()->json('data.id');
+        $export = $this->generate($id)->assertAccepted()->json('data.id');
+        $this->render($export);
+        $sign = fn () => $this->postJson("/api/v1/hr-form-exports/{$export}/sign", ['line' => 'manager']);
+        $upload = fn () => $this->postJson('/api/v1/me/hr-signature', ['file' => UploadedFile::fake()->image('signature.png', 300, 100)])->assertCreated();
+
+        // another manager of the same site reaches the paper, but it does not name them
+        $this->actingAs($this->managerOf($this->site), 'api');
+        $upload();
+        $this->getJson("/api/v1/hr-form-exports/{$export}")->assertOk()->assertJsonPath('data.actions', ['download']);
+        $sign()->assertConflict();
+
+        $this->actingAs($this->manager, 'api');
+        $upload();
+        $signed = $sign()->assertAccepted()->assertJsonPath('data.signed_lines', ['manager'])->json('data.id');
+        $this->assertMatchesRegularExpression('#المدير المسئول/ <bdi>مدير موقع للاختبار</bdi></span><img class="stamp"#u', $this->render($signed));
     }
 
     public function test_hrs_own_office_permission_names_the_department_manager_and_a_blank_reason_stays_dotted(): void

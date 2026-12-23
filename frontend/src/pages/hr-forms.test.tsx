@@ -430,9 +430,10 @@ const fakeCanvas = () => {
       fillText: (text: string) => drawn.push({ text, font: String(c.font), direction: String(c.direction) }),
       getImageData: (_x: number, _y: number, w: number, h: number) => { const data = new Uint8ClampedArray(w * h * 4); data[3] = 255; return { data } },
     }
-    for (const k of ['setTransform', 'clearRect', 'translate', 'transform', 'beginPath', 'moveTo', 'bezierCurveTo', 'fill', 'drawImage']) c[k] = vi.fn()
+    for (const k of ['scale', 'translate', 'transform', 'save', 'restore', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'drawImage']) c[k] = vi.fn()
     return c
   }) as never)
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,')
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob(['png'], { type: 'image/png' })))
   return drawn
 }
@@ -469,9 +470,8 @@ test('«توقيعي»: a typed name shows five styles, and the picked one goes 
   expect(screen.getAllByRole('radio')).toHaveLength(5)
   const last = drawn.slice(-5)
   expect(last.every((d) => d.text === 'فاطمة علي' && d.direction === 'rtl')).toBe(true)
-  expect(new Set(last.map((d) => d.font)).size).toBe(5)
   expect(button).toBeDisabled()
-  await userEvent.click(screen.getByRole('radio', { name: 'نستعليق' }))
+  await userEvent.click(screen.getByRole('radio', { name: 'بذيل ملفوف' }))
   await userEvent.click(button)
   await waitFor(() => expect(store).toHaveBeenCalledOnce())
   const file = (store.mock.calls[0]![1]!.body as FormData).get('file') as File

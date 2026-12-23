@@ -1999,20 +1999,22 @@
     "signatureFontsFailed": "The signature fonts could not be loaded. Refresh the page and try again.",
     "signatureEmpty": "This name could not be drawn. Type another name.",
     "signatureStyle": {
-      "ruqaa": "Ruqaa",
-      "nastaliq": "Nastaliq",
-      "naskh": "Slanted Naskh",
-      "kufi": "Kufi",
-      "flourish": "Ruqaa, underlined"
+      "sweep": "Underlined",
+      "loop": "Looped tail",
+      "circle": "Circled",
+      "double": "Two strokes",
+      "wave": "Wave"
     },
     "saveSignature": "Save signature",
     "signatureReplaceNote": "A new signature is used only on papers you sign after it; papers signed before keep their signature.",
     "sign": {
+      "manager": "Sign as responsible manager",
       "hr": "Sign as HR",
       "ceo": "Sign as company manager"
     },
     "signedLines": "Signed ({{lines}})",
     "line": {
+      "manager": "responsible manager",
       "hr": "HR",
       "ceo": "company manager"
     },

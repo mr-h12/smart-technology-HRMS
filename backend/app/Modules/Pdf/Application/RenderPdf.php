@@ -104,7 +104,7 @@ final class RenderPdf implements ShouldQueue
      * The data URL of each stamped line's image, checked against its stored checksum.
      *
      * @param  array<string, array{signature_image_id: string}>  $stamps
-     * @return array{hr: ?string, ceo: ?string}
+     * @return array{manager: ?string, hr: ?string, ceo: ?string}
      */
     public static function stampImages(array $stamps): array
     {
@@ -118,6 +118,6 @@ final class RenderPdf implements ShouldQueue
             $images[$line] = FilePdfAssets::dataUrl((string) $image->mime_type, $bytes);
         }
 
-        return ['hr' => $images['hr'] ?? null, 'ceo' => $images['ceo'] ?? null];
+        return ['manager' => $images['manager'] ?? null, 'hr' => $images['hr'] ?? null, 'ceo' => $images['ceo'] ?? null];
     }
 }

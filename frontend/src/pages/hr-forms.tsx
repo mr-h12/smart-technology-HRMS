@@ -1,5 +1,5 @@
 import { FilePlus, ScrollText } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { DataList } from '@/components/common/DataList'
@@ -16,7 +16,7 @@ import { useDebounced } from '@/hooks/useDebounced'
 import { apiBlob } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useApi, useList, useSave } from '@/lib/query'
-import { drawSignature, loadSignatureFonts, SIGNATURE_HEIGHT, SIGNATURE_STYLES, SIGNATURE_WIDTH, signaturePng, type SignatureStyle } from '@/lib/typed-signature'
+import { drawSignature, loadSignatureFonts, SIGNATURE_STYLES, signaturePng, type SignatureStyle } from '@/lib/typed-signature'
 import { cn, FOCUS } from '@/lib/utils'
 import { EmployeeCombobox, RequestDialog } from './leave-dialogs'
 
@@ -220,19 +220,15 @@ function RequestPicker({ type, employee, value, onChange }: { type: Kind; employ
   )
 }
 
-/** One style of the typed name: the canvas shown is the picture that is stored. */
+/** One row of the list: the typed name in one style, small. */
 function StyleChoice({ name, style, checked, disabled, onPick }: { name: string; style: SignatureStyle; checked: boolean; disabled: boolean; onPick: () => void }) {
   const { t } = useTranslation()
-  const label = t(`hrForms.signatureStyle.${style}`)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  useEffect(() => { if (canvas.current) drawSignature(canvas.current, name, style) }, [name, style])
+  const picture = useMemo(() => drawSignature(name, style).toDataURL(), [name, style])
   return (
-    <label className={cn('grid cursor-pointer gap-2 rounded-md border p-3 text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring', checked && 'border-primary ring-1 ring-primary')}>
-      <canvas ref={canvas} data-style={style} width={SIGNATURE_WIDTH} height={SIGNATURE_HEIGHT} aria-hidden className="h-auto w-full rounded bg-white" />
-      <span className="flex items-center gap-2">
-        <input type="radio" name="signature-style" value={style} className="size-4 accent-primary" checked={checked} disabled={disabled} onChange={onPick} />
-        {label}
-      </span>
+    <label className={cn('flex cursor-pointer items-center gap-3 px-3 py-1.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-ring', checked && 'bg-muted')}>
+      <input type="radio" name="signature-style" value={style} className="size-4 shrink-0 accent-primary" checked={checked} disabled={disabled} onChange={onPick} />
+      <img src={picture} alt="" className="h-14 w-[168px] shrink-0 rounded bg-white" />
+      <span className="text-[13px] text-muted-foreground">{t(`hrForms.signatureStyle.${style}`)}</span>
     </label>
   )
 }
@@ -249,7 +245,6 @@ export function SignaturePage() {
   const [typed, setTyped] = useState('')
   const [style, setStyle] = useState<SignatureStyle | null>(null)
   const [fonts, setFonts] = useState(false)
-  const styles = useRef<HTMLFieldSetElement>(null)
   const name = typed.trim().replace(/\s+/g, ' ')
   const current = data?.signature
   const version = current?.version
@@ -275,12 +270,11 @@ export function SignaturePage() {
   // The picture of the chosen style goes up as a PNG file (owner, 2026-12-23: a typed name instead of a drawing or an upload).
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const canvas = styles.current?.querySelector<HTMLCanvasElement>(`canvas[data-style="${style}"]`)
-    if (!canvas) return
+    if (!name || !style) return
     setBusy(true)
     setError(undefined)
     try {
-      const png = await signaturePng(canvas)
+      const png = await signaturePng(drawSignature(name, style))
       if (!png) throw new Error(t('hrForms.signatureEmpty'))
       const body = new FormData()
       body.append('file', png, 'signature.png')
@@ -304,7 +298,7 @@ export function SignaturePage() {
             <h2 className="font-semibold">{t('hrForms.currentSignature')}</h2>
             {current && image ? (
               <>
-                <img src={image} alt={t('hrForms.currentSignature')} className="h-28 max-w-full rounded border bg-white p-2 object-contain" />
+                <img src={image} alt={t('hrForms.currentSignature')} className="h-16 max-w-full rounded border bg-white p-2 object-contain" />
                 <p className="text-sm text-muted-foreground">{t('hrForms.signatureVersion', { version: current.version, date: when(current.created_at) })}</p>
               </>
             ) : <p className="text-sm text-muted-foreground">{current ? '…' : t('hrForms.noSignature')}</p>}
@@ -315,9 +309,9 @@ export function SignaturePage() {
                 {(p) => <Input {...p} dir="auto" autoComplete="off" maxLength={60} className="sm:max-w-md" value={typed} disabled={busy} onChange={(e) => setTyped(e.target.value)} />}
               </Field>
               {name && fonts ? (
-                <fieldset ref={styles} className="space-y-3">
-                  <legend className="mb-3 text-sm font-medium">{t('hrForms.signatureStyles')}</legend>
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <fieldset className="sm:max-w-md">
+                  <legend className="mb-1.5 text-sm font-medium">{t('hrForms.signatureStyles')}</legend>
+                  <div className="divide-y overflow-hidden rounded-md border">
                     {SIGNATURE_STYLES.map((k) => <StyleChoice key={k} name={name} style={k} checked={style === k} disabled={busy} onPick={() => setStyle(k)} />)}
                   </div>
                 </fieldset>

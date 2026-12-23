@@ -102,7 +102,7 @@ final class HrFormViewsTest extends TestCase
     {
         foreach (PdfType::cases() as $type) {
             $source = (string) file_get_contents(dirname(__DIR__, 2).'/resources/views/pdf/'.str_replace('_', '-', $type->value).'.blade.php');
-            foreach (['hr', 'ceo'] as $line) {
+            foreach (['manager', 'hr', 'ceo'] as $line) {
                 $this->assertSame(in_array($line, $type->signLines(), true), str_contains($source, "\$stamps['{$line}']"), "{$type->value} {$line}");
             }
         }
