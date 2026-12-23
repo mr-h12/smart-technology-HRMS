@@ -126,7 +126,7 @@ final class PdfExports
     }
 
     /**
-     * Signs the caller's line (`hr` or `ceo`) of a paper with their stored signature (design 2026-12-14-system-signing). $id is the
+     * Signs the caller's line (`manager`, `hr` or `ceo`) of a paper with their stored signature (design 2026-12-14-system-signing). $id is the
      * unsigned copy or its signed row. The first signature makes the signed row; a later one merges into it and queues it to render
      * again. Signing a line the caller already signed answers the signed row.
      */
@@ -392,15 +392,21 @@ final class PdfExports
         if (! in_array($line, $type->signLines(), true)) {
             throw ValidationException::withMessages(['line' => __('errors.pdf_line_missing')]);
         }
-        if (! $this->shows($source, $actor, null)) {
+        $permission = PdfType::signPermission($line);
+        // a site manager reaches only their own employees' papers, whatever line they name
+        if (! $this->shows($source, $actor, $this->ownerOf($actor, 'hr_forms.view') ?? $this->ownerOf($actor, $permission))) {
             throw new ModelNotFoundException;
         }
-        $permission = PdfType::signPermission($line);
-        if (! $this->holdsAll($actor, $permission)) {
+        if (! $this->maySign($actor, $line)) {
             throw AuthorizationRefused::of($permission);
         }
         if ($source->stage !== 'unsigned' || $source->status !== 'ready' || ! self::currentLayout($source)
             || DB::table('hr_form_exports')->where('regenerated_from_id', $source->id)->exists()) {
+            throw new ConcurrencyConflict;
+        }
+        // the letters print the manager's name on the line: only that manager's signature stands beside it
+        $named = $line === 'manager' ? json_decode((string) $source->snapshot, true, flags: JSON_THROW_ON_ERROR)['manager'] ?? null : null;
+        if ($named !== null && $named !== DB::table('users')->where('id', $actor->getAuthIdentifier())->value('name')) {
             throw new ConcurrencyConflict;
         }
         self::document($type)->signRule($source, $lock);
@@ -411,9 +417,8 @@ final class PdfExports
     {
         if ($row->stage === 'signed') {
             // any signer of the paper's lines may render its signed copy again
-            $held = array_values(array_filter(array_map(PdfType::signPermission(...), PdfType::from((string) $row->form_type)->signLines()),
-                fn (string $p) => $this->holdsAll($actor, $p)));
-            $permission = $held[0] ?? throw AuthorizationRefused::of(PdfType::signPermission(PdfType::from((string) $row->form_type)->signLines()[0] ?? 'hr'));
+            $held = array_values(array_filter(PdfType::from((string) $row->form_type)->signLines(), fn (string $line) => $this->maySign($actor, $line)));
+            $permission = isset($held[0]) ? PdfType::signPermission($held[0]) : throw AuthorizationRefused::of(PdfType::signPermission(PdfType::from((string) $row->form_type)->signLines()[0] ?? 'hr'));
         } else {
             $permission = 'hr_forms.generate';
         }
@@ -459,6 +464,14 @@ final class PdfExports
 
         return PdfType::from((string) $row->form_type)->ownScope() && $row->employee_id !== null
             && $this->employees->isManagedBy((string) $row->employee_id, $scope, $requestDate);
+    }
+
+    /** The site manager signs at own scope (reach is checked apart); HR and the CEO only at scope all. */
+    private function maySign(Authenticatable $actor, string $line): bool
+    {
+        $permission = PdfType::signPermission($line);
+
+        return $line === 'manager' ? $this->authorize->decide($actor, $permission)->granted() : $this->holdsAll($actor, $permission);
     }
 
     private function holdsAll(Authenticatable $actor, string $permission): bool

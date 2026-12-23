@@ -32,7 +32,7 @@
 @else
 <x-pdf.line label="التوقيع/" hand />
 @endif
-<x-pdf.line label="المدير المسئول/" :value="$snapshot['manager']" />
+<x-pdf.line label="المدير المسئول/" :value="$snapshot['manager']" :stamp="$stamps['manager'] ?? null" />
 <x-pdf.line label="توقيع الموارد البشرية/" hand :stamp="$stamps['hr'] ?? null" />
 </div>
 <p class="ceo">توقيع مدير الشركة</p>

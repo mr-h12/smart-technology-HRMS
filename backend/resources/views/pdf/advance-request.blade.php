@@ -18,7 +18,7 @@
 <x-pdf.sign-line :label="$feminine ? 'توقيع الموظفة/' : 'توقيع الموظف/'" />
 <h2>رأي المدير المسئول</h2>
 <p class="choices"><x-pdf.choice :circle="[13, 13]" :gap="6">أوصي بقبول السلفة</x-pdf.choice></p>
-<x-pdf.sign-line label="التوقيع/" />
+<x-pdf.sign-line label="التوقيع/" :stamp="$stamps['manager'] ?? null" />
 <h2>قسم الشؤون المالية والإدارية</h2>
 {{-- HR's copy only: the copy without the salary has no salary key, so neither the label nor «غير متاح» prints on it. --}}
 @if (array_key_exists('salary', $snapshot))

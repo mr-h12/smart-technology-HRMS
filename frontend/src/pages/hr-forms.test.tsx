@@ -11,6 +11,7 @@ beforeEach(() => localStorage.clear())
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 const HR = ['hr_forms.view.all', 'hr_forms.generate.all', 'employee.view.all']
@@ -415,9 +416,44 @@ test('the Attendance link is hidden without attendance.edit', async () => {
 
 const SIGN = ['hr_signatures.manage.own']
 
-test('«توقيعي» shows the saved signature with its version, and an uploaded image goes up as the new one (owner 2026-12-14)', async () => {
+const fakeFonts = (load: () => Promise<unknown> = async () => ({})) => {
+  vi.stubGlobal('FontFace', class { load = load })
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { add: vi.fn() } })
+}
+/** jsdom has no canvas: record what is drawn, and hand back one inked pixel. */
+const fakeCanvas = () => {
+  const drawn: { text: string; font: string; direction: string }[] = []
+  const metrics = { actualBoundingBoxLeft: 100, actualBoundingBoxRight: 100, actualBoundingBoxAscent: 50, actualBoundingBoxDescent: 20 }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => {
+    const c: Record<string, unknown> = {
+      measureText: () => metrics,
+      fillText: (text: string) => drawn.push({ text, font: String(c.font), direction: String(c.direction) }),
+      getImageData: (_x: number, _y: number, w: number, h: number) => { const data = new Uint8ClampedArray(w * h * 4); data[3] = 255; return { data } },
+    }
+    for (const k of ['scale', 'translate', 'transform', 'save', 'restore', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'drawImage']) c[k] = vi.fn()
+    return c
+  }) as never)
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,')
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob(['png'], { type: 'image/png' })))
+  return drawn
+}
+
+test('«توقيعي» offers no style when the signature fonts do not load', async () => {
+  fakeFonts(() => Promise.reject(new Error('404')))
+  mockFetch({ 'GET /api/v1/me/hr-signature': () => json(200, { data: { signature: null } }) })
+  renderWithAuth(<SignaturePage />, SIGN)
+  expect(await screen.findByText('لا يوجد توقيع محفوظ بعد.')).toBeInTheDocument()
+  expect(await screen.findByText(/تعذر تحميل خطوط التوقيع/)).toBeInTheDocument()
+  await userEvent.type(screen.getByRole('textbox', { name: 'الاسم في التوقيع' }), 'Fatma')
+  expect(screen.queryByRole('radio')).toBeNull()
+  expect(screen.getByRole('button', { name: 'حفظ التوقيع' })).toBeDisabled()
+})
+
+test('«توقيعي»: a typed name shows five styles, and the picked one goes up as the new signature (owner 2026-12-23)', async () => {
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:sig'), revokeObjectURL: vi.fn() }))
-  const store = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { signature: { version: 3, created_at: '2026-12-14T10:00:00Z' } } }))
+  fakeFonts()
+  const drawn = fakeCanvas()
+  const store = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { signature: { version: 3, created_at: '2026-12-23T10:00:00Z' } } }))
   mockFetch({
     'GET /api/v1/me/hr-signature': () => json(200, { data: { signature: { version: 2, created_at: '2026-12-01T09:30:00Z' } } }),
     'GET /api/v1/me/hr-signature/file': () => new Response('png', { status: 200, headers: { 'Content-Type': 'image/png' } }), // a string body: jsdom's Blob has no stream() under Node 22
@@ -426,22 +462,20 @@ test('«توقيعي» shows the saved signature with its version, and an upload
   const { container } = renderWithAuth(<SignaturePage />, SIGN)
   expect(await screen.findByRole('img', { name: 'التوقيع الحالي' })).toHaveAttribute('src', 'blob:sig')
   expect(screen.getByText(/النسخة 2/)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'حفظ التوقيع' })).toBeDisabled()
-  const upload = screen.getByRole('button', { name: 'رفع التوقيع' })
-  expect(upload).toBeDisabled()
-  expect(screen.getByText('لم يُختر ملف')).toBeInTheDocument()
-  await userEvent.upload(container.querySelector<HTMLInputElement>('#signature-file')!, new File(['x'], 'sig.png', { type: 'image/png' }))
-  expect(screen.getByText('sig.png')).toBeInTheDocument()
-  await userEvent.click(upload)
+  expect(container.querySelector('input[type="file"]')).toBeNull()
+  expect(screen.queryByRole('radio')).toBeNull()
+  const button = screen.getByRole('button', { name: 'حفظ التوقيع' })
+  const name = screen.getByRole('textbox', { name: 'الاسم في التوقيع' })
+  await userEvent.type(name, ' فاطمة  علي ')
+  expect(screen.getAllByRole('radio')).toHaveLength(5)
+  const last = drawn.slice(-5)
+  expect(last.every((d) => d.text === 'فاطمة علي' && d.direction === 'rtl')).toBe(true)
+  expect(button).toBeDisabled()
+  await userEvent.click(screen.getByRole('radio', { name: 'بذيل ملفوف' }))
+  await userEvent.click(button)
   await waitFor(() => expect(store).toHaveBeenCalledOnce())
-  const body = store.mock.calls[0]![1]!.body as FormData
-  expect((body.get('file') as File).name).toBe('sig.png')
-  await waitFor(() => expect(screen.getByText('لم يُختر ملف')).toBeInTheDocument())
-})
-
-test('«توقيعي» with no saved signature says so', async () => {
-  mockFetch({ 'GET /api/v1/me/hr-signature': () => json(200, { data: { signature: null } }) })
-  renderWithAuth(<SignaturePage />, SIGN)
-  expect(await screen.findByText('لا يوجد توقيع محفوظ بعد.')).toBeInTheDocument()
-  expect(screen.getByRole('img', { name: 'وقّع بالماوس أو بإصبعك داخل المربع' })).toBeInTheDocument()
+  const file = (store.mock.calls[0]![1]!.body as FormData).get('file') as File
+  expect([file.name, file.type]).toEqual(['signature.png', 'image/png'])
+  await waitFor(() => expect(name).toHaveValue(''))
+  expect(screen.queryByRole('radio')).toBeNull()
 })

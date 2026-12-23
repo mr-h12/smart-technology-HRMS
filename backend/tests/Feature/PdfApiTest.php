@@ -61,8 +61,8 @@ final class PdfApiTest extends TestCase
             'POST api/v1/hr-form-exports permission:hr_forms.generate',
             'GET api/v1/hr-form-exports/{export} permission:hr_forms.view',
             'GET api/v1/hr-form-exports/{export}/download permission:hr_forms.view',
-            'POST api/v1/hr-form-exports/{export}/sign permission:hr_forms.sign_hr,hr_forms.sign_ceo',
-            'POST api/v1/hr-form-exports/{export}/retry permission:hr_forms.generate,hr_forms.sign_hr,hr_forms.sign_ceo',
+            'POST api/v1/hr-form-exports/{export}/sign permission:hr_forms.sign_hr,hr_forms.sign_ceo,hr_forms.sign_manager',
+            'POST api/v1/hr-form-exports/{export}/retry permission:hr_forms.generate,hr_forms.sign_hr,hr_forms.sign_ceo,hr_forms.sign_manager',
         ], $routes('hr-form'));
         $this->assertEqualsCanonicalizing([
             'GET api/v1/me/hr-signature permission:hr_signatures.manage',

@@ -102,10 +102,21 @@ final class HrFormViewsTest extends TestCase
     {
         foreach (PdfType::cases() as $type) {
             $source = (string) file_get_contents(dirname(__DIR__, 2).'/resources/views/pdf/'.str_replace('_', '-', $type->value).'.blade.php');
-            foreach (['hr', 'ceo'] as $line) {
+            foreach (['manager', 'hr', 'ceo'] as $line) {
                 $this->assertSame(in_array($line, $type->signLines(), true), str_contains($source, "\$stamps['{$line}']"), "{$type->value} {$line}");
             }
         }
+    }
+
+    public function test_a_signature_under_a_heading_stands_on_the_headings_side(): void
+    {
+        // «مدير الشركة» is on the left of its paper, so the image under it is too.
+        $page = (string) file_get_contents(resource_path('views/pdf/page.blade.php'));
+        $this->assertStringContainsString('.stamp-under { display: block; height: 40pt; max-width: 170pt; margin: 4pt auto 0 0;', $page);
+        // The job offer fills its page: its signature stands beside the heading, never under it on a second page.
+        $offer = (string) file_get_contents(resource_path('views/pdf/job-offer-letter.blade.php'));
+        $this->assertStringNotContainsString('stamp-under', $offer);
+        $this->assertStringContainsString('</span><img class="stamp" src="{{ $stamps[\'hr\'] }}"', $offer);
     }
 
     public function test_a_stamped_line_prints_the_image_in_place_of_its_leader(): void

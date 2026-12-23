@@ -10,6 +10,13 @@
     .terms li { margin: 0 0 2pt; }
     h2 { margin: 8pt 0 4pt; font-size: 14pt; text-align: center; }
     .hr { margin: 8pt 0 0; text-align: left; font-weight: bold; }
+@if ($stamps['hr'] ?? null)
+    /* The letter fills its page: a signed copy's signature stands beside the heading, in slightly closer lines, not on a second page. */
+    .body { margin-bottom: 3pt; line-height: 1.35; }
+    .terms, h2 { margin-bottom: 2pt; }
+    h2 { margin-top: 4pt; }
+    .hr { display: flex; align-items: center; justify-content: flex-end; gap: 8pt; margin: 2pt 0 0; }
+@endif
 @endsection
 
 @section('document')
@@ -34,6 +41,9 @@
 <x-pdf.line label="الاسم:" :value="$snapshot['name_ar']" />
 <x-pdf.line label="التوقيع:" hand />
 <x-pdf.line label="التاريخ:" hand />
+@if ($stamps['hr'] ?? null)
+<p class="hr"><span>قسم الموارد البشرية — <bdi>Smart Technology</bdi></span><img class="stamp" src="{{ $stamps['hr'] }}" alt="قسم الموارد البشرية"></p>
+@else
 <p class="hr">قسم الموارد البشرية — <bdi>Smart Technology</bdi></p>
-@if ($stamps['hr'] ?? null)<img class="stamp-under" src="{{ $stamps['hr'] }}" alt="قسم الموارد البشرية">@endif
+@endif
 @endsection

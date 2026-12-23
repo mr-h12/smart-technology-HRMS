@@ -26,25 +26,27 @@ enum PdfType: string
     case JobOffer = 'job_offer_letter';  // 'job_offer' is the November form's value, kept unserved (owner 2026-11-13)
 
     /**
-     * The paper's lines HR and the CEO sign from the system (owner 2026-12-14; design 2026-12-14-system-signing).
+     * The paper's lines signed from the system: HR's, the CEO's (owner 2026-12-14; design 2026-12-14-system-signing), and the site
+     * manager's on the papers they print (owner 2026-12-23).
      *
-     * @return list<'hr'|'ceo'>
+     * @return list<'manager'|'hr'|'ceo'>
      */
     public function signLines(): array
     {
         return match ($this) {
             self::ExperienceCertificate, self::EndOfService => ['ceo'],
             self::JobOffer => ['hr'],
-            self::LeaveRequest, self::AdvanceRequest, self::OvertimeRequest, self::LatePermission, self::EarlyLeavePermission,
-            self::EarlyLeaveLetter, self::Warning, self::Clearance => ['hr', 'ceo'],
+            self::AdvanceRequest, self::LatePermission, self::EarlyLeavePermission, self::EarlyLeaveLetter => ['manager', 'hr', 'ceo'],
+            self::LeaveRequest, self::OvertimeRequest, self::Warning, self::Clearance => ['hr', 'ceo'],
             self::Payslip, self::MobileLineReceipt, self::Resignation, self::AttendanceSheet => [],
         };
     }
 
-    /** The permission (scope all) that signs a line. */
+    /** The permission that signs a line: scope all, but the site manager's own scope (employees in reach). */
     public static function signPermission(string $line): string
     {
         return match ($line) {
+            'manager' => 'hr_forms.sign_manager',
             'hr' => 'hr_forms.sign_hr',
             'ceo' => 'hr_forms.sign_ceo',
             default => throw new InvalidArgumentException("Unknown signature line {$line}."),

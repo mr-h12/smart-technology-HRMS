@@ -8,6 +8,7 @@ use App\Modules\Pdf\Application\RenderPdf;
 use App\Modules\Pdf\Application\Types\AdvanceRequestPdf;
 use App\Modules\Pdf\Domain\Contracts\PdfRendererInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -66,30 +67,30 @@ final class PdfManagerAdvanceTest extends TestCase
 
     public function test_the_migration_grants_the_manager_own_scope_generate_and_view_and_down_removes_them(): void
     {
-        $this->assertSame(['hr_forms.generate.own', 'hr_forms.view.own'], $this->managerHrFormGrants());
+        $this->assertSame(['hr_forms.generate.own', 'hr_forms.sign_manager.own', 'hr_forms.view.own'], $this->managerHrFormGrants());
         $migration = require database_path('migrations/2026_11_14_180000_grant_manager_advance_pdf.php');
         $migration->down();
-        $this->assertSame([], $this->managerHrFormGrants());
-        $this->assertSame(0, $this->ownHrFormPermissions());
+        $this->assertSame(['hr_forms.sign_manager.own'], $this->managerHrFormGrants());
+        $this->assertSame(1, $this->ownHrFormPermissions());
         $migration->up();
-        $this->assertSame(['hr_forms.generate.own', 'hr_forms.view.own'], $this->managerHrFormGrants());
-        $this->assertSame(2, $this->ownHrFormPermissions());
+        $this->assertSame(['hr_forms.generate.own', 'hr_forms.sign_manager.own', 'hr_forms.view.own'], $this->managerHrFormGrants());
+        $this->assertSame(3, $this->ownHrFormPermissions());
     }
 
     public function test_the_migration_grants_permissions_that_already_exist(): void
     {
         $migration = require database_path('migrations/2026_11_14_180000_grant_manager_advance_pdf.php');
         $migration->up();
-        $this->assertSame(['hr_forms.generate.own', 'hr_forms.view.own'], $this->managerHrFormGrants());
-        $this->assertSame(2, $this->ownHrFormPermissions());
+        $this->assertSame(['hr_forms.generate.own', 'hr_forms.sign_manager.own', 'hr_forms.view.own'], $this->managerHrFormGrants());
+        $this->assertSame(3, $this->ownHrFormPermissions());
 
         // Made in the console before the deploy and granted to no role; a soft-deleted twin holds no place in the unique index.
         $migration->down();
         Permission::create(['resource' => 'hr_forms', 'action' => 'view', 'scope' => 'own']);
         Permission::create(['resource' => 'hr_forms', 'action' => 'generate', 'scope' => 'own'])->delete();
         $migration->up();
-        $this->assertSame(['hr_forms.generate.own', 'hr_forms.view.own'], $this->managerHrFormGrants());
-        $this->assertSame(2, $this->ownHrFormPermissions());
+        $this->assertSame(['hr_forms.generate.own', 'hr_forms.sign_manager.own', 'hr_forms.view.own'], $this->managerHrFormGrants());
+        $this->assertSame(3, $this->ownHrFormPermissions());
     }
 
     /**
@@ -146,7 +147,7 @@ final class PdfManagerAdvanceTest extends TestCase
         }
         $this->assertStringContainsString('يخصم شهريًا من الراتب', $html);
         $this->assertStringContainsString('250.00', $html);
-        $this->getJson(self::API."/{$id}")->assertOk()->assertJsonPath('data.shows_pay', false)->assertJsonPath('data.actions', ['download']);
+        $this->getJson(self::API."/{$id}")->assertOk()->assertJsonPath('data.shows_pay', false)->assertJsonPath('data.actions', ['download', 'sign_manager']);
         $this->get(self::API."/{$id}/download")->assertOk();
 
         $this->actingAs($this->hr, 'api');
@@ -209,14 +210,67 @@ final class PdfManagerAdvanceTest extends TestCase
         $this->assertDatabaseCount('hr_form_exports', 0);
     }
 
-    public function test_a_manager_cannot_sign(): void
+    public function test_a_manager_signs_only_their_own_line(): void
     {
         $this->actingAs($this->manager, 'api');
         $id = $this->create($this->request, self::FIELDS)->assertAccepted()->json('data.id');
         $this->html($id);
 
-        $this->postJson(self::API."/{$id}/sign", ['line' => 'hr'])->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
+        foreach (['hr', 'ceo'] as $line) {
+            $this->sign($id, $line)->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
+        }
+        $this->sign($id, 'manager')->assertUnprocessable()->assertJsonPath('error.details.0.field', 'signature');
         $this->assertDatabaseMissing('hr_form_exports', ['stage' => 'signed']);
+
+        $this->storeSignature();
+        $signed = $this->sign($id, 'manager')->assertAccepted()->assertJsonPath('data.signed_lines', ['manager'])->json('data.id');
+        $html = $this->html($signed);
+        $this->assertSame(1, substr_count($html, 'class="stamp"'));
+        $this->assertGreaterThan(strpos($html, 'رأي المدير المسئول'), strpos($html, 'class="stamp"'));
+        $this->assertLessThan(strpos($html, 'قسم الشؤون المالية'), strpos($html, 'class="stamp"'));
+        $this->getJson(self::API."/{$signed}")->assertOk()->assertJsonPath('data.actions', ['download']);
+
+        // HR signs their line on the same signed copy
+        $this->actingAs($this->hr, 'api');
+        $this->storeSignature();
+        $this->sign($signed, 'manager')->assertForbidden();
+        $this->sign($signed, 'hr')->assertAccepted()->assertJsonPath('data.id', $signed)->assertJsonPath('data.signed_lines', ['hr', 'manager']);
+        $this->assertSame(2, substr_count($this->html($signed), 'class="stamp"'));
+    }
+
+    public function test_a_manager_cannot_sign_a_paper_out_of_reach_or_the_copy_with_the_salary(): void
+    {
+        $payCopy = $this->create($this->request, [...self::FIELDS, 'previous_advance' => false])->assertAccepted()->json('data.id');
+        $this->html($payCopy);
+        $siteB = $this->workSite('Site-B');
+        $theirs = $this->advance($this->worker($siteB));
+        $this->actingAs($this->managerOf($siteB), 'api');
+        $outOfReach = $this->create($theirs, self::FIELDS)->assertAccepted()->json('data.id');
+        $this->html($outOfReach);
+
+        $this->actingAs($this->manager, 'api');
+        $this->storeSignature();
+        foreach ([$payCopy, $outOfReach] as $id) {
+            foreach (['manager', 'hr'] as $line) {
+                $this->sign($id, $line)->assertNotFound()->assertJsonPath('error.code', 'not_found');
+            }
+        }
+        $this->assertDatabaseMissing('hr_form_exports', ['stage' => 'signed']);
+    }
+
+    public function test_the_signing_migration_is_reversible(): void
+    {
+        $migration = require database_path('migrations/2026_12_23_300000_add_site_manager_signature.php');
+        $signature = fn (): bool => DB::table('role_permissions')->join('roles', 'roles.id', '=', 'role_permissions.role_id')
+            ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+            ->where(['roles.slug' => 'manager', 'permissions.resource' => 'hr_signatures'])->exists();
+        $this->assertTrue($signature());
+        $migration->down();
+        $this->assertFalse($signature());
+        $this->assertSame(['hr_forms.generate.own', 'hr_forms.view.own'], $this->managerHrFormGrants());
+        $this->assertDatabaseHas('permissions', ['resource' => 'hr_signatures', 'action' => 'manage', 'scope' => 'own']);   // HR and the CEO keep theirs
+        $migration->up();
+        $this->assertTrue($signature());
     }
 
     public function test_out_of_reach_archived_own_record_and_office_employees_are_not_found(): void
@@ -251,7 +305,7 @@ final class PdfManagerAdvanceTest extends TestCase
         $this->actingAs($this->manager, 'api');
         $id = $this->create($this->request, self::FIELDS)->assertAccepted()->json('data.id');
         $this->html($id);
-        $this->getJson(self::API."/{$id}")->assertOk()->assertJsonPath('data.actions', ['download']);
+        $this->getJson(self::API."/{$id}")->assertOk()->assertJsonPath('data.actions', ['download', 'sign_manager']);
         $this->get(self::API."/{$id}/download")->assertOk();
         $this->assertSame([$id], array_column($this->getJson(self::API."?type=advance_request&subject_id={$this->request}")->assertOk()->json('data'), 'id'));
 
@@ -498,6 +552,16 @@ final class PdfManagerAdvanceTest extends TestCase
             'date' => $date, 'amount' => '250', 'requested_by' => $this->manager->id]);
 
         return $id;
+    }
+
+    private function sign(string $id, string $line): TestResponse
+    {
+        return $this->postJson(self::API."/{$id}/sign", ['line' => $line]);
+    }
+
+    private function storeSignature(): void
+    {
+        $this->postJson('/api/v1/me/hr-signature', ['file' => UploadedFile::fake()->image('signature.png', 300, 100)])->assertCreated();
     }
 
     private function create(string $subject, array $fields, ?string $key = null): TestResponse

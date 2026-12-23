@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'certificate_signature_required' => 'ارفع أو ارسم توقيعك في «توقيعي» قبل توقيع الورقة.',
+    'certificate_signature_required' => 'اكتب اسمك واختر شكل توقيعك في «توقيعي» قبل توقيع الورقة.',
     'pdf_line_missing' => 'هذه الورقة ليس فيها هذا السطر.',
     'certificate_employee_data' => 'أكمل بيانات الموظف المطلوبة لإصدار شهادة الخبرة.',
     'leave_form_value_too_long' => 'قيمة «:attribute» أطول مما يتسع له نموذج طلب الإجازة (:max حرفًا على الأكثر). اختصرها في السجل ثم أنشئ النموذج.',

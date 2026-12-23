@@ -106,6 +106,15 @@ test('each sign button shows when the row allows it and posts its line to the ro
   expect(JSON.parse(String(sign.mock.calls[0]![1]?.body))).toEqual({ line: 'ceo' })
 })
 
+test('a site manager signs the manager line of a paper they print', async () => {
+  const user = userEvent.setup()
+  const sign = vi.fn((_url: string, _init?: RequestInit) => json(202, { data: row({ id: 'signed-1', stage: 'signed', status: 'pending', actions: [] }) }))
+  mockFetch({ [LIST]: answer([row({ id: 'r1', type: 'late_permission', actions: ['download', 'sign_manager'] })]), 'POST /api/v1/hr-form-exports/r1/sign': sign })
+  renderWithAuth(<PdfPanel type="late_permission" subject="late-1" />, ['hr_forms.view.own', 'hr_forms.sign_manager.own'])
+  await user.click(await screen.findByRole('button', { name: 'توقيع المدير المسئول' }))
+  expect(JSON.parse(String(sign.mock.calls[0]![1]?.body))).toEqual({ line: 'manager' })
+})
+
 test('a signed row names the lines signed so far', async () => {
   mockFetch({ [LIST]: answer([row({ id: 's1', stage: 'signed', signed_lines: ['hr', 'ceo'], actions: ['download'] })]) })
   renderWithAuth(<PdfPanel type="leave_request" subject="leave-1" />, ['hr_forms.view.all'])

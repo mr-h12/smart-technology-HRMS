@@ -15,7 +15,7 @@ import { cn, FOCUS } from '@/lib/utils'
 
 export type PdfType = 'experience_certificate' | 'leave_request' | 'advance_request' | 'overtime_request' | 'late_permission' | 'early_leave_permission' | 'early_leave_letter' | 'mobile_line_receipt' | 'warning' | 'resignation_letter' | 'clearance' | 'end_of_service_bonus' | 'job_offer_letter' | 'payslip' | 'attendance_sheet'
 
-export type SignLine = 'hr' | 'ceo'
+export type SignLine = 'manager' | 'hr' | 'ceo'
 
 /** One generated PDF as the API answers it ("The row" of the Step 1 spec); `actions` is computed for the caller. */
 export type PdfExport = {
@@ -27,7 +27,7 @@ export type PdfExport = {
   employee_id: string | null
   created_at: string
   file_name: string
-  actions: ('download' | 'sign_hr' | 'sign_ceo' | 'retry')[]
+  actions: ('download' | `sign_${SignLine}` | 'retry')[]
   /** The lines signed so far on a signed row (design 2026-12-14-system-signing). */
   signed_lines?: SignLine[]
   shows_pay?: boolean | null
@@ -258,7 +258,7 @@ export function PdfRowActions({ row, onChanged, className }: { row: PdfExport; o
             <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => download(row.id, row.file_name), false)}><Download aria-hidden />{t('hrForms.download')}</Button>
           </>
         )}
-        {(['hr', 'ceo'] as const).map((line) =>
+        {(['manager', 'hr', 'ceo'] as const).map((line) =>
           has(`sign_${line}`) ? (
             <Button key={line} type="button" disabled={busy} onClick={() => void run(() => save(`${path}/sign`, { body: { line } }))}>
               <PenLine aria-hidden />
