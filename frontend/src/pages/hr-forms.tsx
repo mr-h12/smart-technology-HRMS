@@ -6,16 +6,17 @@ import { DataList } from '@/components/common/DataList'
 import { FilterSelect, SearchInput } from '@/components/common/Filters'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
-import { SignaturePad } from '@/components/signature-pad'
 import { ErrorBanner, Field, localName, selectCls, useCairoTime, useMoney, type Row } from '@/components/form'
 import { NoPayBadge, PDF_TYPES, PdfPanel, PdfRowActions, StageBadge, STATUS, ViewAsBadge, type PdfExport, type PdfType } from '@/components/PdfPanel'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { useDebounced } from '@/hooks/useDebounced'
 import { apiBlob } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useApi, useList, useSave } from '@/lib/query'
+import { drawSignature, loadSignatureFonts, SIGNATURE_HEIGHT, SIGNATURE_STYLES, SIGNATURE_WIDTH, signaturePng, type SignatureStyle } from '@/lib/typed-signature'
 import { cn, FOCUS } from '@/lib/utils'
 import { EmployeeCombobox, RequestDialog } from './leave-dialogs'
 
@@ -219,41 +220,21 @@ function RequestPicker({ type, employee, value, onChange }: { type: Kind; employ
   )
 }
 
-/** The drawing cut to its strokes plus a small margin, so the stamp fills the paper's line rather than the pad's empty box. */
-async function trimmed(png: string): Promise<Blob> {
-  const original = await (await fetch(png)).blob()
-  try {
-    const img = new Image()
-    img.src = png
-    await img.decode()
-    const c = document.createElement('canvas')
-    c.width = img.width
-    c.height = img.height
-    const ctx = c.getContext('2d')
-    if (!ctx) return original
-    ctx.drawImage(img, 0, 0)
-    const { data } = ctx.getImageData(0, 0, c.width, c.height)
-    let [left, top, right, bottom] = [c.width, c.height, -1, -1]
-    for (let y = 0; y < c.height; y++) {
-      for (let x = 0; x < c.width; x++) {
-        if (data[(y * c.width + x) * 4 + 3]! > 0) {
-          left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y)
-        }
-      }
-    }
-    if (right < 0) return original
-    const pad = 8
-    const [x0, y0] = [Math.max(0, left - pad), Math.max(0, top - pad)]
-    const [w, h] = [Math.min(c.width, right + pad + 1) - x0, Math.min(c.height, bottom + pad + 1) - y0]
-    const out = document.createElement('canvas')
-    out.width = w
-    out.height = h
-    out.getContext('2d')?.drawImage(c, x0, y0, w, h, 0, 0, w, h)
-    return await new Promise<Blob>((done) => out.toBlob((b) => done(b ?? original), 'image/png'))
-  } catch {
-    // a browser that cannot read the canvas back still saves the whole drawing, which is a valid signature, only smaller on paper
-    return original
-  }
+/** One style of the typed name: the canvas shown is the picture that is stored. */
+function StyleChoice({ name, style, checked, disabled, onPick }: { name: string; style: SignatureStyle; checked: boolean; disabled: boolean; onPick: () => void }) {
+  const { t } = useTranslation()
+  const label = t(`hrForms.signatureStyle.${style}`)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => { if (canvas.current) drawSignature(canvas.current, name, style) }, [name, style])
+  return (
+    <label className={cn('grid cursor-pointer gap-2 rounded-md border p-3 text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring', checked && 'border-primary ring-1 ring-primary')}>
+      <canvas ref={canvas} data-style={style} width={SIGNATURE_WIDTH} height={SIGNATURE_HEIGHT} aria-hidden className="h-auto w-full rounded bg-white" />
+      <span className="flex items-center gap-2">
+        <input type="radio" name="signature-style" value={style} className="size-4 accent-primary" checked={checked} disabled={disabled} onChange={onPick} />
+        {label}
+      </span>
+    </label>
+  )
 }
 
 export function SignaturePage() {
@@ -265,10 +246,11 @@ export function SignaturePage() {
   const [error, setError] = useState<Error>()
   const [busy, setBusy] = useState(false)
   const [image, setImage] = useState('')
-  const [drawn, setDrawn] = useState<string | null>(null)
-  const [pad, setPad] = useState(0)
-  const [file, setFile] = useState<File | null>(null)
-  const picker = useRef<HTMLInputElement>(null)
+  const [typed, setTyped] = useState('')
+  const [style, setStyle] = useState<SignatureStyle | null>(null)
+  const [fonts, setFonts] = useState(false)
+  const styles = useRef<HTMLFieldSetElement>(null)
+  const name = typed.trim().replace(/\s+/g, ' ')
   const current = data?.signature
   const version = current?.version
   useEffect(() => {
@@ -283,26 +265,34 @@ export function SignaturePage() {
     return () => { active = false; if (url) URL.revokeObjectURL(url) }
   }, [version, me?.view_as])
 
-  // One way in for both: the drawing goes up as a PNG file, the same upload the picked image uses (owner, 2026-12-14).
-  async function store(upload: Blob, name: string) {
-    const body = new FormData()
-    body.append('file', upload, name)
+  useEffect(() => {
+    if (me?.view_as) return
+    let active = true
+    loadSignatureFonts().then(() => { if (active) setFonts(true) }, () => { if (active) setError(new Error(t('hrForms.signatureFontsFailed'))) })
+    return () => { active = false }
+  }, [me?.view_as, t])
+
+  // The picture of the chosen style goes up as a PNG file (owner, 2026-12-23: a typed name instead of a drawing or an upload).
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const canvas = styles.current?.querySelector<HTMLCanvasElement>(`canvas[data-style="${style}"]`)
+    if (!canvas) return
     setBusy(true)
     setError(undefined)
     try {
+      const png = await signaturePng(canvas)
+      if (!png) throw new Error(t('hrForms.signatureEmpty'))
+      const body = new FormData()
+      body.append('file', png, 'signature.png')
       await save(signaturePath, { body })
-      setDrawn(null)
-      setPad((n) => n + 1)
-      setFile(null)
-      if (picker.current) picker.current.value = ''
+      setTyped('')
+      setStyle(null)
     } catch (err) {
       setError(err as Error)
     } finally {
       setBusy(false)
     }
   }
-  const saveDrawn = async () => drawn && store(await trimmed(drawn), 'signature.png')
-  const savePicked = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (file) void store(file, file.name) }
 
   return (
     <section className="space-y-4">
@@ -319,20 +309,21 @@ export function SignaturePage() {
               </>
             ) : <p className="text-sm text-muted-foreground">{current ? '…' : t('hrForms.noSignature')}</p>}
           </Card>
-          <Card className="space-y-3 p-4">
-            <h2 className="font-semibold">{t('hrForms.drawSignature')}</h2>
-            <SignaturePad key={pad} label={t('hrForms.drawHint')} disabled={busy} onChange={setDrawn} />
-            <Button type="button" disabled={busy || !drawn} onClick={() => void saveDrawn()}>{t('hrForms.saveSignature')}</Button>
-          </Card>
-          <Card className="space-y-3 p-4">
-            <h2 className="font-semibold">{t('hrForms.uploadSignature')}</h2>
-            <form onSubmit={savePicked} className="flex flex-wrap items-center gap-3">
-              <input ref={picker} id="signature-file" aria-label={t('hrForms.uploadSignature')} type="file" name="file" accept="image/png,image/jpeg" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              <Button type="button" variant="outline" disabled={busy} onClick={() => picker.current?.click()}>{t('hrForms.chooseFile')}</Button>
-              <span className="text-sm text-muted-foreground"><bdi>{file?.name ?? t('hrForms.noFileChosen')}</bdi></span>
-              <Button disabled={busy || !file}>{t('hrForms.upload')}</Button>
+          <Card className="p-4">
+            <form onSubmit={(e) => void submit(e)} className="space-y-4">
+              <Field name="signature-name" label={t('hrForms.signatureName')} errs={{}}>
+                {(p) => <Input {...p} dir="auto" autoComplete="off" maxLength={60} className="sm:max-w-md" value={typed} disabled={busy} onChange={(e) => setTyped(e.target.value)} />}
+              </Field>
+              {name && fonts ? (
+                <fieldset ref={styles} className="space-y-3">
+                  <legend className="mb-3 text-sm font-medium">{t('hrForms.signatureStyles')}</legend>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {SIGNATURE_STYLES.map((k) => <StyleChoice key={k} name={name} style={k} checked={style === k} disabled={busy} onPick={() => setStyle(k)} />)}
+                  </div>
+                </fieldset>
+              ) : <p className="text-sm text-muted-foreground">{t('hrForms.signatureNameHint')}</p>}
+              <Button disabled={busy || !name || !fonts || !style}>{t('hrForms.saveSignature')}</Button>
             </form>
-            <p className="text-[13px] text-muted-foreground">{t('hrForms.signatureFile')}</p>
           </Card>
           <p className="text-[13px] text-muted-foreground">{t('hrForms.signatureReplaceNote')}</p>
         </>

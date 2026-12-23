@@ -9,7 +9,7 @@ leave request (Step 1 design, `2026-11-13-uniform-hr-pdfs-design.md`, "approve")
 - The second signature redraws the same signed copy (one signed row per serial). Every signature is its own audit event.
 - A new signature image is used only on papers signed after it; a signed paper keeps the version it was signed with.
 - The leave request is signable only once the leave is approved (as before); the rule «only the decider signs» is dropped.
-- «توقيعي»: draw on screen or upload PNG/JPG; the saved one is shown; replaceable by its owner; old versions kept.
+- «توقيعي» (changed by the owner, 2026-12-23): the signer types a name and picks one of five styles (رقعة, نستعليق, نسخ مائل, كوفي, رقعة بخط تحت الاسم); drawing and uploading left the page. The browser draws the picture and sends it as a PNG to the same endpoint, so the API, the stored versions and the papers are unchanged. The saved one is shown; replaceable by its owner; old versions kept. The employee's own signature on an early-leave permission is still drawn.
 
 ## Lines per paper
 
