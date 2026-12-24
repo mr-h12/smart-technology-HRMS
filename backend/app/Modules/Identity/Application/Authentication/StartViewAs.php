@@ -36,7 +36,7 @@ final class StartViewAs
             $target->is($developer) => 'self',
             RolePermissions::holds((string) $target->role_id, ViewAs::ABILITY) => 'not_allowed',
             // A locked target's session would be refused on the next request, signing the developer out.
-            ! $target->canSignIn(now()) => 'inactive',
+            ! $target->canSignIn() => 'inactive',
             default => null,
         };
         if ($refusal !== null) {

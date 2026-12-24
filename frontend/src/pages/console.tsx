@@ -184,7 +184,6 @@ export function AccountsPage() {
     setActErr(undefined)
     send(`/users/${u.id}/${u.is_active ? 'deactivate' : 'reactivate'}`, { method: 'PATCH' }).catch(setActErr)
   }
-  const now = new Date()
   return (
     <div className="space-y-6">
       <PageHeader
@@ -221,7 +220,6 @@ export function AccountsPage() {
             cell: (u) => (
               <div className="flex flex-wrap gap-1">
                 <StatusBadge variant={u.is_active ? 'success' : 'neutral'} label={t(u.is_active ? 'console.active' : 'console.inactive')} />
-                {u.locked_until && new Date(u.locked_until) > now && <StatusBadge variant="danger" label={t('console.locked')} />}
               </div>
             ),
           }}

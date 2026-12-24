@@ -169,7 +169,7 @@ final class UserAdministration
         if ($user->is_active === $active) {
             return;
         }
-        $user->fill($active ? ['is_active' => true, 'failed_login_attempts' => 0, 'locked_until' => null] : ['is_active' => false]);
+        $user->fill(['is_active' => $active]);
         $changed = $user->getDirty();
         $old = array_intersect_key($user->getOriginal(), $changed);
         $user->save();
@@ -206,7 +206,7 @@ final class UserAdministration
 
         DB::transaction(function () use ($id, $password): void {
             $user = $this->target($id);
-            $user->update(['password' => $password, 'failed_login_attempts' => 0, 'locked_until' => null]);
+            $user->update(['password' => $password]);
             $user->revokeSessions();
             AuditLog::record(IdentityAuditEvents::PASSWORD_SET, 'users', (string) $user->id);
         });
@@ -304,7 +304,7 @@ final class UserAdministration
         $role = $m->role;
 
         return [
-            ...Arr::only($m->toArray(), ['id', 'name', 'email', 'is_active', 'locked_until', 'failed_login_attempts', 'created_at']),
+            ...Arr::only($m->toArray(), ['id', 'name', 'email', 'is_active', 'created_at']),
             'role' => $role === null ? null : self::role($role),
             'manageable' => $this->manageable((string) $m->role_id),
         ];

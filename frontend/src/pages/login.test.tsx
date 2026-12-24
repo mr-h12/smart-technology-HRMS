@@ -28,12 +28,12 @@ test('signs in, stores the token and opens the app', async () => {
 })
 
 test('shows the translated refusal', async () => {
-  mockFetch({ 'POST /api/v1/auth/login': () => json(423, { error: { code: 'account_locked', message: 'x' } }) })
+  mockFetch({ 'POST /api/v1/auth/login': () => json(429, { error: { code: 'rate_limited', message: 'x' } }) })
   renderApp('/login')
   await user.type(screen.getByLabelText('البريد الإلكتروني'), 'hr@smart.test')
   await user.type(screen.getByLabelText('كلمة المرور'), 'secret123')
   await user.click(screen.getByRole('button', { name: 'تسجيل الدخول' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('تم قفل الحساب لتكرار محاولات الدخول الفاشلة. يرجى التواصل مع مسؤول النظام.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('تم تجاوز الحد المسموح به من المحاولات. يرجى المحاولة بعد دقيقة.')
 })
 
 test.each([

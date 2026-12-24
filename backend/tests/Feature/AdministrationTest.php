@@ -65,9 +65,9 @@ class AdministrationTest extends TestCase
         $this->assertDatabaseHas('audit_log', ['event' => 'PASSWORD_SET', 'entity_id' => $m->id, 'new_values' => null]);
     }
 
-    public function test_password_set_unlocks_a_locked_account(): void
+    public function test_the_password_must_be_text_and_the_new_one_signs_in(): void
     {
-        $m = $this->makeUser('manager', ['failed_login_attempts' => 5, 'locked_until' => now()->addMinutes(30)]);
+        $m = $this->makeUser('manager');
         $this->signIn('developer');
         $this->putJson("/api/v1/users/{$m->id}/password", ['password' => []])->assertStatus(422);
         $this->putJson("/api/v1/users/{$m->id}/password", ['password' => 'newpass99'])->assertNoContent();
