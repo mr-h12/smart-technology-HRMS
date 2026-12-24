@@ -32,7 +32,7 @@ class PayrollPayoutApiTest extends TestCase
     /** @return array<string, mixed> */
     private function body(Period $p, string $id, string $amount = '100'): array
     {
-        return ['version' => $this->periodVersion($p), 'employee_id' => $id, 'amount' => $amount, 'paid_on' => '2026-11-05', 'method' => 'cash'];
+        return ['idempotency_key' => fake()->uuid(), 'version' => $this->periodVersion($p), 'employee_id' => $id, 'amount' => $amount, 'paid_on' => '2026-11-05', 'method' => 'cash'];
     }
 
     /** @return array<string, mixed> */
@@ -58,6 +58,18 @@ class PayrollPayoutApiTest extends TestCase
         foreach ($routes as $path => $body) {
             $this->postJson(self::URL.$path, $body)->assertForbidden()->assertJsonPath('error.code', 'permission_denied');
         }
+    }
+
+    public function test_a_repeated_key_pays_once(): void
+    {
+        [$p, $id] = $this->payoutPeriod();
+        $body = $this->body($p, $id, '100');
+        $this->postJson(self::URL.'/payments', $body)->assertOk();
+        $retry = ['version' => $this->periodVersion($p)] + $body;
+        $this->postJson(self::URL.'/payments', $retry)->assertOk()->assertJsonCount(1, 'data.lines.0.payout.payments')->assertJsonPath('data.lines.0.payout.paid', '100.000000');
+        $this->postJson(self::URL.'/payments', ['amount' => '50'] + $retry)->assertStatus(409)->assertJsonPath('error.code', 'concurrency_conflict');
+        $this->postJson(self::URL.'/payments', ['idempotency_key' => 'x'] + $retry)->assertStatus(422);
+        $this->postJson(self::URL.'/payments', $this->body($p, $id, '100'))->assertOk()->assertJsonCount(2, 'data.lines.0.payout.payments');
     }
 
     public function test_ceo_reads_payout_columns_on_get(): void

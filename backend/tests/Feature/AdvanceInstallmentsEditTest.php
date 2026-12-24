@@ -92,10 +92,20 @@ class AdvanceInstallmentsEditTest extends TestCase
         $this->save($e, $a, [['2027-01-26', '3000']], $v)->assertStatus(409);
     }
 
+    public function test_the_replaced_rows_are_kept_as_deleted_and_the_same_dates_save_again(): void
+    {
+        [$e, $a] = $this->advance('engineer', '2026-11-20', '3000', 3, '2027-01-26');
+        $this->save($e, $a, [['2027-01-26', '1000'], ['2027-02-26', '2000']])->assertOk()->assertJsonCount(2, 'data.advances.0.installments_schedule');
+        $this->save($e, $a, [['2027-01-26', '3000']])->assertOk()->assertJsonCount(1, 'data.advances.0.installments_schedule');
+
+        $rows = DB::table('advance_installments')->where('advance_id', $a);
+        $this->assertSame([1, 5], [(clone $rows)->whereNull('deleted_at')->count(), (clone $rows)->whereNotNull('deleted_at')->count()]);
+    }
+
     public function test_rows_added_into_a_closed_period_to_an_advance_without_rows_are_423(): void
     {
         $e = $this->employee('office');
-        $a = $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => '2026-10-02', 'amount' => '90', 'installments' => 1])->assertCreated()->json('data.advances.0.id');
+        $a = $this->postJson(self::BASE."/employees/{$e}/advances", ['idempotency_key' => fake()->uuid(), 'date' => '2026-10-02', 'amount' => '90', 'installments' => 1])->assertCreated()->json('data.advances.0.id');
         $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
         app(AttendanceLocks::class)->lock($p->group, $p->start, true);
         app(PayrollClose::class)->close($p, null);
@@ -106,7 +116,7 @@ class AdvanceInstallmentsEditTest extends TestCase
     public function test_a_plan_save_that_regenerates_cash_rows_in_a_closed_period_is_423(): void
     {
         $e = $this->employee('office');
-        $a = $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => '2026-10-02', 'amount' => '90', 'installments' => 3, 'due_date' => '2026-10-20', 'deduct_from_salary' => false])->assertCreated()->json('data.advances.0');
+        $a = $this->postJson(self::BASE."/employees/{$e}/advances", ['idempotency_key' => fake()->uuid(), 'date' => '2026-10-02', 'amount' => '90', 'installments' => 3, 'due_date' => '2026-10-20', 'deduct_from_salary' => false])->assertCreated()->json('data.advances.0');
         $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
         app(AttendanceLocks::class)->lock($p->group, $p->start, true);
         app(PayrollClose::class)->close($p, null);
@@ -117,7 +127,7 @@ class AdvanceInstallmentsEditTest extends TestCase
     public function test_deduct_from_salary_sent_as_zero_makes_cash_rows(): void
     {
         $e = $this->employee('engineer');
-        $r = $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => '2026-11-20', 'amount' => '300', 'installments' => 2, 'due_date' => '2027-01-26', 'deduct_from_salary' => 0])->assertCreated();
+        $r = $this->postJson(self::BASE."/employees/{$e}/advances", ['idempotency_key' => fake()->uuid(), 'date' => '2026-11-20', 'amount' => '300', 'installments' => 2, 'due_date' => '2027-01-26', 'deduct_from_salary' => 0])->assertCreated();
 
         $this->assertSame([false, false], array_column($r->json('data.advances.0.installments_schedule'), 'deduct_from_salary'));
     }
@@ -135,7 +145,7 @@ class AdvanceInstallmentsEditTest extends TestCase
     private function advance(string $type, string $date, string $amount, int $n, string $due): array
     {
         $e = $this->employee($type);
-        $id = $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => $date, 'amount' => $amount, 'installments' => $n, 'due_date' => $due])->assertCreated()->json('data.advances.0.id');
+        $id = $this->postJson(self::BASE."/employees/{$e}/advances", ['idempotency_key' => fake()->uuid(), 'date' => $date, 'amount' => $amount, 'installments' => $n, 'due_date' => $due])->assertCreated()->json('data.advances.0.id');
 
         return [$e, $id];
     }

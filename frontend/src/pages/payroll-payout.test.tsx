@@ -138,7 +138,7 @@ test('pay dialog defaults amount to the remaining and date to today and posts ve
   expect(within(dlg).getByLabelText('تاريخ الصرف')).toHaveValue(today)
   await user.click(within(dlg).getByRole('button', { name: 'صرف' }))
   await vi.waitFor(() => expect(sent(t.calls, '/payments')).toBeTruthy())
-  expect(JSON.parse(String(sent(t.calls, '/payments')!.init!.body))).toEqual({ version: 3, employee_id: 'e2', amount: '400.00', paid_on: today, method: 'cash' })
+  expect(JSON.parse(String(sent(t.calls, '/payments')!.init!.body))).toEqual({ version: 3, employee_id: 'e2', amount: '400.00', paid_on: today, method: 'cash', idempotency_key: expect.any(String) })
 })
 
 test('pay dialog refuses a third decimal, a future date and a date before the period start before posting', async () => {

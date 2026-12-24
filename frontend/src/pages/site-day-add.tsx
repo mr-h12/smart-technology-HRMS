@@ -1,5 +1,6 @@
 import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
+import { newRequestId } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
 import { asciiDigits, ErrorBanner, localName, type Row, toErrs } from '@/components/form'
 import { Button } from '@/components/ui/button'
@@ -14,15 +15,6 @@ type Match = { id: string; code: number; name_ar: string; name_en: string | null
 type Found = { match: Match | null; ambiguous: boolean }
 
 const GENDERS = ['male', 'female'] as const
-
-/**
- * A new form id per form: the API returns the first answer for a repeat, so a double tap or a retry adds one worker (owner, 2026-11-19).
- * A v4 UUID either way: crypto.randomUUID needs a secure context (HTTPS or localhost) and a recent browser, getRandomValues works on plain
- * HTTP and old phones too, and the API validates the id as a UUID (review of #72, Youssef 2026-11-19).
- */
-export const newRequestId = (): string =>
-  globalThis.crypto?.randomUUID?.() ??
-  '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16))
 
 /**
  * Find a day laborer by their code or full name to add to today's crew, or add a new one with a proposed daily wage for HR to review.

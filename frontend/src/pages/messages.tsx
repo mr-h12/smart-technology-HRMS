@@ -1,5 +1,5 @@
 import { Copy, FileText, MessageCircle, Send } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/common/PageHeader'
 import { type Errs, ErrorBanner, FormDialog, type Row, SelectField } from '@/components/form'
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/misc'
 import { useAuth } from '@/lib/auth'
-import { useApi, useSave } from '@/lib/query'
+import { useApi, useIdempotencyKey, useSave } from '@/lib/query'
 import { EmailStatus, type Message, MessageFields, NAME_TOKEN, openWhatsApp } from './employee-messages'
 
 const TYPES = ['office', 'engineer', 'permanent_worker', 'day_laborer'] as const
@@ -150,8 +150,7 @@ function PayslipCard({ onSent }: { onSent: (r: Result) => void }) {
   const { t } = useTranslation()
   const save = useSave()
   // One key per send: a retry after a lost answer reuses it (the server answers the first result); a new choice or a done send gets a new one.
-  const key = useRef<{ of: string; id: string } | undefined>(undefined)
-  const keyFor = (of: string) => (key.current?.of === of ? key.current : (key.current = { of, id: crypto.randomUUID() })).id
+  const { keyFor, done } = useIdempotencyKey()
   const { data, err } = useApi<{ items: ApprovedPeriod[] }>('/messages/payslips/periods')
   const periods = data?.items ?? []
   const label = (p: ApprovedPeriod) => `${t(`enum.type.${p.group}`)}: ${p.start} → ${p.end}`
@@ -172,7 +171,7 @@ function PayslipCard({ onSent }: { onSent: (r: Result) => void }) {
             const idempotency_key = keyFor(`${f.period}|${f.channel}`)
             return save<Result>(f.channel === 'email' ? '/messages/payslips/email' : '/messages/payslips', { method: 'POST', body: { group, period_start, idempotency_key } }, ['/employees/'])
           }}
-          onDone={(r) => { key.current = undefined; onSent(r) }}
+          onDone={(r) => { done(); onSent(r) }}
           shown={['period', 'channel', 'group', 'period_start', 'idempotency_key']}
         >
           {(f) => (

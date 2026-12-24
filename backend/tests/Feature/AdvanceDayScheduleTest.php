@@ -115,6 +115,32 @@ class AdvanceDayScheduleTest extends TestCase
         $this->assertSame(0, EmployeeAdvance::where(['employee_id' => $this->e, 'source' => 'day'])->count());
     }
 
+    public function test_the_day_and_the_schedule_lock_in_the_order_a_day_edit_does(): void
+    {
+        $this->save('300', null)->assertOk();
+        $order = function (callable $write): array {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $write();
+            $locks = [];
+            foreach (DB::getQueryLog() as $q) {
+                $locks[] = match (true) {
+                    str_contains($q['query'], 'pg_advisory_xact_lock') && str_starts_with((string) $q['bindings'][0], 'advances:') => 'advances',
+                    str_contains($q['query'], '"attendance_days"') && str_contains($q['query'], 'for update') => 'day',
+                    default => null,
+                };
+            }
+            DB::disableQueryLog();
+
+            return array_values(array_unique(array_filter($locks)));
+        };
+        $day = $order(fn () => $this->save('200', 1)->assertOk());
+        $this->assertSame(['day', 'advances'], $day);
+        app(AdvanceWrites::class)->setPlan($this->e, null, self::DATE, 3, null, '2026-11-01', false);
+        $a = EmployeeAdvance::where(['employee_id' => $this->e, 'source' => 'day'])->firstOrFail();
+        $this->assertSame($day, $order(fn () => $this->edit($a, [['2026-11-01', '450']], '450')->assertOk()));
+    }
+
     public function test_hr_changes_the_day_amount_and_the_schedule_together(): void
     {
         $a = $this->scheduled();
@@ -134,7 +160,7 @@ class AdvanceDayScheduleTest extends TestCase
         $a = $this->scheduled();
         $this->edit($a, [['2026-11-01', '300'], ['2026-11-26', '300']], '600')->assertOk();
 
-        $r = $this->postJson("/api/v1/advances/employees/{$this->e}/repayments", ['advance_id' => $a->id, 'date' => '2026-10-27', 'amount' => '300'])->assertCreated();
+        $r = $this->postJson("/api/v1/advances/employees/{$this->e}/repayments", ['idempotency_key' => fake()->uuid(), 'advance_id' => $a->id, 'date' => '2026-10-27', 'amount' => '300'])->assertCreated();
 
         $this->assertSame('300.000000', $r->json('data.advances.0.balance'));
         $this->assertSame('2026-11-26', $r->json('data.advances.0.next_due'));
@@ -170,7 +196,7 @@ class AdvanceDayScheduleTest extends TestCase
 
     public function test_a_manual_advance_takes_no_day_amount(): void
     {
-        $this->postJson("/api/v1/advances/employees/{$this->e}/advances", ['date' => '2026-10-20', 'amount' => '300', 'installments' => 3, 'due_date' => '2026-11-01'])->assertCreated();
+        $this->postJson("/api/v1/advances/employees/{$this->e}/advances", ['idempotency_key' => fake()->uuid(), 'date' => '2026-10-20', 'amount' => '300', 'installments' => 3, 'due_date' => '2026-11-01'])->assertCreated();
         $a = EmployeeAdvance::where(['employee_id' => $this->e, 'source' => 'manual'])->firstOrFail();
 
         $this->edit($a, [['2026-11-01', '300'], ['2026-11-26', '300']], '600')->assertStatus(422)->assertJsonPath('error.details.0.field', 'day_amount');

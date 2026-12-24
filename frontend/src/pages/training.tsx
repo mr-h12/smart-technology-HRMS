@@ -5,16 +5,17 @@ import { toast } from 'sonner'
 import { RowActions } from '@/components/common/RowActions'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
-import { type Controlled, type Errs, Field, FormDialog, localName, type Row, TextField } from '@/components/form'
+import { type Controlled, ErrorBanner, type Errs, Field, FormDialog, localName, type Row, TextField } from '@/components/form'
 import { downloadFile } from '@/components/PdfPanel'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/misc'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAuth } from '@/lib/auth'
-import { useApi, useSave } from '@/lib/query'
+import { useApi, usePagedList, useSave } from '@/lib/query'
 import { EmployeeCombobox } from './leave-dialogs'
-import { ListCard } from './sites'
+import { ListCard, PAGE } from './sites'
 
 export type Course = { id: string; title: string; provider: string | null; start_date: string; end_date: string; location: string | null; note: string | null; enrolled: number; completed: number; version: number }
 type Status = 'enrolled' | 'completed' | 'absent'
@@ -38,15 +39,14 @@ export function TrainingPage() {
   const { can } = useAuth()
   const manage = can('training.manage')
   const save = useSave()
-  const { data, err, ready } = useApi<{ items: Course[] }>(COURSES)
+  const { rows, err, loading, page } = usePagedList<Course>(COURSES, PAGE)
   const [edit, setEdit] = useState<Course>()
   const [open, setOpen] = useState<Course>()
-  const rows = data?.items ?? []
   const remove = (c: Course) => save(`${COURSES}/${c.id}`, { method: 'DELETE', body: { version: c.version } }, [COURSES]).then(() => toast.success(t('training.deleted'))).catch(toastErr)
   return (
     <div className="space-y-6">
       <PageHeader title={t('training.page')} description={t('training.description')} />
-      <ListCard title={t('training.list')} description={t('training.listHint')} action={manage && <CourseDialog />} err={err} loading={!ready} empty={!rows.length} icon={GraduationCap}>
+      <ListCard title={t('training.list')} description={t('training.listHint')} action={manage && <CourseDialog />} err={err} loading={loading} empty={!rows.length} icon={GraduationCap} page={page}>
         <Table>
           <TableHeader>
             <TableRow>
@@ -132,7 +132,7 @@ function PeopleDialog({ course: c, onClose }: { course: Course; onClose: () => v
   const manage = can('training.manage')
   const save = useSave()
   const path = `${COURSES}/${c.id}/enrolments`
-  const { data } = useApi<{ items: Enrolment[] }>(path)
+  const { data, err } = useApi<{ items: Enrolment[] }>(path)
   const [adding, setAdding] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const [uploadFor, setUploadFor] = useState<Enrolment>()
@@ -159,7 +159,8 @@ function PeopleDialog({ course: c, onClose }: { course: Course; onClose: () => v
         <DialogBody className="space-y-4">
           {manage && <div className="flex justify-end"><Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}><Plus aria-hidden />{t('training.enrol')}</Button></div>}
           {manage && <input ref={input} type="file" accept={CERT_ACCEPT} className="sr-only" aria-label={t('training.uploadCert')} onChange={(ev) => { const f = ev.target.files?.[0]; if (f) upload(f); ev.target.value = '' }} />}
-          {!data?.items.length ? (
+          <ErrorBanner err={err} shown={[]} />
+          {!data ? !err && <Skeleton className="h-16" /> : !data.items.length ? (
             <p className="text-sm text-muted-foreground">{t('training.noPeople')}</p>
           ) : (
             <ul className="divide-y rounded-lg border text-sm">

@@ -342,7 +342,7 @@ test('«تسجيل سداد» previews the new schedule and posts date, amount a
   await user.type(d.getByRole('textbox', { name: 'ملاحظة' }), 'نقدًا')
   await user.click(d.getByRole('button', { name: 'حفظ' }))
   await waitFor(() => expect(post).toHaveBeenCalled())
-  expect(body(post)).toEqual({ advance_id: 'a1', date: '2026-11-28', amount: '40', note: 'نقدًا' })
+  expect(body(post)).toEqual({ advance_id: 'a1', date: '2026-11-28', amount: '40', note: 'نقدًا', idempotency_key: expect.any(String) })
 })
 
 test('«إضافة سلفة» posts date, amount, installments and note', async () => {
@@ -358,7 +358,37 @@ test('«إضافة سلفة» posts date, amount, installments and note', async 
   await user.type(d.getByRole('textbox', { name: 'ملاحظة' }), 'رصيد افتتاحي')
   await user.click(d.getByRole('button', { name: 'حفظ' }))
   await waitFor(() => expect(post).toHaveBeenCalled())
-  expect(body(post)).toEqual({ date: '2026-11-28', amount: '300', installments: 3, note: 'رصيد افتتاحي', deduct_from_salary: true })
+  expect(body(post)).toEqual({ date: '2026-11-28', amount: '300', installments: 3, note: 'رصيد افتتاحي', deduct_from_salary: true, idempotency_key: expect.any(String) })
+})
+
+test('a retry after a lost answer sends the same key, and another amount or the next advance a new one', async () => {
+  const keys: string[] = []
+  let fail = true
+  const post = vi.fn((_url: string, init?: RequestInit) => {
+    keys.push((JSON.parse(String(init?.body)) as { idempotency_key: string }).idempotency_key)
+    return fail ? json(500, { error: { code: 'internal', message: 'خطأ' } }) : json(201, { data: ledger() })
+  })
+  setup(ledger([]), { 'POST /api/v1/advances/employees/e1/advances': post })
+  const user = u()
+  const open = async (amount: string) => {
+    await user.click(await screen.findByRole('button', { name: 'إضافة سلفة' }))
+    const d = await dialog('إضافة سلفة')
+    await user.type(d.getByRole('textbox', { name: 'المبلغ' }), amount)
+    return d
+  }
+  const d = await open('300')
+  const save = async (n: number) => { await user.click(d.getByRole('button', { name: 'حفظ' })); await waitFor(() => expect(keys).toHaveLength(n)); await waitFor(() => expect(d.getByRole('button', { name: 'حفظ' })).toBeEnabled()) }
+  await save(1)
+  await save(2)
+  await user.type(d.getByRole('textbox', { name: 'المبلغ' }), '0')
+  fail = false
+  await user.click(d.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  const again = await open('3000')
+  await user.click(again.getByRole('button', { name: 'حفظ' }))
+  await waitFor(() => expect(keys).toHaveLength(4))
+  expect(keys[1]).toBe(keys[0])
+  expect(new Set(keys).size).toBe(3)
 })
 
 test('deleting an advance needs a reason and sends it with the version', async () => {

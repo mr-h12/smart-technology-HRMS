@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { type Errs, Field, FormDialog, TextField, cairoToday, asciiDigits, type Row, useMoney } from '@/components/form'
+import { ErrorBanner, type Errs, Field, FormDialog, TextField, cairoToday, asciiDigits, type Row, useMoney } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
 import { Plus, X } from 'lucide-react'
 import { ADVANCES, addsUp, type Advance, ledgerPath, repayKind, sumMoney, previewSchedule, type Repayment, splitEqual } from '@/lib/advances'
 import { ApiError } from '@/lib/api'
-import { useApi, useSave } from '@/lib/query'
+import { useApi, useIdempotencyKey, useSave } from '@/lib/query'
 
 const REFUSALS = ['repayment_exceeds_balance', 'employee_not_employed', 'advance_has_repayments', 'date_out_of_range', 'due_date_before_advance', 'advances_override_exceeds_balance']
 /** The «الخصم من المرتب» shortcut: on is the default; off makes every open installment a cash one. */
@@ -75,7 +75,8 @@ type Limit = { base: string; owed: string; same_period: KindLimit; installments:
 function LimitHint({ employeeId, date }: { employeeId: string; date: string }) {
   const { t } = useTranslation()
   const money = useMoney()
-  const { data } = useApi<Limit>(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${ledgerPath(employeeId)}/limit?date=${date}` : null, { fresh: true })
+  const { data, err } = useApi<Limit>(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${ledgerPath(employeeId)}/limit?date=${date}` : null, { fresh: true })
+  if (err) return <ErrorBanner err={err} shown={['date']} />
   if (!data || (!data.same_period && !data.installments)) return null
   const row = (k: KindLimit) => (k ? t('advances.limit.value', { available: money(k.available), limit: money(k.limit) }) : t('advances.limit.none'))
   return (
@@ -91,6 +92,7 @@ function LimitHint({ employeeId, date }: { employeeId: string; date: string }) {
 export function AddAdvance({ employeeId }: { employeeId: string }) {
   const { t } = useTranslation()
   const write = useWrite(employeeId)
+  const { keyFor, done } = useIdempotencyKey()
   const ns = 'add-'
   return (
     <FormDialog
@@ -99,7 +101,11 @@ export function AddAdvance({ employeeId }: { employeeId: string }) {
       trigger={<Button type="button" variant="outline">{t('advances.add.open')}</Button>}
       init={{ date: cairoToday(), amount: '', installments: '1', due_date: '', note: '', deduct: 'true' }}
       validate={(f): Errs => (f.amount.trim() ? {} : { amount: t('advances.error.amount_required') })}
-      submit={(f: Row) => write('/advances', 'POST', { date: f.date, amount: asciiDigits(f.amount).trim(), installments: whole(asciiDigits(f.installments)), ...(f.due_date && { due_date: f.due_date }), note: f.note.trim() || null, deduct_from_salary: f.deduct === 'true' })}
+      submit={(f: Row) => {
+        const body = { date: f.date, amount: asciiDigits(f.amount).trim(), installments: whole(asciiDigits(f.installments)), ...(f.due_date && { due_date: f.due_date }), note: f.note.trim() || null, deduct_from_salary: f.deduct === 'true' }
+        return write('/advances', 'POST', { ...body, idempotency_key: keyFor(JSON.stringify(body)) })
+      }}
+      onDone={done}
       shown={['date', 'amount', 'installments', 'due_date', 'note', 'deduct_from_salary']}
     >
       {({ values, set, errs }) => (
@@ -153,6 +159,7 @@ const kept = (rows: { date: string }[], v: Row) => rows.length > 0 && rows.lengt
 export function RepayDialog({ employeeId, advance: a }: { employeeId: string; advance: Advance }) {
   const { t } = useTranslation()
   const write = useWrite(employeeId)
+  const { keyFor, done } = useIdempotencyKey()
   const ns = 'repay-'
   return (
     <FormDialog
@@ -162,7 +169,11 @@ export function RepayDialog({ employeeId, advance: a }: { employeeId: string; ad
       init={{ date: cairoToday(), amount: '', note: '' }}
       reloadKey={a.version ?? 0}
       validate={(f): Errs => (f.amount.trim() ? {} : { amount: t('advances.error.amount_required') })}
-      submit={(f: Row) => write('/repayments', 'POST', { ...target(a), date: f.date, amount: asciiDigits(f.amount).trim(), note: f.note.trim() || null })}
+      submit={(f: Row) => {
+        const body = { ...target(a), date: f.date, amount: asciiDigits(f.amount).trim(), note: f.note.trim() || null }
+        return write('/repayments', 'POST', { ...body, idempotency_key: keyFor(JSON.stringify(body)) })
+      }}
+      onDone={done}
       shown={['date', 'amount', 'note', 'advance_id', 'day']}
     >
       {({ values, set, errs }) => (

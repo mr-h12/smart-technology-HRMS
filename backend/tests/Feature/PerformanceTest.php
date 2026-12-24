@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\Identity\Infrastructure\Eloquent\User;
+use App\Modules\Notifications\Infrastructure\Eloquent\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -99,17 +100,19 @@ final class PerformanceTest extends TestCase
 
         $this->actingAs($this->hr, 'api');
         $this->assertSame(1, $this->getJson('/api/v1/notifications/pending-counts')->json('data.performance_reviews'));
-        $this->assertDatabaseHas('notifications', ['user_id' => $this->hr->id, 'type' => 'performance_submitted', 'ref' => $r['id']]);
+        $sent = fn (string $type, User $to) => Notification::where(['user_id' => $to->id, 'type' => $type, 'data->review_id' => $r['id']])->count();
+        $this->assertSame(1, $sent('performance_submitted', $this->hr));
         $this->assertContains('performance_submitted', array_column($this->getJson('/api/v1/notifications')->assertOk()->json('data'), 'type'));
         $this->postJson("/api/v1/performance/reviews/{$r['id']}/return", ['reason' => ' ', 'version' => $r['version']])->assertUnprocessable();
         $r = $this->postJson("/api/v1/performance/reviews/{$r['id']}/return", ['reason' => 'راجع درجة السلامة', 'version' => $r['version']])->assertOk()->json('data');
         $this->assertSame(['returned', 'راجع درجة السلامة'], [$r['status'], $r['return_reason']]);
-        $this->assertDatabaseHas('notifications', ['user_id' => $this->m->id, 'type' => 'performance_returned', 'ref' => $r['id']]);
+        $this->assertSame(1, $sent('performance_returned', $this->m));
 
         $this->actingAs($this->m, 'api');
         $r = $this->review($c, $this->worker, ['scores' => $this->scores(4), 'version' => $r['version']])->assertOk()->json('data');
         $this->assertSame(['returned', '4.00'], [$r['status'], $r['score']]);
         $r = $this->postJson("/api/v1/performance/reviews/{$r['id']}/submit", ['version' => $r['version']])->assertOk()->json('data');
+        $this->assertSame(2, $sent('performance_submitted', $this->hr));   // handed in again on the same day: a notice of its own
         $this->postJson("/api/v1/performance/reviews/{$r['id']}/approve", ['version' => $r['version']])->assertForbidden();
 
         $this->actingAs($this->hr, 'api');

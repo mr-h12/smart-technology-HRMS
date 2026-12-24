@@ -79,7 +79,7 @@ final class RecruitmentTest extends TestCase
         $this->deleteJson("/api/v1/jobs/{$job['id']}", ['version' => $closed['version']])->assertStatus(422);   // it has candidates
         $empty = $this->job();
         $this->deleteJson("/api/v1/jobs/{$empty['id']}", ['version' => 1])->assertNoContent();
-        $this->assertSame([$job['id']], array_column($this->getJson('/api/v1/jobs')->json('data.items'), 'id'));
+        $this->assertSame([$job['id']], array_column($this->getJson('/api/v1/jobs')->json('data'), 'id'));
     }
 
     public function test_stages_move_forward_in_order_and_close_with_a_reason(): void

@@ -35,7 +35,7 @@ class AdvanceLimitTest extends TestCase
     /** @param  array<string, mixed>  $extra */
     private function add(string $e, string $amount, int $n = 1, string $date = '2026-12-10', array $extra = [])
     {
-        return $this->postJson("/api/v1/advances/employees/{$e}/advances", ['date' => $date, 'amount' => $amount, 'installments' => $n, ...$extra]);
+        return $this->postJson("/api/v1/advances/employees/{$e}/advances", ['idempotency_key' => fake()->uuid(), 'date' => $date, 'amount' => $amount, 'installments' => $n, ...$extra]);
     }
 
     public function test_blank_settings_are_no_limit(): void
@@ -81,7 +81,7 @@ class AdvanceLimitTest extends TestCase
         $this->add($e, '1', date: '2026-12-13')->assertStatus(422);
 
         $id = (string) EmployeeAdvance::where(['employee_id' => $e, 'date' => '2026-12-10'])->value('id');
-        $this->postJson("/api/v1/advances/employees/{$e}/repayments", ['advance_id' => $id, 'date' => '2026-12-14', 'amount' => '1000'])->assertCreated();
+        $this->postJson("/api/v1/advances/employees/{$e}/repayments", ['idempotency_key' => fake()->uuid(), 'advance_id' => $id, 'date' => '2026-12-14', 'amount' => '1000'])->assertCreated();
         $this->add($e, '1000', date: '2026-12-15')->assertCreated();
     }
 

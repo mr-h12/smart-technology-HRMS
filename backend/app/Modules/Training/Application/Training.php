@@ -8,6 +8,7 @@ use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Training\Infrastructure\Eloquent\TrainingCourse;
 use App\Modules\Training\Infrastructure\Eloquent\TrainingEnrolment;
 use App\Support\Database\ConcurrencyConflict;
+use App\Support\Http\Paginates;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
@@ -24,16 +25,19 @@ use Throwable;
  */
 final class Training
 {
+    use Paginates;
+
     public const CERT_EXT = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
 
-    /** @return list<array<string, mixed>> newest start first */
-    public function courses(): array
+    /** @return array{data: list<array<string, mixed>>, pagination: array{page: int, per_page: int, total: int, total_pages: int, has_next_page: bool, has_previous_page: bool}} newest first */
+    public function courses(int $perPage): array
     {
-        $counts = TrainingEnrolment::query()->groupBy('course_id')
-            ->selectRaw("course_id, count(*) as enrolled, count(*) filter (where status = 'completed') as completed")->get()->keyBy('course_id');
+        return $this->page(TrainingCourse::query()->orderByDesc('start_date')->orderByDesc('id'), $perPage, rows: function (array $courses): array {
+            $counts = TrainingEnrolment::query()->whereIn('course_id', array_map(fn (TrainingCourse $c) => $c->id, $courses))->groupBy('course_id')
+                ->selectRaw("course_id, count(*) as enrolled, count(*) filter (where status = 'completed') as completed")->get()->keyBy('course_id');
 
-        return array_values(TrainingCourse::query()->orderByDesc('start_date')->orderByDesc('id')->get()
-            ->map(fn (TrainingCourse $c) => self::course($c, $counts->get($c->getKey())))->all());
+            return array_map(fn (TrainingCourse $c) => self::course($c, $counts->get($c->getKey())), $courses);
+        });
     }
 
     /**

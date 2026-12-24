@@ -51,6 +51,7 @@ final class PayrollRules
 
     public const PAYMENT = [
         ...self::PAYMENT_COMMON,
+        'idempotency_key' => AdvanceRules::KEY,
         'employee_id' => ['required', 'uuid'],
         'amount' => ['required', 'string', 'regex:/^\d+(\.\d{1,2})?\z/', 'gt:0'],
     ];

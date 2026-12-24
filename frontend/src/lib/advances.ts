@@ -31,6 +31,12 @@ const units = (s: string) => {
 }
 const text = (n: bigint) => `${n / SCALE}.${String(n % SCALE).padStart(6, '0')}`
 
+/** The server's decimal string at 2 decimals, half up, as HR would type it: '4625.505000' → '4625.51', '1500.000000' → '1500'. Never through a float. */
+export function round2(amount: string): string {
+  const cents = (units(amount) + 5_000n) / 10_000n
+  return cents % 100n ? `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`.replace(/0$/, '') : String(cents / 100n)
+}
+
 /**
  * The installments the dialogs preview before a save: what the advance still owes (amount less the installments of ended periods and the
  * repayments, `repayment` being one not yet saved) spread over the `count` less those ended, each the remaining balance divided by the

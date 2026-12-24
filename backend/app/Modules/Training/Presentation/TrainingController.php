@@ -25,7 +25,10 @@ final class TrainingController
 
     public function courses(Request $request): JsonResponse
     {
-        return ApiEnvelope::single($request, ['items' => $this->training->courses()]);
+        $data = $request->validate(['page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
+        $page = $this->training->courses((int) ($data['per_page'] ?? 20));
+
+        return ApiEnvelope::collection($request, $page['data'], $page['pagination']);
     }
 
     public function addCourse(Request $request): JsonResponse

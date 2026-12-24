@@ -105,7 +105,7 @@ class AdvanceOverrideTest extends TestCase
         $e = $this->owing('100', 1);
         $this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '100', 'reason' => 'Settle it'])->assertCreated();
 
-        $this->postJson("/api/v1/advances/employees/{$e}/repayments", ['advance_id' => EmployeeAdvance::value('id'), 'date' => '2026-10-20', 'amount' => '60'])
+        $this->postJson("/api/v1/advances/employees/{$e}/repayments", ['idempotency_key' => fake()->uuid(), 'advance_id' => EmployeeAdvance::value('id'), 'date' => '2026-10-20', 'amount' => '60'])
             ->assertStatus(422)->assertJsonPath('error.code', 'advances_override_exceeds_balance');
 
         $this->assertSame(0, DB::table('advance_repayments')->count());
@@ -127,7 +127,7 @@ class AdvanceOverrideTest extends TestCase
         $e = $this->owing('100', 1);
         $this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '40', 'reason' => 'Part'])->assertCreated();
 
-        $this->postJson("/api/v1/advances/employees/{$e}/repayments", ['advance_id' => EmployeeAdvance::value('id'), 'date' => '2026-10-20', 'amount' => '60'])->assertCreated();
+        $this->postJson("/api/v1/advances/employees/{$e}/repayments", ['idempotency_key' => fake()->uuid(), 'advance_id' => EmployeeAdvance::value('id'), 'date' => '2026-10-20', 'amount' => '60'])->assertCreated();
     }
 
     private function owing(string $amount, int $installments): string

@@ -20,7 +20,7 @@ const row = (name: string) => screen.getByText(name).closest('tr') as HTMLElemen
 test('HR adds a course, and only one no one completed can be deleted', async () => {
   const user = userEvent.setup()
   const post = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: future }))
-  mockFetch({ [COURSES]: () => json(200, { data: { items: [past, future] } }), 'POST /api/v1/training/courses': post })
+  mockFetch({ [COURSES]: () => page([past, future]), 'POST /api/v1/training/courses': post })
   renderWithAuth(<TrainingPage />, HR)
 
   expect(await screen.findByText('أتمّ 1 من 2')).toBeInTheDocument()
@@ -49,7 +49,7 @@ test('HR enrols an employee and records the result once the course started', asy
   const enrolPost = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { items: [enrol({})] } }))
   const patch = vi.fn((_url: string, _init?: RequestInit) => json(200, { data: enrol({ status: 'completed', version: 2 }) }))
   mockFetch({
-    [COURSES]: () => json(200, { data: { items: [past, future] } }),
+    [COURSES]: () => page([past, future]),
     'GET /api/v1/training/courses/c1/enrolments': () => json(200, { data: { items: [enrol({}), enrol({ id: 'n2', status: 'completed', certificate: { name: 'شهادة.pdf', mime: 'application/pdf', size_bytes: 10 }, employee: { ...sara, id: 'e2', code: 12, name_ar: 'كريم' } })] } }),
     'GET /api/v1/training/courses/c2/enrolments': () => json(200, { data: { items: [enrol({ course_id: 'c2' })] } }),
     'POST /api/v1/training/courses/c1/enrolments': enrolPost,
@@ -84,7 +84,7 @@ test('HR enrols an employee and records the result once the course started', asy
 test('before the start only removing is offered, and the CEO and the profile tab only read', async () => {
   const user = userEvent.setup()
   mockFetch({
-    [COURSES]: () => json(200, { data: { items: [future] } }),
+    [COURSES]: () => page([future]),
     'GET /api/v1/training/courses/c2/enrolments': () => json(200, { data: { items: [enrol({ course_id: 'c2' })] } }),
     'GET /api/v1/employees/e1/training': () => json(200, { data: { items: [enrol({ status: 'completed', course: past })] } }),
   })
@@ -106,4 +106,15 @@ test('before the start only removing is offered, and the CEO and the profile tab
   renderWithAuth(<EmployeeTraining emp={{ id: 'e1' }} />, ['training.view.all'])
   expect(await screen.findByText('السلامة في المواقع')).toBeInTheDocument()
   expect(screen.getByText('أتمّ')).toBeInTheDocument()
+})
+
+test('a list of people that fails to load is not shown as empty', async () => {
+  const user = userEvent.setup()
+  mockFetch({ [COURSES]: () => page([past]), 'GET /api/v1/training/courses/c1/enrolments': () => json(403, { error: { code: 'permission_denied', message: 'تعذّر التحميل' } }) })
+  renderWithAuth(<TrainingPage />, HR)
+  await user.click(within(await screen.findByRole('row', { name: /السلامة في المواقع/ })).getByRole('button', { name: 'الإجراءات' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'المتدربون' }))
+  const d = within(await screen.findByRole('dialog'))
+  expect(await d.findByText(/تعذّر التحميل/)).toBeInTheDocument()
+  expect(d.queryByRole('list')).toBeNull()
 })

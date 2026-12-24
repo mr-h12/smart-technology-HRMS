@@ -1,8 +1,9 @@
 import { keepPreviousData, QueryClient, skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { Row } from '@/components/form'
 import i18n from '@/i18n'
 import { api, ApiError, apiList } from './api'
+import { newRequestId } from './utils'
 
 /** A 4xx answer is final; anything else (5xx, network) gets one more try. */
 export const shouldRetry = (failures: number, e: unknown) => !(e instanceof ApiError && e.status >= 400 && e.status < 500) && failures < 1
@@ -45,6 +46,28 @@ export function useList(path: string, { refetchInterval }: { refetchInterval?: n
   const reload = useCallback(() => void qc.invalidateQueries({ queryKey: queryKey(path) }), [qc, path])
   const ok = !q.isError && q.data
   return { rows: ok ? ok.data : none, total: ok ? ok.meta.pagination.total : 0, err: q.error ?? undefined, loading: q.isPending, reload, meta: ok ? ok.meta : undefined }
+}
+
+/** One server page at a time of a list endpoint, for a table with a pager. A new `path` (a filter) starts from the first page, and a page emptied by a delete steps back to the last one. */
+export function usePagedList<T>(path: string, pageSize: number) {
+  const [at, setAt] = useState({ path, page: 1 })
+  if (at.path !== path) setAt({ path, page: 1 })
+  const { rows, total, err, loading } = useList(`${path}${path.includes('?') ? '&' : '?'}page=${at.page}&per_page=${pageSize}`)
+  const last = Math.max(1, Math.ceil(total / pageSize))
+  if (!loading && !err && at.path === path && !rows.length && at.page > last) setAt({ path, page: last })
+  return { rows: rows as unknown as T[], err, loading, page: { page: at.page, total, onPageChange: (page: number) => setAt({ path, page }) } }
+}
+
+/**
+ * The key of a create that must not happen twice. `keyFor(what)` keeps one key while the same thing is sent again, so a retry after a lost
+ * answer gets the first result; another content, or `done()` after a success, takes a new one. Hold it outside the form body, which remounts.
+ */
+export function useIdempotencyKey() {
+  const key = useRef<{ of: string; id: string } | undefined>(undefined)
+  return {
+    keyFor: (of: string) => (key.current?.of === of ? key.current : (key.current = { of, id: newRequestId() })).id,
+    done: () => { key.current = undefined },
+  }
 }
 
 /**

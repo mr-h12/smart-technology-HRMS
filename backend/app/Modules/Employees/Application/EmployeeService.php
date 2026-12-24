@@ -25,6 +25,7 @@ use App\Modules\Identity\Application\Administration\UserAdministration;
 use App\Modules\Identity\Application\Rbac\AuthorizeAction;
 use App\Modules\Identity\Domain\Rbac\Scope;
 use App\Modules\Sites\Application\SiteService;
+use App\Support\Database\ConcurrencyConflict;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -200,12 +201,16 @@ final class EmployeeService
      * linked account at once; clearing it does not reactivate the account.
      *
      * @param  array<string, mixed>  $data
+     * @param  int|null  $version  the version the caller's form was loaded with: a stale one is refused, never saved over newer data
      * @return array<string, mixed>
      */
-    public function update(string $id, array $data): array
+    public function update(string $id, array $data, ?int $version = null): array
     {
-        self::fingerprintNameRace(fn () => DB::transaction(function () use ($id, $data): void {
+        self::fingerprintNameRace(fn () => DB::transaction(function () use ($id, $data, $version): void {
             $employee = Employee::lockForUpdate()->findOrFail($id);   // a custody hand-over in flight settles first (CustodyRegister::hand)
+            if ($version !== null && $employee->version !== $version) {
+                throw new ConcurrencyConflict;
+            }
             $archived = Employee::isArchived($employee->termination_date);
             $employee->fill($data);
             if ($archived && array_diff(array_keys($employee->getDirty()), ['termination_date', 'termination_reason']) !== []) {

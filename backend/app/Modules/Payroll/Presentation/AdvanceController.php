@@ -54,7 +54,7 @@ final class AdvanceController
     {
         $d = $request->validate(AdvanceRules::add());
 
-        return ApiEnvelope::single($request, $this->writes->addAdvance($employee, $d['date'], $d['amount'], $d['installments'], $d['note'] ?? null, $d['due_date'] ?? null, isset($d['deduct_from_salary']) ? (bool) $d['deduct_from_salary'] : true), 201);
+        return ApiEnvelope::single($request, $this->writes->addAdvance($employee, $d['date'], $d['amount'], $d['installments'], $d['note'] ?? null, $d['due_date'] ?? null, isset($d['deduct_from_salary']) ? (bool) $d['deduct_from_salary'] : true, $d['idempotency_key']), 201);
     }
 
     public function plan(Request $request, string $employee): JsonResponse
@@ -75,7 +75,7 @@ final class AdvanceController
     {
         $d = $request->validate(AdvanceRules::repayment());
 
-        return ApiEnvelope::single($request, $this->writes->addRepayment($employee, $d['advance_id'] ?? null, $d['day'] ?? null, $d['date'], $d['amount'], $d['note'] ?? null), 201);
+        return ApiEnvelope::single($request, $this->writes->addRepayment($employee, $d['advance_id'] ?? null, $d['day'] ?? null, $d['date'], $d['amount'], $d['note'] ?? null, $d['idempotency_key']), 201);
     }
 
     public function deleteAdvance(Request $request, string $employee, string $advance): JsonResponse

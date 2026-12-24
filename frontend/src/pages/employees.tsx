@@ -364,6 +364,9 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
   })
   const { data: residences = [], err: residencesErr } = useApi<Row[]>(RESIDENCES)
   const send = useSave() // refreshes every employees list and summary, and the detail
+  // The record this form's values came from. A save names its version, so the server refuses it once someone else changed the record; the version
+  // follows a refetch only while the save would undo nothing (a new code or a reactivation on this page moves it too).
+  const base = useRef(emp)
   const [err, setErr] = useState<unknown>()
   const formRef = useRef<HTMLFormElement>(null)
   useFocusFirstInvalid(formRef, err)
@@ -384,7 +387,8 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
       if (id) {
         // PATCH: blank clears a nullable field; name_ar/gender/pay_method must stay set
         const body = Object.fromEntries(IDENTITY.filter(has).map((k) => [k, form[k] === '' && !['name_ar', 'gender', 'pay_method'].includes(k) ? null : form[k]]))
-        await send(`/employees/${id}`, { method: 'PATCH', body })
+        const undoes = IDENTITY.some((k) => (emp?.[k] ?? '') !== (base.current?.[k] ?? '') && (form[k] ?? '') !== (emp?.[k] ?? ''))
+        base.current = await send<Row>(`/employees/${id}`, { method: 'PATCH', body: { ...body, version: (undoes ? base.current : emp)?.version } })
       } else {
         const e = await send<Row>('/employees', { body: clean(form, [...IDENTITY, ...payFields(form.type), 'type', 'effective_from']) })
         if (from) {

@@ -8,6 +8,7 @@ use App\Modules\Employees\Infrastructure\Eloquent\Employee;
 use App\Modules\Onboarding\Domain\CandidateStatus;
 use App\Modules\Onboarding\Infrastructure\Eloquent\Candidate;
 use App\Support\Database\ConcurrencyConflict;
+use App\Support\Http\Paginates;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -24,23 +25,25 @@ use Throwable;
  */
 final class Candidates
 {
+    use Paginates;
+
     /** The CV's accepted types, detected from the content (as employee documents). */
     public const CV_EXT = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
 
     private const OFFER = ['salary', 'start_date', 'reply_by'];
 
-    /** @return list<array<string, mixed>> the pipeline first (applied to accepted, the furthest first), then hired and closed, newest first */
-    public function all(?string $status = null, ?string $jobId = null): array
+    /** @return array{data: list<array<string, mixed>>, pagination: array{page: int, per_page: int, total: int, total_pages: int, has_next_page: bool, has_previous_page: bool}} the pipeline first (applied to accepted, the furthest first), then hired and closed, newest first */
+    public function list(?string $status, ?string $jobId, int $perPage): array
     {
-        return array_values(Candidate::query()->when($status, fn ($q, $s) => $q->where('status', $s))->when($jobId, fn ($q, $j) => $q->where('job_opening_id', $j))
+        return $this->page(Candidate::query()->when($status, fn ($q, $s) => $q->where('status', $s))->when($jobId, fn ($q, $j) => $q->where('job_opening_id', $j))
             ->orderByRaw("case status when 'accepted' then 0 when 'offered' then 1 when 'interview' then 2 when 'applied' then 3 when 'hired' then 4 else 5 end")
-            ->orderByDesc('created_at')->orderBy('name_ar')->get()->map(fn (Candidate $c) => self::row($c))->all());
+            ->orderByDesc('created_at')->orderBy('name_ar')->orderBy('id'), $perPage, rows: fn (array $page) => array_map(self::present(...), $page));
     }
 
     /** @return array<string, mixed> */
     public function find(string $id): array
     {
-        return self::row(Candidate::findOrFail($id));
+        return self::present(Candidate::findOrFail($id));
     }
 
     /**
@@ -54,7 +57,7 @@ final class Candidates
         $job = JobOpenings::open((string) $data['job_id']);
         unset($data['job_id']);
 
-        return self::row(Candidate::create([...$data, 'job_opening_id' => $job->id, 'job_title' => $job->title, 'status' => CandidateStatus::Applied->value, 'version' => 1])->refresh());
+        return self::present(Candidate::create([...$data, 'job_opening_id' => $job->id, 'job_title' => $job->title, 'status' => CandidateStatus::Applied->value, 'version' => 1])->refresh());
     }
 
     /**
@@ -81,7 +84,7 @@ final class Candidates
             $c->version = $version + 1;
             $c->save();
 
-            return self::row($c->refresh());
+            return self::present($c->refresh());
         });
     }
 
@@ -117,7 +120,7 @@ final class Candidates
             $c->version = $version + 1;
             $c->save();
 
-            return self::row($c->refresh());
+            return self::present($c->refresh());
         });
     }
 
@@ -139,7 +142,7 @@ final class Candidates
             }
             $c->fill(['status' => CandidateStatus::Hired->value, 'employee_id' => $employeeId, 'version' => $version + 1])->save();
 
-            return self::row($c->refresh());
+            return self::present($c->refresh());
         });
     }
 
@@ -191,7 +194,7 @@ final class Candidates
                 $c = $this->locked($id, $version);
                 $c->fill(['cv_id' => $cvId, 'cv_mime' => $mime, 'cv_original_name' => self::cleanName($file->getClientOriginalName()), 'cv_size_bytes' => $file->getSize(), 'version' => $version + 1])->save();
 
-                return self::row($c->refresh());
+                return self::present($c->refresh());
             });
         } catch (Throwable $e) {
             Storage::disk('local')->delete($path);
@@ -232,7 +235,7 @@ final class Candidates
     }
 
     /** @return array<string, mixed> */
-    public static function row(Candidate $c): array
+    public static function present(Candidate $c): array
     {
         return [
             'id' => $c->id, 'name_ar' => $c->name_ar, 'gender' => $c->gender, 'phone' => $c->phone, 'address' => $c->address,

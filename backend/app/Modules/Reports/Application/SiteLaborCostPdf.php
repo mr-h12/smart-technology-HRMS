@@ -116,7 +116,7 @@ final class SiteLaborCostPdf
             'unrecorded', 'unallocated' => $t($r['kind']),
             default => (string) ($r['name_ar'] ?: $r['leave_code'] ?: $r['site_id']),
         };
-        $money = fn (string $v) => number_format((float) Money::round2(self::numeric($v)), 2);
+        $money = fn (string $v) => Money::grouped(Money::round2(self::numeric($v)));
 
         return view('pdf.site-cost', [
             'title' => $t('title'),

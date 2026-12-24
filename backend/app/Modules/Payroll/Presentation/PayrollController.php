@@ -114,7 +114,7 @@ final class PayrollController
     {
         $p = $this->period($group, $periodStart);
         $d = $request->validate(PayrollRules::PAYMENT);
-        $this->payouts->record($p, self::version($d), $d['employee_id'], $d['amount'], $d['paid_on'], $d['method'], $d['note'] ?? null);
+        $this->payouts->record($p, self::version($d), $d['employee_id'], $d['amount'], $d['paid_on'], $d['method'], $d['note'] ?? null, $d['idempotency_key']);
 
         return ApiEnvelope::single($request, $this->sheet->sheet($p));
     }

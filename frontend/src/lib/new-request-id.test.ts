@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { newRequestId } from '@/pages/site-day-add'
+import { newRequestId } from '@/lib/utils'
 
 afterEach(() => vi.unstubAllGlobals())
 

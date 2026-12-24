@@ -48,7 +48,7 @@ class CashInstallmentAlertTest extends TestCase
         $this->send('2027-02-25');   // the cash row is dated tomorrow; the 26 Jan salary row is not cash
         $this->assertSame(0, Notification::count());
 
-        $this->postJson(self::BASE."/employees/{$e}/repayments", ['advance_id' => $a, 'date' => '2027-02-01', 'amount' => '500'])->assertCreated();
+        $this->postJson(self::BASE."/employees/{$e}/repayments", ['idempotency_key' => fake()->uuid(), 'advance_id' => $a, 'date' => '2027-02-01', 'amount' => '500'])->assertCreated();
         $this->send('2027-02-27');
         $this->assertSame(0, Notification::count());
     }
@@ -57,7 +57,7 @@ class CashInstallmentAlertTest extends TestCase
     {
         $e = $this->employee('engineer');
         $a = $this->advance($e);
-        $this->postJson(self::BASE."/employees/{$e}/repayments", ['advance_id' => $a, 'date' => '2027-02-01', 'amount' => '200'])->assertCreated();
+        $this->postJson(self::BASE."/employees/{$e}/repayments", ['idempotency_key' => fake()->uuid(), 'advance_id' => $a, 'date' => '2027-02-01', 'amount' => '200'])->assertCreated();
         $this->send('2027-02-26');
         $this->assertSame('300.000000', Notification::firstOrFail()->data['amount']);
     }
@@ -90,7 +90,7 @@ class CashInstallmentAlertTest extends TestCase
     /** 3000 over 1500 (salary) 26 Jan, 500 (cash) 26 Feb, 1000 (salary) 26 Mar 2027; returns the advance id. */
     private function advance(string $e): string
     {
-        $adv = $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => '2026-11-20', 'amount' => '3000', 'installments' => 3, 'due_date' => '2027-01-26'])->assertCreated()->json('data.advances.0');
+        $adv = $this->postJson(self::BASE."/employees/{$e}/advances", ['idempotency_key' => fake()->uuid(), 'date' => '2026-11-20', 'amount' => '3000', 'installments' => 3, 'due_date' => '2027-01-26'])->assertCreated()->json('data.advances.0');
         $this->putJson(self::BASE."/employees/{$e}/advances/{$adv['id']}/installments", ['version' => $adv['version'], 'installments' => [
             ['due_date' => '2027-01-26', 'amount' => '1500', 'deduct_from_salary' => true],
             ['due_date' => '2027-02-26', 'amount' => '500', 'deduct_from_salary' => false],

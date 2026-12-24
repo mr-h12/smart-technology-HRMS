@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/misc'
+import { round2 } from '@/lib/advances'
 import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
 import type { CustodyItem } from './employee-custody'
@@ -173,7 +174,7 @@ function BonusDialog({ emp, c, suggested }: { emp: string; c: OffboardingCase; s
       title={t('offboarding.bonus.title')}
       description={suggested !== null ? t('offboarding.bonus.suggested', { amount: money(suggested) }) : t('offboarding.bonus.noSuggestion')}
       trigger={<Button type="button" variant="outline">{t('offboarding.bonus.open')}</Button>}
-      init={{ eos_amount: start === null ? '' : String(Number(Number(start).toFixed(2))), eos_note: c.eos_note ?? '' }}
+      init={{ eos_amount: start === null ? '' : round2(start), eos_note: c.eos_note ?? '' }}
       reloadKey={c.version}
       validate={(f): Errs => (f.eos_amount === '' || /^\d+(\.\d{1,2})?$/.test(f.eos_amount) ? {} : { eos_amount: t('offboarding.error.amount') })}
       submit={(f) => write(`/${c.id}`, 'PUT', { eos_amount: f.eos_amount === '' ? null : f.eos_amount, eos_note: f.eos_note.trim() || null, version: c.version })}

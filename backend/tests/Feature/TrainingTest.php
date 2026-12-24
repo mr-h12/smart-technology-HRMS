@@ -59,7 +59,7 @@ final class TrainingTest extends TestCase
         $rows = $this->postJson("/api/v1/training/courses/{$c['id']}/enrolments", ['employee_ids' => [$e]])->assertCreated()->json('data.items');
         $this->postJson("/api/v1/training/courses/{$c['id']}/enrolments", ['employee_ids' => [$e]])->assertStatus(422);
         $this->patchJson("/api/v1/training/enrolments/{$rows[0]['id']}", ['status' => 'completed', 'version' => 1])->assertOk();
-        $this->assertSame([1, 1], [$this->getJson('/api/v1/training/courses')->json('data.items.0.enrolled'), $this->getJson('/api/v1/training/courses')->json('data.items.0.completed')]);
+        $this->assertSame([1, 1], [$this->getJson('/api/v1/training/courses')->json('data.0.enrolled'), $this->getJson('/api/v1/training/courses')->json('data.0.completed')]);
         $this->deleteJson("/api/v1/training/courses/{$c['id']}", ['version' => $c['version']])->assertStatus(422);
         $this->deleteJson("/api/v1/training/enrolments/{$rows[0]['id']}", ['version' => 2])->assertStatus(422);
 

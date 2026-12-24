@@ -25,9 +25,10 @@ final class CandidateController
 
     public function index(Request $request): JsonResponse
     {
-        $data = $request->validate(['status' => ['sometimes', Rule::enum(CandidateStatus::class)], 'job_id' => ['sometimes', 'uuid']]);
+        $data = $request->validate(['status' => ['sometimes', Rule::enum(CandidateStatus::class)], 'job_id' => ['sometimes', 'uuid'], 'page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
+        $page = $this->candidates->list($data['status'] ?? null, $data['job_id'] ?? null, (int) ($data['per_page'] ?? 20));
 
-        return ApiEnvelope::single($request, ['items' => $this->candidates->all($data['status'] ?? null, $data['job_id'] ?? null)]);
+        return ApiEnvelope::collection($request, $page['data'], $page['pagination']);
     }
 
     public function show(Request $request, string $candidate): JsonResponse

@@ -720,6 +720,28 @@ test('saving a record that came without the sensitive fields does not send them'
   expect(body).toMatchObject({ name_ar: 'أحمد', phone: '0100' })
 })
 
+test('the profile saves the version its values came from, and a later one only when nothing newer would be undone', async () => {
+  let current: Record<string, unknown> = { ...emp, code: 7, version: 4, phone: '0100' }
+  const patch = vi.fn((_url: string, _init?: RequestInit) => json(409, { error: { code: 'concurrency_conflict', message: 'عدّل مستخدم آخر هذا السجل.' } }))
+  mockFetch({ 'GET /api/v1/residences': residences, 'GET /api/v1/employees/e1': () => json(200, { data: current }), 'PATCH /api/v1/employees/e1': patch })
+  renderWithAuth(<EmployeeDetailRoute id="e1" />, ALL, { router: false })
+  const version = () => (JSON.parse(String(patch.mock.calls.at(-1)?.[1]?.body)) as { version: number }).version
+  const save = async (n: number) => { await user.click(await screen.findByRole('button', { name: 'حفظ' })); await waitFor(() => expect(patch).toHaveBeenCalledTimes(n)) }
+  await save(1)
+  expect(version()).toBe(4)
+  expect(await screen.findByText(/عدّل مستخدم آخر/)).toBeInTheDocument()
+
+  current = { ...current, code: 9, version: 5 }   // only the code moved
+  await act(() => queryClient.refetchQueries())
+  await save(2)
+  expect(version()).toBe(5)
+
+  current = { ...current, phone: '0111', version: 6 }   // someone else typed another phone
+  await act(() => queryClient.refetchQueries())
+  await save(3)
+  expect(version()).toBe(4)
+})
+
 test('the archive switch asks for archived employees from page 1 and shows the termination date instead of the status', async () => {
   const list = vi.fn((url: string) => json(200, { data: [url.includes('archived=true') ? { ...row1, termination_date: '2026-01-31' } : row1], meta: { pagination: { ...pagination, total: 30 } } }))
   mockFetch({ 'GET /api/v1/employees': list })

@@ -19,9 +19,10 @@ final class JobController
 
     public function index(Request $request): JsonResponse
     {
-        $data = $request->validate(['status' => ['sometimes', Rule::in(['open', 'closed'])]]);
+        $data = $request->validate(['status' => ['sometimes', Rule::in(['open', 'closed'])], 'page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
+        $page = $this->jobs->list($data['status'] ?? null, (int) ($data['per_page'] ?? 20));
 
-        return ApiEnvelope::single($request, ['items' => $this->jobs->all($data['status'] ?? null)]);
+        return ApiEnvelope::collection($request, $page['data'], $page['pagination']);
     }
 
     public function show(Request $request, string $job): JsonResponse

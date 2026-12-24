@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Payroll\Application;
 
+use App\Modules\Attendance\Application\AttendanceDays;
 use App\Modules\Attendance\Domain\Employment;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
-use App\Modules\Attendance\Infrastructure\PeriodGuard;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceInstallment;
@@ -15,6 +15,7 @@ use App\Modules\Payroll\Infrastructure\Eloquent\AdvanceRepayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
 use App\Modules\Payroll\Infrastructure\PayrollGuard;
 use App\Support\Database\ConcurrencyConflict;
+use App\Support\Database\IdempotencyKey;
 use App\Support\Money\Decimal;
 use Closure;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -35,17 +36,23 @@ final class AdvanceWrites
         DB::select('select pg_advisory_xact_lock(hashtextextended(?, 0))', ['advances:'.$employeeId]);
     }
 
-    /** @return array<string, mixed> */
-    public function addAdvance(string $employeeId, string $date, string $amount, int $installments, ?string $note, ?string $dueDate = null, bool $deduct = true): array
+    /**
+     * @param  string|null  $key  the request's idempotency key: a retry adds nothing and answers the ledger
+     * @return array<string, mixed>
+     */
+    public function addAdvance(string $employeeId, string $date, string $amount, int $installments, ?string $note, ?string $dueDate = null, bool $deduct = true, ?string $key = null): array
     {
-        return $this->write($employeeId, function () use ($employeeId, $date, $amount, $installments, $note, $dueDate, $deduct): void {
+        return $this->write($employeeId, function () use ($employeeId, $date, $amount, $installments, $note, $dueDate, $deduct, $key): void {
+            if (IdempotencyKey::replays(EmployeeAdvance::class, $key, ['employee_id' => $employeeId, 'date' => $date, 'amount' => $amount])) {
+                return;
+            }
             $employee = $this->roster->find($employeeId, true) ?? throw new ModelNotFoundException;
             if (Employment::typeOn($employee, $date) === null) {
                 throw new AdvanceRefused('employee_not_employed');
             }
             self::assertPast($date);
             ! $deduct && $dueDate === null && throw ValidationException::withMessages(['due_date' => __('errors.due_date_required_for_cash')]);
-            $row = EmployeeAdvance::create(['employee_id' => $employeeId, 'source' => 'manual', 'date' => $date, 'amount' => $amount, 'installments' => $installments, 'note' => $note, 'version' => 1]);
+            $row = EmployeeAdvance::create(['employee_id' => $employeeId, 'source' => 'manual', 'date' => $date, 'amount' => $amount, 'installments' => $installments, 'note' => $note, 'version' => 1, 'idempotency_key' => $key]);
             $dueDate !== null && $this->storeInstallments($employee, $row, $dueDate, Decimal::of($amount, 'amount'), $deduct);
             $this->assertWithinLimit($row);
         });
@@ -122,17 +129,38 @@ final class AdvanceWrites
      */
     public function setInstallments(string $employeeId, string $advanceId, array $rows, int $version, ?string $dayAmount = null): array
     {
-        return $this->write($employeeId, function () use ($employeeId, $advanceId, $rows, $version, $dayAmount): void {
+        // The attendance locks come before the ledger's, in the order a day edit takes them, so the two never wait for each other.
+        return DB::transaction(function () use ($employeeId, $advanceId, $rows, $version, $dayAmount): array {
+            $day = $dayAmount === null ? null : $this->dayOf($employeeId, $advanceId, $version);
+
+            return $this->replaceInstallments($employeeId, $advanceId, $rows, $version, $dayAmount, $day);
+        });
+    }
+
+    /** The day of a day advance, locked while its attendance period is open; null when it is not one or $version is stale (the caller refuses both). */
+    private function dayOf(string $employeeId, string $advanceId, int $version): ?AttendanceDay
+    {
+        $advance = EmployeeAdvance::where('employee_id', $employeeId)->findOrFail($advanceId);
+        if ($advance->source !== 'day' || $advance->version !== $version) {
+            return null;
+        }
+
+        return AttendanceDays::lockAdvanceDay($this->roster->find($employeeId, true) ?? throw new ModelNotFoundException, (string) $advance->date)
+            ?? throw new AdvanceRefused('employee_not_employed');
+    }
+
+    /**
+     * @param  list<array{due_date: string, amount: string, deduct_from_salary?: bool}>  $rows
+     * @return array<string, mixed>
+     */
+    private function replaceInstallments(string $employeeId, string $advanceId, array $rows, int $version, ?string $dayAmount, ?AttendanceDay $day): array
+    {
+        return $this->write($employeeId, function () use ($employeeId, $advanceId, $rows, $version, $dayAmount, $day): void {
             $advance = EmployeeAdvance::where('employee_id', $employeeId)->lockForUpdate()->findOrFail($advanceId);
             $advance->version !== $version && throw new ConcurrencyConflict;
             $was = $this->limit->kindOf($advance);
-            $day = null;
-            if ($dayAmount !== null) {
-                $advance->source !== 'day' && throw ValidationException::withMessages(['day_amount' => __('errors.day_amount_day_advance_only')]);
-                $day = AttendanceDay::where(['employee_id' => $employeeId, 'date' => (string) $advance->date])->lockForUpdate()->firstOrFail();
-                $type = Employment::typeOn($this->roster->find($employeeId, true) ?? throw new ModelNotFoundException, (string) $advance->date)
-                    ?? throw new AdvanceRefused('employee_not_employed');
-                PeriodGuard::assertOpen(Period::containing($type, (string) $advance->date));
+            if ($dayAmount !== null && $advance->source !== 'day') {
+                throw ValidationException::withMessages(['day_amount' => __('errors.day_amount_day_advance_only')]);
             }
             $total = Decimal::of($dayAmount ?? (string) ($advance->amount ?? AttendanceDay::where(['employee_id' => $employeeId, 'date' => $advance->date])->value('advance_amount')), 'amount');
             $new = [];
@@ -156,17 +184,13 @@ final class AdvanceWrites
             $advance->version = $advance->version + 1;
             $advance->save();
             foreach ($old as $o) {
-                $o->forceDelete();
+                $o->delete();
             }
             foreach ($new as $n) {
                 AdvanceInstallment::create(['advance_id' => $advance->id, 'due_date' => $n['date'], 'amount' => $n['amount'], 'deduct_from_salary' => $n['salary']]);
             }
             // After the rows: AdvanceDayPlans then finds them summing to the new amount.
-            if ($day !== null && bccomp(Decimal::of((string) $day->advance_amount, 'advance_amount'), $total, 6) !== 0) {
-                $day->advance_amount = $total;
-                $day->version++;
-                $day->save();
-            }
+            $day !== null && AttendanceDays::setAdvanceAmount($day, $total);
             $this->assertPlanWithinLimit($advance, $was);
         });
     }
@@ -175,11 +199,15 @@ final class AdvanceWrites
      * Cash HR received against an advance (a day's advance gets its plan row first). Not before the advance, not in the future, not above
      * what the advance still owes on that date.
      *
+     * @param  string|null  $key  the request's idempotency key: a retry adds nothing and answers the ledger
      * @return array<string, mixed>
      */
-    public function addRepayment(string $employeeId, ?string $advanceId, ?string $day, string $date, string $amount, ?string $note): array
+    public function addRepayment(string $employeeId, ?string $advanceId, ?string $day, string $date, string $amount, ?string $note, ?string $key = null): array
     {
-        return $this->write($employeeId, function () use ($employeeId, $advanceId, $day, $date, $amount, $note): void {
+        return $this->write($employeeId, function () use ($employeeId, $advanceId, $day, $date, $amount, $note, $key): void {
+            if (IdempotencyKey::replays(AdvanceRepayment::class, $key, ['employee_id' => $employeeId, 'date' => $date, 'amount' => $amount])) {
+                return;
+            }
             $row = $this->advance($employeeId, $advanceId, $day) ?? $this->createPlan($employeeId, (string) $day, 1);
             if ($date < $row->date) {
                 throw new AdvanceRefused('date_out_of_range');
@@ -192,7 +220,7 @@ final class AdvanceWrites
             if (bccomp(Decimal::of($amount, 'amount'), $owed, 6) > 0) {
                 throw new AdvanceRefused('repayment_exceeds_balance');
             }
-            AdvanceRepayment::create(['employee_id' => $employeeId, 'advance_id' => $row->id, 'date' => $date, 'amount' => $amount, 'note' => $note, 'version' => 1]);
+            AdvanceRepayment::create(['employee_id' => $employeeId, 'advance_id' => $row->id, 'date' => $date, 'amount' => $amount, 'note' => $note, 'version' => 1, 'idempotency_key' => $key]);
         });
     }
 
@@ -308,7 +336,7 @@ final class AdvanceWrites
         }
         $this->assertRowsOpen($employee, $olds, $new);
         foreach ($olds as $old) {
-            $old->forceDelete();
+            $old->delete();
         }
         foreach ($new as $r) {
             AdvanceInstallment::create(['advance_id' => $advance->id, 'due_date' => $r['date'], 'amount' => $r['amount'], 'deduct_from_salary' => $r['salary']]);

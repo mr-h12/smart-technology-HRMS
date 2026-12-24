@@ -334,8 +334,8 @@ class EmployeesApiTest extends TestCase
         $this->assertSame([$id], $this->listed());
         $this->assertSame([], $this->listed('?archived=true'));
         $audit = DB::table('audit_log')->where(['entity_id' => $id, 'event' => 'UPDATED'])->sole();
-        $this->assertSame(['termination_date' => '2026-10-01', 'termination_reason' => 'استقالة'], json_decode($audit->old_values, true));
-        $this->assertSame(['termination_date' => null, 'termination_reason' => null], json_decode($audit->new_values, true));
+        $this->assertEquals(['termination_date' => '2026-10-01', 'termination_reason' => 'استقالة', 'version' => 1], json_decode($audit->old_values, true));
+        $this->assertEquals(['termination_date' => null, 'termination_reason' => null, 'version' => 2], json_decode($audit->new_values, true));
     }
 
     public function test_changing_the_code_needs_employee_edit_code(): void
@@ -367,13 +367,28 @@ class EmployeesApiTest extends TestCase
         $this->assertSame(1, DB::table('employees')->where('id', $mine)->value('code'));
     }
 
+    public function test_a_profile_saved_from_an_older_copy_is_refused_and_every_write_moves_the_version(): void
+    {
+        $id = $this->make();
+        $v = $this->getJson("/api/v1/employees/$id")->assertOk()->json('data.version');
+        $this->assertSame(1, $v);
+        $this->patchJson("/api/v1/employees/$id", ['phone' => '01000000001', 'version' => $v])->assertOk()->assertJsonPath('data.version', 2);
+
+        $this->patchJson("/api/v1/employees/$id", ['phone' => null, 'address' => 'سموحة', 'version' => $v])->assertStatus(409)->assertJsonPath('error.code', 'concurrency_conflict');
+        $this->assertSame(['01000000001', null], array_values((array) DB::table('employees')->where('id', $id)->first(['phone', 'address'])));
+
+        $this->patchJson("/api/v1/employees/$id/code", ['code' => 0])->assertOk()->assertJsonPath('data.version', 3);
+        $this->patchJson("/api/v1/employees/$id", ['address' => 'سموحة'])->assertOk()->assertJsonPath('data.version', 4);   // one field alone, no version
+        $this->patchJson("/api/v1/employees/$id", ['address' => 'سموحة', 'version' => 4])->assertOk()->assertJsonPath('data.version', 4);   // nothing changed
+    }
+
     public function test_a_free_code_is_saved_and_audited(): void
     {
         $id = $this->make();
         $this->patchJson("/api/v1/employees/$id/code", ['code' => 0])->assertOk()->assertJsonPath('data.code', 0)->assertJsonPath('data.id', $id)
             ->assertJsonPath('data.current_type', 'office');
         $audit = DB::table('audit_log')->where(['entity_id' => $id, 'event' => 'UPDATED'])->sole();
-        $this->assertSame([['code' => 1], ['code' => 0]], [json_decode($audit->old_values, true), json_decode($audit->new_values, true)]);
+        $this->assertSame([['code' => 1, 'version' => 1], ['code' => 0, 'version' => 2]], [json_decode($audit->old_values, true), json_decode($audit->new_values, true)]);
 
         $this->patchJson("/api/v1/employees/$id/code", ['code' => 0])->assertOk();               // the same code changes nothing
         $this->assertSame(1, DB::table('audit_log')->where(['entity_id' => $id, 'event' => 'UPDATED'])->count());
@@ -459,8 +474,8 @@ class EmployeesApiTest extends TestCase
         $this->assertSame(1, DB::table('employees')->where('id', $b)->value('code'));
         $audit = fn (string $id) => DB::table('audit_log')->where(['entity_id' => $id, 'event' => 'UPDATED'])->get()
             ->map(fn ($r) => [json_decode($r->old_values, true), json_decode($r->new_values, true)])->all();
-        $this->assertSame([[['code' => 1], ['code' => 2]]], $audit($a));
-        $this->assertSame([[['code' => 2], ['code' => 1]]], $audit($b));
+        $this->assertSame([[['code' => 1, 'version' => 1], ['code' => 2, 'version' => 2]]], $audit($a));
+        $this->assertSame([[['code' => 2, 'version' => 1], ['code' => 1, 'version' => 2]]], $audit($b));
 
         $this->patchJson("/api/v1/employees/$a/code", ['code' => 0, 'swap' => 1])->assertOk()->assertJsonPath('data.code', 0);   // nobody holds 0: a plain change
     }
