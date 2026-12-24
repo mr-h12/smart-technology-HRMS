@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Leave\Application;
 
 use App\Modules\Attendance\Domain\Employment;
+use App\Modules\Audit\Infrastructure\SystemLog;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Identity\Application\Rbac\PermissionHolders;
 use App\Modules\Notifications\Application\Notifier;
@@ -71,6 +72,6 @@ final class SendAnniversaryAlert implements ShouldQueue
 
     public function failed(Throwable $e): void
     {
-        Log::error('leave.anniversary_alert_failed', ['date' => $this->date, 'error' => $e->getMessage()]);
+        Log::error('leave.anniversary_alert_failed', ['date' => $this->date, 'error' => SystemLog::message($e)]);
     }
 }

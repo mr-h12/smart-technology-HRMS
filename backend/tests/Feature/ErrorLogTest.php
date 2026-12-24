@@ -7,6 +7,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -141,5 +142,28 @@ class ErrorLogTest extends TestCase
 
         $this->assertStringContainsString('value too long', $e->getMessage());
         $this->assertStringNotContainsString('too-long-binding', $e->getMessage());
+    }
+
+    /** The plain log file: PostgreSQL's DETAIL line quotes the refused row. */
+    public function test_a_database_error_never_writes_the_row_to_the_plain_log(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'log');
+        config(['logging.default' => 'single', 'logging.channels.single.path' => $file, 'logging.channels.single.level' => 'debug']);
+        Log::forgetChannel('single');
+        $broken = fn () => DB::table('employees')->insert(['id' => (string) Str::uuid7(), 'name_ar' => 'اسم سري', 'national_id' => self::NATIONAL_ID]);
+
+        $e = $this->queryException($broken);
+        $this->assertStringContainsString(self::NATIONAL_ID, $e->getMessage());   // what the driver says
+        report($e);
+        report(new RuntimeException('wrapped', 0, $e));
+        report(new RuntimeException('an ordinary error'));
+        $log = (string) file_get_contents($file);
+        unlink($file);
+
+        $this->assertStringNotContainsString(self::NATIONAL_ID, $log);
+        $this->assertStringNotContainsString('اسم سري', $log);
+        $this->assertSame(2, substr_count($log, 'ERROR: database_error'));
+        $this->assertStringContainsString('SQLSTATE 23502', $log);
+        $this->assertStringContainsString('an ordinary error', $log);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Payroll\Application;
 
+use App\Modules\Audit\Infrastructure\SystemLog;
 use App\Modules\Identity\Application\Rbac\PermissionHolders;
 use App\Modules\Notifications\Application\Notifier;
 use Illuminate\Bus\Queueable;
@@ -51,6 +52,6 @@ final class SendCashInstallmentAlert implements ShouldQueue
 
     public function failed(Throwable $e): void
     {
-        Log::error('advances.cash_due_alert_failed', ['date' => $this->date, 'error' => $e->getMessage()]);
+        Log::error('advances.cash_due_alert_failed', ['date' => $this->date, 'error' => SystemLog::message($e)]);
     }
 }
