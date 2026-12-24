@@ -9,10 +9,12 @@ COPY backend/ ./
 RUN set -eux; \
     mkdir -p bootstrap/cache storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs; \
     composer dump-autoload --no-dev --optimize --no-interaction; \
+    # Whoever downloaded the code may have an umask that closes it to others, and the app runs as www-data.
+    find . /usr/local/etc/php-fpm.d -path ./vendor -prune -o \( -type d ! -perm -0555 -o -type f ! -perm -0444 \) -exec chmod a+rX {} +; \
     chown -R www-data:www-data storage bootstrap/cache; \
     rm -rf /tmp/composer
-COPY deploy/php.ini /usr/local/etc/php/conf.d/zzz-server.ini
-COPY deploy/php-fpm.conf /usr/local/etc/php-fpm.d/zzzz-server.conf
+COPY --chmod=0644 deploy/php.ini /usr/local/etc/php/conf.d/zzz-server.ini
+COPY --chmod=0644 deploy/php-fpm.conf /usr/local/etc/php-fpm.d/zzzz-server.conf
 COPY --chmod=0755 deploy/entrypoint.sh /usr/local/bin/hrms-entrypoint
 USER www-data
 ENTRYPOINT ["hrms-entrypoint"]
@@ -24,7 +26,7 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 # index.html has one inline script (theme and language before the first paint): the policy allows it by its hash.
-RUN npm run build && node -e "\
+RUN npm run build && chmod -R a+rX dist && node -e "\
   const s=[...require('fs').readFileSync('dist/index.html','utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)];\
   if(s.length!==1)throw new Error('expected one inline script, found '+s.length);\
   require('fs').writeFileSync('/csp-hash','sha256-'+require('crypto').createHash('sha256').update(s[0][1]).digest('base64'))"

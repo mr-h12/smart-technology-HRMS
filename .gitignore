@@ -27,3 +27,4 @@ backups/
 # The server's secrets, certificate keys and backups
 deploy/certs/
 deploy/backups/
+deploy/build.log
