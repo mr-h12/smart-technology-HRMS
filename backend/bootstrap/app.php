@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AddRequestId;
 use App\Http\Middleware\ForgetResolvedGuards;
+use App\Http\Middleware\LowercaseUuids;
 use App\Http\Middleware\NormalizeDigits;
 use App\Http\Middleware\RecordRequest;
 use App\Http\Middleware\SetLocaleFromRequest;
@@ -60,7 +61,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(RecordRequest::class);
         $middleware->append(ForgetResolvedGuards::class);
         // Before any controller validates: numeric fields take Arabic and Persian digits.
-        $middleware->api(prepend: [SetLocaleFromRequest::class, NormalizeDigits::class, EnsureLicensed::class]);
+        // And every id reads in lower case, as the database writes it.
+        $middleware->api(prepend: [SetLocaleFromRequest::class, NormalizeDigits::class, LowercaseUuids::class, EnsureLicensed::class]);
         // No login route to redirect to: an API guest gets the 401 envelope.
         $middleware->redirectGuestsTo(fn (Request $r) => $r->is('api/*') ? null : '/');
         $middleware->alias(['permission' => AuthorizePermission::class, 'employee.scope' => EnsureEmployeeInScope::class]);
