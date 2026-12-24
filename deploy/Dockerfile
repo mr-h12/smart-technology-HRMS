@@ -1,7 +1,8 @@
 # The server's two images, built from the repo root (deploy/hrms.sh builds docker/php as hrms-php first):
 #   app: the code and its packages, no dev tools, run as www-data. web: nginx with the built frontend.
 FROM hrms-php AS app
-ENV HOME=/tmp COMPOSER_HOME=/tmp/composer
+# HRMS_SERVER_VERSION: this image asks for a licence (backend/config/licence.php)
+ENV HOME=/tmp COMPOSER_HOME=/tmp/composer HRMS_SERVER_VERSION=true
 COPY backend/composer.json backend/composer.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --no-progress --prefer-dist
 COPY backend/ ./

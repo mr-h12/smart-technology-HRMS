@@ -29,19 +29,20 @@ The code is inside the images: editing a file on the server changes nothing unti
 4. **Copy `deploy/.env` and `deploy/certs/` to a safe place off the server.** Without `BACKUP_PASSPHRASE` no backup opens, and without `APP_KEY` the fingerprint device's key cannot be read. Nobody can recover them.
 5. `deploy/hrms.sh update`. It builds, creates the tables and starts everything. Until the first account exists it also adds the usual day types (Friday, official holiday, sick, rest, absent) and residences.
 6. `deploy/hrms.sh admin you@example.com "Your name"` creates the first developer account and asks for its password.
-7. Put `deploy/certs/ca.crt` (never `ca.key`) on each computer and phone as a trusted root certificate:
+7. `deploy/hrms.sh licence` shows this server's code. Send it to the vendor and install the licence that comes back: `deploy/hrms.sh licence TEXT`. Without it the system locks after 14 days (see Licence).
+8. Put `deploy/certs/ca.crt` (never `ca.key`) on each computer and phone as a trusted root certificate:
    - Windows: open the file → Install → Local Machine → Trusted Root Certification Authorities.
    - iPhone: open the file, install the profile, then Settings → General → About → Certificate Trust Settings → turn it on.
    - Android: Settings → Security → Install a certificate → CA certificate.
    - Mac: Keychain Access → System → add it → Always Trust.
 
-To move existing data to the new server, copy a backup into `BACKUP_DIR` and use `restore`. The new `deploy/.env` needs the old server's `BACKUP_PASSPHRASE` and `APP_KEY`.
+To move existing data to the new server, copy a backup into `BACKUP_DIR` and use `restore`. The new `deploy/.env` needs the old server's `BACKUP_PASSPHRASE` and `APP_KEY`. The licence does not move: the new server has its own code and needs its own licence.
 
 ## Every day
 
 | Command | What it does |
 |---|---|
-| `deploy/hrms.sh status` | services, last backups, certificate date, free disk |
+| `deploy/hrms.sh status` | services, last backups, certificate date, licence, free disk |
 | `deploy/hrms.sh logs app` | the last lines of a service, live |
 | `deploy/hrms.sh stop` / `start` | stop or start everything; no data is lost |
 
@@ -65,6 +66,20 @@ Try a restore on another machine every three months. A backup nobody has restore
    `docker tag hrms-app:previous hrms-app; docker tag hrms-web:previous hrms-web; deploy/hrms.sh start`
 3. If it had migrations, also `restore` the backup that step 1 made.
 
+## Licence
+
+A licence is for one server (owner, 2026-12-24). The system checks it by itself; it never contacts the vendor or the internet for it.
+
+- **No licence for this very server:** everything works for 14 days, under a notice on every page with the day it stops and the server's code. After that nobody can use the system, the sign-in included, until a licence is entered. It then works again within seconds.
+- **The data is never touched.** The licence changes, hides or deletes nothing. The daily backup, `backup`, `check`, `restore`, the daily jobs and the fingerprint import go on, locked or not.
+- **Installing:** `deploy/hrms.sh licence TEXT` tries the text first and changes nothing when it is not this server's licence. It writes `HRMS_LICENCE` in `deploy/.env` and restarts the app, which takes a few seconds. Copy the new `.env` to the safe place too.
+- **The code stays the same** after a restart, an update, a new certificate or a `restore` on the same server. **It changes** when the system is set up on another machine, when the operating system is installed again, or when the database's volume is new (a new major version of PostgreSQL too). Ask the vendor for the new licence the same day; do not wait for the 14 days.
+- **Tell the client before the handover**, in writing: what is licensed, the 14 days, and that the data stays theirs.
+
+How it works: the code is a hash of the machine's id (`/etc/machine-id`) and the database cluster's own number. The vendor signs the client's name and that code with a private key (Ed25519) that is in no repository and on no server; the system holds the public key (`backend/config/licence.php`) and can only check. The start of the 14 days is a row in `licence_gaps`, and its beginning and end are in the audit log.
+
+For whoever calls the API: `GET /api/v1/licence` is open like `/health` and returns `state` (`not_required`, `valid`, `grace` or `locked`), `server_code` and `locks_at` (UTC), never the client's name. While the state is `locked`, every other call answers 423 with the code `licence_required`.
+
 ## Certificate
 
 It lasts 820 days. `deploy/hrms.sh certificate` makes a new one from the same authority, so the phones need nothing new. Run it also after changing `HRMS_HOST`.
@@ -73,4 +88,5 @@ It lasts 820 days. `deploy/hrms.sh certificate` makes a new one from the same au
 
 - The disk itself is not encrypted: do that when installing the machine (LUKS).
 - Whoever has administrator rights on the machine can read the data and copy the system. Keep that list short, with a named account for each person.
+- The licence only tells one installation from another. What protects the data and the code is the encrypted disk and the short list of administrators above.
 - Payslip emails stay in the log until the `MAIL_…` settings are filled in `deploy/.env`.

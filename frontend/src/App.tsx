@@ -1,6 +1,7 @@
 import { lazy, type ComponentType, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout, homePath, navAbilities } from '@/components/layout/AppLayout'
+import { LicenceGate } from '@/components/layout/LicenceGate'
 import { AuthProvider, RequireAuth, useAuth } from '@/lib/auth'
 import { LoginPage } from '@/pages/login'
 
@@ -53,8 +54,8 @@ const nav = (path: string, page: ReactNode) => <Gate abilities={navAbilities(pat
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="login" element={<LoginPage />} />
-      <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+      <Route path="login" element={<LicenceGate><LoginPage /></LicenceGate>} />
+      <Route element={<RequireAuth><LicenceGate><AppLayout /></LicenceGate></RequireAuth>}>
         <Route index element={<Home />} />
         <Route path="employees" element={nav('/employees', <EmployeesPage />)} />
         <Route path="employees/new" element={<Gate abilities={['employee.create']}><EmployeeRoute /></Gate>} />

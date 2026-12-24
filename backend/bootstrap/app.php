@@ -24,6 +24,8 @@ use App\Modules\Identity\Presentation\CreateUserCommand;
 use App\Modules\Leave\Domain\LeaveRefused;
 use App\Modules\Leave\Domain\NoLeaveBalance;
 use App\Modules\Leave\Presentation\AlertAnniversaryCommand;
+use App\Modules\Licence\Presentation\CheckLicenceCommand;
+use App\Modules\Licence\Presentation\EnsureLicensed;
 use App\Modules\Payroll\Application\AdvanceRefused;
 use App\Modules\Payroll\Domain\PayrollRefused;
 use App\Modules\Payroll\Presentation\Console\AlertCashInstallmentsDueCommand;
@@ -50,7 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
         apiPrefix: 'api/v1',
         commands: __DIR__.'/../routes/console.php',
     )
-    ->withCommands([CreateUserCommand::class, AlertMissingDaysCommand::class, ImportMasterDataCommand::class, AlertAnniversaryCommand::class, PruneLogsCommand::class, ExcelDifferencesCommand::class, SendDateRemindersCommand::class, PullFingerprintsCommand::class, AlertCashInstallmentsDueCommand::class])
+    ->withCommands([CreateUserCommand::class, AlertMissingDaysCommand::class, ImportMasterDataCommand::class, AlertAnniversaryCommand::class, PruneLogsCommand::class, ExcelDifferencesCommand::class, SendDateRemindersCommand::class, PullFingerprintsCommand::class, AlertCashInstallmentsDueCommand::class, CheckLicenceCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
         // Global, not api-group: unmatched routes (404) never enter the api group.
         $middleware->prepend(AddRequestId::class);
@@ -58,7 +60,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(RecordRequest::class);
         $middleware->append(ForgetResolvedGuards::class);
         // Before any controller validates: numeric fields take Arabic and Persian digits.
-        $middleware->api(prepend: [SetLocaleFromRequest::class, NormalizeDigits::class]);
+        $middleware->api(prepend: [SetLocaleFromRequest::class, NormalizeDigits::class, EnsureLicensed::class]);
         // No login route to redirect to: an API guest gets the 401 envelope.
         $middleware->redirectGuestsTo(fn (Request $r) => $r->is('api/*') ? null : '/');
         $middleware->alias(['permission' => AuthorizePermission::class, 'employee.scope' => EnsureEmployeeInScope::class]);

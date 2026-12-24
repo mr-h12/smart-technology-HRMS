@@ -96,6 +96,17 @@
     "reload": "Reload page"
   },
   "skip": "Skip to content",
+  "licence": {
+    "grace": "This copy is not licensed on this server. It stops working on {{time}}. Send the server code to the developer.",
+    "serverCode": "Server code:",
+    "copy": "Copy the code",
+    "copied": "Copied",
+    "locked": {
+      "title": "The system has stopped: this copy is not licensed on this server",
+      "data": "All data is kept as it is; nothing was deleted.",
+      "next": "Send the server code to the developer. The system works again as soon as the licence is entered on the server."
+    }
+  },
   "employee": {
     "add": "Add employee",
     "search": "Search name or ID",
@@ -349,6 +360,7 @@
       "account_locked": "Your account has been locked after too many failed sign-in attempts. Please contact your system administrator.",
       "account_suspended": "This account has been deactivated. Please contact HR.",
       "rate_limited": "Too many attempts. Please try again in a minute.",
+      "licence_required": "The system has stopped: this copy is not licensed on this server.",
       "unknown": "Unable to sign in. Please try again."
     },
     "title": "Sign in to your account",
@@ -559,7 +571,8 @@
       "probation_reviews": "Probation reviews",
       "training_courses": "Training courses",
       "training_enrolments": "Training enrolments",
-      "warning_templates": "Warning templates"
+      "warning_templates": "Warning templates",
+      "licence_gaps": "Server without a licence"
     },
     "onBehalfOf": "on behalf of {{name}}"
   },

@@ -22,7 +22,7 @@ const ENTITIES = [
   'employee_wage_proposals', 'employee_warnings', 'fare_change_requests', 'fingerprint_day_keeps', 'fingerprint_devices', 'hr_form_exports',
   'hr_signature_images', 'insurance_type_amounts', 'job_openings', 'leave_requests', 'leave_year_adjustments', 'leave_year_closes', 'leave_year_decisions',
   'missed_punch_decisions', 'payroll_payments', 'payroll_periods', 'performance_criteria', 'performance_cycles', 'performance_reviews',
-  'probation_reviews', 'training_courses', 'training_enrolments', 'warning_templates',
+  'probation_reviews', 'training_courses', 'training_enrolments', 'warning_templates', 'licence_gaps',
 ]
 const PER_PAGE = 20
 const EVENT_VARIANT: Record<string, BadgeVariant> = { CREATED: 'success', UPDATED: 'info', DELETED: 'danger' }
