@@ -91,7 +91,7 @@ final class PayslipRows
         [$additions, $deductions] = [Money::round6($additions), Money::round6($deductions)];
         $net = Money::round6(Money::sub($additions, $deductions));
         if ($net !== $final('net')) {
-            throw PayrollRefused::because(PayrollRefusal::PayslipNetMismatch, [], [
+            throw PayrollRefused::because(PayrollRefusal::PayslipNetMismatch, ['code' => $code], [
                 ['field' => 'employee', 'code' => PayrollRefusal::PayslipNetMismatch->value, 'message' => $code],
             ]);
         }

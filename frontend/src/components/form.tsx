@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { ApiError, type OpenItem } from '@/lib/api'
+import { ApiError, type ApiErrorDetail, type OpenItem } from '@/lib/api'
 import { asciiDigits, cn, FOCUS } from '@/lib/utils'
 
 export type Row = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -15,8 +15,12 @@ export type Errs = Record<string, string>
 export const selectCls =
   'flex h-9 w-full rounded-lg border border-input bg-card px-3 text-sm min-h-tap outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive'
 
+/** Refusals whose details name a record for the program (`engineer 2026-09-26`, `employee_id=… remaining=…`, an employee code): the sentence to read is the error's own. */
+const NAMES_A_RECORD = ['payroll_period_closed', 'payment_exceeds_remaining', 'payslip_net_mismatch']
+const detailText = (e: ApiError, d: ApiErrorDetail) => (NAMES_A_RECORD.includes(e.code) ? e.message : d.message)
+
 export const toErrs = (e: unknown): Errs =>
-  e instanceof ApiError ? Object.fromEntries(e.details.filter((d) => d.field).map((d) => [d.field!, d.message])) : {}
+  e instanceof ApiError ? Object.fromEntries(e.details.filter((d) => d.field).map((d) => [d.field!, detailText(e, d)])) : {}
 /**
  * Shows every error message that no rendered field displays (non-422s, or fields hidden for this type). Each new error scrolls the
  * banner into view if it is out of sight (a Save at the foot of a long form would otherwise refuse unseen); instantly for reduced motion.
@@ -29,7 +33,7 @@ export function ErrorBanner({ err, shown }: { err: unknown; shown: string[] }) {
   if (!err) return null
   const msgs =
     err instanceof ApiError && err.details.length
-      ? err.details.filter((d) => !d.field || !shown.includes(d.field)).map((d) => d.message)
+      ? err.details.filter((d) => !d.field || !shown.includes(d.field)).map((d) => detailText(err, d))
       : [err instanceof Error ? err.message : String(err)]
   const dates = err instanceof ApiError ? err.dates : []
   const items = err instanceof ApiError ? err.items : []

@@ -1876,7 +1876,7 @@
         "method": "Method",
         "note": "Note (optional)",
         "amountInvalid": "Enter an amount above zero with at most 2 decimals.",
-        "dateInvalid": "The date must be within the period and not in the future."
+        "dateInvalid": "Choose a date from the first day of the period up to today."
       },
       "cancel": {
         "action": "Cancel",
@@ -2503,7 +2503,7 @@
     "bonus": {
       "title": "End-of-service bonus",
       "open": "End-of-service bonus",
-      "suggested": "Suggested: half a month per year of service, part years by days, on the last total wage = {{amount}}",
+      "suggested": "Suggested: half a month for each full year of service, on the last total wage = {{amount}}",
       "noSuggestion": "No suggestion: no monthly wage or hire date."
     },
     "clear": {

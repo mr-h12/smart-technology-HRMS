@@ -315,7 +315,9 @@ final class PayslipIssueTest extends TestCase
     {
         [$p, $ids] = $this->approved(2, 1);
 
-        $this->issue($p, ['employee_id' => $ids[0]])->assertStatus(422)->assertJsonPath('error.code', 'payslip_net_mismatch');
+        $code = (string) DB::table('employees')->where('id', $ids[0])->value('code');
+        $this->issue($p, ['employee_id' => $ids[0]])->assertStatus(422)->assertJsonPath('error.code', 'payslip_net_mismatch')
+            ->assertJsonPath('error.message', __('errors.payslip_net_mismatch', ['code' => $code]));
         $this->assertSame([], $this->rows());
         $this->assertSame(0, DB::table('hr_form_serial_counters')->where('form_type', 'payslip')->where('last_serial', '>', 0)->count());
     }

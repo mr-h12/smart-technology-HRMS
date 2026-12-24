@@ -93,6 +93,12 @@ test('ErrorBanner draws a danger Alert with only the messages no field shows', (
   expect(alert).toHaveClass('bg-destructive-bg')
 })
 
+// the server's detail names the period for the program; a reader must never see it
+test('ErrorBanner says why a closed payroll refuses, not the period code in its detail', () => {
+  render(<ErrorBanner err={new ApiError('payroll_period_closed', 'كشف المرتبات مقفل', 423, [{ code: 'payroll_period_closed', field: 'period', message: 'day_laborer 2026-12-01' }])} shown={[]} />)
+  expect(screen.getByRole('alert')).toHaveTextContent(/^كشف المرتبات مقفل$/)
+})
+
 test('ErrorBanner lists the dates a refusal names, each left to right', () => {
   render(<ErrorBanner err={new ApiError('leave_cancel_blocked', 'مرفوض', 409, [], ['2026-11-11', '2026-11-12'])} shown={[]} />)
   const alert = screen.getByRole('alert')
