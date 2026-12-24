@@ -3026,11 +3026,8 @@
     "skipped": "The tour stopped: the part of the screen it needs did not appear.",
     "menu": {
       "title": "What do you want to do?",
-      "hint": "Pick a task and we guide you step by step",
       "empty": "No tours to show.",
-      "restore": "Show hidden tours",
-      "steps_one": "{{count}} step",
-      "steps_other": "{{count}} steps"
+      "restore": "Show hidden tours"
     },
     "tour": {
       "addEmployee": {

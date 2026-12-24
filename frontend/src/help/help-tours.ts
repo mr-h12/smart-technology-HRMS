@@ -4,7 +4,6 @@ import type { Tour } from './help-assistant'
 export const TOURS: Tour[] = [
   {
     id: 'dashboard',
-    group: 'nav.dashboard',
     title: 'help.tour.dashboard.title',
     abilities: ['dashboard.view'],
     steps: [
@@ -15,7 +14,6 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'site-day',
-    group: 'nav.siteDay',
     title: 'help.tour.siteDay.title',
     abilities: ['attendance.record.own'],
     steps: [
@@ -27,7 +25,6 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'add-laborer',
-    group: 'nav.siteDay',
     title: 'help.tour.addLaborer.title',
     abilities: ['employee.crew.own', 'employee.propose_laborer.own'],
     steps: [
@@ -38,7 +35,6 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'sign-off',
-    group: 'nav.siteSignoff',
     title: 'help.tour.signOff.title',
     abilities: ['attendance.record.own'],
     steps: [
@@ -49,7 +45,6 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'add-employee',
-    group: 'nav.employees',
     title: 'help.tour.addEmployee.title',
     abilities: ['employee.create'],
     steps: [
@@ -61,7 +56,6 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'request-leave',
-    group: 'nav.leave',
     title: 'help.tour.requestLeave.title',
     abilities: ['leave.request'],
     steps: [
@@ -72,7 +66,6 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'approve-leave',
-    group: 'nav.leave',
     title: 'help.tour.approveLeave.title',
     abilities: ['leave.decide', 'leave.decide_escalated'],
     steps: [
@@ -83,7 +76,6 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'read-payroll',
-    group: 'nav.payroll',
     title: 'help.tour.readPayroll.title',
     abilities: ['payroll.view'],
     steps: [
@@ -93,7 +85,6 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'approve-payroll',
-    group: 'nav.payroll',
     title: 'help.tour.approvePayroll.title',
     abilities: ['payroll.approve'],
     steps: [
@@ -105,7 +96,6 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'run-payroll',
-    group: 'nav.payroll',
     title: 'help.tour.runPayroll.title',
     abilities: ['payroll.close'],
     steps: [
@@ -117,7 +107,6 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'propose-wage',
-    group: 'nav.myWageProposals',
     title: 'help.tour.proposeWage.title',
     abilities: ['employee.propose_wage'],
     steps: [
@@ -128,7 +117,6 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'rate-performance',
-    group: 'nav.performance',
     title: 'help.tour.ratePerformance.title',
     abilities: ['performance.rate'],
     steps: [
@@ -137,7 +125,6 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'reports',
-    group: 'nav.reports',
     title: 'help.tour.reports.title',
     abilities: ['report.view'],
     steps: [
@@ -148,7 +135,6 @@ export const TOURS: Tour[] = [
   },
   {
     id: 'my-signature',
-    group: 'hrForms.signature',
     title: 'help.tour.mySignature.title',
     abilities: ['hr_signatures.manage'],
     steps: [

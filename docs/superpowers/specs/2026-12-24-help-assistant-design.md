@@ -34,3 +34,6 @@ Where this departs from the brief:
   the next person on a shared device does not resume it.
 - **Explaining step:** modal; the page cannot be used until Next, Back or Skip. **Click step:** only the lit element can be used.
 - **Failure:** an element that does not appear within 8 seconds ends the tour with a short notice.
+
+## Revision, 2026-12-24 (owner)
+The button is a circle with the mark only; its name stays for screen readers and as a tooltip. The menu is a short plain list: no group headings, hint or step counts.

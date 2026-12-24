@@ -23,8 +23,7 @@ export type Step = {
 
 export type Tour = {
   id: string
-  /** Locale keys. */
-  group: string
+  /** Locale key. */
   title: string
   /** Shown to a user who has any of these. */
   abilities: string[]
@@ -162,19 +161,11 @@ export function createHelpAssistant(host: Host): HelpAssistant {
     panel.setAttribute('role', 'dialog')
     panel.setAttribute('aria-label', host.t('help.menu.title'))
     el('h2', 'hrms-help__title', panel, host.t('help.menu.title'))
-    el('p', 'hrms-help__hint', panel, host.t('help.menu.hint'))
     const off = hidden()
     const all = tours()
     const shown = all.filter((tour) => !off.includes(tour.id))
-    for (const group of new Set(shown.map((tour) => tour.group))) {
-      el('h3', 'hrms-help__group', panel, host.t(group))
-      const list = el('ul', 'hrms-help__list', panel)
-      for (const tour of shown.filter((x) => x.group === group)) {
-        const item = button('hrms-help__tour', el('li', '', list), '', () => start(tour))
-        el('span', '', item, host.t(tour.title))
-        el('span', 'hrms-help__count', item, host.t('help.menu.steps', { count: tour.steps.length }))
-      }
-    }
+    const list = shown.length ? el('ul', 'hrms-help__list', panel) : null
+    for (const tour of shown) button('hrms-help__tour', el('li', '', list!), host.t(tour.title), () => start(tour))
     if (!shown.length) el('p', 'hrms-help__hint', panel, host.t('help.menu.empty'))
     if (shown.length < all.length) {
       button('hrms-help__restore', panel, host.t('help.menu.restore'), () => {
@@ -404,10 +395,10 @@ export function createHelpAssistant(host: Host): HelpAssistant {
   const SHIELDED = ['pointerdown', 'focusin', 'focusout']
 
   function label() {
-    launcher.replaceChildren()
-    const mark = el('span', 'hrms-help__mark', launcher, host.t('help.mark'))
-    mark.setAttribute('aria-hidden', 'true')
-    el('span', 'hrms-help__word', launcher, host.t('help.open'))
+    const name = host.t('help.open')
+    launcher.textContent = host.t('help.mark')
+    launcher.setAttribute('aria-label', name)
+    launcher.title = name
     launcher.hidden = tours().length === 0
   }
 

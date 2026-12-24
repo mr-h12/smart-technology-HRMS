@@ -92,7 +92,7 @@ test('the site manager, on a phone, sees only the tours for their work and can f
   const page = await as(browser, 'manager')
   const seen = errors(page)
   await page.getByRole('button', { name: 'مساعدة' }).click()
-  expect(await page.locator('.hrms-help__tour > span:first-child').allTextContents()).toEqual(
+  expect(await page.locator('.hrms-help__tour').allTextContents()).toEqual(
     ['تسجيل حضور اليوم', 'إضافة عامل إلى الموقع', 'توقيع حضور الفترة', 'تقديم طلب إجازة', 'اقتراح أجر لعامل', 'تقييم أداء العاملين', 'إعداد توقيعي'])
   await page.getByRole('button', { name: 'تقديم طلب إجازة' }).tap()
   await litAround(page, 'leave-request')

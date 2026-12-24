@@ -3,9 +3,9 @@ import { createHelpAssistant, place, type HelpAssistant, type Host, type Tour } 
 
 const step = (name: string, more = {}) => ({ selector: `[data-tour="${name}"]`, title: `${name}.title`, body: `${name}.body`, ...more })
 const TOURS: Tour[] = [
-  { id: 'look', group: 'g.one', title: 'look', abilities: ['a'], steps: [step('first'), step('second')] },
-  { id: 'click', group: 'g.two', title: 'click', abilities: ['b'], steps: [step('first', { waitForClick: true }), step('second')] },
-  { id: 'pages', group: 'g.two', title: 'pages', abilities: ['b'], steps: [step('first', { route: '/one' }), step('late', { route: '/two' })] },
+  { id: 'look', title: 'look', abilities: ['a'], steps: [step('first'), step('second')] },
+  { id: 'click', title: 'click', abilities: ['b'], steps: [step('first', { waitForClick: true }), step('second')] },
+  { id: 'pages', title: 'pages', abilities: ['b'], steps: [step('first', { route: '/one' }), step('late', { route: '/two' })] },
 ]
 
 let help: HelpAssistant | undefined
@@ -47,11 +47,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('the menu lists only the tours the user may use, by group, and Escape gives focus back', () => {
+test('the menu lists only the tours the user may use, and Escape gives focus back', () => {
   open({ allowed: (abilities) => abilities.includes('b') })
   launch()
-  expect([...document.querySelectorAll('.hrms-help__group')].map((n) => n.textContent)).toEqual(['g.two'])
-  expect(document.querySelectorAll('.hrms-help__tour')).toHaveLength(2)
+  expect([...document.querySelectorAll('.hrms-help__tour')].map((n) => n.textContent)).toEqual(['click', 'pages'])
   expect(document.activeElement).toBe($('.hrms-help__tour'))
   press('Escape')
   expect($('.hrms-help__menu')).toBeNull()

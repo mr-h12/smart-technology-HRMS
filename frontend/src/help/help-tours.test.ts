@@ -11,7 +11,7 @@ test('every tour has its own id, a permission and words in both languages', () =
   expect(new Set(TOURS.map((t) => t.id)).size).toBe(TOURS.length)
   for (const tour of TOURS) {
     expect(tour.abilities, tour.id).not.toEqual([])
-    for (const key of [tour.group, tour.title, ...tour.steps.flatMap((s) => [s.title, s.body, ...(s.missing ? [s.missing] : [])])]) {
+    for (const key of [tour.title, ...tour.steps.flatMap((s) => [s.title, s.body, ...(s.missing ? [s.missing] : [])])]) {
       for (const o of [ar, en]) expect(text(o, key), key).toEqual(expect.any(String))
     }
   }
