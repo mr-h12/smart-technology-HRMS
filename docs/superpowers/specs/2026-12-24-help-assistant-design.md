@@ -36,4 +36,4 @@ Where this departs from the brief:
 - **Failure:** an element that does not appear within 8 seconds ends the tour with a short notice.
 
 ## Revision, 2026-12-24 (owner)
-The button is a circle with the mark only, at the end of the top bar (top-left in Arabic, top-right in English); its name stays for screen readers and as a tooltip. The menu is a short plain list: no group headings, hint or step counts.
+The button is a circled mark only. It is one of the top bar's icon buttons (top-left in Arabic, top-right in English), in the bell's shape and before it, so the account menu stays last; its name stays for screen readers and as a tooltip. The menu is a short plain list: no group headings, hint or step counts.

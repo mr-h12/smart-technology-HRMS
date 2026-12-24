@@ -12,7 +12,7 @@
   min-height: max(2.25rem, var(--tap));
 }
 
-/* Where the top bar puts the button: its end, top-left in Arabic. */
+/* One of the top bar's icon buttons, before the bell and in the bell's shape. */
 .hrms-help__slot {
   position: relative;
   flex-shrink: 0;
@@ -23,17 +23,27 @@
 .hrms-help__launcher {
   display: grid;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: max(2.5rem, var(--tap));
+  height: max(2.5rem, var(--tap));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  color: var(--muted-foreground);
+  transition: color 0.15s, background-color 0.15s;
+}
+.hrms-help__launcher:is(:hover, [aria-expanded='true']) {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.hrms-help__mark {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1.75px solid currentColor;
   border-radius: 50%;
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 1.25rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1;
-}
-.hrms-help__launcher:hover {
-  background: var(--primary-hover);
 }
 /* Room to scroll an element the user must use clear of the card over it. */
 body:has(.hrms-help--tight) #page-content {
@@ -55,7 +65,7 @@ body:has(.hrms-help--tight) #page-content {
   position: absolute;
   inset-inline-end: 0;
   top: calc(100% + 0.75rem);
-  width: 14rem;
+  width: min(14rem, 100vw - 8.5rem);
   max-height: calc(100dvh - 6rem);
   overflow-y: auto;
   padding-block: 0.75rem 0.375rem;

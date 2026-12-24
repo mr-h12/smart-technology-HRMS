@@ -398,7 +398,8 @@ export function createHelpAssistant(host: Host): HelpAssistant {
 
   function label() {
     const name = host.t('help.open')
-    launcher.textContent = host.t('help.mark')
+    launcher.replaceChildren()
+    el('span', 'hrms-help__mark', launcher, host.t('help.mark'))
     launcher.setAttribute('aria-label', name)
     launcher.title = name
     launcher.hidden = tours().length === 0

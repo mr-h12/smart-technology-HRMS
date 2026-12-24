@@ -368,11 +368,11 @@ function Navbar({ onOpenMobile }: { onOpenMobile: () => void }) {
         <div className="hidden sm:block">
           <ThemeToggle />
         </div>
-        <NotificationBell />
-        <ProfileMenu />
-        <Suspense fallback={<span className="size-10 shrink-0" />}>
+        <Suspense fallback={<span className="size-10 min-h-tap min-w-tap shrink-0" />}>
           <HelpAssistant />
         </Suspense>
+        <NotificationBell />
+        <ProfileMenu />
       </div>
     </header>
   )
