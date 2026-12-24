@@ -115,7 +115,8 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 1. **Request workflow** (manager on behalf of the employee → HR → optional CEO). Types: leave, late permission, early leave, advance, resignation. Effects on approval:
    - Late permission cancels that day's lateness deduction.
    - Leave deducts from the balance.
-   - Resignation opens offboarding.
+   - Resignation is opened by HR only, in the offboarding case; a site manager files none (owner, 2026-12-24).
+   - **Decided, not built yet (owner, 2026-12-24):** HR may send an advance, overtime or permission request to the CEO, as leave today; the 21:00 attendance alert to HR also says how many each site recorded; the offboarding screen shows the final settlement (bonus less the open advance), and the printed form stays as it is until HR confirms its wording.
 2. **11 PDF templates** (Arabic, auto-filled from the employee profile, HR/CEO signature stamping, "signed" mark or scanned upload):
    - job offer
    - إذن تأخير (late permission)
