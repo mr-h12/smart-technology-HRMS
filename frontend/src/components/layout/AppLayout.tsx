@@ -33,7 +33,7 @@ import {
   BarChart3,
   Package,
 } from 'lucide-react'
-import { Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { toast, Toaster } from 'sonner'
@@ -368,12 +368,18 @@ function Navbar({ onOpenMobile }: { onOpenMobile: () => void }) {
         <div className="hidden sm:block">
           <ThemeToggle />
         </div>
+        <Suspense fallback={<span className="size-10 min-h-tap min-w-tap shrink-0" />}>
+          <HelpAssistant />
+        </Suspense>
         <NotificationBell />
         <ProfileMenu />
       </div>
     </header>
   )
 }
+
+// Loaded after the page; if it cannot load, the page goes on without help.
+const HelpAssistant = lazy(() => import('@/help/HelpAssistant').then((m) => ({ default: m.HelpAssistant }), () => ({ default: (): React.ReactNode => null })))
 
 /**
  * The CRM application shell:

@@ -294,7 +294,7 @@ export function SignaturePage() {
       {me?.view_as ? <p>{t('hrForms.viewAsBlocked')}</p> : (
         <>
           <ErrorBanner shown={[]} err={error ?? err} />
-          <Card className="space-y-3 p-4">
+          <Card data-tour="signature-current" className="space-y-3 p-4">
             <h2 className="font-semibold">{t('hrForms.currentSignature')}</h2>
             {current && image ? (
               <>
@@ -303,7 +303,7 @@ export function SignaturePage() {
               </>
             ) : <p className="text-sm text-muted-foreground">{current ? '…' : t('hrForms.noSignature')}</p>}
           </Card>
-          <Card className="p-4">
+          <Card data-tour="signature-form" className="p-4">
             <form onSubmit={(e) => void submit(e)} className="space-y-4">
               <Field name="signature-name" label={t('hrForms.signatureName')} errs={{}}>
                 {(p) => <Input {...p} dir="auto" autoComplete="off" maxLength={60} className="sm:max-w-md" value={typed} disabled={busy} onChange={(e) => setTyped(e.target.value)} />}

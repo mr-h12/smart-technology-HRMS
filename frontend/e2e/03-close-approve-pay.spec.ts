@@ -14,8 +14,20 @@ test('HR closes, the CEO approves, HR pays', async ({ browser }) => {
   await hr.getByRole('dialog').getByRole('button', { name: 'إغلاق الفترة' }).click()
   await expect(hr.getByText('بانتظار اعتماد الرئيس التنفيذي')).toBeVisible()
 
+  // the CEO's tour leads from the dashboard to this very period and stops at the decision
   const ceo = await as(browser, 'ceo')
-  await ceo.goto(path)
+  await ceo.getByRole('button', { name: 'مساعدة' }).click()
+  await ceo.getByRole('button', { name: 'اعتماد المرتبات' }).click()
+  await ceo.locator('[data-tour="dashboard-payroll"]').click()
+  await expect(ceo).toHaveURL(new RegExp(`group=day_laborer&period=${previousLaborerPeriod()}`))
+  const card = ceo.locator('.hrms-help__card')
+  for (const title of ['إجماليات المراجعة', 'تفاصيل الموظفين']) {
+    await expect(card).toContainText(title)
+    await card.getByRole('button', { name: 'التالي' }).click()
+  }
+  await expect(card).toContainText('الاعتماد نهائي')
+  await card.getByRole('button', { name: 'تم' }).click()
+  await expect(ceo).toHaveURL(new RegExp(`period=${previousLaborerPeriod()}`))
   await ceo.getByRole('button', { name: 'اعتماد' }).click()
   await ceo.getByRole('dialog').getByRole('button', { name: 'اعتماد' }).click()
   await expect(ceo.getByText('معتمدة').first()).toBeVisible()

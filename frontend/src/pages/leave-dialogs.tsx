@@ -315,7 +315,7 @@ function DecideBody({ id, close, busy, setBusy }: { id: string; close: () => voi
     <>
       <DialogBody className="grid gap-4">
         <ErrorBanner err={err} shown={[]} />
-        <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+        <dl data-tour="leave-details" className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
           <Item label={t('employee.employee')}>{r.employee ? <>{localName(r.employee, i18n.language)} (<bdi dir="ltr">{r.employee.code}</bdi>)</> : '—'}</Item>
           <Item label={t('leave.requests.kind')}>{kindLabel(t, r)}</Item>
           <Item label={t('leave.requests.dates')}>{ltrDates(t('leave.requests.range', { from: r.from_date, to: r.to_date }))}</Item>
@@ -386,7 +386,7 @@ function DecideBody({ id, close, busy, setBusy }: { id: string; close: () => voi
         {r.employee && <PdfPanel key={r.id} type="leave_request" subject={r.id} />}
       </DialogBody>
       {(!!actions.length || cancellable) && (
-        <DialogFooter>
+        <DialogFooter data-tour="leave-decide">
           {/* cancelling is not a decision: set apart at the start, and red so it is not taken for the dialog's own close */}
           {cancellable && <Button type="button" variant="outline" className="text-destructive hover:text-destructive sm:me-auto" disabled={busy} onClick={() => setAsking('cancel')}>{t('leave.decide.cancel.action')}</Button>}
           {actions.map((action) =>

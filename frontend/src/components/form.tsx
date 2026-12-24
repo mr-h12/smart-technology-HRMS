@@ -129,7 +129,7 @@ export function useMoney() {
 export function Field({ name, id = name, label, errs, children }: { name: string; id?: string; label: string; errs: Errs; children: (p: Row) => React.ReactNode }) {
   const err = errs[name]
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5" data-tour={`field-${id}`}>
       <Label htmlFor={id}>{label}</Label>
       {children({ id, name, 'aria-invalid': !!err || undefined, 'aria-describedby': err ? `${id}-err` : undefined })}
       {err && (
@@ -336,7 +336,7 @@ export function FormDialog<R>({ title, description, trigger, open: openProp, onO
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger && <span onClick={() => setOpen(true)}>{trigger}</span>}
-      <DialogContent {...(!description && { 'aria-describedby': undefined })}>
+      <DialogContent data-tour="form-dialog" {...(!description && { 'aria-describedby': undefined })}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -384,7 +384,7 @@ function FormBody<R>({ init, submit, validate, onDone, shown, footer, clearErrOn
         {children({ values: form, set: clearErrOnEdit ? (k, v) => { setErr(undefined); set(k, v) } : set, errs: { ...toErrs(err), ...invalid } })}
       </DialogBody>
       <DialogFooter>
-        <Button type="button" variant={destructive ? 'destructive' : undefined} disabled={busy.current || !!disableSave?.(form)} onClick={go}>
+        <Button type="button" variant={destructive ? 'destructive' : undefined} disabled={busy.current || !!disableSave?.(form)} onClick={go} data-tour="form-submit">
           {t(footer)}
         </Button>
       </DialogFooter>

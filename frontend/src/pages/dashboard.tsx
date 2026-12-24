@@ -80,7 +80,7 @@ export function DashboardPage() {
   return (
     <div className="space-y-4">
       <PageHeader title={t('dashboard.title')} description={t('dashboard.subtitle')} />
-      <Card className="flex flex-wrap items-center gap-3 p-4">
+      <Card data-tour="dashboard-filters" className="flex flex-wrap items-center gap-3 p-4">
         <div className="flex items-center gap-1">
           <Button variant="outline" size="icon" onClick={() => go({ month: shiftMonth(month, -1) })} aria-label={t('dashboard.prevMonth')}>
             <ChevronLeft className="rtl:-scale-x-100" aria-hidden />
@@ -125,7 +125,7 @@ export function DashboardPage() {
             }))}
           />
           {!site && (
-            <Card className="space-y-3 p-4">
+            <Card data-tour="dashboard-sites" className="space-y-3 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="font-semibold">{t('dashboard.topSites')}</h2>
                 <Link to={`/site-cost?${new URLSearchParams({ mode: 'month', month })}`} className={cn('text-sm text-primary underline-offset-4 hover:underline', FOCUS)}>
@@ -179,14 +179,14 @@ export function DashboardPage() {
             </Card>
           )}
           {data.today && (
-            <Card className="space-y-2 p-4">
+            <Card data-tour="dashboard-awaiting" className="space-y-2 p-4">
               <h2 className="font-semibold">{t('dashboard.awaiting')}</h2>
               <ul className="space-y-1 text-sm">
                 <li><Link to="/leave" className={cn('text-primary underline-offset-4 hover:underline', FOCUS)}>{t('dashboard.escalatedLeave', { n: data.approvals.escalated_leave })}</Link></li>
                 <li><Link to="/leave-year-end" className={cn('text-primary underline-offset-4 hover:underline', FOCUS)}>{t('dashboard.pendingCashouts', { n: data.approvals.pending_cashouts })}</Link></li>
                 {data.approvals.payroll.map((p) => (
                   <li key={`${p.group}|${p.start}`}>
-                    <Link to={`/payroll?${new URLSearchParams({ group: p.group, period: p.start })}`} className={cn('text-primary underline-offset-4 hover:underline', FOCUS)}>
+                    <Link data-tour="dashboard-payroll" to={`/payroll?${new URLSearchParams({ group: p.group, period: p.start })}`} className={cn('text-primary underline-offset-4 hover:underline', FOCUS)}>
                       {ltrDates(t('dashboard.payrollAwaiting', { group: t(`attendance.group.${p.group}`), start: p.start, end: p.end }))}
                     </Link>
                   </li>

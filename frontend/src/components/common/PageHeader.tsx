@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 
-export type HeaderAction = { label: string; icon?: LucideIcon } & (
+export type HeaderAction = { label: string; icon?: LucideIcon; /** the button's `data-tour` hook (src/help) */ tour?: string } & (
   | { onClick: () => void; to?: never; disabled?: boolean }
   | { to: string; onClick?: never; disabled?: never }
 )
@@ -33,10 +33,10 @@ function HeaderButton({ a, main }: { a: HeaderAction; main?: boolean }) {
   const look = main ? ({ className: 'max-sm:w-full' } as const) : ({ variant: 'ghost' } as const)
   return a.to !== undefined ? (
     <Button asChild {...look}>
-      <Link to={a.to}>{body}</Link>
+      <Link to={a.to} data-tour={a.tour}>{body}</Link>
     </Button>
   ) : (
-    <Button type="button" disabled={a.disabled} onClick={a.onClick} {...look}>
+    <Button type="button" disabled={a.disabled} onClick={a.onClick} data-tour={a.tour} {...look}>
       {body}
     </Button>
   )

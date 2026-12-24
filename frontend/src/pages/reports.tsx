@@ -111,7 +111,7 @@ export function ReportsPage() {
   return (
     <div className="space-y-4">
       <PageHeader title={t('reports.title')} description={t('reports.subtitle')} />
-      <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-end">
+      <Card data-tour="report-filters" className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-end">
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('reports.from')}</span>
           <Input type="month" value={from} max={to} onChange={(e) => e.target.value && set({ from: e.target.value })} className="sm:w-44" />
@@ -130,10 +130,10 @@ export function ReportsPage() {
         </Alert>}
       <Tabs value={tab} onValueChange={(v) => set({ tab: v })}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <TabsList className="h-auto max-w-full flex-wrap">
+          <TabsList data-tour="report-tabs" className="h-auto max-w-full flex-wrap">
             {shown.map((r) => <TabsTrigger key={r} value={r}>{t(`reports.tab.${r}`)}</TabsTrigger>)}
           </TabsList>
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-tour="report-export" className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" disabled={busy || !data} onClick={() => void download(tab)}>
               <Download aria-hidden /> {t('reports.export')}
             </Button>

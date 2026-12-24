@@ -108,7 +108,7 @@ export function PayrollActions({ payroll: p, locked, path }: { payroll: PayrollS
   ].filter(Boolean)
   if (!buttons.length) return null
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b p-4">
+    <div data-tour={hr && p.state === 'open' ? 'payroll-close' : ceo ? 'payroll-decide' : undefined} className="flex flex-wrap items-center gap-2 border-b p-4">
       {buttons}
       {hr && p.state === 'open' && !locked && <p id="payroll-close-blocked" className="min-w-0 text-sm text-muted-foreground">{t('payroll.close.blockedNoLock')}</p>}
     </div>
@@ -160,7 +160,7 @@ export function ReviewTotals({ totals, lines }: { totals: Record<string, string>
     </section>
   )
   return (
-    <Card data-testid="payroll-review" className="m-4 grid gap-4 p-4">
+    <Card data-testid="payroll-review" data-tour="payroll-review" className="m-4 grid gap-4 p-4">
       <h2 className="text-base font-semibold">{t('payroll.review.totals')}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         {side(t('payroll.review.gross'), keys.filter((c) => !DEDUCTIONS.includes(c)))}

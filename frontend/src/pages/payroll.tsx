@@ -180,7 +180,7 @@ function GroupSheet() {
           // The scroll margin on the body cells keeps a focused cell clear of the sticky head and totals (80 / 48 px: the head
           // wraps to 2-3 lines in the payout layout, 65 px measured) and columns (their widths: the name button's max plus the
           // column's 1 px edge line, 145 / 241 px; the widest net cell, an override with both icons, about 140 px).
-          <Table scroller="overflow-visible" className="border-separate border-spacing-0 [&_td]:border-b [&_th]:border-b [&_th]:tracking-normal [&_th]:normal-case">
+          <Table data-tour="payroll-sheet" scroller="overflow-visible" className="border-separate border-spacing-0 [&_td]:border-b [&_th]:border-b [&_th]:tracking-normal [&_th]:normal-case">
             <TableHeader className="bg-secondary [&_th]:sticky [&_th]:top-0 [&_th]:z-20 [&_th]:bg-secondary">
               <TableRow className="hover:bg-transparent">
                 <TableHead className={cn(PIN_START, 'z-30! bg-secondary')}>{t('attendance.employee')}</TableHead>
