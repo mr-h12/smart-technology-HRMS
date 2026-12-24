@@ -443,6 +443,7 @@ Route::middleware('auth')->group(function (): void {
         Route::middleware([])->whereUuid(['user', 'session'])->group(function (): void {
             Route::get('{user}', 'show')->middleware('permission:user.view');
             Route::patch('{user}', 'update')->middleware('permission:user.manage');
+            Route::delete('{user}', 'destroy')->middleware('permission:user.delete');
             Route::patch('{user}/deactivate', 'deactivate')->middleware('permission:user.manage');
             Route::patch('{user}/reactivate', 'reactivate')->middleware('permission:user.manage');
             Route::put('{user}/password', 'password')->middleware('permission:user.manage');

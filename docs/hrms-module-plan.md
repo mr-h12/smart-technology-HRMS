@@ -52,8 +52,8 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 1. **Auth**: email + password, sessions. Passwords are set and changed only by the Developer role (no self-service reset or change).
 2. **Developer console**:
    - RBAC: create roles and edit permissions per role.
-   - Account management.
-   - Audit-log panel (who did what, before/after values).
+   - Account management. Since 2026-12-24 (owner) the Developer alone deletes an account (`user.delete.all`; a soft delete: it leaves the lists, cannot sign in, its email is free, and what it did keeps its name). Refused: one's own account, and one still in charge of a site or an engineer. Its employee stops being a site manager. HR deactivates, as before.
+   - Audit-log panel (who did what, before/after values). Since 2026-12-24: a filter by event («كل الدخول والخروج» takes every sign-in and sign-out), the employee, site or account each entry is about, by name, and the address and device it came from. Readers of the audit log who may list accounts also see each account's last sign-in and last activity there (a view-as counts as neither).
    - Error & request/response log screen: done (`/console/logs`, Developer only via `system_log.view.all`).
    - Retention: 1 year for audit, 90 days for request/error logs: done by `logs:prune` (daily 03:00 Cairo).
 3. **Employees**:

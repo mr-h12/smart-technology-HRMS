@@ -15,6 +15,7 @@ final class AuditLogController
     {
         $f = $request->validate([
             'user_id' => ['sometimes', 'uuid'],
+            'event' => ['sometimes', 'string', 'max:64'],
             'entity_type' => ['sometimes', 'string', 'max:64'],
             'entity_id' => ['sometimes', 'uuid'],
             'from' => ['sometimes', 'date_format:Y-m-d'],

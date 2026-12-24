@@ -26,7 +26,7 @@ class RequestLogEntry extends Model
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed(); // a deleted account keeps its name
     }
 
     /** @return Builder<self> */

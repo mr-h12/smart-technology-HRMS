@@ -16,4 +16,6 @@ return [
         'inactive' => 'This account is deactivated or locked.',
     ],
     'last_role_manager' => 'At least one active account must keep the right to manage roles.',
+    'delete_self' => 'You cannot delete your own account.',
+    'delete_has_team' => 'This account cannot be deleted while it is in charge of: :team. Move them to another site manager first, or deactivate the account instead.',
 ];

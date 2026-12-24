@@ -21,7 +21,7 @@ class RbacTest extends TestCase
     {
         $grants = fn (string $slug) => Role::where('slug', $slug)->firstOrFail()->permissions
             ->map(fn ($p) => "{$p->resource}.{$p->action}.{$p->scope}")->sort()->values()->all();
-        $this->assertSame(79, Permission::count());
+        $this->assertSame(80, Permission::count());
         $this->assertSame(['attendance.record.own', 'employee.crew.own', 'employee.propose_laborer.own', 'employee.propose_wage.own', 'employee.view.own', 'hr_forms.generate.own', 'hr_forms.sign_manager.own', 'hr_forms.view.own', 'hr_signatures.manage.own', 'leave.request.own', 'leave.view.own', 'performance.rate.own', 'site.view.own'], $grants('manager'));
         $this->assertSame(['attendance.view.all', 'audit_log.view.all', 'candidate.view.all', 'custody.view.all', 'dashboard.view.all', 'employee.view.all', 'employee_document.view.all', 'hr_forms.sign_ceo.all', 'hr_forms.view.all', 'hr_signatures.manage.own', 'leave.decide_escalated.all', 'leave.view.all', 'leave_year_end.approve.all', 'message.view.all', 'offboarding.view.all', 'payroll.approve.all', 'payroll.view.all', 'performance.view.all', 'probation.view.all', 'report.view.all', 'setting.view.all', 'site.view.all', 'site_cost.view.all', 'training.view.all', 'warning.view.all'], $grants('ceo'));
         $this->assertCount(55, $grants('hr'));
@@ -33,7 +33,9 @@ class RbacTest extends TestCase
         $this->assertNotContains('leave.decide_escalated.all', $grants('hr'));
         $this->assertContains('leave_year_end.manage.all', $grants('hr'));
         $this->assertNotContains('leave_year_end.approve.all', $grants('hr'));
-        $this->assertCount(62, $grants('developer'));
+        $this->assertCount(64, $grants('developer'));
+        $this->assertContains('user.delete.all', $grants('developer'));    // owner, 2026-12-24: theirs alone
+        $this->assertContains('reminder.view.all', $grants('developer'));
         $this->assertContains('payroll.manage.all', $grants('developer'));
         $this->assertContains('hr_forms.generate.all', $grants('developer'));
         $this->assertContains('hr_forms.view.all', $grants('developer'));
@@ -54,6 +56,7 @@ class RbacTest extends TestCase
         $this->assertContains('user.impersonate.all', $grants('developer'));
         foreach (['ceo', 'hr', 'manager'] as $slug) {
             $this->assertNotContains('system_log.view.all', $grants($slug), $slug);
+            $this->assertNotContains('user.delete.all', $grants($slug), $slug);
             $this->assertEmpty(array_filter($grants($slug), fn ($t) => str_starts_with($t, 'user.impersonate.')), $slug);
         }
     }

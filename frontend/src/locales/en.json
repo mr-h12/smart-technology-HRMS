@@ -398,7 +398,12 @@
     "matrixTitle": "{{role}} permissions",
     "viewAs": "View as",
     "viewAsHint": "You will use the app as this account, with its pages and permissions, until you return to your account or the time runs out. The audit log records what you do under your name.",
-    "viewAsReason": "Reason (optional)"
+    "viewAsReason": "Reason (optional)",
+    "lastLogin": "Last sign-in",
+    "neverSignedIn": "No sign-in recorded",
+    "deleteAccount": "Delete account",
+    "deleteHint": "The account leaves the list and its owner can no longer sign in; it cannot be restored from the app. Everything it did stays in the audit log under its name. To stop it for a while, use “Deactivate”.",
+    "deleted": "Account deleted."
   },
   "perm": {
     "cell": "{{resource}}: {{action}}",
@@ -478,7 +483,6 @@
     "to": "To",
     "time": "Date and time",
     "action": "Event",
-    "entityId": "Record ID",
     "old_values": "Previous value",
     "new_values": "New value",
     "event": {
@@ -516,7 +520,9 @@
       "SIGNED": "Signed",
       "RETRIED": "Retried",
       "REPLACED": "Replaced",
-      "PRUNED": "Old records pruned"
+      "PRUNED": "Old records pruned",
+      "SIGN_INS": "Every sign-in and sign-out",
+      "USER_DELETED": "Account deleted"
     },
     "entity": {
       "employees": "Employees",
@@ -577,7 +583,9 @@
       "warning_templates": "Warning templates",
       "licence_gaps": "Server without a licence"
     },
-    "onBehalfOf": "on behalf of {{name}}"
+    "onBehalfOf": "on behalf of {{name}}",
+    "subject": "About",
+    "device": "Device"
   },
   "settings": {
     "tab": {

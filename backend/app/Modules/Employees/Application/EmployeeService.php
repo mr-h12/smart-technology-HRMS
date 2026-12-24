@@ -521,6 +521,26 @@ final class EmployeeService
     }
 
     /**
+     * The account is being deleted (AccountDeleting). Refused while it is in charge of a site, or of an engineer today or from a later
+     * date: they would be left with a manager who no longer exists. Then its employee, archived or not, stops being a site manager.
+     */
+    public function releaseAccount(string $userId): void
+    {
+        $today = self::today();
+        $sites = DB::table('manager_sites as ms')->join('sites as s', 's.id', '=', 'ms.site_id')->where('ms.manager_id', $userId)
+            ->whereNull('s.deleted_at')->orderBy('s.name_ar')->pluck('s.name_ar');
+        $engineers = Employee::archived(false)->whereRaw(Employee::TYPE_ON.' = ?', [$today, EmployeeType::Engineer->value])
+            ->where(fn (Builder $q) => $q->whereIn('employees.id', EmployeeReach::ids($userId, $today))
+                ->orWhereHas('managerAssignments', fn (Builder $a) => $a->where('manager_id', $userId)->where('effective_from', '>', $today)))
+            ->orderBy('name_ar')->pluck('name_ar');
+        $team = $sites->concat($engineers);
+        if ($team->isNotEmpty()) {
+            throw ValidationException::withMessages(['account' => __('identity.delete_has_team', ['team' => $team->implode('، ')])]);
+        }
+        Employee::where('user_id', $userId)->lockForUpdate()->first()?->update(['user_id' => null]);   // Audited, as the link was
+    }
+
+    /**
      * The accounts makeSiteManager() would link: the manager candidates linked to no live employee, linkable()'s rule.
      *
      * @return list<array{id: string, name: string, email: string}> by name

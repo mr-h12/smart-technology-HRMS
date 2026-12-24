@@ -20,6 +20,6 @@ class EmployeeManagerAssignment extends Model
     /** @return BelongsTo<User, $this> */
     public function manager(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed(); // a deleted account keeps its name
     }
 }

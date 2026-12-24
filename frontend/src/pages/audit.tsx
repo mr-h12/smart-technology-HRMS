@@ -25,10 +25,41 @@ const ENTITIES = [
   'probation_reviews', 'training_courses', 'training_enrolments', 'warning_templates', 'licence_gaps',
 ]
 const PER_PAGE = 20
+/** The first is every way in and out at once (AuditLogQuery::SIGN_INS). */
+export const EVENTS = [
+  'SIGN_INS', 'LOGIN_SUCCEEDED', 'LOGIN_FAILED', 'LOGIN_BLOCKED', 'ACCOUNT_LOCKED', 'LOGOUT', 'ADMIN_SESSION_TERMINATED', 'VIEW_AS_STARTED', 'VIEW_AS_ENDED',
+  'CREATED', 'UPDATED', 'DELETED', 'REPLACED',
+  'USER_CREATED', 'USER_UPDATED', 'USER_ACTIVATED', 'USER_DEACTIVATED', 'USER_DELETED', 'PASSWORD_SET',
+  'ROLE_CREATED', 'ROLE_UPDATED', 'ROLE_PERMISSIONS_UPDATED', 'SITE_MANAGERS_UPDATED',
+  'ATTENDANCE_LOCKED', 'ATTENDANCE_REOPENED', 'ATTENDANCE_SIGNED',
+  'PAYROLL_PERIOD_CLOSED', 'PAYROLL_PERIOD_WITHDRAWN', 'PAYROLL_PERIOD_APPROVED', 'PAYROLL_PERIOD_REFUSED', 'PAYROLL_PERIOD_REOPENED',
+  'PAYROLL_PAYMENT_RECORDED', 'PAYROLL_PAYMENT_CANCELLED', 'GENERATED', 'SIGNED', 'RETRIED', 'PRUNED',
+]
 const EVENT_VARIANT: Record<string, BadgeVariant> = { CREATED: 'success', UPDATED: 'info', DELETED: 'danger' }
 
 /** A string shows as is (an empty one as ""), a missing side or null as a dash, anything else (objects, arrays, numbers) as indented JSON text. */
 export const show = (v: unknown) => (v == null ? '—' : typeof v === 'string' ? v || '""' : JSON.stringify(v, null, 2))
+
+const BROWSERS: [RegExp, string][] = [[/Edg/, 'Edge'], [/OPR\//, 'Opera'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']]
+const SYSTEMS: [RegExp, string][] = [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/Macintosh/, 'Mac'], [/Linux/, 'Linux']]
+
+/** `Chrome · Windows` out of a user agent; the agent itself when it names neither (a script, a command). */
+export const device = (ua?: string | null) => {
+  const names = [BROWSERS, SYSTEMS].map((list) => list.find(([re]) => re.test(ua ?? ''))?.[1]).filter(Boolean)
+  return names.length ? names.join(' · ') : ua || '—'
+}
+
+/** Who or what the entry is about; the record's id when it has no name of its own. */
+function Subject({ entry }: { entry: Row }) {
+  const s = entry.subject
+  if (!s) return entry.entity_id ? <bdi dir="ltr" className="font-mono text-xs text-muted-foreground">{entry.entity_id}</bdi> : '—'
+  return (
+    <div className="whitespace-normal">
+      <bdi>{s.name}</bdi>
+      {(s.code || s.date) && <div className="text-xs text-muted-foreground"><bdi dir="ltr">{[s.code, s.date].filter(Boolean).join(' · ')}</bdi></div>}
+    </div>
+  )
+}
 
 function useLabels() {
   const { t } = useTranslation()
@@ -55,6 +86,14 @@ function Details({ entry, onClose }: { entry: Row; onClose: () => void }) {
             {time(entry.occurred_at)} · {entry.user?.name ?? '—'}
           </SheetDescription>
         </SheetHeader>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-b px-5 py-4 text-sm">
+          <dt className="text-muted-foreground">{t('audit.subject')}</dt>
+          <dd><Subject entry={entry} /></dd>
+          <dt className="text-muted-foreground">{t('console.ip')}</dt>
+          <dd><bdi dir="ltr">{entry.ip_address ?? '—'}</bdi></dd>
+          <dt className="text-muted-foreground">{t('audit.device')}</dt>
+          <dd title={entry.user_agent ?? undefined}><bdi dir="ltr">{device(entry.user_agent)}</bdi></dd>
+        </dl>
         <div className="grid flex-1 content-start gap-4 overflow-y-auto overscroll-contain p-5 sm:grid-cols-2">
           {sides.map(([k, values]) => (
             <section key={k} aria-label={t(`audit.${k}`)} className="min-w-0 rounded-lg border p-3">
@@ -108,8 +147,9 @@ export function AuditPage() {
       <PageHeader title={t('page.audit')} description={t('audit.subtitle')} />
       <Card className="overflow-hidden">
         <div className="space-y-3 border-b p-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {canUsers && <SelectField name="user_id" label={t('audit.actor')} blank={t('common.all')} options={users.map((u) => [u.id, u.name])} {...f} />}
+            <SelectField name="event" label={t('audit.action')} blank={t('common.all')} options={EVENTS.map((e) => [e, t(`audit.event.${e}`)])} {...f} />
             <SelectField name="entity_type" label={t('audit.entityType')} blank={t('common.all')} options={ENTITIES.map((e) => [e, t(`audit.entity.${e}`)])} {...f} />
             <TextField name="from" label={t('audit.from')} type="date" {...f} />
             <TextField name="to" label={t('audit.to')} type="date" {...f} />
@@ -119,14 +159,14 @@ export function AuditPage() {
               {t('common.clearFilters')}
             </Button>
           )}
-          <ErrorBanner err={err} shown={['user_id', 'entity_type', 'from', 'to']} />
+          <ErrorBanner err={err} shown={['user_id', 'event', 'entity_type', 'from', 'to']} />
           <ErrorBanner err={usersErr} shown={[]} />
         </div>
         <DataList
           label={t('page.audit')}
           rows={rows}
           rowKey={(r) => r.id}
-          title={{ header: t('audit.time'), cell: (r) => time(r.occurred_at) }}
+          title={{ header: t('audit.time'), cell: (r) => <span className="whitespace-nowrap">{time(r.occurred_at)}</span> }}
           status={{ header: t('audit.action'), cell: (r) => <Badge variant={EVENT_VARIANT[r.event] ?? 'neutral'}>{label.event(r)}</Badge> }}
           fields={[
             {
@@ -139,7 +179,8 @@ export function AuditPage() {
               ),
             },
             { header: t('audit.entityType'), cell: label.entity, tableFrom: 'md' },
-            { header: t('audit.entityId'), cell: (r) => <bdi dir="ltr" className="font-mono text-xs text-muted-foreground">{r.entity_id}</bdi>, tableFrom: 'xl' },
+            { header: t('audit.subject'), cell: (r) => <Subject entry={r} /> },
+            { header: t('audit.device'), cell: (r) => <bdi dir="ltr" title={r.ip_address ?? undefined} className="text-muted-foreground">{device(r.user_agent)}</bdi>, tableFrom: 'xl' },
           ]}
           actions={(r) => (
             <Button variant="ghost" size="sm" onClick={() => setOpen(r)}>

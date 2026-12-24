@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import i18n from '@/i18n'
 import { json, mockFetch, pagination, renderWithAuth } from '@/test-utils'
-import { AuditPage } from './audit'
+import ar from '@/locales/ar.json'
+import { AuditPage, device, EVENTS } from './audit'
 
 const user = userEvent.setup()
 
@@ -79,7 +80,7 @@ test('an entry with no values on either side still opens, with a dash in each se
   renderWithAuth(<AuditPage />, ['audit_log.view.all'])
   await user.click(await screen.findByRole('button', { name: 'عرض التفاصيل' }))
   const sheet = await screen.findByRole('dialog')
-  expect(within(sheet).getAllByText('—')).toHaveLength(2)
+  for (const name of ['القيمة السابقة', 'القيمة الجديدة']) expect(within(within(sheet).getByRole('region', { name })).getByText('—')).toBeInTheDocument()
 })
 
 test('without user.view the rows still show and there is no error banner', async () => {
@@ -107,14 +108,14 @@ test('clear filters resets the query and the page', async () => {
   expect(String(list.mock.calls[0][0])).not.toContain('entity_type')
 })
 
-test('each entry is a row of the audit table whose phone card labels the actor and the record id', async () => {
+test('each entry is a row of the audit table whose phone card labels the actor and, for a record with no name, its id', async () => {
   mockFetch({ 'GET /api/v1/audit-log': () => json(200, { data: [entry({ entity_id: 'abc-123' })], meta: { pagination } }) })
   renderWithAuth(<AuditPage />, ['audit_log.view.all'])
   const table = await screen.findByRole('table', { name: 'سجل التدقيق' })
   const row = within(table).getAllByRole('row')[1]
   const actor = within(row).getAllByRole('cell').find((c) => c.textContent?.includes('منى'))!
   expect(within(actor).getByText('المنفِّذ')).toHaveAttribute('aria-hidden', 'true')
-  expect(within(row).getByText('معرّف السجل')).toBeInTheDocument()
+  expect(within(row).getByText('يخص')).toBeInTheDocument()
   expect(within(row).getByText('abc-123')).toBeInTheDocument()
 })
 
@@ -125,3 +126,34 @@ test('an entry made while viewing as another account names that account under th
   expect(within(rows[1]).getByText('نيابة عن سارة')).toBeInTheDocument()
   expect(rows[2]).not.toHaveTextContent('نيابة عن')
 })
+
+test('an entry names the employee and the day it is about, and its details the address and device', async () => {
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+  mockFetch({ 'GET /api/v1/audit-log': () => json(200, { data: [entry({ entity_type: 'attendance_days', entity_id: 'abc-123', subject: { name: 'أحمد علي', code: '17', date: '2026-12-03' }, ip_address: '10.0.0.7', user_agent: ua })], meta: { pagination } }) })
+  renderWithAuth(<AuditPage />, ['audit_log.view.all'])
+  const row = within(await screen.findByRole('table', { name: 'سجل التدقيق' })).getAllByRole('row')[1]
+  expect(within(row).getByText('أحمد علي')).toBeInTheDocument()
+  expect(within(row).getByText('17 · 2026-12-03')).toBeInTheDocument()
+  expect(row).not.toHaveTextContent('abc-123')
+  await user.click(within(row).getByRole('button', { name: 'عرض التفاصيل' }))
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText('10.0.0.7')).toBeInTheDocument()
+  expect(within(sheet).getByText('Chrome · Windows')).toBeInTheDocument()
+})
+
+test('the event filter asks for every sign-in and sign-out, and each choice has its words', async () => {
+  const list = vi.fn<(url: string) => Response>(() => json(200, { data: [], meta: { pagination } }))
+  mockFetch({ 'GET /api/v1/audit-log': list })
+  renderWithAuth(<AuditPage />, ['audit_log.view.all'])
+  await user.selectOptions(await screen.findByLabelText('الحدث'), 'كل الدخول والخروج')
+  await waitFor(() => expect(String(list.mock.lastCall?.[0])).toContain('event=SIGN_INS'))
+  expect([...EVENTS].sort()).toEqual(Object.keys(ar.audit.event).sort())
+})
+
+test.each([
+  ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', 'Safari · iPhone'],
+  ['Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36', 'Chrome · Android'],
+  ['Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/130.0 Safari/537.36 Edg/130.0', 'Edge · Windows'],
+  ['curl/8.7.1', 'curl/8.7.1'],
+  [null, '—'],
+])('the device of %s reads %s', (ua, name) => expect(device(ua)).toBe(name))

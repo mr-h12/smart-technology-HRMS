@@ -91,6 +91,27 @@ function ViewAsDialog({ account, ...dialog }: { account: Row } & Controlled) {
   )
 }
 
+/** The refusal (its own account, or one still in charge of a team) shows in the dialog's banner. */
+function DeleteDialog({ account, ...dialog }: { account: Row } & Controlled) {
+  const { t } = useTranslation()
+  const send = useSave()
+  return (
+    <FormDialog
+      {...dialog}
+      title={`${t('console.deleteAccount')}: ${account.name}`}
+      description={t('console.deleteHint')}
+      init={{}}
+      submit={() => send(`/users/${account.id}`, { method: 'DELETE' })}
+      onDone={() => toast.success(t('console.deleted'))}
+      shown={[]}
+      footer="console.deleteAccount"
+      destructive
+    >
+      {() => null}
+    </FormDialog>
+  )
+}
+
 /** Mounted only while the dialog is open, so it loads on open. */
 function SessionList({ account }: { account: Row }) {
   const { t } = useTranslation()
@@ -149,12 +170,15 @@ export function AccountsPage() {
   const roleName = useRoleName()
   const manage = can('user.manage')
   const impersonate = can('user.impersonate')
+  const remove = can('user.delete')
+  const lastSeen = can('audit_log.view') // the server sends both dates to its readers only
+  const time = useCairoTime()
   // ponytail: one 100-account page; there are a handful of accounts
   const { rows, err, loading } = useList(USERS)
   const send = useSave()
   const { data: roles = [], err: rolesErr } = useApi<Row[]>(manage ? '/users/assignable-roles' : null)
   const [actErr, setActErr] = useState<unknown>()
-  const [dlg, setDlg] = useState<{ type: 'add' } | { type: 'edit' | 'password' | 'sessions' | 'viewAs'; row: Row }>()
+  const [dlg, setDlg] = useState<{ type: 'add' } | { type: 'edit' | 'password' | 'sessions' | 'viewAs' | 'delete'; row: Row }>()
   const close = { open: true, onOpenChange: () => setDlg(undefined) }
   const toggle = (u: Row) => {
     setActErr(undefined)
@@ -187,6 +211,10 @@ export function AccountsPage() {
           fields={[
             { header: t('auth.email'), cell: (u) => <bdi dir="ltr" className="text-muted-foreground">{u.email}</bdi>, tableFrom: 'md' },
             { header: t('console.role'), cell: (u) => <Badge variant="neutral">{roleName(u.role)}</Badge> },
+            ...(lastSeen ? [
+              { header: t('console.lastLogin'), cell: (u: Row) => (u.last_login_at ? time(u.last_login_at) : t('console.neverSignedIn')), tableFrom: 'lg' as const },
+              { header: t('console.lastActivity'), cell: (u: Row) => (u.last_activity_at ? time(u.last_activity_at) : '—'), tableFrom: 'xl' as const },
+            ] : []),
           ]}
           status={{
             header: t('console.status'),
@@ -197,7 +225,7 @@ export function AccountsPage() {
               </div>
             ),
           }}
-          actions={manage || impersonate ? (u) => (
+          actions={manage || impersonate || remove ? (u) => (
             <RowActions
               items={[
                 ...(manage && u.manageable ? [ // false on an account whose role holds a permission the signed-in user lacks
@@ -207,6 +235,7 @@ export function AccountsPage() {
                   { label: t('console.sessions'), onSelect: () => setDlg({ type: 'sessions', row: u }) },
                 ] : []),
                 ...(impersonate && u.is_active && u.id !== me?.id ? [{ label: t('console.viewAs'), onSelect: () => setDlg({ type: 'viewAs', row: u }) }] : []),
+                ...(remove && u.manageable && u.id !== me?.id ? [{ label: t('console.deleteAccount'), onSelect: () => setDlg({ type: 'delete', row: u }), destructive: true }] : []),
               ]}
             />
           ) : undefined}
@@ -216,6 +245,7 @@ export function AccountsPage() {
       {dlg?.type === 'edit' && <AccountDialog account={dlg.row} roles={roles} {...close} />}
       {dlg?.type === 'password' && <PasswordDialog account={dlg.row} {...close} />}
       {dlg?.type === 'sessions' && <SessionsDialog account={dlg.row} {...close} />}
+      {dlg?.type === 'delete' && <DeleteDialog account={dlg.row} {...close} />}
       {dlg?.type === 'viewAs' && <ViewAsDialog account={dlg.row} {...close} />}
     </div>
   )

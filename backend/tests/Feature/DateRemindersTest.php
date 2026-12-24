@@ -30,7 +30,6 @@ class DateRemindersTest extends TestCase
         $this->hr = [$this->makeUser('hr'), $this->makeUser('hr')];
         $this->makeUser('manager');
         $this->makeUser('ceo');
-        $this->makeUser('developer');
     }
 
     public function test_the_settings_are_seeded_with_the_spec_defaults(): void
@@ -191,8 +190,9 @@ class DateRemindersTest extends TestCase
     {
         $this->employee('engineer', '2025-01-01', ['contract_end_date' => '2026-06-20']);
         $this->makeUser('hr', ['is_active' => false]);
+        $developer = $this->makeUser('developer'); // since 2026-12-24
         $this->send('2026-06-01');
-        $this->assertEqualsCanonicalizing([$this->hr[0]->id, $this->hr[1]->id], Notification::pluck('user_id')->all());
+        $this->assertEqualsCanonicalizing([$this->hr[0]->id, $this->hr[1]->id, $developer->id], Notification::pluck('user_id')->all());
     }
 
     public function test_the_inbox_names_the_employee(): void
@@ -231,7 +231,7 @@ class DateRemindersTest extends TestCase
 
     public function test_only_reminder_view_all_may_read_the_list(): void
     {
-        foreach (['manager' => 403, 'ceo' => 403, 'hr' => 200] as $role => $status) {
+        foreach (['manager' => 403, 'ceo' => 403, 'hr' => 200, 'developer' => 200] as $role => $status) {
             $this->actingAs($this->makeUser($role), 'api');
             $this->getJson('/api/v1/reminders')->assertStatus($status);
         }
