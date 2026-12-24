@@ -3012,5 +3012,72 @@
     "status": "Status",
     "employee": "Employee",
     "empty": "No custody for this choice"
+  },
+  "help": {
+    "open": "Help",
+    "mark": "?",
+    "step": "Step {{step}} of {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "done": "Done",
+    "skip": "Skip tour",
+    "click": "Press the lit button to go on",
+    "dontShow": "Don't show this tour again",
+    "skipped": "The tour stopped: the part of the screen it needs did not appear.",
+    "menu": {
+      "title": "What do you want to do?",
+      "hint": "Pick a task and we guide you step by step",
+      "empty": "No tours to show.",
+      "restore": "Show hidden tours",
+      "steps_one": "{{count}} step",
+      "steps_other": "{{count}} steps"
+    },
+    "tour": {
+      "addEmployee": {
+        "title": "Add an employee",
+        "open": {
+          "title": "Add an employee",
+          "body": "Start adding a new employee here."
+        },
+        "name": {
+          "title": "Employee name",
+          "body": "The Arabic name goes here, as written on the national ID card."
+        },
+        "type": {
+          "title": "Employee type",
+          "body": "The type decides how the pay is computed and its period."
+        },
+        "save": {
+          "title": "Save",
+          "body": "Once the details are filled in and checked, save here."
+        }
+      },
+      "requestLeave": {
+        "title": "Submit a leave request",
+        "open": {
+          "title": "Request leave",
+          "body": "Submit a leave request for an employee here."
+        },
+        "form": {
+          "title": "Leave details",
+          "body": "Choose the employee, the leave type and its first and last day here."
+        },
+        "send": {
+          "title": "Send the request",
+          "body": "Once the details are checked, send the request here."
+        }
+      },
+      "readPayroll": {
+        "title": "Get to know the payroll sheet",
+        "group": {
+          "title": "Group",
+          "body": "Choose the type of employees whose pay you are reviewing."
+        },
+        "sheet": {
+          "title": "Payroll sheet",
+          "body": "One row per employee, with the net pay at the end of the row."
+        }
+      }
+    }
   }
 }
