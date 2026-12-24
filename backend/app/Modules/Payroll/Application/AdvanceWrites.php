@@ -221,6 +221,9 @@ final class AdvanceWrites
                 throw new AdvanceRefused('repayment_exceeds_balance');
             }
             AdvanceRepayment::create(['employee_id' => $employeeId, 'advance_id' => $row->id, 'date' => $date, 'amount' => $amount, 'note' => $note, 'version' => 1, 'idempotency_key' => $key]);
+            if ($this->ledger->overpaid($employeeId, (string) $row->id)) {
+                throw new AdvanceRefused('repayment_exceeds_balance');
+            }
         });
     }
 

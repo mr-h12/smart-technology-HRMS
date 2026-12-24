@@ -170,6 +170,36 @@ class AdvanceWritesTest extends TestCase
         $this->assertSame(0, AdvanceRepayment::count());
     }
 
+    public function test_an_advance_is_not_repaid_twice_by_a_repayment_dated_before_another(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->writes()->addAdvance($e, '2026-11-01', '1000', 1, null)['advances'][0];
+        $this->writes()->addRepayment($e, $a['id'], null, '2026-11-20', '700', null);
+
+        // 1000 is owed on the 10th, but 700 of it came in on the 20th
+        try {
+            $this->writes()->addRepayment($e, $a['id'], null, '2026-11-10', '300.01', null);
+            $this->fail('accepted');
+        } catch (AdvanceRefused $r) {
+            $this->assertSame('repayment_exceeds_balance', $r->reason);
+        }
+        $this->assertSame(1, AdvanceRepayment::count());
+
+        $ledger = $this->writes()->addRepayment($e, $a['id'], null, '2026-11-10', '300', null);
+        $this->assertSame('0.000000', $ledger['balance']);
+    }
+
+    /** A late entry for a period whose payroll is still open: the deduction makes room for the cash. */
+    public function test_a_backdated_repayment_still_replaces_an_open_periods_deduction(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->writes()->addAdvance($e, '2026-10-10', '1000', 1, null)['advances'][0];
+
+        $ledger = $this->writes()->addRepayment($e, $a['id'], null, '2026-10-20', '1000', null);
+
+        $this->assertSame(['0.000000', '0.000000'], [$ledger['balance'], $ledger['advances'][0]['schedule'][0]['deducted']]);
+    }
+
     public function test_a_repayment_dated_before_the_advance_or_in_the_future_is_refused(): void
     {
         $e = $this->employee('office');
