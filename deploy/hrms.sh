@@ -79,6 +79,8 @@ case "$cmd" in
     step "Database"
     dc up -d postgres redis
     dc run --rm app php artisan migrate --force
+    # A new system starts with the usual day types and residences. Once it has an account they are HR's to change, so never again.
+    if [ "$(dc exec -T postgres psql -U hrms -Atc 'select exists (select from users)')" = f ]; then dc run --rm app php artisan db:seed --force; fi
     step "Start"
     dc up -d --remove-orphans
     healthy || { dc ps; die "the system did not answer. See: deploy/hrms.sh logs app"; }
