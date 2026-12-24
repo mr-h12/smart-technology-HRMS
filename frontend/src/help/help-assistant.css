@@ -1,0 +1,246 @@
+/* The help assistant. Colours, radii and shadow are the tokens of index.css, so both themes follow. */
+.hrms-help {
+  --help-dim: rgb(0 0 0 / 0.6);
+  font-size: var(--text-body, 14px);
+  color: var(--foreground);
+}
+.hrms-help :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.hrms-help button {
+  min-height: max(2.25rem, var(--tap));
+}
+
+/* The end side: bottom-left in Arabic. Under the dialogs (50), over the page. */
+.hrms-help__launcher {
+  position: fixed;
+  z-index: 40;
+  inset-inline-end: calc(1rem + env(safe-area-inset-left));
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 3rem;
+  padding-inline: 1.125rem;
+  border-radius: 1.5rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+  box-shadow: var(--elevation-2);
+}
+.hrms-help__launcher:hover {
+  background: var(--primary-hover);
+}
+.hrms-help__launcher[hidden],
+.hrms-help--running .hrms-help__launcher {
+  display: none;
+}
+.hrms-help__mark {
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  line-height: 1;
+}
+/* Room to scroll the page's last row, often its Save button, clear of the launcher. */
+body:has(.hrms-help__launcher:not([hidden])) #page-content {
+  padding-bottom: 5rem;
+}
+/* A bar stuck to the foot of the page keeps its buttons free. */
+body:has([data-tour='action-bar']) .hrms-help__launcher {
+  bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
+.hrms-help__menu,
+.hrms-help__card,
+.hrms-help__notice {
+  position: fixed;
+  max-width: calc(100vw - 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: var(--elevation-2);
+}
+.hrms-help__menu {
+  z-index: 40;
+  inset-inline-end: calc(1rem + env(safe-area-inset-left));
+  bottom: calc(5rem + env(safe-area-inset-bottom));
+  width: 20.5rem;
+  max-height: calc(100dvh - 7rem);
+  overflow-y: auto;
+  padding-block: 0.875rem 0.5rem;
+}
+.hrms-help__menu > :is(h2, h3, p) {
+  padding-inline: 1rem;
+}
+.hrms-help__title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.hrms-help__hint,
+.hrms-help__count {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+.hrms-help__group {
+  margin-top: 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.hrms-help__tour {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 1rem;
+  text-align: start;
+}
+.hrms-help__tour:hover {
+  background: var(--muted);
+}
+.hrms-help__menu :focus-visible {
+  outline-offset: -2px;
+}
+.hrms-help__restore {
+  margin: 0.5rem 1rem 0;
+  color: var(--link);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+}
+.hrms-help__notice {
+  z-index: 70;
+  inset-inline-end: 1rem;
+  bottom: 5rem;
+  padding: 0.75rem 1rem;
+}
+
+/* A running tour lies over dialogs (50) and select lists (60). An open dialog switches the pointer off on <body>, so it is switched on here. */
+.hrms-help__shade,
+.hrms-help__cover {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: auto;
+}
+.hrms-help__shade {
+  background: var(--help-dim);
+}
+.hrms-help__light {
+  position: fixed;
+  z-index: 71;
+  border-radius: calc(var(--radius) + 2px);
+  outline: 3px solid var(--primary);
+  pointer-events: none;
+}
+.hrms-help__card {
+  z-index: 72;
+  width: 20rem;
+  padding: 1rem;
+  pointer-events: auto;
+}
+.hrms-help .hrms-help__card:focus {
+  outline: none;
+}
+.hrms-help__body {
+  margin-block: 0.25rem 0.875rem;
+  line-height: 1.6;
+}
+.hrms-help__do {
+  margin-top: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 600;
+}
+.hrms-help__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.hrms-help__actions button {
+  padding-inline: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-weight: 600;
+}
+.hrms-help__actions .hrms-help__next {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.hrms-help__actions .hrms-help__skip {
+  margin-inline-start: auto;
+  border-color: transparent;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.hrms-help__again {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--tap);
+  margin-top: 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+
+/* The arrow sits on the card's edge that faces the element. Physical sides: the engine works in screen coordinates. */
+.hrms-help__arrow {
+  position: absolute;
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--card);
+  transform: rotate(45deg);
+}
+.hrms-help__arrow[data-side='none'] {
+  display: none;
+}
+.hrms-help__arrow:is([data-side='top'], [data-side='bottom']) {
+  left: calc(var(--at) - 0.375rem);
+}
+.hrms-help__arrow:is([data-side='left'], [data-side='right']) {
+  top: calc(var(--at) - 0.375rem);
+}
+.hrms-help__arrow[data-side='bottom'] {
+  top: -0.375rem;
+}
+.hrms-help__arrow[data-side='top'] {
+  bottom: -0.375rem;
+}
+.hrms-help__arrow[data-side='left'] {
+  right: -0.375rem;
+}
+.hrms-help__arrow[data-side='right'] {
+  left: -0.375rem;
+}
+
+.hrms-help__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hrms-help__light {
+    transition: left 0.15s ease-out, top 0.15s ease-out;
+  }
+  .hrms-help__menu,
+  .hrms-help__card {
+    animation: fade-in 0.2s ease-out;
+  }
+}
+@media print {
+  .hrms-help {
+    display: none;
+  }
+}
