@@ -179,7 +179,12 @@ class PayrollPayoutReadTest extends TestCase
 
     public function test_negative_net_owes_nothing_and_reads_paid(): void
     {
-        [$p, $id] = $this->payoutPeriod('-250.000000');
+        // A close refuses a negative net since 2026-12-24; a period closed before that can still hold one.
+        [$p, $id] = $this->payoutPeriod();
+        $snapshot = PayrollSnapshot::sole();
+        $data = $snapshot->data;
+        $data['lines'][0]['components']['net']['final'] = '-250.000000';
+        $snapshot->update(['data' => $data]);
 
         $o = $this->payout($p, $id);
         $this->assertSame(['0.000000', '0.000000', 'paid'], [$o['due'], $o['remaining'], $o['status']]);

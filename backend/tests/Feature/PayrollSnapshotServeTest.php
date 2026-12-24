@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Attendance\Infrastructure\Eloquent\AttendanceDay;
 use App\Modules\Employees\Application\EmployeeService;
@@ -46,7 +45,7 @@ class PayrollSnapshotServeTest extends TestCase
 
     private function close(Period $p, ?int $version = null): void
     {
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, $version);
     }
 
@@ -66,9 +65,10 @@ class PayrollSnapshotServeTest extends TestCase
             $this->day($id, '2026-10-01', ['ot_minutes' => 60]);
             $this->day($id, '2026-10-02', ['in_time' => '08:30']);
             $p = $this->period(EmployeeType::from($type));
+            $this->lockRecorded($p->group, $p->start);
             $live = app(PayrollSheet::class)->sheet($p);
 
-            $this->close($p);
+            app(PayrollClose::class)->close($p, null);
             $served = app(PayrollSheet::class)->sheet($p);
 
             $this->assertSame('closed', $served['payroll']['state']);
@@ -112,8 +112,9 @@ class PayrollSnapshotServeTest extends TestCase
         $id = $this->employee('engineer');
         $this->day($id, '2026-10-01');
         $p = $this->period(EmployeeType::Engineer);
+        $this->lockRecorded($p->group, $p->start);
         $live = app(PayrollSheet::class)->employee($p, $id);
-        $this->close($p);
+        app(PayrollClose::class)->close($p, null);
         AttendanceDay::where('employee_id', $id)->update(['ot_minutes' => 120]);
 
         $served = app(PayrollSheet::class)->employee($p, $id);

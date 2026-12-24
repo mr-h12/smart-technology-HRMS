@@ -142,6 +142,7 @@ test('locking with missing days lists them and needs the confirm checkbox', asyn
   expect(row).toHaveTextContent('Engineer-1')
   expect(row).toHaveTextContent('2026-10-03')
   expect(within(row).getByText('2026-10-03')).toHaveAttribute('dir', 'ltr')
+  expect(within(dialog).getByText('لا يُقفل كشف المرتبات وفيه أيام غير مسجلة. سجّل كل يوم حضورًا أو غيابًا أو إجازة.')).toBeInTheDocument()
   const submit = within(dialog).getByRole('button', { name: 'قفل الفترة' })
   expect(submit).toBeDisabled()
   await user.click(within(dialog).getByRole('checkbox', { name: 'أؤكد القفل رغم وجود أيام غير مسجلة' }))

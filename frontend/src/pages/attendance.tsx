@@ -425,6 +425,7 @@ function LockDialog({ period, onClose }: { period: Period; onClose: () => void }
           <ErrorBanner err={err} shown={[]} />
           <DialogDescription className="text-sm text-foreground">{t('attendance.lockBody')}</DialogDescription>
           <MissingDays {...list} />
+          {missing && period.group !== 'day_laborer' && <Alert tone="warning">{t('attendance.lockMissingMonthly')}</Alert>}
           {missing && (
             <label className="flex min-h-tap items-center gap-3 text-sm font-medium">
               <input type="checkbox" required className="size-4" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />

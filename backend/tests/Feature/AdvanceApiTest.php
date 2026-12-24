@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\PayrollClose;
@@ -195,7 +194,7 @@ class AdvanceApiTest extends TestCase
     {
         $e = $this->employee('office');
         $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
 
         $this->postJson(self::BASE."/employees/{$e}/advances", ['idempotency_key' => fake()->uuid(), 'date' => '2026-10-02', 'amount' => '90', 'installments' => 1, 'due_date' => '2026-10-20'])
@@ -207,7 +206,7 @@ class AdvanceApiTest extends TestCase
         $e = $this->employee('office');
         $a = $this->advance($e, '90', 3);
         $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
 
         $r = $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a, 'installments' => 2, 'version' => 1])

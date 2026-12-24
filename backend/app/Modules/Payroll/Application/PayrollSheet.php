@@ -434,6 +434,20 @@ final class PayrollSheet
     }
 
     /**
+     * The net the final components make, as if HR had typed no net over it.
+     *
+     * @param  array<string, array{computed: numeric-string, final: numeric-string}>  $components  a line's
+     * @return numeric-string
+     */
+    public static function netOfComponents(array $components): string
+    {
+        $net = Component::Net->value;
+        $changes = array_map(fn (array $v) => Money::sub($v['final'], $v['computed']), array_diff_key($components, [$net => true]));
+
+        return Money::round6(Money::add($components[$net]['computed'], Line::net($changes)));
+    }
+
+    /**
      * The entry as the engines read it; blank = 0 there.
      *
      * @return array{bonus: numeric-string|null, deduction: numeric-string|null, negligence: numeric-string|null, insurance_employee: numeric-string|null, insurance_company: numeric-string|null, income_tax: numeric-string|null, lateness_exemption_minutes: int|null, travel_days: int|null, tower_days: int|null, ot_minutes: int|null}

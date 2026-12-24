@@ -2,8 +2,13 @@
 
 namespace Tests;
 
+use App\Modules\Attendance\Application\AttendanceLocks;
+use App\Modules\Attendance\Application\EffectiveDays;
+use App\Modules\Attendance\Domain\Period;
 use App\Modules\Attendance\Infrastructure\Eloquent\OfficialHoliday;
+use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Application\EmployeeService;
+use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Identity\Infrastructure\Eloquent\Permission;
 use App\Modules\Identity\Infrastructure\Eloquent\Role;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
@@ -11,6 +16,7 @@ use App\Modules\Sites\Domain\LeaveCode;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 /** Attendance test data, labelled (no personal data). Use in a TestCase with RefreshDatabase. */
@@ -53,6 +59,26 @@ trait AttendanceFixtures
         return app(EmployeeService::class)->create([
             'name_ar' => "{$label}-{$n}", 'gender' => 'male', 'type' => $type, 'effective_from' => $from, 'hire_date' => $from, ...$pay, ...$attributes,
         ])['id'];
+    }
+
+    /**
+     * Locks the period's attendance with every missing day of a monthly type recorded first, as payroll asks for (owner, 2026-12-24):
+     * as annual leave, which pays what the missing day paid.
+     */
+    protected function lockRecorded(EmployeeType $group, string $start): void
+    {
+        $p = Period::startingAt($group, $start);
+        $leave = Site::where(['kind' => 'leave', 'leave_code' => 'annual', 'active' => true])->value('id');
+        $rows = [];
+        foreach ($group->isMonthly() ? app(EffectiveDays::class)->forPeriod($p, app(EmployeeRoster::class)->withArchived()->allOfType($group, $p->start, $p->end)) : [] as $days) {
+            foreach ($days as $d) {
+                if ($d['state'] === 'missing') {
+                    $rows[] = ['id' => (string) Str::uuid7(), 'employee_id' => $d['employee_id'], 'date' => $d['date'], 'site_id' => $leave, 'source' => 'entered', 'version' => 1, 'created_at' => now(), 'updated_at' => now()];
+                }
+            }
+        }
+        DB::table('attendance_days')->insert($rows);
+        app(AttendanceLocks::class)->lock($group, $start, true);
     }
 
     /** A user with the manager role who manages these sites. */

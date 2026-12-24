@@ -733,6 +733,7 @@
     "lockTitle": "Lock this period's attendance",
     "lockBody": "Once locked, nobody can edit this period's days until it is reopened.",
     "lockMissing": "These days are still missing:",
+    "lockMissingMonthly": "The payroll cannot be closed while days are missing. Record a presence, an absence or a leave on each one.",
     "lockConfirmMissing": "Lock anyway, with missing days",
     "relock": {
       "done": "Period locked",

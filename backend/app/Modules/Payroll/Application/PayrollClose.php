@@ -40,8 +40,10 @@ final class PayrollClose
             DB::transaction(function () use ($p, $version): void {
                 PeriodGuard::assertLocked($p);
                 $this->transition($p, $version, 'open', 'closed', PayrollAuditEvents::CLOSED, function (PayrollPeriod $row) use ($p): array {
+                    self::assertEnded($p);
                     $sheet = $this->sheet->compute($p);
-                    self::assertAdvancesCovered($sheet['lines']);
+                    self::assertDaysRecorded($p, $sheet['lines']);
+                    self::assertNoNegativeNet($sheet['lines']);
                     $net = $sheet['totals'][Component::Net->value] ?? Money::round6('0');
                     $count = count($sheet['lines']);
                     $number = (int) PayrollSnapshot::where('payroll_period_id', $row->getKey())->max('number') + 1;
@@ -93,23 +95,43 @@ final class PayrollClose
         $this->decide($p, $version, 'closed', 'open', PayrollAuditEvents::REFUSED, 'refused', true, $this->required($reason), 'payroll_refused');
     }
 
+    /** The days to come would pay in full unrecorded: a period closes on its last day at the earliest (owner, 2026-12-24). */
+    private static function assertEnded(Period $p): void
+    {
+        if (now('Africa/Cairo')->toDateString() < $p->end) {
+            throw PayrollRefused::because(PayrollRefusal::PeriodNotEnded, ['date' => $p->end]);
+        }
+    }
+
     /**
-     * A net below 0 pays 0, but its whole advance deduction would count as repaid, so the company would lose the difference: the close
-     * is refused until HR lowers the installment (owner, 2026-12-23).
+     * No net below 0 passes, whatever made it, nor one a typed net hides: HR lowers the deduction itself (owner, 2026-12-24).
      *
      * @param  list<array<string, mixed>>  $lines
      */
-    private static function assertAdvancesCovered(array $lines): void
+    private static function assertNoNegativeNet(array $lines): void
     {
-        $codes = [];
-        foreach ($lines as $l) {
-            $final = fn (Component $c): string => Decimal::of((string) ($l['components'][$c->value]['final'] ?? '0'), $c->value);
-            if (bccomp($final(Component::Net), '0', 6) < 0 && bccomp($final(Component::Advances), '0', 6) > 0) {
-                $codes[] = (string) $l['employee']['code'];
-            }
+        self::refuseFor(PayrollRefusal::NegativeNet, array_filter($lines, fn (array $l) => bccomp(PayrollSheet::netOfComponents($l['components']), '0', 6) < 0
+            || bccomp(Decimal::of((string) $l['components'][Component::Net->value]['final'], 'net'), '0', 6) < 0));
+    }
+
+    /**
+     * A day with nothing recorded pays monthly staff in full, so each needs a presence, an absence or a leave first (owner, 2026-12-24).
+     * It pays a day laborer nothing, so theirs pass.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     */
+    private static function assertDaysRecorded(Period $p, array $lines): void
+    {
+        if ($p->group->isMonthly()) {
+            self::refuseFor(PayrollRefusal::DaysMissing, array_filter($lines, fn (array $l) => in_array('missing', $l['flags'], true)));
         }
-        if ($codes !== []) {
-            throw PayrollRefused::because(PayrollRefusal::AdvanceExceedsNet, ['codes' => implode('، ', $codes)]);
+    }
+
+    /** @param  array<array<string, mixed>>  $lines  the refused ones */
+    private static function refuseFor(PayrollRefusal $reason, array $lines): void
+    {
+        if ($lines !== []) {
+            throw PayrollRefused::because($reason, ['codes' => implode('، ', array_map(fn (array $l) => (string) $l['employee']['code'], $lines))]);
         }
     }
 

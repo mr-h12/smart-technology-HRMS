@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\AdvanceWrites;
@@ -39,7 +38,7 @@ class PayrollFrozenAdvancesTest extends TestCase
     private function freeze(string $start, EmployeeType $type = EmployeeType::Office): Period
     {
         $p = Period::startingAt($type, $start);
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
 
         return $p;
@@ -94,7 +93,7 @@ class PayrollFrozenAdvancesTest extends TestCase
     {
         $e = $this->employee('office');
         $a = app(AdvanceWrites::class)->addAdvance($e, '2026-10-10', '90', 3, null)['advances'][0]['id'];
-        app(AttendanceLocks::class)->lock(EmployeeType::Office, '2026-09-26', true);
+        $this->lockRecorded(EmployeeType::Office, '2026-09-26');
 
         $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a, 'installments' => 2, 'version' => 1])->assertOk();
     }

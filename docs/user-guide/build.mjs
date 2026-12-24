@@ -10,7 +10,7 @@ const values = (o) => (typeof o === 'string' ? [o] : Object.values(o).flatMap(va
 const php = (f) => [...fs.readFileSync(here(`../../backend/lang/ar/${f}`), 'utf8').matchAll(/=> '((?:[^'\\]|\\.)*)'/g)].map((m) => m[1])
 const words = [...values(JSON.parse(fs.readFileSync(here('../../frontend/src/locales/ar.json'), 'utf8'))), ...['errors.php', 'attendance.php', 'leave.php'].flatMap(php)]
 // {{count}}, :days and a typed number are the same thing here: a figure the screen fills in
-const plain = (s) => s.replace(/\(?\{\{\w+\}\}\)?|:[a-z]+|\d+(\.\d+)?/g, '#').replace(/\s+/g, ' ').replace(/(\s*#|:)+$/, '').trim()
+const plain = (s) => s.replace(/\(?\{\{\w+\}\}\)?|:[a-z]+|\d{4}-\d\d-\d\d|\d+(\.\d+)?/g, '#').replace(/\s+/g, ' ').replace(/(\s*#|:)+$/, '').trim()
 const known = new Set(words.map(plain))
 const html = fs.readFileSync(here('hr-guide.html'), 'utf8')
 const said = [...html.replace(/«[^«»]*»<!--own-->/g, '').replace(/<!--.*?-->/gs, '').matchAll(/«([^«»]*)»/g)].map((m) => m[1])

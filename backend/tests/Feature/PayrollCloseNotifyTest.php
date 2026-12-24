@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
@@ -35,7 +34,7 @@ class PayrollCloseNotifyTest extends TestCase
         $this->actingAs($this->hr, 'api');
         $this->leaveTypes();
         $this->employee('engineer');
-        app(AttendanceLocks::class)->lock($this->p()->group, $this->p()->start, true);
+        $this->lockRecorded($this->p()->group, $this->p()->start);
     }
 
     private function p(): Period

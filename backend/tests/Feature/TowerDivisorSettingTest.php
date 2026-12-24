@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\PayrollClose;
@@ -86,7 +85,7 @@ class TowerDivisorSettingTest extends TestCase
             DB::table('payroll_entries')->insert(['id' => (string) Str::uuid7(), 'employee_id' => $id, 'employee_type' => 'office', 'period_start' => $p->start, 'tower_days' => 4, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
         }
         $this->cairo('2026-11-05 10:00');
-        app(AttendanceLocks::class)->lock($closed->group, $closed->start, true);
+        $this->lockRecorded($closed->group, $closed->start);
         app(PayrollClose::class)->close($closed, null);
         $sheet = app(PayrollSheet::class);
         $tower = function (Period $p) use ($sheet) {
