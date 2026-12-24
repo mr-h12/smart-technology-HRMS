@@ -45,4 +45,4 @@ E2E_API_URL=http://localhost:8004 E2E_COMPOSE_PROJECT=hrms-e2e npm run e2e
 
 The dates come from today's date in Cairo. The seeder records and locks the day laborers' previous half-month. Today's site day starts empty.
 
-No CI runs these yet. Adding CI is a separate decision (owner, 2026-12-02).
+GitHub runs them on every pull request (`.github/workflows/checks.yml`; owner, 2026-12-24). On a failure the report is attached to the run for 7 days.
