@@ -6,21 +6,23 @@ import { createHelpAssistant, type HelpAssistant as Engine } from './help-assist
 import './help-assistant.css'
 import { TOURS } from './help-tours'
 
-/** Hands the engine the app's language, router and permissions. It renders nothing itself: the engine keeps its own layer in <body>. */
+/** Hands the engine the app's language, router and permissions. It renders the empty place in the top bar that the engine fills; a running tour is a layer of its own in <body>. */
 export function HelpAssistant() {
   const { t, i18n } = useTranslation()
   const { me, can } = useAuth()
   const navigate = useNavigate()
   const engine = useRef<Engine>(null)
+  const slot = useRef<HTMLDivElement>(null)
   const user = me?.id
   const words = useEffectEvent((key: string, values?: Record<string, unknown>) => t(key, values))
   const go = useEffectEvent((path: string) => void navigate(path))
   const allowed = useEffectEvent((abilities: string[]) => abilities.some(can))
 
   useEffect(() => {
-    if (!user) return
+    if (!user || !slot.current) return
     engine.current = createHelpAssistant({
       tours: TOURS,
+      slot: slot.current,
       user,
       t: (key, values) => words(key, values),
       navigate: (to) => go(to),
@@ -34,5 +36,5 @@ export function HelpAssistant() {
   }, [user])
 
   useEffect(() => engine.current?.refresh(), [i18n.language])
-  return null
+  return <div ref={slot} className="hrms-help hrms-help__slot" />
 }

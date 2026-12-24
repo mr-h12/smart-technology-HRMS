@@ -370,13 +370,16 @@ function Navbar({ onOpenMobile }: { onOpenMobile: () => void }) {
         </div>
         <NotificationBell />
         <ProfileMenu />
+        <Suspense fallback={<span className="size-10 shrink-0" />}>
+          <HelpAssistant />
+        </Suspense>
       </div>
     </header>
   )
 }
 
 // Loaded after the page; if it cannot load, the page goes on without help.
-const HelpAssistant = lazy(() => import('@/help/HelpAssistant').then((m) => ({ default: m.HelpAssistant }), () => ({ default: () => null })))
+const HelpAssistant = lazy(() => import('@/help/HelpAssistant').then((m) => ({ default: m.HelpAssistant }), () => ({ default: (): React.ReactNode => null })))
 
 /**
  * The CRM application shell:
@@ -442,9 +445,6 @@ export function AppLayout() {
             </div>
           </SheetContent>
         </Sheet>
-        <Suspense fallback={null}>
-          <HelpAssistant />
-        </Suspense>
       </div>
     </TooltipProvider>
   )

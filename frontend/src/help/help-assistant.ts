@@ -32,6 +32,8 @@ export type Tour = {
 
 export type Host = {
   tours: Tour[]
+  /** An empty element of the page: the button and its menu live in it. */
+  slot: HTMLElement
   /** Progress belongs to this user only. */
   user: string
   t(key: string, values?: Record<string, unknown>): string
@@ -126,7 +128,7 @@ export function createHelpAssistant(host: Host): HelpAssistant {
   const root = el('div', 'hrms-help')
   // an open dialog hides the rest of the page from screen readers, but leaves any [aria-live] element alone; "off" announces nothing by itself
   root.setAttribute('aria-live', 'off')
-  const launcher = button('hrms-help__launcher', root, '', () => (menu ? closeMenu() : openMenu()))
+  const launcher = button('hrms-help__launcher', host.slot, '', () => (menu ? closeMenu() : openMenu()))
   launcher.setAttribute('aria-expanded', 'false')
   launcher.setAttribute('aria-haspopup', 'dialog')
   const live = el('p', 'hrms-help__live', root)
@@ -157,7 +159,7 @@ export function createHelpAssistant(host: Host): HelpAssistant {
   function openMenu() {
     hideNotice()
     menu?.remove()
-    const panel = (menu = el('div', 'hrms-help__menu', root))
+    const panel = (menu = el('div', 'hrms-help__menu', host.slot))
     panel.setAttribute('role', 'dialog')
     panel.setAttribute('aria-label', host.t('help.menu.title'))
     el('h2', 'hrms-help__title', panel, host.t('help.menu.title'))
@@ -381,7 +383,7 @@ export function createHelpAssistant(host: Host): HelpAssistant {
   }
 
   function onDown(e: PointerEvent) {
-    if (menu && e.target instanceof Node && !root.contains(e.target)) closeMenu(false)
+    if (menu && e.target instanceof Node && !host.slot.contains(e.target)) closeMenu(false)
   }
 
   /**
@@ -430,6 +432,7 @@ export function createHelpAssistant(host: Host): HelpAssistant {
       window.removeEventListener('pointerdown', onDown, true)
       for (const type of SHIELDED) document.documentElement.removeEventListener(type, shield)
       root.remove()
+      host.slot.replaceChildren()
     },
   }
 }

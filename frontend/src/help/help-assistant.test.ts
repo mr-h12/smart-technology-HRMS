@@ -11,7 +11,8 @@ const TOURS: Tour[] = [
 let help: HelpAssistant | undefined
 let at = '/one'
 const navigate = vi.fn((to: string) => void (at = to))
-const open = (more: Partial<Host> = {}) => (help = createHelpAssistant({ tours: TOURS, user: 'u1', t: (k) => k, navigate, path: () => at, allowed: () => true, ...more }))
+const slot = () => document.body.appendChild(document.createElement('div'))
+const open = (more: Partial<Host> = {}) => (help = createHelpAssistant({ slot: slot(), tours: TOURS, user: 'u1', t: (k) => k, navigate, path: () => at, allowed: () => true, ...more }))
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)
 const press = (key: string, more = {}) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more }))
 const settle = () => vi.advanceTimersByTimeAsync(50)
