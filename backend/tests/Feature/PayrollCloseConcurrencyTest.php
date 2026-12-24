@@ -38,7 +38,7 @@ class PayrollCloseConcurrencyTest extends TestCase
 
     private function relock(): void
     {
-        app(AttendanceLocks::class)->lock(EmployeeType::Engineer, '2026-09-26', true);
+        $this->lockRecorded(EmployeeType::Engineer, '2026-09-26');
     }
 
     private function reopen(): void

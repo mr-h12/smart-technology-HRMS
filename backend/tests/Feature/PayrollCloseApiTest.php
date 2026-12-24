@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\AdvanceLedger;
 use App\Modules\Payroll\Application\AdvanceWrites;
@@ -28,7 +27,7 @@ class PayrollCloseApiTest extends TestCase
         $this->signIn('hr');
         $this->leaveTypes();
         $this->employee = $this->employee('engineer');
-        app(AttendanceLocks::class)->lock(EmployeeType::Engineer, '2026-09-26', true);
+        $this->lockRecorded(EmployeeType::Engineer, '2026-09-26');
     }
 
     private function as(string $role): void
@@ -149,19 +148,13 @@ class PayrollCloseApiTest extends TestCase
         $code = (string) DB::table('employees')->where('id', $this->employee)->value('code');
 
         $this->postJson(self::URL.'/close', ['version' => null])->assertStatus(422)
-            ->assertJsonPath('error.code', 'payroll_advance_exceeds_net')
-            ->assertJsonPath('error.message', __('errors.payroll_advance_exceeds_net', ['codes' => $code]));
+            ->assertJsonPath('error.code', 'payroll_negative_net')
+            ->assertJsonPath('error.message', __('errors.payroll_negative_net', ['codes' => $code]));
         $this->getJson(self::URL)->assertJsonPath('data.payroll.state', 'open');
 
         // HR takes what the pay covers; the rest stays owed.
         $this->postJson(self::URL."/employees/{$this->employee}/overrides", ['component' => 'advances', 'amount' => '9000', 'reason' => 'x'])->assertCreated();
         $this->postJson(self::URL.'/close', ['version' => null])->assertOk()->assertJsonPath('data.totals.net', '0.000000');
         $this->assertSame('11000.000000', app(AdvanceLedger::class)->ledger($this->employee, '2026-10-25')['balance']);
-    }
-
-    public function test_a_negative_net_without_an_advance_still_closes(): void
-    {
-        $this->putJson(self::URL."/employees/{$this->employee}/entry", ['version' => null, 'deduction' => '9500', 'deduction_reason' => 'x'])->assertOk();
-        $this->postJson(self::URL.'/close', ['version' => null])->assertOk()->assertJsonPath('data.totals.net', '-500.000000');
     }
 }

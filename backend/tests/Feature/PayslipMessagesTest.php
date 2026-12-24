@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Messages\Application\SendPayslipEmail;
@@ -38,7 +37,7 @@ final class PayslipMessagesTest extends TestCase
     private function approve(): Period
     {
         $p = Period::startingAt(EmployeeType::Engineer, self::START);
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
         app(PayrollClose::class)->approve($p, $this->periodVersion($p));
 

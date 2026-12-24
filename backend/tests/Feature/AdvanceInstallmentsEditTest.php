@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\PayrollClose;
@@ -71,7 +70,7 @@ class AdvanceInstallmentsEditTest extends TestCase
     {
         [$e, $a] = $this->advance('office', '2026-10-02', '90', 3, '2026-10-20');   // 30 on 20 Oct, 1 Nov, 1 Dec
         $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
 
         $this->save($e, $a, [['2026-10-20', '40'], ['2026-11-01', '20'], ['2026-12-01', '30']])->assertStatus(423)->assertJsonPath('error.code', 'payroll_period_closed');   // changed
@@ -107,7 +106,7 @@ class AdvanceInstallmentsEditTest extends TestCase
         $e = $this->employee('office');
         $a = $this->postJson(self::BASE."/employees/{$e}/advances", ['idempotency_key' => fake()->uuid(), 'date' => '2026-10-02', 'amount' => '90', 'installments' => 1])->assertCreated()->json('data.advances.0.id');
         $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
 
         $this->save($e, $a, [['2026-10-20', '30'], ['2026-11-01', '60']])->assertStatus(423)->assertJsonPath('error.code', 'payroll_period_closed');
@@ -118,7 +117,7 @@ class AdvanceInstallmentsEditTest extends TestCase
         $e = $this->employee('office');
         $a = $this->postJson(self::BASE."/employees/{$e}/advances", ['idempotency_key' => fake()->uuid(), 'date' => '2026-10-02', 'amount' => '90', 'installments' => 3, 'due_date' => '2026-10-20', 'deduct_from_salary' => false])->assertCreated()->json('data.advances.0');
         $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
 
         $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a['id'], 'installments' => 2, 'version' => $a['version']])->assertStatus(423)->assertJsonPath('error.code', 'payroll_period_closed');

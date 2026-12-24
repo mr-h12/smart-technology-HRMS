@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\PayrollClose;
@@ -52,7 +51,7 @@ final class PayslipSourceTest extends TestCase
         $p = Period::startingAt(EmployeeType::Engineer, '2026-09-26');
         $this->assertTrue($this->wrongState(fn () => $this->source()->approved($p, 1)), 'open: no row');
 
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
         $this->assertTrue($this->wrongState(fn () => $this->source()->approved($p, $this->periodVersion($p))), 'closed');
 
@@ -123,7 +122,7 @@ final class PayslipSourceTest extends TestCase
     public function test_empty_group_returns_no_lines(): void
     {
         $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
         app(PayrollClose::class)->approve($p, $this->periodVersion($p));
 

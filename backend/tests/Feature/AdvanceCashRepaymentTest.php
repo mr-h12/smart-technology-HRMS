@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
@@ -95,7 +94,7 @@ class AdvanceCashRepaymentTest extends TestCase
         $e = $this->employee('office');
         $a = $this->add($e, ['date' => '2026-10-02', 'amount' => '90', 'installments' => 3, 'due_date' => '2026-10-20'])->json('data.advances.0');   // 30 on 20 Oct, 26 Oct, 26 Nov
         $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
 
         $r = $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a['id'], 'installments' => 3, 'version' => $a['version'], 'deduct_from_salary' => false])->assertOk();
@@ -110,7 +109,7 @@ class AdvanceCashRepaymentTest extends TestCase
         $e = $this->employee('office');
         $a = $this->add($e, ['date' => '2026-10-02', 'amount' => '90', 'installments' => 3, 'due_date' => '2026-10-20'])->json('data.advances.0');
         $p = Period::startingAt(EmployeeType::Office, '2026-09-26');
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
 
         $rows = [['due_date' => '2026-10-20', 'amount' => '30', 'deduct_from_salary' => false], ['due_date' => '2026-11-01', 'amount' => '30'], ['due_date' => '2026-12-01', 'amount' => '30']];

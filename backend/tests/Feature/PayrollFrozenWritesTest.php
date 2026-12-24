@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\PayrollClose;
@@ -39,7 +38,7 @@ class PayrollFrozenWritesTest extends TestCase
     /** Locks the attendance period and closes (and approves) its payroll. */
     private function freeze(Period $p, bool $approve = false): void
     {
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
         $approve && app(PayrollClose::class)->approve($p, PayrollPeriod::sole()->version);
     }

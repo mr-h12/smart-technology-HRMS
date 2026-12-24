@@ -120,7 +120,7 @@ class SiteLaborCostTest extends TestCase
 
     public function test_a_real_close_is_read_from_its_snapshot(): void
     {
-        [$p, $id] = $this->payoutPeriod('1000.000000');   // an engineer with no recorded day; HR pinned the net to 1000
+        [$p, $id] = $this->payoutPeriod('1000.000000');   // an engineer on leave all month; HR pinned the net to 1000
 
         $data = $this->getJson("/api/v1/site-cost?group=engineer&period_start={$p->start}")->assertOk()->json('data');
 

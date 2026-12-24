@@ -44,7 +44,7 @@ class PayrollCloseTest extends TestCase
     private function lock(?Period $p = null): void
     {
         $p ??= $this->p();
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
     }
 
     private function close(?int $version = null, ?Period $p = null): void
@@ -138,17 +138,82 @@ class PayrollCloseTest extends TestCase
         $this->assertSame(1, PayrollSnapshot::count());
     }
 
-    public function test_close_with_warning_flags_is_allowed(): void
+    private function assertRefused(string $code, ?Period $p = null): void
+    {
+        try {
+            $this->close(null, $p);
+            $this->fail('expected a refusal');
+        } catch (PayrollRefused $e) {
+            $this->assertSame($code, $e->reason->value);
+        }
+        $this->assertSame(0, PayrollPeriod::count() + PayrollSnapshot::count());
+    }
+
+    public function test_a_negative_net_is_refused_whatever_made_it(): void
     {
         $id = $this->employee('engineer');
         $this->lock();
-        app(PayrollSheet::class)->addOverride($this->p(), $id, 'net', '-50.5', 'Settled by hand');
+        $sheet = app(PayrollSheet::class);
+        $sheet->addOverride($this->p(), $id, 'net', '-50.5', 'x');
+        $this->assertRefused('payroll_negative_net');   // a typed net below 0
+
+        $sheet->revertOverride($this->p(), $id, (string) DB::table('payroll_overrides')->where('component', 'net')->value('id'), 'x');
+        $sheet->addOverride($this->p(), $id, 'deduction', '9500', 'x');
+        $this->assertRefused('payroll_negative_net');   // 9,000 − 9,500, no advance
+
+        $sheet->addOverride($this->p(), $id, 'net', '100', 'x');
+        $this->assertRefused('payroll_negative_net');   // a typed net hides it
+    }
+
+    public function test_a_net_of_exactly_zero_closes(): void
+    {
+        $id = $this->employee('engineer');
+        $this->lock();
+        app(PayrollSheet::class)->addOverride($this->p(), $id, 'deduction', '9000', 'x');
 
         $this->close();
 
-        $line = PayrollSnapshot::sole()->data['lines'][0];
-        $this->assertContains('negative_net', $line['flags']);
-        $this->assertSame('-50.500000', PayrollSnapshot::sole()->data['totals']['net']);
+        $this->assertSame('0.000000', PayrollSnapshot::sole()->data['totals']['net']);
+    }
+
+    public function test_a_monthly_employee_with_an_unrecorded_day_is_refused_until_it_is_recorded(): void
+    {
+        foreach (['engineer', 'permanent_worker', 'office'] as $type) {
+            $this->employee($type);
+            $p = Period::startingAt(EmployeeType::from($type), '2026-09-26');
+            app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+            $this->assertRefused('payroll_days_missing', $p);
+        }
+        app(AttendanceLocks::class)->reopen(EmployeeType::Engineer, '2026-09-26', 'x');
+        $this->lock();
+
+        $this->close();
+
+        $this->assertSame(1, PayrollSnapshot::count());
+    }
+
+    public function test_a_period_closes_on_its_last_day_at_the_earliest(): void
+    {
+        $this->employee('engineer');
+        $this->lock();
+        $this->cairo('2026-10-24 23:59');
+        $this->assertRefused('payroll_period_not_ended');
+
+        $this->cairo('2026-10-25 00:01');   // still the 24th in UTC
+        $this->close();
+
+        $this->assertSame(1, PayrollSnapshot::count());
+    }
+
+    public function test_a_day_laborer_with_unrecorded_days_closes(): void
+    {
+        $this->employee('day_laborer');
+        $p = Period::startingAt(EmployeeType::DayLaborer, '2026-10-01');
+        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+
+        $this->close(null, $p);
+
+        $this->assertContains('missing', PayrollSnapshot::sole()->data['lines'][0]['flags']);
     }
 
     public function test_close_of_an_empty_group_stores_zero_lines(): void

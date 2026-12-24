@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\PayrollClose;
@@ -52,7 +51,7 @@ class PayrollSiteFilterTest extends TestCase
     private function freeze(): void
     {
         $p = Period::startingAt(EmployeeType::Engineer, '2026-09-26');
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
         app(PayrollClose::class)->approve($p, 1);
     }

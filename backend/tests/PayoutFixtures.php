@@ -2,7 +2,6 @@
 
 namespace Tests;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\PayrollClose;
@@ -33,7 +32,7 @@ trait PayoutFixtures
     {
         $ids = array_map(fn () => $this->employee('engineer'), range(1, $count));
         $p = Period::startingAt(EmployeeType::Engineer, '2026-09-26');
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         foreach ($ids as $id) {
             app(PayrollSheet::class)->addOverride($p, $id, 'net', $net, 'fixture');
         }

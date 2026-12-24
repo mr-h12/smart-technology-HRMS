@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Attendance\Application\AttendanceLocks;
 use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Identity\Domain\Rbac\AuthorizationRefused;
@@ -53,7 +52,7 @@ final class PayslipIssueTest extends TestCase
     {
         $ids = array_map(fn () => $this->employee('engineer'), range(1, $count));
         $p = Period::startingAt(EmployeeType::Engineer, $from);
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         foreach (array_slice($ids, 0, $netOverridden) as $id) {
             app(PayrollSheet::class)->addOverride($p, $id, 'net', '1234.500000', 'fixture');
         }
@@ -155,7 +154,8 @@ final class PayslipIssueTest extends TestCase
         [$sept, $ids] = $this->approved(1);
         $this->issue($sept)->assertStatus(202);
         $oct = Period::startingAt(EmployeeType::Engineer, '2026-10-26');
-        app(AttendanceLocks::class)->lock($oct->group, $oct->start, true);
+        $this->cairo('2026-11-25 10:00');   // its last day
+        $this->lockRecorded($oct->group, $oct->start);
         app(PayrollClose::class)->close($oct, null);
         app(PayrollClose::class)->approve($oct, $this->periodVersion($oct));
         $this->issue($oct)->assertStatus(202);
@@ -173,7 +173,7 @@ final class PayslipIssueTest extends TestCase
         $p = Period::startingAt(EmployeeType::Engineer, self::PERIOD_START);
         $this->issue($p, [], null, 0)->assertStatus(409)->assertJsonPath('error.code', 'payroll_wrong_state');
 
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
         $this->issue($p)->assertStatus(409)->assertJsonPath('error.code', 'payroll_wrong_state');
 
@@ -225,7 +225,8 @@ final class PayslipIssueTest extends TestCase
         $this->issue($p, ['employee_id' => $ids[0]], $key)->assertStatus(409)->assertJsonPath('error.code', 'concurrency_conflict');
 
         $oct = Period::startingAt(EmployeeType::Engineer, '2026-10-26');
-        app(AttendanceLocks::class)->lock($oct->group, $oct->start, true);
+        $this->cairo('2026-11-25 10:00');   // its last day
+        $this->lockRecorded($oct->group, $oct->start);
         app(PayrollClose::class)->close($oct, null);
         app(PayrollClose::class)->approve($oct, $this->periodVersion($oct));
         $this->issue($oct, [], $key)->assertStatus(409)->assertJsonPath('error.code', 'concurrency_conflict');
@@ -274,7 +275,7 @@ final class PayslipIssueTest extends TestCase
     public function test_empty_group_answers_an_empty_list_and_spends_no_serial(): void
     {
         $p = Period::startingAt(EmployeeType::PermanentWorker, self::PERIOD_START);
-        app(AttendanceLocks::class)->lock($p->group, $p->start, true);
+        $this->lockRecorded($p->group, $p->start);
         app(PayrollClose::class)->close($p, null);
         app(PayrollClose::class)->approve($p, $this->periodVersion($p));
 
