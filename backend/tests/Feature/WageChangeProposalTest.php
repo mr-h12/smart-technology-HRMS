@@ -53,7 +53,7 @@ class WageChangeProposalTest extends TestCase
         $this->assertNull($row->effective_from);
         $notes = DB::table('notifications')->where('user_id', $this->hr->id)->where('type', 'wage_proposed')->get();
         $this->assertCount(1, $notes);
-        $this->assertStringNotContainsString('400', (string) $notes[0]->data);
+        $this->assertStringNotContainsString('400', self::withoutIds((string) $notes[0]->data));
         $this->assertStringContainsString('Site-1', (string) $notes[0]->data);
         $this->assertTrue(DB::table('audit_log')->where('entity_id', $id)->exists());
     }
@@ -240,15 +240,15 @@ class WageChangeProposalTest extends TestCase
         $this->postJson("/api/v1/employees/wage-proposals/{$p}/approve", ['version' => 1, 'effective_from' => '2026-10-16'])->assertOk();
         $note = DB::table('notifications')->where(['user_id' => $this->m->id, 'type' => 'wage_approved'])->first();
         $this->assertNotNull($note);
-        $this->assertStringNotContainsString('400', (string) $note->data);
+        $this->assertStringNotContainsString('400', self::withoutIds((string) $note->data));
 
         $this->actingAs($this->m, 'api');
         $list = $this->getJson('/api/v1/employees/wage-proposals/mine')->assertOk()->assertJsonPath('data.0.kind', 'wage_change');
-        $this->assertStringNotContainsString('400', $list->getContent());
-        $this->assertStringNotContainsString('330', $list->getContent());
+        $this->assertStringNotContainsString('400', self::withoutIds((string) $list->getContent()));
+        $this->assertStringNotContainsString('330', self::withoutIds((string) $list->getContent()));
         $this->getJson("/api/v1/employees/wage-proposals/mine/{$p}")->assertOk()
             ->assertJsonPath('data.approved_wage', '400.000000')->assertJsonPath('data.effective_from', '2026-10-16')->assertJsonPath('data.reason', 'سبب');
-        $this->assertStringNotContainsString('330', $this->getJson("/api/v1/employees/wage-proposals/mine/{$p}")->getContent());   // never the current wage
+        $this->assertStringNotContainsString('330', self::withoutIds((string) $this->getJson("/api/v1/employees/wage-proposals/mine/{$p}")->getContent()));   // never the current wage
     }
 
     public function test_a_refused_wage_change_tells_the_manager(): void
@@ -278,6 +278,12 @@ class WageChangeProposalTest extends TestCase
         $this->actingAs($this->hr, 'api');
 
         return $id;
+    }
+
+    /** A random id can hold any three digits, a wage's too. */
+    private static function withoutIds(string $text): string
+    {
+        return (string) preg_replace('/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/i', '', $text);
     }
 
     private function propose(array $over = [], ?string $employee = null): TestResponse
