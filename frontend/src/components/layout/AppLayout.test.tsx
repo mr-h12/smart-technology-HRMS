@@ -233,3 +233,42 @@ test('HR lands on /employees', async () => {
   renderApp('/')
   expect(await screen.findByRole('link', { name: 'الموظفون', current: 'page' })).toBeInTheDocument()
 })
+
+const CEO = [
+  'attendance.view.all', 'audit_log.view.all', 'candidate.view.all', 'custody.view.all', 'dashboard.view.all', 'employee.view.all', 'hr_forms.sign_ceo.all', 'hr_forms.view.all', 'hr_signatures.manage.own',
+  'leave.decide_escalated.all', 'leave.view.all', 'leave_year_end.approve.all', 'payroll.approve.all', 'payroll.view.all', 'performance.view.all', 'report.view.all', 'setting.view.all', 'site.view.all', 'site_cost.view.all', 'training.view.all',
+]
+const asRole = (slug: string) => {
+  localStorage.setItem('hrms.auth.token.v1', 't'.repeat(64))
+  mockFetch({
+    'GET /api/v1/auth/me': () => json(200, { data: { ...me(CEO), role: { id: 'r1', slug, name: slug, name_ar: slug } } }),
+    'GET /api/v1/employees': () => json(200, { data: [], meta: { pagination } }),
+  })
+}
+const menuLinks = async () => {
+  const nav = await screen.findByRole('navigation', { name: 'القائمة الرئيسية' })
+  await within(nav).findByRole('link', { name: 'الموظفون' })
+  return within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))
+}
+
+test('the CEO menu holds what they follow, approve and sign, in that order; the signature is in the account menu', async () => {
+  asRole('ceo')
+  renderApp('/employees')
+  expect(await menuLinks()).toEqual(['/dashboard', '/site-cost', '/reports', '/payroll', '/leave', '/leave-year-end', '/hr-forms', '/employees', '/attendance', '/notifications'])
+  expect(screen.getByRole('heading', { name: 'الموافقات والتوقيع' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'قائمة الحساب' }))
+  expect(await screen.findByRole('menuitem', { name: 'توقيعي' })).toBeInTheDocument()
+})
+
+test('a page left out of the CEO menu still opens by its link, with its breadcrumb', async () => {
+  asRole('ceo')
+  renderApp('/settings')
+  expect(await screen.findByRole('heading', { level: 1, name: 'الإعدادات' })).toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'مسار التنقل' })).toHaveTextContent(/^الإعدادات$/)
+})
+
+test('another role with the same permissions keeps the full menu', async () => {
+  asRole('developer')
+  renderApp('/employees')
+  expect(await menuLinks()).toEqual(expect.arrayContaining(['/advances', '/assets', '/candidates', '/performance', '/training', '/my-signature', '/settings', '/console/audit']))
+})

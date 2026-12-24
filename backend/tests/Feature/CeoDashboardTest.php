@@ -6,6 +6,8 @@ use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Leave\Infrastructure\Eloquent\LeaveRequest;
 use App\Modules\Payroll\Application\PayrollSheet;
+use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
+use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPayment;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollSnapshot;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -44,6 +46,19 @@ class CeoDashboardTest extends TestCase
     {
         $row = PayrollPeriod::create(['employee_type' => $p->group->value, 'period_start' => $p->start, 'period_end' => $p->end, 'state' => 'approved']);
         PayrollSnapshot::create(['payroll_period_id' => $row->id, 'number' => 1, 'data' => ['lines' => $lines]]);
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    private function labor(string $month): array
+    {
+        return collect($this->dashboard("?month={$month}")['labor'])->keyBy('key')->all();
+    }
+
+    private function pay(Period $p, string $employee, string $amount, array $more = []): void
+    {
+        $row = PayrollPeriod::where(['employee_type' => $p->group->value, 'period_start' => $p->start])->firstOrFail();
+        PayrollPayment::create(['payroll_period_id' => $row->id, 'employee_id' => $employee, 'payroll_snapshot_id' => PayrollSnapshot::where('payroll_period_id', $row->id)->value('id'),
+            'amount' => $amount, 'paid_on' => '2026-11-02', 'method' => 'cash', ...$more]);
     }
 
     private function dashboard(string $query = ''): array
@@ -101,6 +116,68 @@ class CeoDashboardTest extends TestCase
         $this->assertSame([1, 2], [collect($data['headcount']['groups'])->firstWhere('group', 'day_laborer')['count'], $data['headcount']['total']]);
         $this->assertSame([$other, $site], array_column($data['top_sites'], 'site_id'));   // by cost: 660, then 430
         $this->assertSame(['1090.000000', '100.000000'], [$data['site_total'], $data['site_total_previous']]);
+    }
+
+    public function test_labor_money_shows_each_group_and_the_workers_together_against_the_month_before(): void
+    {
+        $site = $this->workSite('برج العرب');
+        [$d, $w] = [$this->employee('day_laborer'), $this->employee('permanent_worker')];
+        $day = fn (string $date) => [[$date, 'work', $site, null, '100']];
+        $half = Period::startingAt(EmployeeType::DayLaborer, '2026-10-01');
+        $worker = Period::startingAt(EmployeeType::PermanentWorker, '2026-09-26');
+        $before = Period::startingAt(EmployeeType::DayLaborer, '2026-09-01');
+        // the advances go in before the periods are frozen: two days of October, one of September, and one after the workers' period
+        foreach ([[$d, '2026-10-03', '150'], [$w, '2026-10-04', '200'], [$d, '2026-09-05', '100'], [$w, '2026-10-26', '999']] as [$e, $date, $amount]) {
+            $this->putDay($e, $date, ['site_id' => $site, 'in_time' => '08:00', 'out_time' => '16:00', 'advance_amount' => $amount])->assertOk();
+        }
+        EmployeeAdvance::create(['employee_id' => $d, 'source' => 'manual', 'date' => '2026-10-05', 'amount' => '50', 'installments' => 1]);
+        EmployeeAdvance::create(['employee_id' => $d, 'source' => 'manual', 'date' => '2026-10-06', 'amount' => '70', 'installments' => 1])->delete();
+        EmployeeAdvance::create(['employee_id' => $d, 'source' => 'day', 'date' => '2026-10-03', 'amount' => null, 'installments' => 2]);   // the plan of the 150
+        $this->frozen($half, [$this->line($d, 1, $day('2026-10-03'), '3000')]);
+        $this->frozen(Period::startingAt(EmployeeType::DayLaborer, '2026-10-16'), []);   // else an estimate takes the plan's second installment
+        $this->frozen($worker, [$this->line($w, 2, $day('2026-10-04'), '5000')]);
+        $this->frozen($before, [$this->line($d, 1, $day('2026-09-05'), '2000')]);
+        $hr = $this->signIn('hr');
+        $this->pay($half, $d, '3000');
+        $this->pay($half, $d, '400', ['cancelled_at' => now(), 'cancelled_by' => $hr->id, 'cancel_reason' => 'Reason-1']);
+        $this->pay($worker, $w, '4000');
+        $this->pay($before, $d, '2000');
+
+        $rows = $this->labor('2026-10');
+
+        $this->assertSame(['day_laborer', 'permanent_worker', 'workers', 'engineer', 'office', 'total'], array_keys($rows));
+        $this->assertSame(['now' => '3000.000000', 'previous' => '2000.000000', 'change' => '1000.000000'], array_slice($rows['day_laborer']['paid'], 0, 3));
+        $this->assertSame(['now' => '200.000000', 'previous' => '100.000000', 'change' => '100.000000'], $rows['day_laborer']['advances']);   // 150 + 50
+        $this->assertSame('200.000000', $rows['permanent_worker']['advances']['now']);   // the 999 belongs to the next period
+        $this->assertSame(['7000.000000', '400.000000'], [$rows['workers']['paid']['now'], $rows['workers']['advances']['now']]);
+        $this->assertSame($rows['workers']['people']['now'], $rows['total']['people']['now']);
+        $this->assertSame('8000.000000', $rows['workers']['net']['now']);
+    }
+
+    public function test_labor_money_marks_a_group_not_approved_yet_and_is_left_out_with_a_site(): void
+    {
+        $site = $this->workSite('برج العرب');
+        $this->employee('engineer');
+        $rows = $this->labor('2026-11');
+        $this->assertSame([false, true], [$rows['engineer']['paid']['settled'], $rows['engineer']['estimate']]);
+        $this->assertFalse($rows['total']['paid']['settled']);
+        $this->assertTrue($rows['office']['paid']['settled']);   // nobody in it: nothing waits
+        $this->assertNull($this->dashboard("?month=2026-11&site_id={$site}")['labor']);
+    }
+
+    public function test_an_advance_of_someone_whose_type_changed_counts_once_in_the_group_of_its_day(): void
+    {
+        $site = $this->workSite('برج العرب');
+        $e = $this->employee('day_laborer');
+        $this->putDay($e, '2026-10-20', ['site_id' => $site, 'in_time' => '08:00', 'out_time' => '16:00', 'advance_amount' => '80'])->assertOk();
+        // on both sheets: a permanent worker until the 15th, a day laborer from the 16th
+        $this->frozen(Period::startingAt(EmployeeType::PermanentWorker, '2026-09-26'), [$this->line($e, 1, [['2026-10-15', 'work', $site, null, '1'], ['2026-10-20', 'not_employed', null, null, '0']], '10')]);
+        $this->frozen(Period::startingAt(EmployeeType::DayLaborer, '2026-10-16'), [$this->line($e, 1, [['2026-10-20', 'work', $site, null, '1']], '10')]);
+
+        $rows = $this->labor('2026-10');
+
+        $this->assertSame(['0.000000', '80.000000', '80.000000'], [$rows['permanent_worker']['advances']['now'], $rows['day_laborer']['advances']['now'], $rows['total']['advances']['now']]);
+        $this->assertSame([1, 1, 1], [$rows['permanent_worker']['people']['now'], $rows['day_laborer']['people']['now'], $rows['workers']['people']['now']]);
     }
 
     public function test_a_site_counts_who_worked_there(): void

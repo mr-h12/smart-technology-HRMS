@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Alert } from '@/components/common/Alert'
+import { DataList } from '@/components/common/DataList'
 import { FilterSelect } from '@/components/common/Filters'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatRow } from '@/components/common/StatRow'
@@ -19,6 +20,15 @@ type DashPeriod = { group: Group; start: string; end: string; state: 'open' | 'c
 type PayGroup = { group: Group; amount: string; previous: string; estimate: boolean; included: boolean }
 type TopSite = { site_id: string; name_ar: string | null; name_en: string | null; days: number; people: number; cost: string }
 type TodayGroup = { group: Group; present: number; absent: number; leave: number; missing: number }
+type Compared = { now: string; previous: string; change: string }
+type LaborRow = {
+  key: 'day_laborer' | 'permanent_worker' | 'workers' | 'engineer' | 'office' | 'total'
+  estimate: boolean
+  people: { now: number; previous: number; change: number }
+  net: Compared
+  paid: Compared & { settled: boolean; previous_settled: boolean }
+  advances: Compared
+}
 export type Dashboard = {
   month: string
   previous_month: string
@@ -26,6 +36,7 @@ export type Dashboard = {
   periods: DashPeriod[]
   headcount: { groups: { group: Group; count: number }[]; total: number; previous: number; hired: number | null; left: number | null }
   payroll: { groups: PayGroup[]; total: string; previous: string }
+  labor: LaborRow[] | null
   top_sites: TopSite[]
   site_total: string
   site_total_previous: string
@@ -106,24 +117,27 @@ export function DashboardPage() {
         !err && <TableSkeleton rows={8} />
       ) : (
         <>
-          <StatRow
-            layout="strip"
-            label={t('dashboard.headcount')}
-            hero={{ label: t(site ? 'dashboard.headcountSite' : 'dashboard.headcount'), value: data.headcount.total, detail: versus(data.headcount.total, data.headcount.previous) }}
-            stats={[
-              ...data.headcount.groups.map((g) => ({ label: t(`attendance.group.${g.group}`), value: g.count })),
-              ...(data.headcount.hired === null ? [] : [{ label: t('dashboard.hired'), value: data.headcount.hired }, { label: t('dashboard.left'), value: data.headcount.left ?? 0 }]),
-            ]}
-          />
-          <StatRow
-            layout="strip"
-            label={t(site ? 'dashboard.siteCost' : 'dashboard.payroll')}
-            hero={{ label: t(site ? 'dashboard.siteCost' : 'dashboard.payroll'), value: money(data.payroll.total), detail: versus(Number(data.payroll.total), Number(data.payroll.previous)) }}
-            stats={data.payroll.groups.map((g) => ({
-              label: `${t(`attendance.group.${g.group}`)}${g.estimate ? ` (${t('dashboard.estimateShort')})` : ''}`,
-              value: g.included ? money(g.amount) : '—',
-            }))}
-          />
+          <div className={cn('grid gap-4', data.labor && 'md:grid-cols-2')}>
+            <StatRow
+              layout="strip"
+              label={t('dashboard.headcount')}
+              hero={{ label: t(site ? 'dashboard.headcountSite' : 'dashboard.headcount'), value: data.headcount.total, detail: versus(data.headcount.total, data.headcount.previous) }}
+              stats={[
+                ...(data.labor ? [] : data.headcount.groups.map((g) => ({ label: t(`attendance.group.${g.group}`), value: g.count }))),
+                ...(data.headcount.hired === null ? [] : [{ label: t('dashboard.hired'), value: data.headcount.hired }, { label: t('dashboard.left'), value: data.headcount.left ?? 0 }]),
+              ]}
+            />
+            <StatRow
+              layout="strip"
+              label={t(site ? 'dashboard.siteCost' : 'dashboard.payroll')}
+              hero={{ label: t(site ? 'dashboard.siteCost' : 'dashboard.payroll'), value: money(data.payroll.total), detail: versus(Number(data.payroll.total), Number(data.payroll.previous)) }}
+              stats={data.labor ? undefined : data.payroll.groups.map((g) => ({
+                label: `${t(`attendance.group.${g.group}`)}${g.estimate ? ` (${t('dashboard.estimateShort')})` : ''}`,
+                value: g.included ? money(g.amount) : '—',
+              }))}
+            />
+          </div>
+          {data.labor && <LaborMoney rows={data.labor} previousMonth={data.previous_month} />}
           {!site && (
             <Card data-tour="dashboard-sites" className="space-y-3 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -197,5 +211,60 @@ export function DashboardPage() {
         </>
       )}
     </div>
+  )
+}
+
+/** «العمالة والفلوس»: each group, the workers together and everyone; the people, their net, what was paid and the advances taken, each over the month before. */
+function LaborMoney({ rows, previousMonth }: { rows: LaborRow[]; previousMonth: string }) {
+  const { t } = useTranslation()
+  const money = useMoney()
+  const signed = (v: number, text: string) => (v > 0 ? `+${text}` : text)
+  const cell = (now: string, previous: string, difference: string | null) => (
+    <span className="block">
+      <span className="block font-semibold">{now}</span>
+      <span className="block text-xs text-muted-foreground">{t('dashboard.labor.previous')} <bdi dir="ltr">{previous}</bdi></span>
+      {difference !== null && <span className="block text-xs text-muted-foreground">{t('dashboard.labor.change')} <bdi dir="ltr">{difference}</bdi></span>}
+    </span>
+  )
+  const percent = (now: number, before: number) => {
+    const c = change(now, before)
+    return c === null || c === 0 ? '' : ` (${signed(c, `${c}%`)})`
+  }
+  const compared = (c: Compared) => Number(c.change) === 0 ? null : signed(Number(c.change), money(c.change)) + percent(Number(c.now), Number(c.previous))
+  // a group with nobody and no money in either month says nothing
+  const empty = (r: LaborRow) => r.people.now + r.people.previous === 0 && [r.net, r.paid, r.advances].every((c) => Number(c.now) === 0 && Number(c.previous) === 0)
+  const paid = (amount: string, settled: boolean) => (!settled && Number(amount) === 0 ? t('dashboard.labor.notPaid') : money(amount))
+  return (
+    <Card className="space-y-3 pt-4">
+      <div className="px-4">
+        <h2 className="font-semibold">{t('dashboard.labor.title')}</h2>
+        <p className="text-sm text-muted-foreground">{ltrDates(t('dashboard.labor.note', { month: previousMonth }))}</p>
+      </div>
+      <DataList
+        label={t('dashboard.labor.title')}
+        rows={rows.filter((r) => r.key === 'workers' || r.key === 'total' || !empty(r))}
+        rowKey={(r) => r.key}
+        title={{
+          header: t('dashboard.group'),
+          cell: (r) => (
+            <span className={cn((r.key === 'workers' || r.key === 'total') && 'font-semibold')}>
+              {r.key === 'workers' || r.key === 'total' ? t(`dashboard.labor.${r.key}`) : t(`attendance.group.${r.key}`)}
+              {r.estimate && <span className="ms-1 text-xs font-normal text-muted-foreground">({t('dashboard.estimateShort')})</span>}
+            </span>
+          ),
+        }}
+        fields={[
+          { header: t('dashboard.labor.people'), numeric: true, cell: (r) => cell(String(r.people.now), String(r.people.previous), r.people.change === 0 ? null : signed(r.people.change, String(r.people.change))) },
+          { header: t('dashboard.labor.net'), numeric: true, cell: (r) => cell(money(r.net.now), money(r.net.previous), compared(r.net)) },
+          {
+            header: t('dashboard.labor.paid'),
+            numeric: true,
+            // a month not wholly approved is not paid yet, so its difference would read as a drop
+            cell: (r) => cell(paid(r.paid.now, r.paid.settled), paid(r.paid.previous, r.paid.previous_settled), r.paid.settled && r.paid.previous_settled ? compared(r.paid) : null),
+          },
+          { header: t('dashboard.labor.advances'), numeric: true, cell: (r) => cell(money(r.advances.now), money(r.advances.previous), compared(r.advances)) },
+        ]}
+      />
+    </Card>
   )
 }

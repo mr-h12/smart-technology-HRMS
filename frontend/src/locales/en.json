@@ -46,7 +46,10 @@
       "hr": "Human resources",
       "settings": "Settings",
       "notifications": "Notifications",
-      "admin": "System administration"
+      "admin": "System administration",
+      "follow": "Follow-up",
+      "approvals": "Approvals and signing",
+      "people": "Employees"
     },
     "notifications": "Notifications",
     "settings": "Settings",
@@ -2830,7 +2833,20 @@
     "awaiting": "Awaiting the CEO",
     "escalatedLeave": "Escalated leave: {{n}}",
     "pendingCashouts": "Year-end cash-outs: {{n}}",
-    "payrollAwaiting": "Approve the payroll, {{group}}: {{start}} to {{end}}"
+    "payrollAwaiting": "Approve the payroll, {{group}}: {{start}} to {{end}}",
+    "labor": {
+      "title": "Labour and money",
+      "note": "What the workforce earned, was paid and took as advances in this month's pay periods, against {{month}}.",
+      "people": "People",
+      "net": "Net due",
+      "paid": "Paid",
+      "advances": "Advances",
+      "workers": "All workers",
+      "total": "Total",
+      "previous": "Month before:",
+      "change": "Difference:",
+      "notPaid": "Not paid yet"
+    }
   },
   "performance": {
     "page": "Performance",
