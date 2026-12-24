@@ -277,7 +277,7 @@ final class HrReports
      * @param  list<string>  $ids
      * @return numeric-string
      */
-    private static function paid(array $loaded, array $ids): string
+    public static function paid(array $loaded, array $ids): string
     {
         $period = PayrollPeriod::where(['employee_type' => $loaded['group'], 'period_start' => $loaded['start']])->value('id');
         if ($period === null || $ids === []) {

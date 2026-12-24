@@ -11,6 +11,7 @@ use App\Modules\Leave\Domain\CashoutStatus;
 use App\Modules\Leave\Domain\LeaveStatus;
 use App\Modules\Leave\Infrastructure\Eloquent\LeaveRequest;
 use App\Modules\Leave\Infrastructure\Eloquent\LeaveYearDecision;
+use App\Modules\Payroll\Application\AdvanceLedger;
 use App\Modules\Payroll\Domain\Component;
 use App\Modules\Payroll\Domain\Money;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
@@ -26,10 +27,20 @@ final class CeoDashboard
 {
     public const TOP_SITES = 5;
 
+    /** The rows of «العمالة والفلوس» in order: each group, the workers together, and everyone. */
+    private const LABOR_ROWS = [
+        'day_laborer' => [EmployeeType::DayLaborer],
+        'permanent_worker' => [EmployeeType::PermanentWorker],
+        'workers' => [EmployeeType::DayLaborer, EmployeeType::PermanentWorker],
+        'engineer' => [EmployeeType::Engineer],
+        'office' => [EmployeeType::Office],
+        'total' => [EmployeeType::DayLaborer, EmployeeType::PermanentWorker, EmployeeType::Engineer, EmployeeType::Office],
+    ];
+
     /** @var array<string, array{group: string, start: string, end: string, state: string, included: bool, estimate: bool, lines: list<array<string, mixed>>}> */
     private array $loaded = [];
 
-    public function __construct(private readonly SiteLaborCost $cost) {}
+    public function __construct(private readonly SiteLaborCost $cost, private readonly AdvanceLedger $advances) {}
 
     /**
      * The office period holding the 25th, then the site cost periods of the month (SiteLaborCost::monthPeriods).
@@ -57,6 +68,7 @@ final class CeoDashboard
             'headcount' => [...$now['headcount'], 'previous' => $before['headcount']['total']],
             'payroll' => ['groups' => array_map(fn (array $g) => [...$g, 'previous' => $before['payroll'][$g['group']]['amount']], array_values($now['payroll'])),
                 'total' => self::total($now['payroll']), 'previous' => self::total($before['payroll'])],
+            'labor' => $siteId === null ? self::labor($now, $before) : null,   // a payment belongs to a person, not to a site
             'top_sites' => $siteId === null ? array_slice($now['sites'], 0, self::TOP_SITES) : [],
             'site_total' => $now['site_total'],
             'site_total_previous' => $before['site_total'],
@@ -127,6 +139,8 @@ final class CeoDashboard
 
         return [
             'periods' => array_map(fn (array $l) => array_diff_key($l, ['lines' => true]), $loaded),
+            'people' => $people,
+            'money' => $siteId === null ? $this->money($loaded) : [],
             'headcount' => [
                 'groups' => array_map(fn (string $g) => ['group' => $g, 'count' => count($people[$g])], array_keys($people)),
                 'total' => count(array_replace([], ...array_values($people))),   // one person in two groups (a type change) counts once
@@ -137,6 +151,83 @@ final class CeoDashboard
             'sites' => array_map(fn (array $r) => ['site_id' => $r['site_id'], 'name_ar' => $r['name_ar'], 'name_en' => $r['name_en'], 'days' => $r['days'], 'people' => count($r['people']), 'cost' => $r['cost']], $sites),
             'site_total' => $siteRow !== null ? $siteRow['cost'] : ($siteId === null ? Money::round6(Money::sum('0', ...array_column($sites, 'cost'))) : '0.000000'),
         ];
+    }
+
+    /**
+     * What each group was paid for the month's periods (as «التقارير» counts it) and the advances it was given in their dates. `settled`:
+     * every period with people in it is approved, so its payments may have been made. A person whose type changed inside overlapping
+     * periods is on two sheets: the advance counts once, in the group they belonged to that day.
+     *
+     * @param  list<array{group: string, start: string, end: string, state: string, included: bool, estimate: bool, lines: list<array<string, mixed>>}>  $loaded
+     * @return array<string, array{paid: numeric-string, advances: numeric-string, settled: bool}>
+     */
+    private function money(array $loaded): array
+    {
+        $groups = array_column(EmployeeType::cases(), 'value');
+        /** @var array<string, numeric-string> $paid */
+        $paid = array_fill_keys($groups, '0');
+        $advances = $paid;
+        $settled = array_fill_keys($groups, true);
+        $given = [];
+        foreach ($loaded as $l) {
+            $g = $l['group'];
+            $employed = [];
+            foreach ($l['lines'] as $line) {
+                $employed[(string) $line['employee']['id']] = array_column(array_filter((array) ($line['days'] ?? []),
+                    fn (array $d) => in_array($d['state'], ['work', 'open', 'leave', 'missing'], true)), 'date', 'date');
+            }
+            $ids = array_map(strval(...), array_keys($employed));
+            if ($ids === []) {
+                continue;
+            }
+            $settled[$g] = $settled[$g] && $l['state'] === 'approved';
+            $paid[$g] = Money::add($paid[$g], HrReports::paid($l, $ids));
+            foreach ($this->advances->given($ids, $l['start'], $l['end']) as $a) {
+                $own = isset($employed[$a['employee_id']][$a['date']]);
+                if (! isset($given[$a['key']]) || ($own && ! $given[$a['key']]['own'])) {
+                    $given[$a['key']] = ['group' => $g, 'amount' => $a['amount'], 'own' => $own];
+                }
+            }
+        }
+        foreach ($given as $a) {
+            $advances[$a['group']] = Money::add($advances[$a['group']], $a['amount']);
+        }
+        $out = [];
+        foreach ($groups as $g) {
+            $out[$g] = ['paid' => $paid[$g], 'advances' => $advances[$g], 'settled' => $settled[$g]];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The month's people and money beside the month before, per row of LABOR_ROWS.
+     *
+     * @param  array<string, mixed>  $now
+     * @param  array<string, mixed>  $before
+     * @return list<array<string, mixed>>
+     */
+    private static function labor(array $now, array $before): array
+    {
+        $rows = [];
+        foreach (self::LABOR_ROWS as $key => $types) {
+            $groups = array_map(fn (EmployeeType $t) => $t->value, $types);
+            // one person in two groups counts once in a joint row
+            $people = fn (array $m) => count(array_replace([], ...array_map(fn (string $g) => $m['people'][$g], $groups)));
+            $sum = fn (array $m, string $k) => Money::sum('0', ...array_map(fn (string $g) => $k === 'net' ? $m['payroll'][$g]['amount'] : $m['money'][$g][$k], $groups));
+            $settled = fn (array $m) => array_reduce($groups, fn (bool $all, string $g) => $all && $m['money'][$g]['settled'], true);
+            $pair = fn (string $k) => ['now' => Money::round6($sum($now, $k)), 'previous' => Money::round6($sum($before, $k)), 'change' => Money::round6(Money::sub($sum($now, $k), $sum($before, $k)))];
+            $rows[] = [
+                'key' => $key,
+                'estimate' => array_reduce($groups, fn (bool $any, string $g) => $any || $now['payroll'][$g]['estimate'], false),
+                'people' => ['now' => $people($now), 'previous' => $people($before), 'change' => $people($now) - $people($before)],
+                'net' => $pair('net'),
+                'paid' => [...$pair('paid'), 'settled' => $settled($now), 'previous_settled' => $settled($before)],
+                'advances' => $pair('advances'),
+            ];
+        }
+
+        return $rows;
     }
 
     /**

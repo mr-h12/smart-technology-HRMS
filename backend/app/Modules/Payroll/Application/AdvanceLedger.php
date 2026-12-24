@@ -459,6 +459,28 @@ final class AdvanceLedger
     }
 
     /**
+     * The advances these employees were given on the dates, one row each: a day's advance (planned or not) or a manual one.
+     *
+     * @param  list<string>  $ids
+     * @return list<array{key: string, employee_id: string, date: string, amount: numeric-string}>
+     */
+    public function given(array $ids, string $from, string $to): array
+    {
+        $out = [];
+        $days = AttendanceDay::where('advance_amount', '>', 0)->whereIn('employee_id', $ids)->whereBetween('date', [$from, $to])->get(['id', 'employee_id', 'date', 'advance_amount']);
+        foreach ($days as $d) {
+            $out[] = ['key' => 'day:'.$d->id, 'employee_id' => (string) $d->employee_id, 'date' => substr((string) $d->date, 0, 10), 'amount' => Decimal::of((string) $d->advance_amount, 'amount')];
+        }
+        // a row of source `day` is the plan of a day's advance, counted above
+        $manual = EmployeeAdvance::where('source', '!=', 'day')->whereIn('employee_id', $ids)->whereBetween('date', [$from, $to])->get(['id', 'employee_id', 'date', 'amount']);
+        foreach ($manual as $a) {
+            $out[] = ['key' => (string) $a->id, 'employee_id' => (string) $a->employee_id, 'date' => substr((string) $a->date, 0, 10), 'amount' => Decimal::of((string) $a->amount, 'amount')];
+        }
+
+        return $out;
+    }
+
+    /**
      * HR's live overrides of the Advances component: the amount deducted in that period of that group (step 4).
      *
      * @param  list<string>|null  $ids

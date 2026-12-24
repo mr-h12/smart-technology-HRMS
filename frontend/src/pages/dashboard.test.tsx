@@ -29,6 +29,26 @@ const DATA: Dashboard = {
     total: '100000.000000',
     previous: '80000.000000',
   },
+  labor: [
+    {
+      key: 'day_laborer', estimate: false, people: { now: 12, previous: 10, change: 2 },
+      net: { now: '30000.000000', previous: '20000.000000', change: '10000.000000' },
+      paid: { now: '30000.000000', previous: '20000.000000', change: '10000.000000', settled: true, previous_settled: true },
+      advances: { now: '500.000000', previous: '1000.000000', change: '-500.000000' },
+    },
+    {
+      key: 'office', estimate: false, people: { now: 0, previous: 0, change: 0 },
+      net: { now: '0.000000', previous: '0.000000', change: '0.000000' },
+      paid: { now: '0.000000', previous: '0.000000', change: '0.000000', settled: true, previous_settled: true },
+      advances: { now: '0.000000', previous: '0.000000', change: '0.000000' },
+    },
+    {
+      key: 'workers', estimate: true, people: { now: 12, previous: 10, change: 2 },
+      net: { now: '30000.000000', previous: '0.000000', change: '30000.000000' },
+      paid: { now: '0.000000', previous: '20000.000000', change: '-20000.000000', settled: false, previous_settled: true },
+      advances: { now: '0.000000', previous: '0.000000', change: '0.000000' },
+    },
+  ],
   top_sites: [
     { site_id: 's1', name_ar: 'العامرية', name_en: 'Amreya', days: 30, people: 3, cost: '9000.000000' },
     { site_id: 's2', name_ar: 'برج العرب', name_en: null, days: 10, people: 1, cost: '3000.000000' },
@@ -59,7 +79,7 @@ test('opens on the current month: headcount, payroll against last month, the est
   expect(within(head).getByText('عُيّنوا').parentElement).toHaveTextContent(/^عُيّنوا2$/)
   const pay = screen.getByRole('group', { name: 'صافي المرتبات' })
   expect(pay).toHaveTextContent(fmt(100000))
-  expect(pay).toHaveTextContent('المهندسون (تقديري)')
+  expect(pay).not.toHaveTextContent('المهندسون') // the groups are rows of «العمالة والفلوس»
   expect(screen.getByText(/أرقام تقديرية/)).toBeInTheDocument()
   expect(within(screen.getByRole('list', { name: 'أعلى المواقع تكلفة' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([`العامرية${fmt(9000)}`, `برج العرب${fmt(3000)}`])
   expect(screen.getByRole('link', { name: 'ملخص المواقع كامل' })).toHaveAttribute('href', '/site-cost?mode=month&month=2026-11')
@@ -68,15 +88,29 @@ test('opens on the current month: headcount, payroll against last month, the est
   expect(screen.getByRole('link', { name: /اعتماد المرتب، المهندسون/ })).toHaveAttribute('href', '/payroll?group=engineer&period=2026-09-26')
 })
 
+test('labour and money compares each figure with the month before, and an unpaid month shows no drop', async () => {
+  mockFetch({ 'GET /api/v1/dashboard': () => json(200, { data: DATA }), 'GET /api/v1/sites': () => json(200, { data: SITES }) })
+  renderWithAuth(<DashboardPage />, VIEW)
+  const [, laborers, workers, ...rest] = within(await screen.findByRole('table', { name: 'العمالة والفلوس' })).getAllByRole('row')
+  expect(rest).toEqual([]) // office has nobody and no money: no row
+  expect(laborers).toHaveTextContent('عمال اليومية')
+  expect(laborers).toHaveTextContent(`${fmt(30000)}الشهر السابق: ${fmt(20000)}الفرق: +${fmt(10000)} (+50%)`)
+  expect(laborers).toHaveTextContent('12الشهر السابق: 10الفرق: +2')
+  expect(laborers).toHaveTextContent('(-50%)')
+  expect(workers).toHaveTextContent('إجمالي العمال(تقديري)')
+  expect(workers).toHaveTextContent(`لم يُصرف بعدالشهر السابق: ${fmt(20000)}السلف`) // no difference line
+})
+
 test('a site asks for that site and shows who worked there, without the top sites', async () => {
   mockFetch({
-    'GET /api/v1/dashboard': (url) => json(200, { data: url.includes('site_id=s1') ? { ...DATA, site_id: 's1', top_sites: [], headcount: { ...DATA.headcount, hired: null, left: null } } : DATA }),
+    'GET /api/v1/dashboard': (url) => json(200, { data: url.includes('site_id=s1') ? { ...DATA, site_id: 's1', top_sites: [], labor: null, headcount: { ...DATA.headcount, hired: null, left: null } } : DATA }),
     'GET /api/v1/sites': () => json(200, { data: SITES }),
   })
   renderWithAuth(<DashboardPage />, VIEW)
   await screen.findByText('أعلى المواقع تكلفة')
   await user.selectOptions(screen.getByRole('combobox', { name: 'الموقع' }), 's1')
-  expect(await screen.findByRole('group', { name: 'تكلفة الموقع' })).toBeInTheDocument()
+  expect(await screen.findByRole('group', { name: 'تكلفة الموقع' })).toHaveTextContent('المهندسون (تقديري)')
+  expect(screen.queryByRole('table', { name: 'العمالة والفلوس' })).not.toBeInTheDocument()
   expect(urls('/dashboard')).toContain('/api/v1/dashboard?month=2026-11&site_id=s1')
   expect(screen.queryByText('أعلى المواقع تكلفة')).not.toBeInTheDocument()
   expect(screen.getByText('عملوا في الموقع')).toBeInTheDocument()

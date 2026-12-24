@@ -45,18 +45,21 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tooltip, TooltipProvider } from '@/components/ui/misc'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTheme } from '@/hooks/useTheme'
-import { useAuth } from '@/lib/auth'
+import { type Me, useAuth } from '@/lib/auth'
 import { cn, FOCUS } from '@/lib/utils'
 import { NotificationBell } from './NotificationBell'
 import { PageErrorBoundary } from './PageErrorBoundary'
 import { TableSkeleton } from './PageSkeleton'
 import { SegmentedControl } from './SegmentedControl'
 
+type NavItem = { path: string; key: string; icon: LucideIcon; abilities: string[] }
+type NavGroup = { group: string; items: NavItem[] }
+
 /**
  * An item shows when the user has any of its `abilities`; App's route guard reads the same list (`navAbilities`). The HR group runs from
  * the most used page to the least (owner, 2026-12-16: a fixed order by HR's daily work, the same for every role).
  */
-export const NAV: { group: string; items: { path: string; key: string; icon: LucideIcon; abilities: string[] }[] }[] = [
+export const NAV: NavGroup[] = [
   {
     group: 'nav.group.hr',
     items: [
@@ -102,6 +105,22 @@ export const NAV: { group: string; items: { path: string; key: string; icon: Luc
 /** An item with no abilities is for everyone. */
 const shows = (n: { abilities: string[] }, can: (a: string) => boolean) => n.abilities.length === 0 || n.abilities.some(can)
 export const navAbilities = (path: string) => NAV.flatMap((g) => g.items).find((n) => n.path === path)?.abilities ?? []
+
+/**
+ * The CEO's own menu (owner, 2026-12-24): what they follow, then what waits for their approval or signature, then the people. The other
+ * pages they may read (advances, custody, recruitment, performance, training, settings, audit) are only left out of the menu: the
+ * permissions stay, so a link or a notification still opens them. «توقيعي» is in the CEO's account menu.
+ */
+const CEO_MENU = [
+  { group: 'nav.group.follow', paths: ['/dashboard', '/site-cost', '/reports'] },
+  { group: 'nav.group.approvals', paths: ['/payroll', '/leave', '/leave-year-end', '/hr-forms'] },
+  { group: 'nav.group.people', paths: ['/employees', '/attendance'] },
+  { group: 'nav.group.notifications', paths: ['/notifications'] },
+]
+const ITEMS = NAV.flatMap((g) => g.items)
+const CEO_NAV: NavGroup[] = CEO_MENU.map(({ group, paths }) => ({ group, items: paths.flatMap((p) => ITEMS.filter((n) => n.path === p)) }))
+const isCeo = (me: Me | null) => me?.role.slug === 'ceo'
+const menuOf = (me: Me | null) => (isCeo(me) ? CEO_NAV : NAV)
 
 /** Landing comes before the menu order: the menu was reordered by use (2026-12-16), the landing pages stayed. */
 const LANDING = ['/dashboard', '/employees']
@@ -171,10 +190,10 @@ export function BrandName({ product }: { product: string }) {
 
 function SidebarNav({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const { t, i18n } = useTranslation()
-  const { can } = useAuth()
+  const { me, can } = useAuth()
   return (
     <nav aria-label={t('nav.main')} className="flex flex-col">
-      {NAV.map(({ group, items }) => {
+      {menuOf(me).map(({ group, items }) => {
         const visible = items.filter((n) => shows(n, can))
         if (visible.length === 0) return null
         return (
@@ -266,7 +285,8 @@ function SidebarHeader({ collapsed = false, onToggleCollapse, className }: { col
 
 function ProfileMenu() {
   const { t, i18n } = useTranslation()
-  const { me, logout } = useAuth()
+  const { me, logout, can } = useAuth()
+  const navigate = useNavigate()
   const { theme, setTheme } = useTheme()
   if (!me) return null
   const ar = i18n.language === 'ar'
@@ -302,6 +322,11 @@ function ProfileMenu() {
         <DropdownMenuItem className="sm:hidden" onSelect={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
           {theme === 'dark' ? <Sun /> : <Moon />} {t(theme === 'dark' ? 'toggle.light' : 'toggle.dark')}
         </DropdownMenuItem>
+        {isCeo(me) && can('hr_signatures.manage') && (
+          <DropdownMenuItem onSelect={() => navigate('/my-signature')}>
+            <PenLine /> {t('hrForms.signature')}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => logout()}>
           <LogOut className="rtl:-scale-x-100" /> {t('auth.logout')}
@@ -341,8 +366,9 @@ function ViewAsBanner() {
 function Navbar({ onOpenMobile }: { onOpenMobile: () => void }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-  const { can } = useAuth()
-  const page = NAV.flatMap(({ group, items }) => items.filter((item) => shows(item, can)).map((item) => ({ ...item, group })))
+  const { me, can } = useAuth()
+  // the user's own menu names the group first; NAV after it still names a page left out of that menu
+  const page = [...menuOf(me), ...NAV].flatMap(({ group, items }) => items.filter((item) => shows(item, can)).map((item) => ({ ...item, group })))
     .filter((item) => pathname === item.path || pathname.startsWith(`${item.path}/`))
     .sort((a, b) => b.path.length - a.path.length)[0]
   return (
