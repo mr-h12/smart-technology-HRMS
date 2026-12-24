@@ -12,6 +12,7 @@ It replaces 6 Excel workbooks. Standalone now; a REST API for the company's Lara
 - `docs/client-questions.md`: questions still open with the client, by release. Check it before building a module; the client may change settled defaults during the build.
 - `docs/adr/`: decisions that are hard to reverse (stack, wage model).
 - `docs/templates/`: the client's 11 official forms. PDFs we generate must match these layouts.
+- `docs/user-guide/`: the HR user guide in Arabic (`hr-guide.pdf`; its pictures show an invented company, never real data). After changing a screen's words run `node docs/user-guide/build.mjs`: it rebuilds the PDF and stops at any quoted word that no screen shows.
 - `docs/coding-standards.md`: the mandatory engineering standard for all code (adapted from the CRM). Read it before writing code. Where docs differ, the first in this order wins: CLAUDE.md, `docs/hrms-module-plan.md`, `docs/calculations.md`, this standard, then everything else (CONTEXT.md is the glossary for terms, the ADRs record decisions, the templates are the PDF layouts); see its §1.
 
 ## Stack

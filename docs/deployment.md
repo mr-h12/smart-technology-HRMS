@@ -27,7 +27,7 @@ The code is inside the images: editing a file on the server changes nothing unti
 2. `deploy/hrms.sh init 192.168.1.50` (your address or name). It writes `deploy/.env` with new random secrets, and a certificate.
 3. Open `deploy/.env` and set `BACKUP_DIR` to a folder on **another disk or computer**, mounted on this machine.
 4. **Copy `deploy/.env` and `deploy/certs/` to a safe place off the server.** Without `BACKUP_PASSPHRASE` no backup opens, and without `APP_KEY` the fingerprint device's key cannot be read. Nobody can recover them.
-5. `deploy/hrms.sh update`. It builds, creates the tables and starts everything.
+5. `deploy/hrms.sh update`. It builds, creates the tables and starts everything. Until the first account exists it also adds the usual day types (Friday, official holiday, sick, rest, absent) and residences.
 6. `deploy/hrms.sh admin you@example.com "Your name"` creates the first developer account and asks for its password.
 7. Put `deploy/certs/ca.crt` (never `ca.key`) on each computer and phone as a trusted root certificate:
    - Windows: open the file → Install → Local Machine → Trusted Root Certification Authorities.

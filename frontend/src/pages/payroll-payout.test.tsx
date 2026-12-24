@@ -156,10 +156,10 @@ test('pay dialog refuses a third decimal, a future date and a date before the pe
   await user.type(within(dlg).getByLabelText('المبلغ'), '10.12')
   fireEvent.change(within(dlg).getByLabelText('تاريخ الصرف'), { target: { value: '2999-01-01' } })
   await submit()
-  expect(within(dlg).getByText(/ضمن الفترة/)).toBeInTheDocument()
+  expect(within(dlg).getByText(/من أول يوم في الفترة حتى اليوم/)).toBeInTheDocument()
   fireEvent.change(within(dlg).getByLabelText('تاريخ الصرف'), { target: { value: '2026-09-25' } })
   await submit()
-  expect(within(dlg).getByText(/ضمن الفترة/)).toBeInTheDocument()
+  expect(within(dlg).getByText(/من أول يوم في الفترة حتى اليوم/)).toBeInTheDocument()
   expect(t.calls.filter((c) => c.init?.method === 'POST')).toHaveLength(0)
 })
 
@@ -252,12 +252,13 @@ test('a 409 concurrency_conflict reloads the sheet', async () => {
 
 test('a 422 payment_exceeds_remaining shows the error in the dialog', async () => {
   const t = track()
-  openWith('approved', PAY, [], { 'POST /api/v1/payroll/engineer/2026-09-26/payments': t.route(() => fail(422, 'payment_exceeds_remaining', 'More than the remaining.')) })
+  openWith('approved', PAY, [], { 'POST /api/v1/payroll/engineer/2026-09-26/payments': t.route(() => json(422, { error: { code: 'payment_exceeds_remaining', message: 'More than the remaining.', details: [{ field: 'amount', code: 'payment_exceeds_remaining', message: 'employee_id=e2 remaining=600.00' }] } })) })
   await screen.findByRole('table')
   await user.click(payBtn(rowOf('Partial-Two')))
   const dlg = await screen.findByRole('dialog')
   await user.click(within(dlg).getByRole('button', { name: 'صرف' }))
   expect(await within(dlg).findByText('More than the remaining.')).toBeInTheDocument()
+  expect(within(dlg).queryByText(/employee_id/)).toBeNull()
 })
 
 test('the payout filter resets to all when the group changes', async () => {

@@ -1,0 +1,83 @@
+/* The user guide on A4, right to left. Colours and fonts are the system's own. */
+@font-face { font-family: Plex; font-weight: 400; src: url('../../frontend/public/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Plex; font-weight: 600; src: url('../../frontend/public/fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Plex; font-weight: 700; src: url('../../frontend/public/fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Plex; font-weight: 400; src: url('../../frontend/public/fonts/ibm-plex-sans-latin-400-normal.woff2'); unicode-range: U+0000-05FF, U+2000-206F; }
+@font-face { font-family: Plex; font-weight: 600; src: url('../../frontend/public/fonts/ibm-plex-sans-latin-600-normal.woff2'); unicode-range: U+0000-05FF, U+2000-206F; }
+@font-face { font-family: Plex; font-weight: 700; src: url('../../frontend/public/fonts/ibm-plex-sans-latin-700-normal.woff2'); unicode-range: U+0000-05FF, U+2000-206F; }
+
+:root { --ink: #1c1917; --soft: #57534e; --line: #e2dfda; --paper: #faf8f5; --accent: #c2410c; --red: #dc2626; }
+@page { size: A4; margin: 15mm 16mm 17mm; }
+* { box-sizing: border-box; }
+body { margin: 0; counter-reset: ch; font: 400 10.5pt/1.62 Plex, 'Helvetica Neue', Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+p, ul, ol, table, figure { margin: 0 0 2.6mm; }
+ul, ol { padding: 0; list-style: none; }
+
+.cover { height: 262mm; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; break-after: page; }
+.cover img { width: 34mm; margin-bottom: 4mm; }
+.cover .co { font-size: 17pt; color: #5b8bd0; direction: ltr; margin-bottom: 26mm; }
+.cover .co b { color: #1b2a4a; }
+.cover h1 { font-size: 30pt; line-height: 1.5; margin: 0 0 8mm; border: 0; padding: 0; }
+.cover .who { font-size: 13pt; color: var(--soft); }
+.cover .date { font-size: 12pt; color: var(--soft); margin-bottom: 40mm; }
+.cover .fake { font-size: 10pt; border: 1px solid var(--line); background: var(--paper); border-radius: 2mm; padding: 2mm 5mm; }
+
+h1 { font-size: 20pt; line-height: 1.4; margin: 0 0 4mm; padding-bottom: 2mm; border-bottom: .7mm solid var(--accent); break-after: avoid; }
+h1.more { margin-top: 9mm; }
+.ch { break-before: page; }
+.ch[data-n] { counter-increment: ch; }
+.ch[data-n] > h1::before { content: counter(ch); display: inline-grid; place-items: center; min-width: 11mm; height: 11mm; margin-inline-end: 3mm; border-radius: 2mm; background: var(--accent); color: #fff; font-size: 16pt; line-height: 1; vertical-align: 1mm; }
+h2 { font-size: 13.5pt; line-height: 1.45; margin: 5mm 0 2mm; color: #7c2d12; break-after: avoid; }
+h1 + h2, .task h2:first-child { margin-top: 0; }
+.lead { font-size: 11pt; color: var(--soft); }
+
+/* numbered steps, bullets, and the red numbers that are on the pictures */
+ol:not(.flow):not(#toc) { counter-reset: s; }
+ol:not(.flow):not(#toc) > li { counter-increment: s; position: relative; padding-inline-start: 8.4mm; margin-bottom: 1.3mm; break-inside: avoid; }
+ol:not(.flow):not(#toc) > li::before { content: counter(s); position: absolute; inset-inline-start: 0; top: .2mm; width: 5.8mm; height: 5.8mm; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: #fff; font-size: 8.5pt; font-weight: 700; line-height: 1; }
+ul > li { position: relative; padding-inline-start: 5mm; margin-bottom: 1mm; break-inside: avoid; }
+ul > li::before { content: ''; position: absolute; inset-inline-start: 1mm; top: 2.3mm; width: 1.6mm; height: 1.6mm; border-radius: 50%; background: var(--accent); }
+i { font-style: normal; display: inline-grid; place-items: center; width: 4.9mm; height: 4.9mm; border-radius: 50%; background: var(--red); color: #fff; font-size: 8pt; font-weight: 700; line-height: 1; vertical-align: .2mm; }
+.dots { letter-spacing: 1px; }
+
+.note, .warn { border-radius: 1.6mm; padding: 1.7mm 3.4mm; break-inside: avoid; font-size: 10pt; }
+.note { background: #f5f1ec; border-inline-start: 1mm solid #a8a29e; }
+.warn { background: #fff1e6; border-inline-start: 1mm solid var(--accent); }
+.rules { background: var(--paper); border: .3mm solid var(--line); border-radius: 2mm; padding: 3mm 4mm 2mm; }
+
+table { width: 100%; border-collapse: collapse; font-size: 10pt; line-height: 1.55; }
+th { text-align: start; background: #f0ebe4; font-weight: 600; }
+th, td { border: .25mm solid var(--line); padding: 1.1mm 2.6mm; vertical-align: top; }
+tr { break-inside: avoid; }
+td:first-child { font-weight: 600; }
+.when td:first-child { width: 42mm; }
+.when td:last-child, .when th:last-child { width: 16mm; text-align: center; }
+.refusals { font-size: 9.4pt; line-height: 1.5; }
+.refusals th, .refusals td { padding-block: .75mm; }
+.refusals td:first-child { font-weight: 400; width: 58%; }
+.refusals .sep td { background: var(--paper); font-weight: 700; color: #7c2d12; break-after: avoid; }
+.refusals .sep { break-after: avoid; }
+
+/* a task: the steps on the right, the picture (--pic wide) on the left */
+.task { display: grid; grid-template-columns: 1fr var(--pic, 82mm); gap: 6mm; align-items: start; break-inside: avoid; margin-bottom: 3mm; }
+.task.pic-first figure { order: 2; }
+.task > div > :last-child { margin-bottom: 0; }
+figure { break-inside: avoid; }
+figure img { display: block; width: 100%; border: .3mm solid #cfcac4; border-radius: 1.6mm; }
+.task figure { margin: 0; }
+.wide { margin-block: 3mm 4mm; }
+/* a cut picture: --h is what shows, --y moves it up, --w and --x cut its sides */
+.crop { height: var(--h); overflow: hidden; border: .3mm solid #cfcac4; border-radius: 1.6mm; }
+.crop img { border: 0; border-radius: 0; width: var(--w, 100%); margin-top: var(--y, 0); margin-inline-start: var(--x, 0); }
+.two .crop + .crop { margin-top: 2mm; }
+
+.flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5mm; margin-bottom: 4mm; }
+.flow li { position: relative; background: var(--paper); border: .3mm solid var(--line); border-radius: 1.8mm; text-align: center; padding: 2mm 1mm; font-size: 8.5pt; line-height: 1.5; color: var(--soft); }
+.flow b { display: block; font-size: 10pt; color: var(--ink); }
+.flow li:not(:last-child)::after { content: '←'; position: absolute; inset-inline-end: -4.6mm; top: 50%; translate: 0 -50%; color: var(--accent); font-size: 12pt; }
+
+.toc { break-after: auto; }
+#toc li { display: flex; gap: 3mm; align-items: baseline; font-size: 11.5pt; line-height: 2; border-bottom: .2mm dotted #bbb; }
+#toc b { min-width: 7mm; color: var(--accent); }
+#toc a { flex: 1; color: inherit; text-decoration: none; }
+.sheet h2 { margin-top: 3mm; }
