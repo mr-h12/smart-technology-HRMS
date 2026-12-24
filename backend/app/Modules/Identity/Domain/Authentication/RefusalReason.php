@@ -9,7 +9,7 @@ enum RefusalReason: string
 {
     case InvalidCredentials = 'invalid_credentials';
     case AccountSuspended = 'account_suspended';
-    case AccountLocked = 'account_locked';
+    case RateLimited = 'rate_limited';
     case NotViewingAs = 'not_viewing_as';
 
     public function status(): int
@@ -17,7 +17,7 @@ enum RefusalReason: string
         return match ($this) {
             self::InvalidCredentials => 401,
             self::AccountSuspended => 403,
-            self::AccountLocked => 423,
+            self::RateLimited => 429,
             self::NotViewingAs => 409,
         };
     }

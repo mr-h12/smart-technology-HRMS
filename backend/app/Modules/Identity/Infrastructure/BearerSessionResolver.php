@@ -17,7 +17,7 @@ use InvalidArgumentException;
 use LogicException;
 
 /**
- * The api guard: `Authorization: Bearer …` to a user, or null (401) when expired, revoked, inactive or locked.
+ * The api guard: `Authorization: Bearer …` to a user, or null (401) when expired, revoked, or inactive.
  * On a view-as session the user is the target, marked with the developer; the view-as ends here once expired or revoked.
  */
 final class BearerSessionResolver
@@ -54,7 +54,7 @@ final class BearerSessionResolver
         }
 
         $user = $session->user;
-        if ($user === null || ! $user->canSignIn($now)) {
+        if ($user === null || ! $user->canSignIn()) {
             if ($viewAs !== null) {
                 $session->endViewAs(ViewAsEnding::Revoked);
             }
@@ -79,7 +79,7 @@ final class BearerSessionResolver
             ($session->expires_at ?? throw new LogicException('A view-as session always has expires_at.'))->toDateTimeImmutable());
         $ending = match (true) {
             $viewAs->hasExpired($now) => ViewAsEnding::Expired,
-            $by === null || ! $by->canSignIn($now) || ! RolePermissions::holds((string) $by->role_id, ViewAs::ABILITY) => ViewAsEnding::Revoked,
+            $by === null || ! $by->canSignIn() || ! RolePermissions::holds((string) $by->role_id, ViewAs::ABILITY) => ViewAsEnding::Revoked,
             default => null,
         };
         if ($ending !== null) {

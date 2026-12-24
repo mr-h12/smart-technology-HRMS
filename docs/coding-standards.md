@@ -131,7 +131,7 @@ Code lives under `backend/app/Modules/<Module>/{Domain,Application,Infrastructur
 - Test a negative case for every permission-sensitive operation: a caller without access must be unable to read, infer, mutate, export, or download the data.
 - Salary, national ID, insurance number, and bank account are sensitive. Expose them only to permissions that need them, and keep them out of logs, notifications, error messages, and manager-facing views unless a rule says otherwise.
 - Keep secrets outside source code and logs. Never expose credentials, session tokens, stack traces, SQL, or internal paths in responses.
-- Apply rate limiting to login and API endpoints, plus lockout on login; validate input; protect against injection, XSS, and CSRF; use HTTPS even on internal networks.
+- Apply rate limiting to login and API endpoints, plus a minute's wait after 5 wrong passwords in a row (per IP and account; no password guess locks an account, owner 2026-12-24); validate input; protect against injection, XSS, and CSRF; use HTTPS even on internal networks.
 - For uploaded files (scanned signed forms, signature images, imports), validate true MIME type, size, parent-entity permission, and virus-scan result before making them available. Store outside the web root with UUID storage names.
 - Generated PDFs must be built from an explicit data model for that form, so fields the reader may not see (for example other employees' pay, internal HR notes) cannot leak into it.
 

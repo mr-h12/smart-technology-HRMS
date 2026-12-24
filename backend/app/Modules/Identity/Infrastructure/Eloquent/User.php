@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Infrastructure\Eloquent;
 
-use App\Modules\Identity\Domain\Authentication\LockoutPolicy;
 use App\Modules\Identity\Domain\Authentication\ViewAs;
 use App\Modules\Identity\Domain\Authentication\ViewAsEnding;
 use App\Support\Database\HasStandardColumns;
-use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,7 +23,7 @@ class User extends Authenticatable
 
     protected $hidden = ['password'];
 
-    protected $casts = ['password' => 'hashed', 'is_active' => 'boolean', 'locked_until' => 'datetime'];
+    protected $casts = ['password' => 'hashed', 'is_active' => 'boolean'];
 
     /** @return BelongsTo<Role, $this> */
     public function role(): BelongsTo
@@ -39,10 +37,10 @@ class User extends Authenticatable
         return $this->hasMany(UserSession::class);
     }
 
-    /** Active and not locked; login checks these one by one, in its own order. */
-    public function canSignIn(DateTimeInterface $now): bool
+    /** No wrong password locks an account: see LoginWait. */
+    public function canSignIn(): bool
     {
-        return $this->is_active && ! LockoutPolicy::isLocked($this->locked_until, $now);
+        return $this->is_active;
     }
 
     /** Signs this account out everywhere. A view-as on it or by it ends as revoked, so it keeps its VIEW_AS_ENDED. */

@@ -38,9 +38,8 @@ class AuthenticationTest extends TestCase
 
     public function test_wrong_password_and_unknown_email_are_401(): void
     {
-        $u = $this->makeUser('hr', ['email' => 'hr@smart.test']);
+        $this->makeUser('hr', ['email' => 'hr@smart.test']);
         $this->login(password: 'nope')->assertStatus(401)->assertJsonPath('error.code', 'invalid_credentials');
-        $this->assertSame(1, $u->fresh()->failed_login_attempts);
         $this->login('nobody@smart.test')->assertStatus(401)->assertJsonPath('error.code', 'invalid_credentials');
     }
 
@@ -52,20 +51,30 @@ class AuthenticationTest extends TestCase
         Exceptions::assertNotReported(AuthenticationRefused::class);
     }
 
-    public function test_fifth_failure_locks_for_the_configured_minutes(): void
+    public function test_after_five_wrong_passwords_each_try_waits_a_minute_and_the_account_is_never_locked(): void
     {
         $this->travelTo('2026-10-17 10:00:00');
-        $u = $this->makeUser('hr', ['email' => 'hr@smart.test']);
-        foreach (range(1, 4) as $_) {
-            $this->login(password: 'nope')->assertStatus(401);
+        $this->makeUser('hr', ['email' => 'hr@smart.test']);
+        $open = $this->login()->json('data.token');
+        foreach (['hr@smart.test', 'nobody@smart.test'] as $email) {   // an unknown address answers alike
+            foreach (range(1, 5) as $_) {
+                $this->login($email, 'nope')->assertStatus(401);
+            }
+            $this->login($email)->assertStatus(429)->assertJsonPath('error.code', 'rate_limited');
         }
-        $this->login(password: 'nope')->assertStatus(423)->assertJsonPath('error.code', 'account_locked');
-        $this->assertSame('2026-10-17 10:30:00', $u->fresh()->locked_until->utc()->format('Y-m-d H:i:s'));
-        $this->login()->assertStatus(423);              // right password, still locked
-        $this->travelTo('2026-10-17 10:31:00');
+        // the open session and another computer go on
+        $this->withToken($open)->getJson('/api/v1/auth/me')->assertOk();
+        $this->flushHeaders();
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.9'])->postJson('/api/v1/auth/login', ['email' => 'hr@smart.test', 'password' => 'secret123'])->assertCreated();
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1']);
+
+        $this->travelTo('2026-10-17 10:01:01');
+        $this->login(password: 'nope')->assertStatus(401);   // one try, then a minute again
+        $this->login()->assertStatus(429);
+        $this->travelTo('2026-10-17 10:02:03');
         $this->login()->assertCreated();
-        $this->assertSame(0, $u->fresh()->failed_login_attempts);
-        $this->assertNull($u->fresh()->locked_until);
+        $this->login(password: 'nope')->assertStatus(401);   // signing in starts the count again
+        $this->login()->assertCreated();
     }
 
     public function test_inactive_account_is_403(): void

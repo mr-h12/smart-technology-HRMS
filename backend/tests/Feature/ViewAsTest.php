@@ -278,13 +278,6 @@ class ViewAsTest extends TestCase
         $this->assertSame(['session_id' => $session], $this->auditRow('ADMIN_SESSION_TERMINATED')[0]);
     }
 
-    public function test_locking_the_target_revokes_the_view_as(): void
-    {
-        [$m, $view] = $this->viewingAsManager();
-        User::whereKey($m->id)->update(['locked_until' => now()->addMinutes(15)]);
-        $this->assertRevoked($view);
-    }
-
     public function test_setting_the_developer_password_revokes_the_view_as(): void
     {
         $dev = $this->makeUser('developer');

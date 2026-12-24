@@ -20,7 +20,7 @@ const perms = [
   return { id: ids[key] ?? `p-${key}`, resource, action, scope, key }
 })
 const role = { id: 'r1', slug: 'manager', name: 'Manager', name_ar: 'مدير', permissions: ['employee.view.own', 'site.view.own'], users_count: 2 }
-const account = { id: 'u2', name: 'سارة', email: 'sara@smart.test', is_active: true, locked_until: null, failed_login_attempts: 0, manageable: true, role: { id: 'r1', slug: 'manager', name: 'Manager', name_ar: 'مدير' } }
+const account = { id: 'u2', name: 'سارة', email: 'sara@smart.test', is_active: true, manageable: true, role: { id: 'r1', slug: 'manager', name: 'Manager', name_ar: 'مدير' } }
 
 beforeEach(() => localStorage.clear())
 afterEach(() => {
@@ -148,13 +148,12 @@ test('without user.manage there are no account actions', async () => {
   expect(within(screen.getByRole('table')).queryAllByRole('button')).toHaveLength(0)
 })
 
-test('the accounts table shows role, status and locked badges', async () => {
-  mockFetch({ 'GET /api/v1/users': () => json(200, { data: [{ ...account, locked_until: '2999-01-01T00:00:00Z' }], meta: { pagination } }), 'GET /api/v1/users/assignable-roles': () => json(200, { data: [role] }) })
+test('the accounts table shows role, and status badges', async () => {
+  mockFetch({ 'GET /api/v1/users': () => json(200, { data: [account], meta: { pagination } }), 'GET /api/v1/users/assignable-roles': () => json(200, { data: [role] }) })
   renderWithAuth(<AccountsPage />, ['user.view.all'])
   const row = await screen.findByRole('row', { name: /سارة/ })
   expect(within(row).getByText('مدير')).toBeInTheDocument()
   expect(within(row).getByText('نشط')).toBeInTheDocument()
-  expect(within(row).getByText('مقفل')).toBeInTheDocument()
 })
 
 test('the row menu deactivates an account', async () => {

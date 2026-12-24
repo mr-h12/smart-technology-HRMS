@@ -11,6 +11,7 @@ final class IdentityAuditEvents
 
     public const LOGIN_FAILED = 'LOGIN_FAILED';
 
+    /** No longer written (owner, 2026-12-24); older rows carry it. */
     public const ACCOUNT_LOCKED = 'ACCOUNT_LOCKED';
 
     public const LOGIN_BLOCKED = 'LOGIN_BLOCKED';
