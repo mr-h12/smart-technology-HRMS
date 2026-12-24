@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Audit\Application;
 
 use App\Modules\Audit\Infrastructure\Eloquent\AuditLogEntry;
+use App\Modules\Identity\Domain\Authentication\IdentityAuditEvents;
 use App\Modules\Identity\Infrastructure\Eloquent\User;
 use App\Support\Http\Paginates;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,9 @@ use Illuminate\Database\Eloquent\Model;
 final class AuditLogQuery
 {
     use Paginates;
+
+    /** `event` value for every way in and out at once. */
+    public const SIGN_INS = 'SIGN_INS';
 
     /**
      * @param  array<string, mixed>  $filters  from/to are inclusive Cairo dates (Y-m-d)
@@ -25,9 +29,14 @@ final class AuditLogQuery
                 $query->where($key, $filters[$key]);
             }
         }
+        if (isset($filters['event'])) {
+            $query->whereIn('event', $filters['event'] === self::SIGN_INS ? IdentityAuditEvents::SIGN_INS : [$filters['event']]);
+        }
         CairoDates::apply($query, $filters);
+        $page = $this->page($query, $filters['per_page'] ?? 20);
+        $page['data'] = AuditSubjects::name($page['data']);
 
-        return $this->page($query, $filters['per_page'] ?? 20);
+        return $page;
     }
 
     /** @return array<string, mixed> */

@@ -27,6 +27,6 @@ class EmployeeDocument extends Model
     /** @return BelongsTo<User, $this> */
     public function uploader(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by')->withTrashed(); // a deleted account keeps its name
     }
 }

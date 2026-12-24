@@ -30,13 +30,13 @@ class AuditLogEntry extends Model
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed(); // a deleted account keeps its name
     }
 
     /** @return BelongsTo<User, $this> */
     public function onBehalfOf(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'on_behalf_of');
+        return $this->belongsTo(User::class, 'on_behalf_of')->withTrashed(); // a deleted account keeps its name
     }
 
     /** The DB value of CUTOFF. */

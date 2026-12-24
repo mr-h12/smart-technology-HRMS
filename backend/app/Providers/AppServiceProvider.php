@@ -10,7 +10,9 @@ use App\Modules\Attendance\Infrastructure\XlsxPunchFileReader;
 use App\Modules\Attendance\Infrastructure\ZkTecoPunchSource;
 use App\Modules\Custody\Application\CustodyRegister;
 use App\Modules\Employees\Application\EmployeeOpenItems;
+use App\Modules\Employees\Application\EmployeeService;
 use App\Modules\Employees\Infrastructure\Eloquent\Employee;
+use App\Modules\Identity\Application\Administration\AccountDeleting;
 use App\Modules\Identity\Infrastructure\BearerSessionResolver;
 use App\Modules\Identity\Infrastructure\RolePermissions;
 use App\Modules\Leave\Application\LeaveRequests;
@@ -61,6 +63,7 @@ class AppServiceProvider extends ServiceProvider
         Employee::deleting(fn (Employee $e) => app(LeaveRequests::class)->assertNoOpenRequests((string) $e->getKey()));
 
         // Leave's open requests hold back a termination date, the same way (owner, 2026-11-11).
+        Event::listen(AccountDeleting::class, fn (AccountDeleting $e) => app(EmployeeService::class)->releaseAccount($e->userId));
         Event::listen(EmployeeOpenItems::class, fn (EmployeeOpenItems $e) => app(LeaveRequests::class)->openRequests($e->employeeId));
 
         // And custody still held (owner 2026-12-09: no leaving date until every item is back).

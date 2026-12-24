@@ -18,11 +18,13 @@ use App\Support\Http\Paginates;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use SensitiveParameter;
 
 /** Developer-console accounts. Validates here, not in the controller: the console command is a second entry point. */
@@ -47,7 +49,33 @@ final class UserAdministration
             $query->where('is_active', $filters['active'] === 'true');
         }
 
-        return $this->page($query, $filters['per_page'] ?? 20);
+        $page = $this->page($query, $filters['per_page'] ?? 20);
+        $actor = Auth::user();
+        // When people come in and work is what the audit log tells, so only its readers get it here (HR holds user.view without it).
+        if ($actor !== null && $this->authorize->decide($actor, 'audit_log.view')->granted()) {
+            $page['data'] = self::withLastSeen($page['data']);
+        }
+
+        return $page;
+    }
+
+    /**
+     * last_login_at: the last sign-in with the account's own password, from the audit log (which keeps a year).
+     * last_activity_at: its last request; a developer's view-as on the account is neither.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function withLastSeen(array $rows): array
+    {
+        $ids = array_column($rows, 'id');
+        $logins = DB::table('audit_log')->where(['entity_type' => 'users', 'event' => IdentityAuditEvents::LOGIN_SUCCEEDED])->whereIn('entity_id', $ids)
+            ->groupBy('entity_id')->selectRaw('entity_id, max(occurred_at) as at')->pluck('at', 'entity_id');
+        $activity = UserSession::withTrashed()->whereIn('user_id', $ids)->whereNull('impersonator_id')
+            ->groupBy('user_id')->selectRaw('user_id, max(last_activity_at) as at')->toBase()->pluck('at', 'user_id');
+        $iso = fn (mixed $at): ?string => is_string($at) ? Carbon::parse($at)->toJSON() : null;
+
+        return array_map(fn (array $r) => [...$r, 'last_login_at' => $iso($logins[$r['id']] ?? null), 'last_activity_at' => $iso($activity[$r['id']] ?? null)], $rows);
     }
 
     /**
@@ -150,6 +178,26 @@ final class UserAdministration
             $user->revokeSessions();
             RoleAdministration::assertRoleManagerRemains('is_active');
         }
+    }
+
+    /**
+     * Removes the account for good (owner, 2026-12-24): it leaves every list and cannot sign in, while the row stays (soft delete) so
+     * everything it did keeps its name. The email is free again. Never the signed-in one, nor the last that manages roles; an account
+     * still in charge of a team is refused by the AccountDeleting listener.
+     */
+    public function delete(string $id): void
+    {
+        DB::transaction(function () use ($id): void {
+            $user = $this->target($id);
+            if ($id === (string) Auth::id()) {
+                throw ValidationException::withMessages(['account' => __('identity.delete_self')]);
+            }
+            event(new AccountDeleting($id));
+            $user->revokeSessions();
+            $user->delete();
+            AuditLog::record(IdentityAuditEvents::USER_DELETED, 'users', $id, Arr::only($user->getAttributes(), ['name', 'email', 'role_id', 'is_active']));
+            RoleAdministration::assertRoleManagerRemains('account');
+        });
     }
 
     public function setPassword(string $id, #[SensitiveParameter] string $password): void

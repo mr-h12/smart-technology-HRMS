@@ -25,6 +25,8 @@ final class IdentityAuditEvents
 
     public const USER_DEACTIVATED = 'USER_DEACTIVATED';
 
+    public const USER_DELETED = 'USER_DELETED';
+
     public const PASSWORD_SET = 'PASSWORD_SET';
 
     public const ADMIN_SESSION_TERMINATED = 'ADMIN_SESSION_TERMINATED';
@@ -40,4 +42,10 @@ final class IdentityAuditEvents
     public const VIEW_AS_STARTED = 'VIEW_AS_STARTED';
 
     public const VIEW_AS_ENDED = 'VIEW_AS_ENDED';
+
+    /** Who came in and went out, or tried to: the audit log's «الدخول والخروج» filter. */
+    public const SIGN_INS = [
+        self::LOGIN_SUCCEEDED, self::LOGIN_FAILED, self::LOGIN_BLOCKED, self::ACCOUNT_LOCKED, self::LOGOUT,
+        self::ADMIN_SESSION_TERMINATED, self::VIEW_AS_STARTED, self::VIEW_AS_ENDED,
+    ];
 }

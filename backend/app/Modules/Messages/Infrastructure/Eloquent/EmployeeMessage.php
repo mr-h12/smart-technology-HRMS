@@ -22,7 +22,7 @@ class EmployeeMessage extends Model
     /** @return BelongsTo<User, $this> */
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by')->withTrashed(); // a deleted account keeps its name
     }
 
     /** @return BelongsTo<Employee, $this> */

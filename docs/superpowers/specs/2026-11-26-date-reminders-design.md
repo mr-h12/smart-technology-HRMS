@@ -43,7 +43,7 @@ They use the existing integer setting rule (0–999) and are edited in the Setti
 
 ## Permission and recipients
 - New permission `reminder.view.all`, granted to the `hr` role in the feature migration (pattern: `2026_11_12_000003_grant_leave_pdf_approval.php`).
-- Recipients are the active users holding it (`PermissionHolders::userIds`). The CEO, the Developer and site managers get nothing unless a role is granted it later from the console.
+- Recipients are the active users holding it (`PermissionHolders::userIds`). The CEO and site managers get nothing unless a role is granted it later from the console. The Developer holds it since 2026-12-24 (owner), so they get the same notices as HR.
 
 ## Job
 - `reminders:send {date?}` queues `SendDateReminders` on `maintenance`, with 3 tries and backoff of 60 s and 300 s. Failures go to the log as `reminders.send_failed`.

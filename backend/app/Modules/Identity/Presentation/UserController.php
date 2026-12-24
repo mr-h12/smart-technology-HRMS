@@ -56,6 +56,13 @@ final class UserController
         return ApiEnvelope::single($request, $this->users->setActive($user, true));
     }
 
+    public function destroy(string $user): Response
+    {
+        $this->users->delete($user);
+
+        return response()->noContent();
+    }
+
     public function password(Request $request, string $user): Response
     {
         $request->validate(['password' => ['required', 'string']]);
