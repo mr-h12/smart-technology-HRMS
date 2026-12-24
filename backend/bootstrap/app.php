@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AddRequestId;
 use App\Http\Middleware\ForgetResolvedGuards;
+use App\Http\Middleware\LowercaseUuids;
 use App\Http\Middleware\NormalizeDigits;
 use App\Http\Middleware\RecordRequest;
 use App\Http\Middleware\SetLocaleFromRequest;
@@ -60,14 +61,20 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(RecordRequest::class);
         $middleware->append(ForgetResolvedGuards::class);
         // Before any controller validates: numeric fields take Arabic and Persian digits.
-        $middleware->api(prepend: [SetLocaleFromRequest::class, NormalizeDigits::class, EnsureLicensed::class]);
+        // And every id reads in lower case, as the database writes it.
+        $middleware->api(prepend: [SetLocaleFromRequest::class, NormalizeDigits::class, LowercaseUuids::class, EnsureLicensed::class]);
         // No login route to redirect to: an API guest gets the 401 envelope.
         $middleware->redirectGuestsTo(fn (Request $r) => $r->is('api/*') ? null : '/');
         $middleware->alias(['permission' => AuthorizePermission::class, 'employee.scope' => EnsureEmployeeInScope::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // Every reported exception gets an error_log row; no ->stop(), so the default log still gets it too.
-        $exceptions->report(fn (Throwable $e) => SystemLog::error($e));
+        // Every reported exception gets an error_log row. The default log gets it too, except a database error: its text quotes the
+        // refused row, so a line without it is written and `false` stops the default one.
+        $exceptions->report(function (Throwable $e) {
+            SystemLog::error($e);
+
+            return SystemLog::databaseErrorLine($e) ? false : null;
+        });
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

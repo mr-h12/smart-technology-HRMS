@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Attendance\Application;
 
+use App\Modules\Audit\Infrastructure\SystemLog;
 use App\Modules\Identity\Application\Rbac\PermissionHolders;
 use App\Modules\Notifications\Application\Notifier;
 use Illuminate\Bus\Queueable;
@@ -49,6 +50,6 @@ final class SendMissingDaysAlert implements ShouldQueue
 
     public function failed(Throwable $e): void
     {
-        Log::error('attendance.missing_days_alert_failed', ['date' => $this->date, 'error' => $e->getMessage()]);
+        Log::error('attendance.missing_days_alert_failed', ['date' => $this->date, 'error' => SystemLog::message($e)]);
     }
 }

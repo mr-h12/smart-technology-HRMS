@@ -11,6 +11,7 @@ use App\Modules\Attendance\Infrastructure\Eloquent\FingerprintDayKeep;
 use App\Modules\Attendance\Infrastructure\Eloquent\FingerprintDevice;
 use App\Modules\Attendance\Infrastructure\Eloquent\FingerprintPunch;
 use App\Modules\Audit\Infrastructure\AuditLog;
+use App\Modules\Audit\Infrastructure\SystemLog;
 use App\Modules\Identity\Application\Rbac\PermissionHolders;
 use App\Modules\Notifications\Application\Notifier;
 use App\Support\Database\ConcurrencyConflict;
@@ -278,7 +279,7 @@ final class FingerprintDevices
     private function failed(FingerprintDevice $d, Throwable $e): void
     {
         // no host, key or personal data in the log; the code says what went wrong
-        Log::warning('attendance.fingerprint_pull_failed', ['error' => $e->getMessage()]);
+        Log::warning('attendance.fingerprint_pull_failed', ['error' => SystemLog::message($e)]);
         $d->fill(['last_pull_at' => now(), 'last_error' => 'device_unreachable', 'failures' => $d->failures + 1]);
         if ($d->failures >= self::FAILURES_BEFORE_NOTICE && ! $d->failure_notified) {
             $ids = array_values(array_unique([...$this->holders->userIds('attendance.edit.all'), ...$this->holders->userIds('fingerprint_device.manage.all')]));

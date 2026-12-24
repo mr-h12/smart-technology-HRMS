@@ -65,31 +65,15 @@ final class SystemLog
     public static function error(Throwable $e): void
     {
         try {
-            $db = null;
-            for ($link = $e; $link !== null && $db === null; $link = $link->getPrevious()) {
-                $db = $link instanceof QueryException || $link instanceof PDOException ? $link : null;
-            }
-
+            $db = self::databaseError($e);
+            $sqlstate = $db === null ? null : self::sqlstate($db);
             $requestId = app()->bound('request') ? app('request')->attributes->get(AddRequestId::ATTRIBUTE) : null;
-            $sqlstate = null;
-            $message = LogMasker::text($e->getMessage());
-            if ($db !== null) {
-                $info = $db->errorInfo ?? [];
-                $code = (string) $db->getCode();
-                $sqlstate = is_string($info[0] ?? null) ? $info[0] : (strlen($code) === 5 ? $code : null);
-                // Line 1 only: the DETAIL line quotes the failing row, whose values may contain `constraint "…"`.
-                $firstLine = explode("\n", (string) ($info[2] ?? ''), 2)[0];
-                $constraint = preg_match('/constraint "([^"]+)"/', $firstLine, $m) === 1 ? ", constraint {$m[1]}" : '';
-                $sql = $db instanceof QueryException ? "\n".$db->getSql() : '';
-                $message = LogMasker::text('SQLSTATE '.($sqlstate ?? 'unknown').$constraint.$sql);
-            }
-
             $row = [
                 'id' => (string) Str::uuid7(),
                 'request_id' => is_string($requestId) ? $requestId : null,
                 'user_id' => Auth::hasUser() ? Auth::id() : null,
                 'class' => self::cut($e::class, 255),
-                'message' => $message,
+                'message' => self::message($e),
                 'file' => self::cut($e->getFile(), 1024),
                 'line' => $e->getLine(),
                 'trace' => self::trace($e),
@@ -102,6 +86,59 @@ final class SystemLog
             // Only the class, as in request(); never back to error_log (no loop).
             Log::warning('system_log.error_failed', ['class' => $failure::class]);
         }
+    }
+
+    /**
+     * Laravel's own log line for a database error, in place of the default one: the driver text there quotes the refused row
+     * (`DETAIL: Failing row contains (…)`), names and national IDs included. False for any other exception: the default line stays.
+     */
+    public static function databaseErrorLine(Throwable $e): bool
+    {
+        if (self::databaseError($e) === null) {
+            return false;
+        }
+        $requestId = app()->bound('request') ? app('request')->attributes->get(AddRequestId::ATTRIBUTE) : null;
+        Log::error('database_error', [
+            'class' => $e::class, 'message' => self::message($e), 'at' => $e->getFile().':'.$e->getLine(),
+            'request_id' => is_string($requestId) ? $requestId : null, 'trace' => self::trace($e),
+        ]);
+
+        return true;
+    }
+
+    /** What a log may say about an exception: masked, and for a database error its SQLSTATE, constraint and SQL, never the driver text. */
+    public static function message(Throwable $e): string
+    {
+        $db = self::databaseError($e);
+        if ($db === null) {
+            return LogMasker::text($e->getMessage());
+        }
+        // Line 1 only: the DETAIL line quotes the failing row, whose values may contain `constraint "…"`.
+        $firstLine = explode("\n", (string) (($db->errorInfo ?? [])[2] ?? ''), 2)[0];
+        $constraint = preg_match('/constraint "([^"]+)"/', $firstLine, $m) === 1 ? ", constraint {$m[1]}" : '';
+        $sql = $db instanceof QueryException ? "\n".$db->getSql() : '';
+
+        return LogMasker::text('SQLSTATE '.(self::sqlstate($db) ?? 'unknown').$constraint.$sql);
+    }
+
+    /** The database error in the exception's chain, null when there is none. */
+    private static function databaseError(Throwable $e): ?PDOException
+    {
+        for ($link = $e; $link !== null; $link = $link->getPrevious()) {
+            if ($link instanceof PDOException) {   // a QueryException is one
+                return $link;
+            }
+        }
+
+        return null;
+    }
+
+    private static function sqlstate(PDOException $db): ?string
+    {
+        $state = ($db->errorInfo ?? [])[0] ?? null;
+        $code = (string) $db->getCode();
+
+        return is_string($state) ? $state : (strlen($code) === 5 ? $code : null);
     }
 
     /** Frames as "#i file(line): class->function()", never their arguments. */

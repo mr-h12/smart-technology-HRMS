@@ -95,6 +95,27 @@ final class AdvanceLedger
     }
 
     /**
+     * Whether an advance was repaid, whatever the dates, more than it is with what the salary deducts: a repayment dated before another
+     * one fits the balance on its own date and still pays the same money twice.
+     */
+    public function overpaid(string $employeeId, string $advanceId): bool
+    {
+        $employee = $this->roster->find($employeeId, true) ?? throw new ModelNotFoundException;
+        $advances = $this->load([$employeeId], null)[$employeeId] ?? [];
+        $paid = '0';
+        foreach ($this->walk($employee, $advances, $this->overrides([$employeeId])[$employeeId] ?? [], null) as $c) {
+            $paid = $c['key'] === $advanceId ? bcadd($paid, $c['deducted'], 6) : $paid;
+        }
+        foreach ($advances as $a) {
+            if ($a['key'] === $advanceId) {
+                return bccomp(bcadd($paid, self::repaidBy($a, '9999-12-31'), 6), $a['amount'], 6) > 0;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Everyone who still owes as of $asOf (today when null), by code.
      *
      * Each carries the next installment: the first period not yet ended and what the employee's advances schedule in it.

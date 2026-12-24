@@ -68,7 +68,7 @@ services:
     restart: unless-stopped
     logging: *logs
     shm_size: 256m
-    command: postgres -c shared_buffers=1GB -c effective_cache_size=3GB -c max_connections=60
+    command: postgres -c shared_buffers=1GB -c effective_cache_size=3GB -c max_connections=60 -c log_error_verbosity=terse
     environment:
       POSTGRES_DB: hrms
       POSTGRES_USER: hrms
