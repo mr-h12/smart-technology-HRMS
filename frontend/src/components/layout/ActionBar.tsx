@@ -19,6 +19,7 @@ export function ActionBar({ label, children }: { label: string; children: ReactN
     <div
       role="group"
       aria-label={label}
+      data-tour="action-bar"
       className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
     >
       {children}

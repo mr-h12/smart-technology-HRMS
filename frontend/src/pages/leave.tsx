@@ -82,7 +82,7 @@ export function LeavePage() {
       <PageHeader
         title={t('leave.page')}
         description={tab === 'balances' ? t('leave.period', { year }) : t('leave.requests.description')}
-        action={can('leave.request') ? { label: t('leave.request.open'), icon: CalendarPlus, onClick: () => setAsking(true) } : undefined}
+        action={can('leave.request') ? { label: t('leave.request.open'), icon: CalendarPlus, onClick: () => setAsking(true), tour: 'leave-request' } : undefined}
       />
       <RequestDialog open={asking} onOpenChange={setAsking} />
       {request && <DecideDialog id={request} open={closed !== key} onOpenChange={() => setClosed(key)} />}

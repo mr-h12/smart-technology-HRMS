@@ -128,7 +128,7 @@ export function EmployeesPage() {
         actions={
           can('employee.create') && (
             <Button asChild>
-              <Link to="/employees/new">
+              <Link to="/employees/new" data-tour="employee-add">
                 <UserPlus />
                 {t('employee.add')}
               </Link>
@@ -457,7 +457,7 @@ function EmployeeForm({ emp, loadErr }: { emp?: Row; loadErr?: unknown }) {
       </fieldset>
       {editable && (
         <div className="flex justify-end">
-          <Button type="submit">{t('common.save')}</Button>
+          <Button type="submit" data-tour="employee-save">{t('common.save')}</Button>
         </div>
       )}
     </form>
