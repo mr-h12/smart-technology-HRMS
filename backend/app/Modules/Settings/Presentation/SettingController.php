@@ -100,7 +100,7 @@ final class SettingController
 
     public function index(Request $request): JsonResponse
     {
-        return ApiEnvelope::single($request, $this->rules->all());
+        return self::answer($request, $this->rules->all());
     }
 
     public function update(Request $request): JsonResponse
@@ -109,8 +109,17 @@ final class SettingController
         $values = $request->validate(array_merge(
             array_map(fn (string $rule) => ['sometimes', 'string', $rule], self::RULES),
             array_fill_keys(self::OPTIONAL, ['sometimes', 'nullable', 'string', self::OPTIONAL_INTEGER]),
+            ['version' => ['sometimes', 'string', 'size:64']],
         ));
+        $version = $values['version'] ?? null;
+        unset($values['version']);
 
-        return ApiEnvelope::single($request, $this->rules->update(array_map(fn (?string $v) => $v ?? '', $values)));
+        return self::answer($request, $this->rules->update(array_map(fn (?string $v) => $v ?? '', $values), $version));
+    }
+
+    /** @param  array<string, string>  $values */
+    private static function answer(Request $request, array $values): JsonResponse
+    {
+        return ApiEnvelope::single($request, [...$values, 'version' => BusinessRules::version($values)]);
     }
 }

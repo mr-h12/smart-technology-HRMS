@@ -18,6 +18,7 @@ use App\Modules\Payroll\Infrastructure\Eloquent\PayrollPeriod;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollSnapshot;
 use App\Modules\Payroll\Infrastructure\PayrollGuard;
 use App\Support\Database\ConcurrencyConflict;
+use App\Support\Database\IdempotencyKey;
 use App\Support\Money\Decimal;
 use Closure;
 use DateTimeImmutable;
@@ -114,14 +115,17 @@ final class PayrollPayouts
 
     /**
      * Records one payment against the employee's line while the period is approved. The remaining is read after the period row is locked,
-     * so two payers cannot overshoot. Refusals: 404 (not a line of the current snapshot), `payment_exceeds_remaining`, `payroll_wrong_state`.
+     * so two payers cannot overshoot; a retry with the same $key records nothing. Refusals: 404 (not a line of the current snapshot), `payment_exceeds_remaining`, `payroll_wrong_state`.
      *
      * @throws ValidationException
      */
-    public function record(Period $p, ?int $version, string $employeeId, string $amount, string $paidOn, string $method, ?string $note): void
+    public function record(Period $p, ?int $version, string $employeeId, string $amount, string $paidOn, string $method, ?string $note, ?string $key = null): void
     {
-        $this->locked($p, $version, true, function (PayrollPeriod $row) use ($p, $employeeId, $amount, $paidOn, $method, $note): void {
+        $this->locked($p, $version, true, function (PayrollPeriod $row) use ($p, $employeeId, $amount, $paidOn, $method, $note, $key): void {
             $this->validate($p, $amount, $paidOn, $method, $note);
+            if (IdempotencyKey::replays(PayrollPayment::class, $key, ['payroll_period_id' => (string) $row->getKey(), 'employee_id' => $employeeId, 'amount' => $amount, 'paid_on' => $paidOn, 'method' => $method])) {
+                return;
+            }
             $due = $this->dues($p)[$employeeId] ?? throw new ModelNotFoundException;
             $remaining = $this->remaining($row, $employeeId, $due);
             $amount = Decimal::of($amount, 'amount');
@@ -130,7 +134,7 @@ final class PayrollPayouts
                     ['field' => 'amount', 'code' => PayrollRefusal::PaymentExceedsRemaining->value, 'message' => 'employee_id='.$employeeId.' remaining='.$remaining],
                 ]);
             }
-            $this->insert($row, $this->currentSnapshot($row), $employeeId, $amount, $paidOn, $method, $note);
+            $this->insert($row, $this->currentSnapshot($row), $employeeId, $amount, $paidOn, $method, $note, $key);
         });
     }
 
@@ -187,11 +191,11 @@ final class PayrollPayouts
     }
 
     /** @param  numeric-string  $amount */
-    private function insert(PayrollPeriod $row, PayrollSnapshot $snapshot, string $employeeId, string $amount, string $paidOn, string $method, ?string $note): void
+    private function insert(PayrollPeriod $row, PayrollSnapshot $snapshot, string $employeeId, string $amount, string $paidOn, string $method, ?string $note, ?string $key = null): void
     {
         $payment = PayrollPayment::create([
             'payroll_period_id' => $row->getKey(), 'employee_id' => $employeeId, 'payroll_snapshot_id' => $snapshot->getKey(),
-            'amount' => Money::round6($amount), 'paid_on' => $paidOn, 'method' => $method, 'note' => $note,
+            'amount' => Money::round6($amount), 'paid_on' => $paidOn, 'method' => $method, 'note' => $note, 'idempotency_key' => $key,
         ]);
         AuditLog::record(PayrollAuditEvents::PAYMENT_RECORDED, 'payroll_payments', (string) $payment->getKey(), null, [
             'employee_id' => $employeeId, 'payroll_period_id' => (string) $row->getKey(), 'snapshot_number' => (string) $snapshot->number,

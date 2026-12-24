@@ -55,7 +55,7 @@ Domain depends on nothing, not even the framework or `App\Support`. That is the 
 
 ### 3.2 Modules
 
-Code lives under `backend/app/Modules/<Module>/{Domain,Application,Infrastructure,Presentation}`. Today the modules are Audit, Employees, Identity, Settings, and Sites. Planned modules, in release order (`docs/hrms-module-plan.md`): attendance, leave, notifications, payroll (engines, period close, payout, payslip), advances, requests, documents (PDF templates), communication, date reminders, custody, onboarding/offboarding, talent (recruitment, performance, training), and reports (including site costing). Add a new module only when the plan names it.
+Code lives under `backend/app/Modules/<Module>/{Domain,Application,Infrastructure,Presentation}`. Today the modules are Attendance (with its requests), Audit, Custody, Employees, Identity, Leave, Licence, Messages, Notifications, Offboarding, Onboarding (with recruitment), Payroll (with advances), Pdf, Performance, Reminders, Reports (with site costing), Settings, Sites, Training, and Warnings. Add a new module only when the plan (`docs/hrms-module-plan.md`) names it.
 
 - A module owns its domain rules, application use cases, persistence interface, and API surface.
 - A module must not import another module's private tables or repositories to change its data.
@@ -90,7 +90,7 @@ Code lives under `backend/app/Modules/<Module>/{Domain,Application,Infrastructur
 - Perform all calculations in the backend domain layer. The frontend may show a server-confirmed result but never becomes the source of truth.
 - **Do not round intermediate values** (the Excel does not). Display 2 decimals; round only where `docs/calculations.md` says so.
 - Apply the documented formula order exactly (`docs/calculations.md`). Payroll must reproduce the Excel results; the October 2026 totals (engineers net 315,451; day laborers net 391,948) are regression fixtures. Every difference from them must trace to a documented Excel error and appear in the Excel-difference report.
-- Insurance (employee and company share) and income tax are **manual HR fields** per employee per period. Blank means nothing is deducted. Do not compute them.
+- The employee's insurance share is a **fixed monthly amount** that HR sets per employee type or in the employee's own pay, deducted automatically from the December 2026 payroll on (owner, 2026-12-23, `docs/calculations.md` §5); never compute it from a percentage. The company share and income tax stay **manual HR fields** per employee per period. Blank means nothing is deducted.
 - **HR override.** HR can override any computed value, with a required reason. An override is stored separately from the computed value, highlighted in the UI, survives recomputation (with an "inputs changed" warning), can be reverted, and is audited with before/after values. Never overwrite the computed value in place.
 - Never recompute a past period with a newer effective-dated daily wage, setting, or site allowance; use the value effective on that day (`docs/adr/0002-daily-wage-on-worker.md`).
 - Historical data imported from Excel is kept as-is. Rows matching a known Excel error carry a visible warning flag; do not correct them.
@@ -107,10 +107,10 @@ Code lives under `backend/app/Modules/<Module>/{Domain,Application,Infrastructur
 - Add indexes for each new join, permission scope (manager → assigned employees), filter, sort, and common lookup (employee × date, period × type). Verify them with realistic query plans for high-volume paths such as attendance and payroll.
 - Use transactions for every operation touching more than one table: record mutation plus audit entry, period close, advance creation plus its schedule, type or manager reassignment, and file metadata attachment.
 - Do not physically `DELETE` employees, attendance, payroll, advances, audit records, or files. Use documented deactivation, termination, or soft-delete behavior. One exception: `logs:prune` deletes audit rows older than 1 year (owner decision 2026-11-04); the `audit_log` trigger still refuses any younger row.
-- **A closed payroll period is read-only.** Every write path (attendance edit, advance repayment, override, import) must check period state inside the same transaction. Only HR can reopen, and must give a reason; close and reopen are audited. A write against a closed period fails with a stable error code, never silently.
+- **A closed payroll period is read-only.** Every write path (attendance edit, advance repayment, override, import) must check period state inside the same transaction. HR can withdraw it, or the CEO refuse it, with a reason, until the CEO approves it; an approved period is final and nobody reopens it (owner, 2026-12-23). A locked attendance period is reopened only by HR, with a reason. Every one of these is audited. A write against a closed period fails with a stable error code, never silently.
 - Use optimistic locking (version column) on records that HR and managers can edit concurrently, such as attendance days, timesheets, and requests. A stale write returns `409 concurrency_conflict`; it never silently overwrites current data.
 - Seed data is versioned and repeatable: roles, permissions, settings defaults, leave day-types, and test users must be reproducible in non-production environments.
-- Backups are manual until the owner confirms. Do not add backup automation unprompted.
+- The server version takes a daily encrypted backup (owner, 2026-12-24; `deploy/`, `docs/deployment.md`). The dev and test stacks take none.
 
 ## 8. API Standards
 
@@ -159,7 +159,7 @@ Code lives under `backend/app/Modules/<Module>/{Domain,Application,Infrastructur
 ## 12. Queues, Jobs, PDF, and External Adapters
 
 - Run background work on Redis queues, separated by purpose (for example `critical`, `pdf`, `reports`, `maintenance`).
-- Every job declares its input schema, idempotency strategy, retry limit, failure handling, audit and log behavior, and observable status. No scheduled jobs are defined yet; when the plan adds one (daily digest, date reminders), document it before building it.
+- Every job declares its input schema, idempotency strategy, retry limit, failure handling, audit and log behavior, and observable status. The scheduled jobs are the ones in `backend/routes/console.php`, each with a comment that says what it does; document a new one before building it.
 - Generate PDFs asynchronously through the browsershot queue, in Arabic with embedded fonts. They must match the client's layouts in `docs/templates/`, be auto-filled from the employee record with masculine or feminine wording from gender, carry a per-form-type serial number, and be stamped with the stored HR or CEO signature image on approval. Store each generated form as an immutable snapshot with its serial number. Retry failures and expose readiness through the API.
 - Place mail, storage, PDF, fingerprint-file parsing, and every deferred integration behind an interface or adapter. An external outage must fail safely without making the HRMS unavailable.
 - Do not add out-of-scope functionality (employee self-service, a WhatsApp API, a live fingerprint-device connection, CRM integration beyond the optional `crm_user_id`) unless a new approved decision expands scope.
@@ -209,7 +209,7 @@ Do not hand off work until:
 - Hard-coded business numbers, permissions, role-name checks, business enums, user-facing strings, theme values, or regional assumptions.
 - Computing social insurance or income tax from a rate; they are amounts HR types (the employee's insurance share once per employee type or in their pay, `docs/calculations.md` §5).
 - Overwriting a computed value with an override in place, or an override without a reason.
-- Any write to a closed payroll period, or a reopen without a reason.
+- Any write to a closed payroll period, reopening an approved one, or a withdrawal, refusal, or attendance reopen without a reason.
 - Correcting imported historical Excel data instead of flagging it.
 - UI-only authorization, missing negative authorization tests, manager access beyond assigned employees, or client-accessible service credentials.
 - Physical deletion, or mutation of audit history.
@@ -217,4 +217,4 @@ Do not hand off work until:
 - Direct cross-module table writes, business logic hidden in generic helpers, or integrations called directly from domain code.
 - Silent conflict resolution, silent loss of user input, or automatically overwriting a stale record.
 - Out-of-scope features, external integrations, or framework changes introduced without an approved decision.
-- Backup automation added without the owner's confirmation.
+- Backup automation beyond the server's daily backup without the owner's confirmation.

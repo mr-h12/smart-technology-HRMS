@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payroll\Presentation\Console;
 
 use App\Modules\Payroll\Domain\Component;
+use App\Modules\Payroll\Domain\Money;
 use App\Support\Money\Decimal;
 use Illuminate\Console\Command;
 use RuntimeException;
@@ -199,7 +200,7 @@ final class ExcelDifferencesCommand extends Command
      */
     private static function money(string $x): string
     {
-        return self::grouped(bcadd(bcround($x, 2), '0', 2));
+        return Money::grouped(bcadd(bcround($x, 2), '0', 2));
     }
 
     /**
@@ -212,15 +213,7 @@ final class ExcelDifferencesCommand extends Command
         $six = bcadd($x, '0', 6);
         $decimals = max(2, strlen(rtrim(explode('.', $six)[1], '0')));
 
-        return self::grouped(bcadd($six, '0', $decimals));
-    }
-
-    private static function grouped(string $x): string
-    {
-        [$int, $dec] = explode('.', ltrim($x, '-'));
-        $sign = str_starts_with($x, '-') && trim($x, '-0.') !== '' ? '-' : '';
-
-        return $sign.strrev(implode(',', str_split(strrev($int), 3))).'.'.$dec;
+        return Money::grouped(bcadd($six, '0', $decimals));
     }
 
     /** @return numeric-string an Excel amount at 6 decimals, half-up (its float noise dropped); blank is 0 */

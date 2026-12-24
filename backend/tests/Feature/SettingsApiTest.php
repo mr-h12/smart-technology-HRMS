@@ -16,7 +16,7 @@ class SettingsApiTest extends TestCase
     {
         $this->signIn('hr');
         $this->getJson('/api/v1/settings')->assertOk()
-            ->assertJsonCount(49, 'data')
+            ->assertJsonCount(50, 'data')   // 49 rules and their version
             ->assertJsonPath('data.notification_overdue_working_days', '2')
             ->assertJsonPath('data.early_leave_hr_signs_office', '1')
             ->assertJsonPath('data.month_days', '30')
@@ -55,6 +55,22 @@ class SettingsApiTest extends TestCase
         $this->assertSame(['value' => '20'], json_decode($row->new_values, true));
         $this->assertSame($hr->id, $row->user_id);
         $this->assertSame(2, DB::table('audit_log')->where(['entity_type' => 'settings', 'event' => 'UPDATED', 'user_id' => $hr->id])->count()); // month_days did not change
+    }
+
+    public function test_rules_saved_from_an_older_copy_are_refused(): void
+    {
+        $this->signIn('hr');
+        $loaded = $this->getJson('/api/v1/settings')->assertOk()->json('data');
+        $this->putJson('/api/v1/settings', ['month_days' => '26'])->assertOk();
+
+        $this->putJson('/api/v1/settings', ['office_grace_minutes' => '20'] + $loaded)->assertStatus(409)->assertJsonPath('error.code', 'concurrency_conflict');
+        $now = $this->getJson('/api/v1/settings')->json('data');
+        $this->assertSame(['26', '15'], [$now['month_days'], $now['office_grace_minutes']]);
+
+        $saved = $this->putJson('/api/v1/settings', ['office_grace_minutes' => '20'] + $now)->assertOk()->json('data');
+        $this->assertSame(['26', '20'], [$saved['month_days'], $saved['office_grace_minutes']]);
+        $this->assertNotSame($now['version'], $saved['version']);
+        $this->putJson('/api/v1/settings', $saved)->assertOk()->assertJsonPath('data.version', $saved['version']);
     }
 
     public function test_settings_are_read_once_and_an_update_is_visible_on_the_next_read(): void

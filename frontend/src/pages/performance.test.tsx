@@ -111,3 +111,12 @@ test('the CEO reads the reviews without actions', async () => {
   expect(screen.queryByRole('button', { name: 'فتح دورة' })).toBeNull()
   expect(await menu('عامل معتمد')).toEqual(['عرض التقييم'])
 })
+
+test('criteria that fail to load say so instead of opening nothing', async () => {
+  const user = userEvent.setup()
+  mockFetch({ ...base([{ employee: emp('e3', 'عامل جديد', 13), review: null, rated_by_other: false }]), 'GET /api/v1/performance/criteria': () => json(403, { error: { code: 'permission_denied', message: 'تعذّر التحميل' } }) })
+  renderWithAuth(<PerformancePage />, ['performance.view.own', 'performance.rate.own'])
+  await user.click(within(await screen.findByRole('row', { name: /عامل جديد/ })).getByRole('button', { name: 'الإجراءات' }))
+  await user.click((await screen.findAllByRole('menuitem'))[0])
+  expect(await within(await screen.findByRole('dialog')).findByText(/تعذّر التحميل/)).toBeInTheDocument()
+})

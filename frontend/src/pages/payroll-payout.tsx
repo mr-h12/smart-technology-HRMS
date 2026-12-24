@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/input'
 import { TableCell, TableHead } from '@/components/ui/table'
 import { ApiError, apiEnvelope } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { queryKey } from '@/lib/query'
+import { queryKey, useIdempotencyKey } from '@/lib/query'
 import { cn, FOCUS } from '@/lib/utils'
 import { staleToast } from './payroll-close'
 
@@ -105,6 +105,7 @@ const cents = (v: string | null | undefined) => (v ?? '').replace(/(\.\d{2})\d*$
 export function PayDialog({ line, path, version, period }: { line: { employee: Row; payout: Payout }; path: string; version: number | null; period: string }) {
   const { t } = useTranslation()
   const write = usePayWrite(path)
+  const { keyFor, done } = useIdempotencyKey()
   const today = cairoToday()
   const k = (x: string) => t(`payroll.payout.pay.${x}`)
   return (
@@ -116,7 +117,11 @@ export function PayDialog({ line, path, version, period }: { line: { employee: R
         ...(!AMOUNT.test(f.amount) || !/[1-9]/.test(f.amount) ? { amount: k('amountInvalid') } : {}),
         ...(!f.paid_on || f.paid_on > today || f.paid_on < period ? { paid_on: k('dateInvalid') } : {}),
       })}
-      submit={(f) => write(`${path}/payments`, { version, employee_id: line.employee.id, amount: f.amount, paid_on: f.paid_on, method: f.method, ...(f.note.trim() && { note: f.note.trim() }) })}>
+      onDone={done}
+      submit={(f) => {
+        const body = { version, employee_id: line.employee.id, amount: f.amount, paid_on: f.paid_on, method: f.method, ...(f.note.trim() && { note: f.note.trim() }) }
+        return write(`${path}/payments`, { ...body, idempotency_key: keyFor(JSON.stringify(body)) })
+      }}>
       {({ values, set, errs }) => (
         <>
           <TextField name="amount" label={k('amount')} inputMode="decimal" dir="ltr" values={values} set={set} errs={errs} />

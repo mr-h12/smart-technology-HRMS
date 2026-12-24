@@ -107,7 +107,7 @@ class PayrollFullScenarioTest extends TestCase
             'ot_minutes' => 120, 'travel_days' => 1, 'tower_days' => 2, 'bonus' => '500', 'negligence' => '100', 'lateness_exemption_minutes' => 10,
             'insurance_employee' => '700', 'insurance_company' => '1300', 'income_tax' => '150',
         ]);
-        $this->postJson("/api/v1/advances/employees/{$this->office}/advances", ['date' => '2026-11-01', 'amount' => '3000', 'installments' => 3])->assertCreated();
+        $this->postJson("/api/v1/advances/employees/{$this->office}/advances", ['idempotency_key' => fake()->uuid(), 'date' => '2026-11-01', 'amount' => '3000', 'installments' => 3])->assertCreated();
 
         $this->assertLine('office', self::OFFICE, $this->office, [
             'salary' => '9000', 'travel' => '300', 'tower' => '150', 'overtime' => '112.5', 'bonus' => '500',
@@ -253,7 +253,7 @@ class PayrollFullScenarioTest extends TestCase
         $this->actingAs($this->hr, 'api');
         $net = $this->line('day_laborer', self::DAY_1, $this->laborer)['components']['net']['final'];
         $this->assertSame('395.000000', $net);   // one day: 360 wage + 35 fare
-        $this->postJson("{$path}/payments", ['employee_id' => $this->laborer, 'amount' => '395.00', 'paid_on' => '2026-11-30', 'method' => 'cash', 'version' => $this->periodVersion()])->assertOk();
+        $this->postJson("{$path}/payments", ['idempotency_key' => fake()->uuid(), 'employee_id' => $this->laborer, 'amount' => '395.00', 'paid_on' => '2026-11-30', 'method' => 'cash', 'version' => $this->periodVersion()])->assertOk();
         $this->assertSame('paid', $this->line('day_laborer', self::DAY_1, $this->laborer)['payout']['status']);
     }
 

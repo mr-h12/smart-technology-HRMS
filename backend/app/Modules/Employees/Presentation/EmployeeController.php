@@ -53,9 +53,12 @@ final class EmployeeController
 
     public function update(Request $request, string $employee): JsonResponse
     {
-        $data = $request->validate(EmployeeRules::identity(true, $employee));
+        // `version` is the profile form's: a write of one field alone (a residence, a termination date) overwrites nothing else and may leave it out
+        $data = $request->validate([...EmployeeRules::identity(true, $employee), 'version' => ['sometimes', 'integer', 'min:1']]);
+        $version = isset($data['version']) ? (int) $data['version'] : null;
+        unset($data['version']);
 
-        return ApiEnvelope::single($request, $this->employees->update($employee, $data));
+        return ApiEnvelope::single($request, $this->employees->update($employee, $data, $version));
     }
 
     public function changeCode(Request $request, string $employee): JsonResponse

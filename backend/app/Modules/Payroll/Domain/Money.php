@@ -82,4 +82,17 @@ final class Money
     {
         return bcround($a, 2);
     }
+
+    /**
+     * A decimal string for people to read, with thousands separators and its own decimals: '-1234.50' → '-1,234.50'.
+     *
+     * @param  numeric-string  $a
+     */
+    public static function grouped(string $a): string
+    {
+        [$int, $dec] = [...explode('.', ltrim($a, '-')), ''];
+        $sign = str_starts_with($a, '-') && trim($a, '-0.') !== '' ? '-' : '';
+
+        return $sign.strrev(implode(',', str_split(strrev($int), 3))).($dec === '' ? '' : ".{$dec}");
+    }
 }

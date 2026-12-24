@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
+ * @property int $version moves on with every write of the row (optimistic locking, coding standards §7)
  * @property string|null $gender null only for a day laborer a site manager added, until HR completes the record
  * @property string|null $email optional; the payslip email goes to it (owner, 2026-12-16)
  */
@@ -33,6 +34,16 @@ class Employee extends Model
         else (select s.site_id from employee_site_assignments s where s.employee_id = employees.id and s.deleted_at is null and s.effective_from <= ?::date order by s.effective_from desc limit 1) end)';
 
     protected $guarded = [];
+
+    /** The column's default, so a new row serialises with it. */
+    protected $attributes = ['version' => 1];
+
+    protected static function booted(): void
+    {
+        static::updating(function (self $e): void {
+            $e->version++;
+        });
+    }
 
     /**
      * Either name contains $search, or the code equals it when it is a number; $nationalId adds the national id (HR only).

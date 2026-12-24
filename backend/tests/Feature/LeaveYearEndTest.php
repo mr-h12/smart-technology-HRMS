@@ -163,12 +163,13 @@ class LeaveYearEndTest extends TestCase
         $e = $this->employee('office', '2020-01-01');
         $this->decide(2027, [$e => 'carry'])->assertOk()->assertJsonPath('data.decisions.0.cashout_status', 'pending');
         $n = Notification::where('type', 'leave_cashout_requested')->sole();
-        $this->assertEquals(['employee_id' => $e, 'decision_id' => $n->ref, 'year' => 2027, 'choice' => 'carry'], $n->data);
+        $id = $n->data['decision_id'];
+        $this->assertEquals(['employee_id' => $e, 'decision_id' => $id, 'year' => 2027, 'choice' => 'carry'], $n->data);
         $this->getJson(self::BASE.'/2027')->assertJsonPath('data.pending_cashouts', 1);
         $this->postJson(self::BASE.'/2027/close', ['version' => null])->assertStatus(409)->assertJsonPath('error.code', 'leave_year_pending_cashouts');
 
         $this->actingAs($this->ceo, 'api');
-        $this->postJson(self::BASE."/decisions/{$n->ref}/refuse", ['version' => 1, 'reason' => 'Reason-1'])->assertOk()
+        $this->postJson(self::BASE."/decisions/{$id}/refuse", ['version' => 1, 'reason' => 'Reason-1'])->assertOk()
             ->assertJsonPath('data.cashout_status', 'refused')->assertJsonPath('data.payroll_period_start', null);
         $this->balance($e, 2028)->assertJsonPath('data.balance.carried_in', 0);
         $this->assertSame(['choice' => 'carry', 'status' => 'refused'], array_intersect_key(Notification::where('type', 'leave_cashout_decided')->sole()->data, ['choice' => 1, 'status' => 1]));
@@ -229,7 +230,7 @@ class LeaveYearEndTest extends TestCase
         $this->annualDay($e, '2027-03-02');
         $id = $this->decide(2027, [$e => 'cashout'])->assertOk()->json('data.decisions.0.id');
         $n = Notification::where('type', 'leave_cashout_requested')->sole();
-        $this->assertSame([$this->ceo->id, $id], [$n->user_id, $n->ref]);
+        $this->assertSame($this->ceo->id, $n->user_id);
         $this->assertEquals(['employee_id' => $e, 'decision_id' => $id, 'year' => 2027, 'choice' => 'cashout'], $n->data);   // no amount
 
         $this->actingAs($this->ceo, 'api');

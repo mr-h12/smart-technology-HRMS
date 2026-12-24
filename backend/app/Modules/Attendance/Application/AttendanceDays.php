@@ -21,6 +21,7 @@ use App\Modules\Sites\Domain\LeaveCode;
 use App\Modules\Sites\Domain\SiteKind;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
 use App\Support\Database\ConcurrencyConflict;
+use App\Support\Money\Decimal;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -80,6 +81,33 @@ final class AttendanceDays
         private readonly BusinessRules $rules,
         private readonly SiteService $sites,
     ) {}
+
+    /**
+     * The day's row locked for a write of its advance alone (AdvanceWrites::setInstallments, #187), in guard()'s order; null when the
+     * employee is not employed that day.
+     *
+     * @param  array<string, mixed>  $employee
+     */
+    public static function lockAdvanceDay(array $employee, string $date): ?AttendanceDay
+    {
+        $type = Employment::typeOn($employee, $date);
+        if ($type === null) {
+            return null;
+        }
+        PeriodGuard::assertOpen(Period::containing($type, $date));
+
+        return AttendanceDay::where(['employee_id' => $employee['id'], 'date' => $date])->lockForUpdate()->firstOrFail();
+    }
+
+    /** @param  numeric-string  $amount  on a row lockAdvanceDay() returned; the same amount writes nothing */
+    public static function setAdvanceAmount(AttendanceDay $day, string $amount): void
+    {
+        if (bccomp(Decimal::of((string) $day->advance_amount, 'advance_amount'), $amount, 6) !== 0) {
+            $day->advance_amount = $amount;
+            $day->version++;
+            $day->save();
+        }
+    }
 
     /**
      * PUT semantics: a value absent from $input is stored as null. $ownerId (own scope) limits the work site to theirs (see write()).

@@ -43,7 +43,7 @@ class AdvanceCashRepaymentTest extends TestCase
         $this->assertSame([true, false, true], array_column($l['installments_schedule'], 'deduct_from_salary'));
         $this->assertSame(['next_due' => '2027-02-26'], collect($this->getJson(self::BASE.'/open')->json('data'))->firstWhere('employee.id', $e)['cash_repayment']);
 
-        $r = $this->postJson(self::BASE."/employees/{$e}/repayments", ['advance_id' => $a, 'date' => '2026-12-01', 'amount' => '500'])->assertCreated();
+        $r = $this->postJson(self::BASE."/employees/{$e}/repayments", ['idempotency_key' => fake()->uuid(), 'advance_id' => $a, 'date' => '2026-12-01', 'amount' => '500'])->assertCreated();
         $this->assertNull($r->json('data.advances.0.next_due'));
         $this->assertSame('2500.000000', $r->json('data.advances.0.balance'));   // as of today nothing has ended
         $this->assertSame('0.000000', $this->getJson(self::BASE."/employees/{$e}?as_of=2027-04-30")->json('data.advances.0.balance'));
@@ -54,7 +54,7 @@ class AdvanceCashRepaymentTest extends TestCase
     {
         $e = $this->employee('engineer');
         $a = $this->mixed($e);
-        $this->postJson(self::BASE."/employees/{$e}/repayments", ['advance_id' => $a, 'date' => '2026-12-01', 'amount' => '1200'])->assertCreated();   // 500 settles the cash row, 700 shrinks the last
+        $this->postJson(self::BASE."/employees/{$e}/repayments", ['idempotency_key' => fake()->uuid(), 'advance_id' => $a, 'date' => '2026-12-01', 'amount' => '1200'])->assertCreated();   // 500 settles the cash row, 700 shrinks the last
 
         $this->assertSame(['1500.000000', '0', '300.000000'], array_map(fn ($s) => $this->due($e, EmployeeType::Engineer, $s), ['2027-01-26', '2027-02-26', '2027-03-26']));
     }
@@ -66,7 +66,7 @@ class AdvanceCashRepaymentTest extends TestCase
 
         $this->assertSame([false, false, false], array_column($a['installments_schedule'], 'deduct_from_salary'));
         $this->assertSame(['0', '0', '0'], array_map(fn ($s) => $this->due($e, EmployeeType::Engineer, $s), ['2027-01-26', '2027-02-26', '2027-03-26']));
-        $this->postJson(self::BASE."/employees/{$e}/repayments", ['advance_id' => $a['id'], 'date' => '2026-12-01', 'amount' => '1000'])->assertCreated();
+        $this->postJson(self::BASE."/employees/{$e}/repayments", ['idempotency_key' => fake()->uuid(), 'advance_id' => $a['id'], 'date' => '2026-12-01', 'amount' => '1000'])->assertCreated();
         $this->assertSame('2000.000000', $this->getJson(self::BASE."/employees/{$e}?as_of=2027-04-30")->json('data.advances.0.balance'));
     }
 
@@ -123,7 +123,7 @@ class AdvanceCashRepaymentTest extends TestCase
     public function test_cash_without_a_due_date_is_422_on_the_due_date_field(): void
     {
         $e = $this->employee('engineer');
-        $this->postJson(self::BASE."/employees/{$e}/advances", ['date' => '2026-11-20', 'amount' => '300', 'installments' => 1, 'deduct_from_salary' => false])->assertStatus(422)->assertJsonPath('error.details.0.field', 'due_date');
+        $this->postJson(self::BASE."/employees/{$e}/advances", ['idempotency_key' => fake()->uuid(), 'date' => '2026-11-20', 'amount' => '300', 'installments' => 1, 'deduct_from_salary' => false])->assertStatus(422)->assertJsonPath('error.details.0.field', 'due_date');
 
         $a = $this->add($e, ['date' => '2026-11-20', 'amount' => '300', 'installments' => 1])->json('data.advances.0');   // no rows: always from salary
         $this->putJson(self::BASE."/employees/{$e}/plan", ['advance_id' => $a['id'], 'installments' => 1, 'version' => 1, 'deduct_from_salary' => false])->assertStatus(422)->assertJsonPath('error.details.0.field', 'due_date');
@@ -162,7 +162,7 @@ class AdvanceCashRepaymentTest extends TestCase
     /** @param  array<string, mixed>  $body */
     private function add(string $e, array $body): TestResponse
     {
-        return $this->postJson(self::BASE."/employees/{$e}/advances", $body)->assertCreated();
+        return $this->postJson(self::BASE."/employees/{$e}/advances", $body + ['idempotency_key' => fake()->uuid()])->assertCreated();
     }
 
     /** @return array<string, mixed> */

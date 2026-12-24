@@ -27,6 +27,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Ramsey\Uuid\Uuid;
 
 /**
  * The leave year end «رصيد آخر السنة» (owner, 2026-12-13; calculations §7, "Year end"): per monthly employee HR carries the year's
@@ -348,7 +349,7 @@ final class LeaveYearEnds
         }
         if ($values['cashout_status'] === CashoutStatus::Pending->value) {
             foreach (array_diff($this->holders->userIds('leave_year_end.approve.all'), [$byId]) as $userId) {
-                $this->notifier->notifyOnce($userId, 'leave_cashout_requested', now('Africa/Cairo')->toDateString(), $this->notice($row), (string) $row->getKey());
+                $this->notifier->notifyOnce($userId, 'leave_cashout_requested', now('Africa/Cairo')->toDateString(), $this->notice($row), self::noticeRef($row));
             }
         }
 
@@ -373,7 +374,13 @@ final class LeaveYearEnds
     {
         // an approved cash-out no sheet pays (a leaver whose last period was closed): HR pays it in the settlement (owner, 2026-12-18)
         $unpaid = $d->choice === YearEndChoice::Cashout->value && $d->cashout_status === CashoutStatus::Approved->value && $d->payroll_period_start === null;
-        $this->notifier->notifyOnce((string) $d->requested_by, 'leave_cashout_decided', now('Africa/Cairo')->toDateString(), [...$this->notice($d), 'status' => $d->cashout_status, ...($unpaid ? ['unpaid' => true] : [])], (string) $d->getKey());
+        $this->notifier->notifyOnce((string) $d->requested_by, 'leave_cashout_decided', now('Africa/Cairo')->toDateString(), [...$this->notice($d), 'status' => $d->cashout_status, ...($unpaid ? ['unpaid' => true] : [])], self::noticeRef($d));
+    }
+
+    /** Per version: the row is reused, so a second request or decision on one day is a notice of its own. */
+    private static function noticeRef(LeaveYearDecision $d): string
+    {
+        return (string) Uuid::uuid5((string) $d->getKey(), (string) $d->version);
     }
 
     /** @return array{employee_id: string, decision_id: string, year: int, choice: string} ids, the year and the choice only, never an amount (§9) */

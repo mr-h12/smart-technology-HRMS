@@ -8,6 +8,7 @@ import { type Candidate, CandidatesPage, type Job } from './candidates'
 afterEach(() => vi.unstubAllGlobals())
 beforeEach(() => queryClient.clear())
 
+const page = (rows: unknown[]) => json(200, { data: rows, meta: { pagination: { current_page: 1, per_page: 12, total: rows.length, last_page: 1 } } })
 const LIST = 'GET /api/v1/candidates'
 const JOBS = 'GET /api/v1/jobs'
 const HR = ['candidate.view.all', 'candidate.manage.all', 'employee.create.all']
@@ -21,7 +22,7 @@ const row = (name: string) => screen.getByText(name).closest('tr') as HTMLElemen
 
 test('candidates show their stage, «تعيين» only once accepted, and a hired one is read-only', async () => {
   const user = userEvent.setup()
-  mockFetch({ [LIST]: () => json(200, { data: { items: [accepted, mona, hired, rejected] } }), [JOBS]: () => json(200, { data: { items: [job] } }) })
+  mockFetch({ [LIST]: () => page([accepted, mona, hired, rejected]), [JOBS]: () => page([job]) })
   renderWithAuth(<CandidatesPage />, HR)
 
   expect(await screen.findByText('منى مرشحة')).toBeInTheDocument()
@@ -40,7 +41,7 @@ test('candidates show their stage, «تعيين» only once accepted, and a hire
 test('HR adds a candidate on an open job, with no offer fields', async () => {
   const user = userEvent.setup()
   const post = vi.fn((_url: string, _init?: RequestInit) => json(201, { data: { ...mona, id: 'c9' } }))
-  mockFetch({ [LIST]: () => json(200, { data: { items: [] } }), [JOBS]: () => json(200, { data: { items: [job, closedJob] } }), 'POST /api/v1/candidates': post })
+  mockFetch({ [LIST]: () => page([]), [JOBS]: () => page([job, closedJob]), 'POST /api/v1/candidates': post })
   renderWithAuth(<CandidatesPage />, HR)
   await user.click(await screen.findByRole('button', { name: 'إضافة مرشح' }))
   const dialog = await screen.findByRole('dialog', { name: 'إضافة مرشح' })
@@ -59,7 +60,7 @@ test('HR adds a candidate on an open job, with no offer fields', async () => {
 test('making the offer types its fields, and a rejection needs a reason', async () => {
   const user = userEvent.setup()
   const stage = vi.fn((_url: string, _init?: RequestInit) => json(200, { data: mona }))
-  mockFetch({ [LIST]: () => json(200, { data: { items: [mona] } }), [JOBS]: () => json(200, { data: { items: [job] } }), 'POST /api/v1/candidates/c1/stage': stage })
+  mockFetch({ [LIST]: () => page([mona]), [JOBS]: () => page([job]), 'POST /api/v1/candidates/c1/stage': stage })
   renderWithAuth(<CandidatesPage />, HR)
   await user.click(within(await screen.findByRole('row', { name: /منى مرشحة/ })).getByRole('button', { name: 'الإجراءات' }))
   await user.click(await screen.findByRole('menuitem', { name: 'عمل عرض' }))
@@ -89,7 +90,7 @@ test('making the offer types its fields, and a rejection needs a reason', async 
 test('the jobs tab lists hires against openings and HR closes a job', async () => {
   const user = userEvent.setup()
   const patch = vi.fn((_url: string, _init?: RequestInit) => json(200, { data: { ...job, status: 'closed' } }))
-  mockFetch({ [JOBS]: () => json(200, { data: { items: [job, closedJob] } }), 'PATCH /api/v1/jobs/j1': patch })
+  mockFetch({ [JOBS]: () => page([job, closedJob]), 'PATCH /api/v1/jobs/j1': patch })
   renderWithAuth(<CandidatesPage />, HR, { path: '/candidates?tab=jobs' })
   expect(await screen.findByText('عُيّن 1 من 2')).toBeInTheDocument()
   await user.click(within(row('محاسبة')).getByRole('button', { name: 'الإجراءات' }))
@@ -103,9 +104,23 @@ test('the jobs tab lists hires against openings and HR closes a job', async () =
 })
 
 test('the CEO reads without actions', async () => {
-  mockFetch({ [LIST]: () => json(200, { data: { items: [accepted] } }), [JOBS]: () => json(200, { data: { items: [job] } }) })
+  mockFetch({ [LIST]: () => page([accepted]), [JOBS]: () => page([job]) })
   renderWithAuth(<CandidatesPage />, ['candidate.view.all'])
   expect(await screen.findByText('سارة قبلت')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'إضافة مرشح' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'تعيين' })).toBeNull()
+})
+
+test('the candidates and the jobs come a page at a time, and a filter starts from the first page', async () => {
+  const user = userEvent.setup()
+  const list = vi.fn((_url: string) => json(200, { data: [mona], meta: { pagination: { page: 1, per_page: 12, total: 30, total_pages: 3 } } }))
+  mockFetch({ [LIST]: list, [JOBS]: () => page([job]) })
+  renderWithAuth(<CandidatesPage />, HR)
+  await screen.findByText('منى مرشحة')
+  const asked = () => new URLSearchParams(String(list.mock.calls.at(-1)?.[0]).split('?')[1])
+  expect([asked().get('page'), asked().get('per_page')]).toEqual(['1', '12'])
+  await user.click(screen.getByRole('button', { name: 'التالي' }))
+  await vi.waitFor(() => expect(asked().get('page')).toBe('2'))
+  await user.selectOptions(screen.getByRole('combobox', { name: 'الوظيفة' }), 'j1')
+  await vi.waitFor(() => expect([asked().get('job_id'), asked().get('page')]).toEqual(['j1', '1']))
 })

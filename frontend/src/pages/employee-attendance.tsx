@@ -1,14 +1,16 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { AddSignatureButton, type LatePermission, LatePermissionDialog, LatePermissionLabel, LatePermissionPdfButton, PERMISSION_KINDS, type PermissionKind, useWithdrawLatePermission } from '@/components/late-permission'
 import { cairoToday, ErrorBanner, intlLocale, localName, ltrDates, type Row, weekdayOf } from '@/components/form'
+import { Pagination } from '@/components/tables/Pagination'
 import { TableSkeleton } from '@/components/layout/PageSkeleton'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useAuth } from '@/lib/auth'
-import { SITES, useApi, useList } from '@/lib/query'
+import { queryKey, SITES, useApi, usePagedList } from '@/lib/query'
 import { cn, FOCUS } from '@/lib/utils'
 import { type Day, STATE_KEY } from './attendance'
 import { DayEditor } from './attendance-day'
@@ -148,6 +150,9 @@ export function EmployeeAttendance({ emp, readOnly = false }: { emp: Row; readOn
   )
 }
 
+/** Permissions a page of the employee's list shows. */
+const PERMISSIONS = 20
+
 /**
  * HR's late or early-leave permissions for this employee (owner, 2026-12-04 and 2026-12-05): office staff get theirs only here,
  * recorded and approved at once; a field employee's site manager asks from the site day. HR takes back a pending or approved one
@@ -159,8 +164,9 @@ function LatePermissions({ emp, kind }: { emp: Row; kind: PermissionKind }) {
   const [adding, setAdding] = useState(false)
   const [err, setErr] = useState<unknown>()
   const withdraw = useWithdrawLatePermission(kind)
-  const { rows, reload } = useList(`/attendance/requests?${new URLSearchParams({ employee_id: String(emp.id), type: kind, status: 'all', per_page: '50' })}`)
-  const list = rows as unknown as (LatePermission & { date: string })[]
+  const { rows: list, err: loadErr, loading, page } = usePagedList<LatePermission & { date: string }>(`/attendance/requests?${new URLSearchParams({ employee_id: String(emp.id), type: kind, status: 'all' })}`, PERMISSIONS)
+  const qc = useQueryClient()
+  const reload = () => void qc.invalidateQueries({ queryKey: queryKey('/attendance/requests') })
   // HR signs for office staff when the setting lets it (owner, 2026-12-06); a site manager signs for the field from the site day
   const { can } = useAuth()
   const { data: rules } = useApi<Row>(kind === 'early' && can('setting.view') ? '/settings' : null)
@@ -180,8 +186,8 @@ function LatePermissions({ emp, kind }: { emp: Row; kind: PermissionKind }) {
         <h3 className="text-section-title">{t(`${text}.listTitle`)}</h3>
         <Button type="button" variant="outline" onClick={() => setAdding(true)}>{t(`${text}.record`)}</Button>
       </div>
-      <ErrorBanner err={err} shown={[]} />
-      {list.length === 0 ? <p className="text-sm text-muted-foreground">{t(`${text}.none`)}</p> : (
+      <ErrorBanner err={err ?? loadErr} shown={[]} />
+      {loading ? <TableSkeleton rows={2} /> : list.length === 0 ? !loadErr && <p className="text-sm text-muted-foreground">{t(`${text}.none`)}</p> : (
         <ul className="space-y-2">
           {list.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -196,6 +202,7 @@ function LatePermissions({ emp, kind }: { emp: Row; kind: PermissionKind }) {
           ))}
         </ul>
       )}
+      {page.total > PERMISSIONS && <Pagination page={page.page} pageSize={PERMISSIONS} total={page.total} onPageChange={page.onPageChange} />}
       {adding && (
         <LatePermissionDialog kind={kind} open onOpenChange={setAdding} employeeId={String(emp.id)} name={localName(emp, i18n.language)} defaultFrom={kind === 'late' ? '09:00' : ''} signable={signable} onDone={reload} />
       )}

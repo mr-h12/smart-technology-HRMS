@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Ramsey\Uuid\Uuid;
 
 /**
  * Reviews «تقييم الأداء» (owner, 2026-12-15). A site manager rates the engineers and permanent workers they reach on the cycle's
@@ -133,10 +134,16 @@ final class PerformanceReviews
         });
         $today = now('Africa/Cairo')->toDateString();
         foreach ($this->holders->userIds('performance.manage.all') as $hrId) {
-            $this->notifier->notifyOnce($hrId, 'performance_submitted', $today, ['employee_id' => $r->employee_id, 'cycle_id' => $r->cycle_id, 'review_id' => $r->id], $r->id);
+            $this->notifier->notifyOnce($hrId, 'performance_submitted', $today, ['employee_id' => $r->employee_id, 'cycle_id' => $r->cycle_id, 'review_id' => $r->id], self::noticeRef($r));
         }
 
         return self::row($r, self::raterName($r->rater_id));
+    }
+
+    /** Per version: a review returned and handed in again on one day is a notice of its own. */
+    private static function noticeRef(PerformanceReview $r): string
+    {
+        return (string) Uuid::uuid5((string) $r->id, (string) $r->version);
     }
 
     /** @return array<string, mixed> */
@@ -160,8 +167,7 @@ final class PerformanceReviews
             return $r;
         });
         if (in_array($r->rater_id, $this->holders->userIds('performance.rate.own'), true)) {
-            // notifyOnce keys on (user, type, date, ref): a second return of the same review on the same day adds no second row
-            $this->notifier->notifyOnce($r->rater_id, 'performance_returned', now('Africa/Cairo')->toDateString(), ['employee_id' => $r->employee_id, 'cycle_id' => $r->cycle_id, 'review_id' => $r->id], $r->id);
+            $this->notifier->notifyOnce($r->rater_id, 'performance_returned', now('Africa/Cairo')->toDateString(), ['employee_id' => $r->employee_id, 'cycle_id' => $r->cycle_id, 'review_id' => $r->id], self::noticeRef($r));
         }
 
         return self::row($r, self::raterName($r->rater_id));

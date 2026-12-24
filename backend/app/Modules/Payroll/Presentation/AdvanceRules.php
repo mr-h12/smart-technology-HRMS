@@ -18,6 +18,9 @@ final class AdvanceRules
 
     private const DEDUCT = ['nullable', 'boolean'];
 
+    /** Made once per form by the client and sent again with a retry (coding standards §8). */
+    public const KEY = ['required', 'uuid'];
+
     private const NOTE = ['nullable', 'string', 'max:500'];
 
     private const REASON = ['required', 'string', 'max:500'];
@@ -39,7 +42,7 @@ final class AdvanceRules
     /** @return array<string, array<mixed>> */
     public static function add(): array
     {
-        return ['date' => self::DATE, 'amount' => self::amount(), 'installments' => self::INSTALLMENTS, 'note' => self::NOTE, 'due_date' => self::DUE, 'deduct_from_salary' => self::DEDUCT];
+        return ['idempotency_key' => self::KEY, 'date' => self::DATE, 'amount' => self::amount(), 'installments' => self::INSTALLMENTS, 'note' => self::NOTE, 'due_date' => self::DUE, 'deduct_from_salary' => self::DEDUCT];
     }
 
     /** @return array<string, array<mixed>> exactly one of `advance_id` (a manual advance or plan row) or `day` (a day advance without a row yet) */
@@ -57,7 +60,7 @@ final class AdvanceRules
     /** @return array<string, array<mixed>> */
     public static function repayment(): array
     {
-        return [...self::target(), 'date' => self::DATE, 'amount' => self::amount(), 'note' => self::NOTE];
+        return ['idempotency_key' => self::KEY, ...self::target(), 'date' => self::DATE, 'amount' => self::amount(), 'note' => self::NOTE];
     }
 
     /** @return array<string, array<mixed>> */

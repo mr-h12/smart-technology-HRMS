@@ -98,8 +98,8 @@ class SiteManagerAccountTest extends TestCase
 
         $this->assertDatabaseHas('audit_log', ['event' => 'USER_CREATED', 'entity_type' => 'users', 'entity_id' => $userId]);
         $link = DB::table('audit_log')->where(['event' => 'UPDATED', 'entity_type' => 'employees', 'entity_id' => $self])->sole();
-        $this->assertSame(['user_id' => null], json_decode((string) $link->old_values, true));
-        $this->assertSame(['user_id' => $userId], json_decode((string) $link->new_values, true));
+        $this->assertSame(['user_id' => null, 'version' => 1], json_decode((string) $link->old_values, true));
+        $this->assertSame(['user_id' => $userId, 'version' => 2], json_decode((string) $link->new_values, true));
         $this->assertEqualsCanonicalizing([$s1, $s2], DB::table('audit_log')->where('event', 'SITE_MANAGERS_UPDATED')->pluck('entity_id')->all());
         $this->assertSame(1, DB::table('audit_log')->where(['event' => 'CREATED', 'entity_type' => 'employee_manager_assignments'])->count());
         foreach (['%password%', '%'.self::PASSWORD.'%'] as $like) {

@@ -25,3 +25,12 @@ export const OFF = 'bg-muted-foreground/10'
  */
 export const asciiDigits = (v: string) =>
   v.replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) - (c < '۰' ? 0x660 : 0x6f0))).replace(/٫/g, '.')
+
+/**
+ * A new form id per form: the API returns the first answer for a repeat, so a double tap or a retry adds one worker (owner, 2026-11-19).
+ * A v4 UUID either way: crypto.randomUUID needs a secure context (HTTPS or localhost) and a recent browser, getRandomValues works on plain
+ * HTTP and old phones too, and the API validates the id as a UUID (review of #72, Youssef 2026-11-19).
+ */
+export const newRequestId = (): string =>
+  globalThis.crypto?.randomUUID?.() ??
+  '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16))

@@ -118,7 +118,7 @@ class PayrollSiteFilterTest extends TestCase
         $this->freeze();
         $version = PayrollPeriod::sole()->version;
         foreach ([[$this->e[0], '1000'], [$this->e[1], '500']] as [$id, $amount]) {
-            $this->postJson(self::URL.'/payments', ['version' => $version, 'employee_id' => $id, 'amount' => $amount, 'paid_on' => '2026-11-05', 'method' => 'cash'])->assertOk();
+            $this->postJson(self::URL.'/payments', ['idempotency_key' => fake()->uuid(), 'version' => $version, 'employee_id' => $id, 'amount' => $amount, 'paid_on' => '2026-11-05', 'method' => 'cash'])->assertOk();
         }
 
         $all = $this->getJson(self::URL)->assertOk()->json('data');

@@ -31,8 +31,8 @@ class AuditLogTest extends TestCase
         $dev = $this->signIn('developer');
         $this->patchJson("/api/v1/employees/$id", ['name_ar' => 'أحمد محمد'])->assertOk();
         $upd = DB::table('audit_log')->where(['entity_id' => $id, 'event' => 'UPDATED'])->first();
-        $this->assertSame(['name_ar' => 'أحمد علي'], json_decode($upd->old_values, true));
-        $this->assertSame(['name_ar' => 'أحمد محمد'], json_decode($upd->new_values, true));
+        $this->assertSame(['name_ar' => 'أحمد علي', 'version' => 1], json_decode($upd->old_values, true));
+        $this->assertSame(['name_ar' => 'أحمد محمد', 'version' => 2], json_decode($upd->new_values, true));
         $this->assertSame($dev->id, DB::table('employees')->where('id', $id)->value('updated_by'));
 
         $this->deleteJson("/api/v1/employees/$id")->assertNoContent();

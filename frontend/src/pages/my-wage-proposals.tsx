@@ -1,3 +1,4 @@
+import { newRequestId } from '@/lib/utils'
 import { HandCoins, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -15,7 +16,6 @@ import { Input, Textarea } from '@/components/ui/input'
 import { useAuth } from '@/lib/auth'
 import { WAGE_PATTERN } from '@/lib/day-sheet'
 import { useApi, useList, useSave } from '@/lib/query'
-import { newRequestId } from './site-day-add'
 
 /** A row of `GET /employees/wage-proposals/mine`: no figure in the list (Youssef, 2026-11-19); the amounts come with the opened request. */
 export type MyProposalRow = {

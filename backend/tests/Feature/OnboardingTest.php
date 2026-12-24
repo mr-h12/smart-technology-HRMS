@@ -85,7 +85,7 @@ final class OnboardingTest extends TestCase
             ->assertJsonPath('error.details.0.field', 'employee_id');   // «تعيين» from accepted only
         $this->postJson("/api/v1/candidates/{$c['id']}/stage", ['status' => 'hired', 'version' => 2])->assertStatus(422);   // only through «تعيين»
         $this->postJson("/api/v1/candidates/{$c['id']}/stage", ['status' => 'accepted', 'version' => 2])->assertOk()->assertJsonPath('data.version', 3);
-        $this->getJson('/api/v1/candidates?status=accepted')->assertOk()->assertJsonCount(1, 'data.items');
+        $this->getJson('/api/v1/candidates?status=accepted')->assertOk()->assertJsonCount(1, 'data');
 
         $this->postJson("/api/v1/candidates/{$c['id']}/hired", ['employee_id' => $this->emp, 'version' => 3])->assertOk()
             ->assertJsonPath('data.status', 'hired')->assertJsonPath('data.employee_id', $this->emp);
@@ -118,7 +118,7 @@ final class OnboardingTest extends TestCase
         $job = $this->job();
         $this->postJson('/api/v1/candidates', [...$this->candidate(), 'job_id' => $job])->assertCreated();
         $this->signIn('ceo');
-        $this->getJson('/api/v1/candidates')->assertOk()->assertJsonCount(1, 'data.items');
+        $this->getJson('/api/v1/candidates')->assertOk()->assertJsonCount(1, 'data');
         $this->postJson('/api/v1/candidates', [...$this->candidate(), 'job_id' => $job])->assertForbidden();
         $this->actingAs($this->managerOf($this->workSite()), 'api')->getJson('/api/v1/candidates')->assertForbidden();
     }

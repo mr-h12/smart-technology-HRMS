@@ -6,10 +6,11 @@ import { toast } from 'sonner'
 import { PageHeader } from '@/components/common/PageHeader'
 import { RowActions } from '@/components/common/RowActions'
 import { StatusBadge } from '@/components/common/StatusBadge'
-import { type Errs, Field, FormDialog, localName, type Row, SelectField, selectCls, TextField } from '@/components/form'
+import { ErrorBanner, type Errs, Field, FormDialog, localName, type Row, SelectField, selectCls, TextField } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/misc'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAuth } from '@/lib/auth'
 import { useApi, useSave } from '@/lib/query'
@@ -247,11 +248,19 @@ function RosterCard({ cycle, title }: { cycle: Cycle; title: string }) {
 function ReviewDialog({ cycle, row, hr, keys, onClose }: { cycle: Cycle; row: RosterRow; hr: boolean; keys: string[]; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const save = useSave()
-  const { data } = useApi<{ items: Criterion[] }>(`${PATH}/criteria`)
+  const { data, err } = useApi<{ items: Criterion[] }>(`${PATH}/criteria`)
   const criteria = (data?.items ?? []).filter((c) => c.active).sort((a, b) => a.sort - b.sort)
   const r = row.review
   const reason = hr && r?.status === 'approved'
-  if (!data) return null
+  if (!data)
+    return (
+      <Dialog open onOpenChange={(o) => !o && onClose()}>
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader><DialogTitle>{t(r ? 'performance.edit' : 'performance.rate')}</DialogTitle></DialogHeader>
+          <DialogBody>{err ? <ErrorBanner err={err} shown={[]} /> : <Skeleton className="h-40" />}</DialogBody>
+        </DialogContent>
+      </Dialog>
+    )
   const was = Object.fromEntries((r?.scores ?? []).map((s) => [`c_${s.criterion_id}`, String(s.score)]))
   const init: Row = { ...Object.fromEntries(criteria.map((c) => [`c_${c.id}`, was[`c_${c.id}`] ?? ''])), note: r?.note ?? '', edit_reason: '' }
   const avg = (f: Row) => {

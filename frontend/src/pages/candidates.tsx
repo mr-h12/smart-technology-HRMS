@@ -7,16 +7,17 @@ import { FilterSelect } from '@/components/common/Filters'
 import { PageHeader } from '@/components/common/PageHeader'
 import { RowActions } from '@/components/common/RowActions'
 import { StatusBadge } from '@/components/common/StatusBadge'
-import { type Controlled, type Errs, Field, FormDialog, type Row, SelectField, TextField, useMoney } from '@/components/form'
+import { type Controlled, ErrorBanner, type Errs, Field, FormDialog, type Row, SelectField, TextField, useMoney } from '@/components/form'
 import { canUsePdf, downloadFile, PdfPanel } from '@/components/PdfPanel'
 import { SegmentedControl } from '@/components/layout/SegmentedControl'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/misc'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAuth } from '@/lib/auth'
-import { useApi, useSave } from '@/lib/query'
-import { ListCard } from './sites'
+import { useApi, useList, usePagedList, useSave } from '@/lib/query'
+import { ListCard, PAGE } from './sites'
 
 export const CANDIDATE_STATUSES = ['applied', 'interview', 'offered', 'accepted', 'hired', 'rejected', 'declined'] as const
 type Status = (typeof CANDIDATE_STATUSES)[number]
@@ -50,6 +51,7 @@ export type HireFrom = { candidate: Pick<Candidate, 'id' | 'name_ar' | 'gender' 
 
 export const CANDIDATES_PATH = '/candidates'
 const JOBS_PATH = '/jobs'
+const ALL_JOBS = `${JOBS_PATH}?per_page=100` // the whole list, for the selects
 const TONE: Record<Status, 'info' | 'success' | 'neutral' | 'warning'> = { applied: 'neutral', interview: 'info', offered: 'info', accepted: 'warning', hired: 'success', rejected: 'neutral', declined: 'neutral' }
 const FIELDS = ['name_ar', 'gender', 'phone', 'address', 'job_id', 'note', 'salary', 'start_date', 'reply_by']
 const toastErr = (e: unknown) => toast.error(e instanceof Error ? e.message : String(e))
@@ -83,15 +85,14 @@ function JobsPanel({ onCandidates }: { onCandidates: (jobId: string) => void }) 
   const { can } = useAuth()
   const manage = can('candidate.manage')
   const save = useSave()
-  const { data, err, ready } = useApi<{ items: Job[] }>(JOBS_PATH)
+  const { rows, err, loading, page } = usePagedList<Job>(JOBS_PATH, PAGE)
   const [edit, setEdit] = useState<Job>()
-  const rows = data?.items ?? []
   const act = (j: Job, body: Row | null) =>
     (body ? save(`${JOBS_PATH}/${j.id}`, { method: 'PATCH', body: { ...body, version: j.version } }, [JOBS_PATH]) : save(`${JOBS_PATH}/${j.id}`, { method: 'DELETE', body: { version: j.version } }, [JOBS_PATH]))
       .catch(toastErr)
   return (
     <>
-      <ListCard title={t('jobs.list')} description={t('jobs.listHint')} action={manage && <JobDialog />} err={err} loading={!ready} empty={!rows.length} icon={Briefcase}>
+      <ListCard title={t('jobs.list')} description={t('jobs.listHint')} action={manage && <JobDialog />} err={err} loading={loading} empty={!rows.length} icon={Briefcase} page={page}>
         <Table>
           <TableHeader>
             <TableRow>
@@ -181,14 +182,14 @@ function CandidatesPanel({ job, setJob }: { job: string; setJob: (id: string) =>
   const save = useSave()
   const [status, setStatus] = useState('')
   const qs = new URLSearchParams({ ...(status && { status }), ...(job && { job_id: job }) })
-  const { data, err, ready } = useApi<{ items: Candidate[] }>(`${CANDIDATES_PATH}${qs.size ? `?${qs}` : ''}`)
-  const { data: jobs } = useApi<{ items: Job[] }>(JOBS_PATH)
+  const { rows, err, loading, page } = usePagedList<Candidate>(`${CANDIDATES_PATH}${qs.size ? `?${qs}` : ''}`, PAGE)
+  const jobList = useList(ALL_JOBS)
+  const jobs = jobList.rows as unknown as Job[]
   const [edit, setEdit] = useState<Candidate>()
   const [offer, setOffer] = useState<Candidate>()
   const [details, setDetails] = useState<Candidate>()
   const [move, setMove] = useState<{ c: Candidate; to: Status }>()
-  const rows = data?.items ?? []
-  const typeOf = (c: Candidate) => jobs?.items.find((j) => j.id === c.job_id)?.employee_type
+  const typeOf = (c: Candidate) => jobs.find((j) => j.id === c.job_id)?.employee_type
   const go = (c: Candidate, to: Status) => {
     if (to === 'offered' || to === 'rejected' || to === 'declined') return setMove({ c, to })
     save<Row>(`${CANDIDATES_PATH}/${c.id}/stage`, { body: { status: to, version: c.version } }, [CANDIDATES_PATH, JOBS_PATH])
@@ -201,9 +202,9 @@ function CandidatesPanel({ job, setJob }: { job: string; setJob: (id: string) =>
     <>
       <div className="flex flex-wrap gap-2">
         <FilterSelect value={status} onChange={setStatus} label={t('candidates.field.status')} allLabel={t('candidates.all')} options={CANDIDATE_STATUSES.map((s) => [s, t(`candidates.status.${s}`)])} />
-        <FilterSelect value={job} onChange={setJob} label={t('candidates.field.job')} allLabel={t('candidates.allJobs')} options={(jobs?.items ?? []).map((j) => [j.id, j.title])} />
+        <FilterSelect value={job} onChange={setJob} label={t('candidates.field.job')} allLabel={t('candidates.allJobs')} options={jobs.map((j) => [j.id, j.title])} />
       </div>
-      <ListCard title={t('candidates.list')} description={t('candidates.listHint')} action={manage && <CandidateDialog jobs={jobs?.items ?? []} />} err={err} loading={!ready} empty={!rows.length} icon={UserPlus}>
+      <ListCard title={t('candidates.list')} description={t('candidates.listHint')} action={manage && <CandidateDialog jobs={jobs} />} err={err ?? jobList.err} loading={loading} empty={!rows.length} icon={UserPlus} page={page}>
         <Table>
           <TableHeader>
             <TableRow>
@@ -250,7 +251,7 @@ function CandidatesPanel({ job, setJob }: { job: string; setJob: (id: string) =>
           </TableBody>
         </Table>
       </ListCard>
-      {edit && <CandidateDialog jobs={jobs?.items ?? []} candidate={edit} open onOpenChange={() => setEdit(undefined)} />}
+      {edit && <CandidateDialog jobs={jobs} candidate={edit} open onOpenChange={() => setEdit(undefined)} />}
       {move && <StageDialog {...move} onClose={() => setMove(undefined)} />}
       {details && <DetailsDialog candidate={rows.find((r) => r.id === details.id) ?? details} onClose={() => setDetails(undefined)} />}
       <Dialog open={!!offer} onOpenChange={(o) => !o && setOffer(undefined)}>
@@ -378,7 +379,7 @@ function DetailsDialog({ candidate: c, onClose }: { candidate: Candidate; onClos
   const manage = can('candidate.manage') && c.status !== 'hired'
   const save = useSave()
   const path = `${CANDIDATES_PATH}/${c.id}/interviews`
-  const { data } = useApi<{ items: Interview[] }>(path)
+  const { data, err } = useApi<{ items: Interview[] }>(path)
   const [edit, setEdit] = useState<Interview | 'new'>()
   const input = useRef<HTMLInputElement>(null)
   const upload = (file: File) => {
@@ -419,7 +420,8 @@ function DetailsDialog({ candidate: c, onClose }: { candidate: Candidate; onClos
               <h3 className="font-semibold">{t('interviews.title')}</h3>
               {manage && <Button type="button" variant="outline" size="sm" onClick={() => setEdit('new')}>{t('interviews.add')}</Button>}
             </div>
-            {!data?.items.length ? (
+            <ErrorBanner err={err} shown={[]} />
+            {!data ? !err && <Skeleton className="h-16" /> : !data.items.length ? (
               <p className="text-sm text-muted-foreground">{t('interviews.empty')}</p>
             ) : (
               <ul className="divide-y rounded-lg border text-sm">

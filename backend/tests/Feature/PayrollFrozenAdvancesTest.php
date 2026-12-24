@@ -78,9 +78,9 @@ class PayrollFrozenAdvancesTest extends TestCase
         $before = [EmployeeAdvance::count(), AdvanceRepayment::count()];
 
         $res = match ($how) {
-            'add' => $this->postJson("{$url}/advances", ['date' => '2026-10-12', 'amount' => '30', 'installments' => 1]),
+            'add' => $this->postJson("{$url}/advances", ['idempotency_key' => fake()->uuid(), 'date' => '2026-10-12', 'amount' => '30', 'installments' => 1]),
             'plan' => $this->putJson("{$url}/plan", ['advance_id' => $a, 'installments' => 2, 'version' => 1]),
-            'repay' => $this->postJson("{$url}/repayments", ['advance_id' => $a, 'date' => '2026-10-25', 'amount' => '5']),
+            'repay' => $this->postJson("{$url}/repayments", ['idempotency_key' => fake()->uuid(), 'advance_id' => $a, 'date' => '2026-10-25', 'amount' => '5']),
             'deleteAdvance' => $this->deleteJson("{$url}/advances/{$plain}", ['reason' => 'x', 'version' => 1]),
             'deleteRepayment' => $this->deleteJson("{$url}/repayments/{$r}", ['reason' => 'x', 'version' => 1]),
         };

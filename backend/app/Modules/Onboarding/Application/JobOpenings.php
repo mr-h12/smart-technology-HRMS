@@ -8,6 +8,7 @@ use App\Modules\Onboarding\Infrastructure\Eloquent\Candidate;
 use App\Modules\Onboarding\Infrastructure\Eloquent\JobOpening;
 use App\Modules\Sites\Infrastructure\Eloquent\Site;
 use App\Support\Database\ConcurrencyConflict;
+use App\Support\Http\Paginates;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,13 +19,13 @@ use Illuminate\Validation\ValidationException;
  */
 final class JobOpenings
 {
-    /** @return list<array<string, mixed>> open first, then newest */
-    public function all(?string $status = null): array
-    {
-        $jobs = JobOpening::query()->when($status, fn ($q, $s) => $q->where('status', $s))
-            ->orderByRaw("status = 'open' desc")->orderByDesc('created_at')->orderByDesc('id')->get();
+    use Paginates;
 
-        return self::rows(array_values($jobs->all()));
+    /** @return array{data: list<array<string, mixed>>, pagination: array{page: int, per_page: int, total: int, total_pages: int, has_next_page: bool, has_previous_page: bool}} open first, then newest */
+    public function list(?string $status, int $perPage): array
+    {
+        return $this->page(JobOpening::query()->when($status, fn ($q, $s) => $q->where('status', $s))
+            ->orderByRaw("status = 'open' desc")->orderByDesc('created_at')->orderByDesc('id'), $perPage, rows: self::rows(...));
     }
 
     /** @return array<string, mixed> */

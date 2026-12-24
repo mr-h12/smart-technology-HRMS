@@ -47,7 +47,11 @@ final class OverdueNotifications
         $arrivedBefore = Carbon::parse($this->cutoff($today), 'Africa/Cairo')->addDay()->utc();
         $byType = [];
         foreach ($mine()->whereIn('type', self::WAITING)->where('created_at', '<', $arrivedBefore)->get(['id', 'type', 'ref', 'data']) as $n) {
-            $key = $n->type === 'attendance_request_created' ? (string) ($n->data['request_id'] ?? '') : (string) $n->ref;
+            $key = (string) match ($n->type) {
+                'attendance_request_created' => $n->data['request_id'] ?? '',
+                'leave_cashout_requested' => $n->data['decision_id'] ?? '',
+                default => $n->ref,
+            };
             $byType[$n->type][$key][] = (string) $n->id;
         }
         foreach ($byType as $type => $refs) {
