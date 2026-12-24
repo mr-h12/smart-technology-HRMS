@@ -8,7 +8,8 @@ Smart Technology runs HR and payroll today on 6 hand-built Excel workbooks (anal
 |---|---|
 | Team / delivery | 2 full-stack devs; 4 monthly releases, each goes straight to production |
 | Stack | Mirror the CRM (`docs/adr/0001-mirror-crm-stack.md`): Laravel 13 / PHP 8.4, PostgreSQL 17, Redis, `/api/v1`, UUIDv7, modular + deptrac, PHPUnit, CRM-style RBAC + audit log, browsershot PDFs. Frontend: the demo's look + react-i18next |
-| Hosting | Client's on-prem server, delivered as **Docker**. ⚠️ **Backups are NOT set up: manual until the owner confirms. Keep this warning visible in the release notes and the developer console.** |
+| Hosting | Client's on-prem server, delivered as **Docker** (`docs/deployment.md`), with one encrypted backup a day (owner, 2026-12-24) |
+| Licence | The server version is licensed for one server. Without a licence for it: 14 days under a notice on every page, then nobody can sign in until one is entered; no end date; data, backups and jobs are never touched (owner, 2026-12-24; module `Licence`, `docs/deployment.md`). The company's own mark on the screens is put off (owner, 2026-12-24) |
 | Language | Arabic + English (RTL/LTR) |
 | Users | 7 accounts: 1 CEO, 1 HR, 5 managers. **Most employees have no account;** a site manager's account may be linked to their employee record. Developer and HR add accounts (R22; HR within its reach) |
 | Roles | Developer (super-admin) > CEO > HR > Manager. HR can edit everything a manager enters |
