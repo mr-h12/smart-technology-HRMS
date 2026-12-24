@@ -221,7 +221,7 @@ final class AdvanceWrites
                 throw new AdvanceRefused('repayment_exceeds_balance');
             }
             AdvanceRepayment::create(['employee_id' => $employeeId, 'advance_id' => $row->id, 'date' => $date, 'amount' => $amount, 'note' => $note, 'version' => 1, 'idempotency_key' => $key]);
-            if ($this->ledger->overpaid($employeeId, (string) $row->id)) {
+            if (isset($this->ledger->overpaid($employeeId)[(string) $row->id])) {
                 throw new AdvanceRefused('repayment_exceeds_balance');
             }
         });
@@ -261,7 +261,7 @@ final class AdvanceWrites
     }
 
     /**
-     * The common frame: lock, apply $change, then require every Advances override to stay within the balance and every period whose deduction it altered to be open. A refusal rolls everything back.
+     * The common frame: lock, apply $change, then require every Advances override to stay within the balance, no advance to be paid more than its amount and every period whose deduction it altered to be open. A refusal rolls everything back.
      *
      * @return array<string, mixed>
      */
@@ -270,9 +270,11 @@ final class AdvanceWrites
         return DB::transaction(function () use ($employeeId, $change): array {
             self::lock($employeeId);
             $before = $this->ledger->deductionsByPeriod($employeeId);
+            $overpaid = $this->ledger->overpaid($employeeId);
             $change();
             $after = $this->ledger->deductionsByPeriod($employeeId);
             $this->ledger->assertOverridesWithinBalance($employeeId);
+            $this->ledger->assertNotMoreOverpaid($employeeId, $overpaid);
             AdvanceLedger::assertChangedPeriodsOpen($before, $after, PayrollGuard::assertOpen(...));
 
             return $this->ledger->ledger($employeeId, now('Africa/Cairo')->toDateString());

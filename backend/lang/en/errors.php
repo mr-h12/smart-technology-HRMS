@@ -32,6 +32,7 @@ return [
     'repayment_exceeds_balance' => 'The repayment is more than what is still owed on that date.',
     'advance_removed_from_day' => 'Advance removed from the day',
     'advance_over_limit' => 'The advance goes over the limit: the employee would owe :owed and the limit is :limit.',
+    'advance_overpaid' => 'This change would make the salary deductions and the cash repaid come to more than the advance. Delete the extra repayment first.',
     'advance_has_repayments' => 'Delete the repayments of this advance first.',
     'advances_override_exceeds_balance' => 'The manual Advances amount on the payroll sheet cannot be more than the employee owes by the end of that period. Revert or lower it first.',
     'concurrency_conflict' => 'Someone else changed this record. Load the latest version and try again.',

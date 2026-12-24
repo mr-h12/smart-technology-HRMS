@@ -7,7 +7,7 @@ import { ADVANCES, addsUp, type Advance, ledgerPath, repayKind, sumMoney, previe
 import { ApiError } from '@/lib/api'
 import { useApi, useIdempotencyKey, useSave } from '@/lib/query'
 
-const REFUSALS = ['repayment_exceeds_balance', 'employee_not_employed', 'advance_has_repayments', 'date_out_of_range', 'due_date_before_advance', 'advances_override_exceeds_balance']
+const REFUSALS = ['repayment_exceeds_balance', 'employee_not_employed', 'advance_has_repayments', 'advance_overpaid', 'date_out_of_range', 'due_date_before_advance', 'advances_override_exceeds_balance']
 /** The «الخصم من المرتب» shortcut: on is the default; off makes every open installment a cash one. */
 function DeductSwitch({ on, set, mixed }: { on: boolean; set: (v: boolean) => void; mixed?: boolean }) {
   const { t } = useTranslation()

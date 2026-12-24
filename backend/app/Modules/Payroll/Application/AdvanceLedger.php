@@ -95,24 +95,43 @@ final class AdvanceLedger
     }
 
     /**
-     * Whether an advance was repaid, whatever the dates, more than it is with what the salary deducts: a repayment dated before another
-     * one fits the balance on its own date and still pays the same money twice.
+     * The employee's advances that are paid more than their amount, by key, and by how much: what the salary deducts in every period plus
+     * all the repayments, whatever their dates. A repayment dated before another one fits the balance on its own date and still pays twice.
+     *
+     * @return array<string, numeric-string>
+     *
+     * @throws ModelNotFoundException
      */
-    public function overpaid(string $employeeId, string $advanceId): bool
+    public function overpaid(string $employeeId): array
     {
         $employee = $this->roster->find($employeeId, true) ?? throw new ModelNotFoundException;
         $advances = $this->load([$employeeId], null)[$employeeId] ?? [];
-        $paid = '0';
-        foreach ($this->walk($employee, $advances, $this->overrides([$employeeId])[$employeeId] ?? [], null) as $c) {
-            $paid = $c['key'] === $advanceId ? bcadd($paid, $c['deducted'], 6) : $paid;
-        }
+        $over = [];
         foreach ($advances as $a) {
-            if ($a['key'] === $advanceId) {
-                return bccomp(bcadd($paid, self::repaidBy($a, '9999-12-31'), 6), $a['amount'], 6) > 0;
-            }
+            $over[$a['key']] = bcsub(self::repaidBy($a, '9999-12-31'), $a['amount'], 6);
+        }
+        foreach ($this->walk($employee, $advances, $this->overrides([$employeeId])[$employeeId] ?? [], null) as $c) {
+            $over[$c['key']] = bcadd($over[$c['key']], $c['deducted'], 6);
         }
 
-        return false;
+        return array_filter($over, fn (string $x) => bccomp($x, '0', 6) > 0);
+    }
+
+    /**
+     * A write may not make an advance overpaid, nor more overpaid than it was: one that lowers an old excess passes. Call it inside the
+     * write's transaction, after the change.
+     *
+     * @param  array<string, numeric-string>  $before  overpaid() before the change
+     *
+     * @throws AdvanceRefused advance_overpaid
+     */
+    public function assertNotMoreOverpaid(string $employeeId, array $before): void
+    {
+        foreach ($this->overpaid($employeeId) as $key => $excess) {
+            if (bccomp($excess, $before[$key] ?? '0', 6) > 0) {
+                throw new AdvanceRefused('advance_overpaid');
+            }
+        }
     }
 
     /**

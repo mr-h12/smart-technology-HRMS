@@ -253,7 +253,7 @@ final class PayrollSheet
      *
      * @throws ValidationException when the type's line has no such component, or for the insurance share HR types (no fixed amount)
      * @throws ConcurrencyConflict when the component already has a live override
-     * @throws AdvanceRefused when an Advances override is above what the employee owes by the period's end
+     * @throws AdvanceRefused when an Advances override is above what the employee owes by the period's end, or pays an advance more than its amount
      * @throws ModelNotFoundException
      */
     public function addOverride(Period $p, string $employeeId, string $component, string $amount, string $reason): array
@@ -275,12 +275,16 @@ final class PayrollSheet
                         throw new AdvanceRefused('advances_override_exceeds_balance');
                     }
                     $before = $this->advances->deductionsByPeriod($employeeId);
+                    $overpaid = $this->advances->overpaid($employeeId);
                 }
                 PayrollOverride::create([
                     'employee_id' => $employeeId, 'employee_type' => $p->group->value, 'period_start' => $p->start,
                     'component' => $component, 'amount' => $amount, 'reason' => $reason, 'computed_at_override' => $computed,
                 ]);
-                isset($before) && $this->assertOtherPeriodsOpen($employeeId, $before, $p);
+                if (isset($before, $overpaid)) {
+                    $this->advances->assertNotMoreOverpaid($employeeId, $overpaid);
+                    $this->assertOtherPeriodsOpen($employeeId, $before, $p);
+                }
             });
         } catch (UniqueConstraintViolationException) {
             throw new ConcurrencyConflict;
@@ -306,13 +310,17 @@ final class PayrollSheet
             $advances && AdvanceWrites::lock($employeeId);
             PayrollGuard::assertOpen($p);
             $before = $advances ? $this->advances->deductionsByPeriod($employeeId) : null;
+            $overpaid = $advances ? $this->advances->overpaid($employeeId) : [];
             $override = PayrollOverride::where(['id' => $overrideId, 'employee_id' => $employeeId, 'employee_type' => $p->group->value, 'period_start' => $p->start])
                 ->lockForUpdate()->firstOrFail();
             $override->revert_reason = $reason;
             $override->version = $override->version + 1;
             $override->save();
             $override->delete();
-            $before === null || $this->assertOtherPeriodsOpen($employeeId, $before, $p);
+            if ($before !== null) {
+                $this->advances->assertNotMoreOverpaid($employeeId, $overpaid);
+                $this->assertOtherPeriodsOpen($employeeId, $before, $p);
+            }
         });
 
         return $this->employee($p, $employeeId);

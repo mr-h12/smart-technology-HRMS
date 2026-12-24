@@ -6,6 +6,7 @@ use App\Modules\Attendance\Domain\Period;
 use App\Modules\Employees\Application\EmployeeRoster;
 use App\Modules\Employees\Domain\EmployeeType;
 use App\Modules\Payroll\Application\AdvanceLedger;
+use App\Modules\Payroll\Application\AdvanceWrites;
 use App\Modules\Payroll\Infrastructure\Eloquent\EmployeeAdvance;
 use App\Modules\Payroll\Infrastructure\Eloquent\PayrollOverride;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,6 +46,25 @@ class AdvanceOverrideTest extends TestCase
 
         $this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '100', 'reason' => 'Settle it'])
             ->assertCreated()->assertJsonPath('data.components.advances.final', '100.000000');
+    }
+
+    public function test_an_override_or_its_revert_cannot_take_again_what_was_repaid_later(): void
+    {
+        $e = $this->employee('office');
+        $writes = app(AdvanceWrites::class);
+        $a = $writes->addAdvance($e, '2026-10-10', '1000', 2, null)['advances'][0];
+        $writes->addRepayment($e, $a['id'], null, '2026-11-05', '500', null);
+
+        // 1000 is owed by October's end, but 500 of it came in on November 5th
+        $this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '1000', 'reason' => 'x'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'advance_overpaid');
+        $this->assertSame(0, PayrollOverride::count());
+
+        $this->postJson(self::OCTOBER."{$e}/overrides", ['component' => 'advances', 'amount' => '200', 'reason' => 'x'])->assertCreated();
+        $writes->addRepayment($e, $a['id'], null, '2026-11-05', '300', null);
+        $id = PayrollOverride::sole()->id;
+        $this->deleteJson(self::OCTOBER."{$e}/overrides/{$id}", ['reason' => 'x'])->assertStatus(422)->assertJsonPath('error.code', 'advance_overpaid');
+        $this->assertSame(1, PayrollOverride::count());
     }
 
     public function test_an_employee_with_no_ledger_row_cannot_be_overridden_above_zero(): void

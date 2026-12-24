@@ -2217,6 +2217,7 @@
       "concurrency_conflict": "Someone else changed this record; the latest version is loaded. Check it and try again.",
       "repayment_exceeds_balance": "The repayment is more than the balance.",
       "employee_not_employed": "The employee was not employed on this date.",
+      "advance_overpaid": "This change would make the salary deductions and the cash repaid come to more than the advance. Delete the extra repayment first.",
       "advance_has_repayments": "Delete the repayments of this advance first.",
       "due_date_before_advance": "The due date cannot be before the advance date.",
       "date_out_of_range": "The date cannot be before the advance or in the future.",

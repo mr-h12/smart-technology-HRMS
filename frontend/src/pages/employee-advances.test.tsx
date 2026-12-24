@@ -448,6 +448,7 @@ test('a stale version (409) says so, reloads the ledger and keeps the dialog ope
 
 test.each([
   ['repayment_exceeds_balance', 'POST', '/repayments', 'تسجيل سداد', 'المبلغ الذي تكتبه أكبر من الرصيد.'],
+  ['advance_overpaid', 'DELETE', '/advances/a1', 'حذف', 'هذا التغيير يجعل المخصوم من المرتب مع المسدَّد نقدًا أكبر من مبلغ السلفة. احذف السداد الزائد أولاً.'],
   ['advance_has_repayments', 'DELETE', '/advances/a1', 'حذف', 'احذف عمليات سداد هذه السلفة أولاً.'],
 ])('a refused save (%s) keeps the dialog open with its message', async (code, method, tail, button, message) => {
   setup(ledger([fresh]), { [`${method} /api/v1/advances/employees/e1${tail}`]: refuse(422, code) })

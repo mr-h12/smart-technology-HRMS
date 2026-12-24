@@ -95,6 +95,16 @@ class AdvanceDayFollowsPlanTest extends TestCase
             ->assertStatus(422)->assertJsonPath('error.code', 'advances_override_exceeds_balance');
     }
 
+    public function test_lowering_a_day_advance_below_what_was_deducted_and_repaid_is_422(): void
+    {
+        $this->planned();   // 30 is deducted for October
+        app(AdvanceWrites::class)->addRepayment($this->e, null, self::DATE, '2026-10-27', '60', null);
+
+        // 60 in 3 deducts 20 for October, and 60 came in after it
+        $this->save('60', 1)->assertStatus(422)->assertJsonPath('error.code', 'advance_overpaid');
+        $this->assertSame('90.000000', DB::table('attendance_days')->where('employee_id', $this->e)->value('advance_amount'));
+    }
+
     public function test_the_schedule_follows_a_changed_amount(): void
     {
         $this->planned();
