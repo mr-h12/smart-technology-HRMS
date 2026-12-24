@@ -1,0 +1,26 @@
+# Known vulnerabilities in the packages. Apart from Checks: a new advisory must not turn an unrelated pull request red.
+name: Dependencies
+
+on:
+  schedule:
+    - cron: '0 6 * * 0'
+  workflow_dispatch:
+  pull_request:
+    paths: [backend/composer.lock, frontend/package-lock.json, .github/workflows/dependencies.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: PHP packages
+        run: docker run --rm -v "$PWD/backend:/app:ro" -w /app composer:2 composer audit --locked --abandoned=report
+      - name: Screens' packages
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: npm audit --package-lock-only --omit=dev
