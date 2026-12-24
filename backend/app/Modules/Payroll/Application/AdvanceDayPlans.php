@@ -28,6 +28,9 @@ final class AdvanceDayPlans
     /** @var WeakMap<AttendanceDay, array<string, array{period: Period, amount: numeric-string}>>|null the deductions before a planned day's write, per day model */
     private static ?WeakMap $before = null;
 
+    /** @var WeakMap<AttendanceDay, array<string, numeric-string>>|null AdvanceLedger::overpaid() before the write of a day whose advance changes */
+    private static ?WeakMap $overpaid = null;
+
     public function __construct(private readonly AdvanceLedger $ledger, private readonly AdvanceLimit $limit) {}
 
     /** After the day is written: a new or raised advance stays within the limit, and a lowered or cleared one may not leave an Advances override above what is owed. */
@@ -40,6 +43,11 @@ final class AdvanceDayPlans
         }
         if (bccomp($new, $day->getOriginal('deleted_at') === null ? $old : '0', 6) > 0) {
             $this->assertWithinLimit($day);
+        }
+        $overpaid = self::$overpaid[$day] ?? null;
+        if ($overpaid !== null) {
+            unset(self::$overpaid[$day]);
+            $this->ledger->assertNotMoreOverpaid((string) $day->employee_id, $overpaid);
         }
         $before = self::$before[$day] ?? null;
         if ($before !== null) {
@@ -88,6 +96,8 @@ final class AdvanceDayPlans
         }
         $employeeId = (string) $day->employee_id;
         AdvanceWrites::lock($employeeId);
+        self::$overpaid ??= new WeakMap;
+        self::$overpaid[$day] = $this->ledger->overpaid($employeeId);
         $plan = EmployeeAdvance::where(['employee_id' => $employeeId, 'source' => 'day', 'date' => (string) $day->date])->first();
         if ($plan === null) {
             return;

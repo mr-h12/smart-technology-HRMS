@@ -189,6 +189,37 @@ class AdvanceWritesTest extends TestCase
         $this->assertSame('0.000000', $ledger['balance']);
     }
 
+    public function test_a_later_plan_cannot_raise_the_deductions_above_what_repayments_left(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->writes()->addAdvance($e, '2026-10-10', '1000', 4, null)['advances'][0];
+        $this->writes()->addRepayment($e, $a['id'], null, '2026-11-30', '500', null);   // October and November deduct the other 500
+
+        try {
+            $this->writes()->setPlan($e, $a['id'], null, 1, $a['version']);
+            $this->fail('accepted');
+        } catch (AdvanceRefused $r) {
+            $this->assertSame('advance_overpaid', $r->reason);
+        }
+        $this->assertSame(4, EmployeeAdvance::findOrFail($a['id'])->installments);
+        // a longer plan deducts less, so it stays free
+        $this->assertSame(5, $this->writes()->setPlan($e, $a['id'], null, 5, $a['version'])['advances'][0]['installments']);
+    }
+
+    public function test_an_advance_already_overpaid_can_still_be_put_right(): void
+    {
+        $e = $this->employee('office');
+        $a = $this->writes()->addAdvance($e, '2026-11-01', '1000', 1, null)['advances'][0];
+        foreach (['2026-11-10' => '1000', '2026-11-20' => '700', '2026-11-21' => '100'] as $date => $amount) {   // as recorded before the rule
+            AdvanceRepayment::create(['employee_id' => $e, 'advance_id' => $a['id'], 'date' => $date, 'amount' => $amount, 'version' => 1]);
+        }
+        $extra = AdvanceRepayment::where('amount', '700')->firstOrFail();
+
+        $this->writes()->deleteRepayment($e, (string) $extra->id, 'x', 1);   // still 100 over, but less than before
+
+        $this->assertSame(2, AdvanceRepayment::count());
+    }
+
     /** A late entry for a period whose payroll is still open: the deduction makes room for the cash. */
     public function test_a_backdated_repayment_still_replaces_an_open_periods_deduction(): void
     {
