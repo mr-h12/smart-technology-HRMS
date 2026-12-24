@@ -50,9 +50,23 @@
 body:has(.hrms-help__launcher:not([hidden])) #page-content {
   padding-bottom: 5rem;
 }
-/* A bar stuck to the foot of the page keeps its buttons free. */
-body:has([data-tour='action-bar']) .hrms-help__launcher {
+body:has(.hrms-help--tight .hrms-help__launcher:not([hidden])) #page-content {
+  padding-bottom: 20rem;
+}
+/* Over a bar stuck to the foot of the page the launcher sits higher, and the room for it is above the bar. */
+body:has([data-tour='action-bar'], [data-tour='site-day-save']) .hrms-help__launcher {
   bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+body:has(.hrms-help__launcher:not([hidden])) #page-content:has([data-tour='action-bar'], [data-tour='site-day-save']) {
+  padding-bottom: 0;
+}
+body:has(.hrms-help__launcher:not([hidden])) :is([data-tour='action-bar'], [data-tour='site-day-save']) {
+  margin-top: 3.5rem;
+}
+@media (width < 40rem) {
+  body:has([data-tour='site-day-save']) .hrms-help__launcher {
+    bottom: calc(9rem + env(safe-area-inset-bottom));
+  }
 }
 
 .hrms-help__menu,

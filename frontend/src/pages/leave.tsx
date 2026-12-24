@@ -118,6 +118,9 @@ function Requests({ thisYear, highlight }: { thisYear: number; highlight: string
     }
   }
   const { kind, fields, status: statusCol } = useRequestColumns()
+  const { can } = useAuth()
+  // the help tour's hook: a request this reader may decide now, by the rule of the dialog's buttons
+  const decidable = (r: LeaveRequest) => (r.status === 'pending' && can('leave.decide')) || (r.status === 'escalated' && can('leave.decide_escalated'))
   const filter = (set: (v: string) => void) => (v: string) => {
     set(v)
     setPage(1)
@@ -135,6 +138,7 @@ function Requests({ thisYear, highlight }: { thisYear: number; highlight: string
         rowKey={(r) => r.id}
         to={(r) => `/leave?request=${r.id}`}
         current={(r) => r.id === highlight}
+        tour={(r) => (decidable(r) ? 'leave-pending' : undefined)}
         loading={loading}
         error={err}
         empty={{ icon: ClipboardList, title: t('leave.requests.empty') }}

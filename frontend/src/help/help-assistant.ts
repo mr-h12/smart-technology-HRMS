@@ -11,10 +11,14 @@ export type Step = {
   body: string
   /** The preferred side on the screen; another is used when the card does not fit there. */
   placement?: Placement
-  /** The step ends only when the user uses the element itself. */
-  waitForClick?: boolean
+  /** The step ends only when the user uses the element itself; a selector names the one thing inside it that ends the step. */
+  waitForClick?: boolean | string
+  /** The step is passed over while this selector is on the page: what it leads to is already open. */
+  unless?: string
   /** The page the step is on; the tour goes there first. */
   route?: string
+  /** Locale key: said, after a shorter wait, when the element depends on the data and is not there (no request to decide). */
+  missing?: string
 }
 
 export type Tour = {
@@ -46,6 +50,7 @@ type Side = Exclude<Placement, 'auto'>
 const PROGRESS = 'hrms.help.progress'
 const HIDDEN = 'hrms.help.hidden'
 const WAIT_MS = 8000
+const MISSING_MS = 4000
 const NOTICE_MS = 5000
 const PAD = 6 // the light around the element
 const GAP = 14 // from the light to the card
@@ -241,10 +246,10 @@ export function createHelpAssistant(host: Host): HelpAssistant {
     let drawn: { target: HTMLElement; update(): void; remove(): void } | null = null
     let frame = 0
     let timer = 0
-    const giveUp = () => end(host.t('help.skipped'))
+    const giveUp = () => end(host.t(step.missing ?? 'help.skipped'))
     const wait = () => {
       window.clearTimeout(timer)
-      timer = window.setTimeout(giveUp, WAIT_MS)
+      timer = window.setTimeout(giveUp, step.missing ? MISSING_MS : WAIT_MS)
     }
     const look = () => {
       frame = 0
@@ -255,6 +260,7 @@ export function createHelpAssistant(host: Host): HelpAssistant {
         wait()
       }
       if (drawn) return drawn.update()
+      if (step.unless && find(step.unless)) return move(1)
       const target = find(step.selector)
       if (!target) return
       window.clearTimeout(timer)
@@ -305,7 +311,7 @@ export function createHelpAssistant(host: Host): HelpAssistant {
     const body = el('div', 'hrms-help__body', card)
     body.id = 'hrms-help-body'
     el('p', '', body, host.t(step.body))
-    if (step.waitForClick) el('p', 'hrms-help__do', body, host.t('help.click'))
+    if (step.waitForClick === true) el('p', 'hrms-help__do', body, host.t('help.click'))
 
     const actions = el('div', 'hrms-help__actions', card)
     if (!step.waitForClick) button('hrms-help__next', actions, host.t(last ? 'help.done' : 'help.next'), () => move(1))
@@ -334,6 +340,8 @@ export function createHelpAssistant(host: Host): HelpAssistant {
       const at = place({ left, top, width, height }, { width: card.offsetWidth, height: card.offsetHeight }, screen, step.placement)
       px(light, { left, top, width, height })
       px(card, { left: at.left, top: at.top })
+      // the card lies over an element the user must use: the page gets room to scroll it clear (kept, so the two do not alternate)
+      if (step.waitForClick && !at.side) root.classList.add('hrms-help--tight')
       const [x, y, x2, y2] = [left, top, left + width, top + height].map((v) => `${Math.round(v)}px`)
       shade.style.setProperty('clip-path', `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x} ${y}, ${x2} ${y}, ${x2} ${y2}, ${x} ${y2}, ${x} ${y})`)
       arrow.dataset.side = at.side ?? 'none'
@@ -345,7 +353,7 @@ export function createHelpAssistant(host: Host): HelpAssistant {
     update()
     live.textContent = `${progress}. ${host.t(step.title)}`
     card.focus({ preventScroll: true })
-    return { target, update, remove: () => layer.remove() }
+    return { target, update, remove: () => { layer.remove(); root.classList.remove('hrms-help--tight') } }
   }
 
   // ---- events
@@ -353,7 +361,7 @@ export function createHelpAssistant(host: Host): HelpAssistant {
   function onClick(e: MouseEvent) {
     const step = run?.tour.steps[run.index]
     if (!step?.waitForClick || !(e.target instanceof Element)) return
-    const target = find(step.selector)
+    const target = find(typeof step.waitForClick === 'string' ? step.waitForClick : step.selector)
     if (target?.contains(e.target)) window.setTimeout(() => run?.tour.steps[run.index] === step && move(1))
   }
 

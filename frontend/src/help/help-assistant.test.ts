@@ -239,3 +239,32 @@ test('the card takes the side asked for when it fits, then one that does, and ne
     expect(top + card.height).toBeLessThanOrEqual(screen.height)
   }
 })
+
+test('a step names what is missing, after a shorter wait', async () => {
+  open({ tours: [{ ...TOURS[0], steps: [{ selector: '[data-tour="nowhere"]', title: 't', body: 'b', missing: 'none.waiting' }] }] })
+  await pick('look')
+  await vi.advanceTimersByTimeAsync(4000)
+  expect($('.hrms-help__notice')).toHaveTextContent('none.waiting')
+})
+
+test('a click step can end on one button inside its element, and is passed over when what it opens is there', async () => {
+  const picker = add('picker', 'div')
+  const [choice, go] = ['choice', 'go'].map((name) => picker.appendChild(add(name)))
+  add('open')
+  const steps = [
+    { selector: '[data-tour="picker"]', title: 'pick', body: 'b', waitForClick: '[data-tour="go"]', unless: '[data-tour="bulk"]' },
+    { selector: '[data-tour="open"]', title: 'opened', body: 'b' },
+  ]
+  open({ tours: [{ ...TOURS[0], steps }] })
+  await pick('look')
+  choice.click()
+  await settle()
+  expect(title()).toBe('pick')
+  go.click()
+  await settle()
+  expect(title()).toBe('opened')
+  $('.hrms-help__skip')!.click()
+  add('bulk')
+  await pick('look')
+  expect(title()).toBe('opened')
+})

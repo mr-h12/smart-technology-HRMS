@@ -278,7 +278,7 @@ export function SiteDayPage() {
   else
     body = (
       // engineers first, then the workers (owner, 2026-11-19); each section keeps the server's order inside it
-      <ul aria-label={t('siteDay.rows')} className="flex flex-col gap-2">
+      <ul data-tour="site-day-rows" aria-label={t('siteDay.rows')} className="flex flex-col gap-2">
         {engineers.length > 0 && (
           <li>
             <h2 className="flex items-center gap-2 text-section-title"><HardHat className="size-4 text-muted-foreground" aria-hidden />{t('siteDay.engineers')}</h2>
@@ -315,7 +315,7 @@ export function SiteDayPage() {
             <p className="mt-1 text-[13px] text-muted-foreground">{t('siteDay.hrOwnsSites')}</p>
           </div>
           {day && (
-            <div className="flex flex-wrap gap-2" role="group" aria-label={t('siteDay.bulk', { site: siteName })}>
+            <div data-tour="site-day-bulk" className="flex flex-wrap gap-2" role="group" aria-label={t('siteDay.bulk', { site: siteName })}>
               <Button type="button" className="min-h-11" disabled={!markN} onClick={() => setDrafts(markAllPresent(rows, drafts, siteId))}>
                 {t('siteDay.markAll', { count: markN })}
               </Button>
@@ -348,7 +348,7 @@ export function SiteDayPage() {
       {day && <OpenDays rows={openDays(rows)} lang={lang} onOpen={openDate} />}
       {body}
       {day && rows.length > 0 && (
-        <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t bg-card/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
+        <div data-tour="site-day-save" className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t bg-card/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
           <p className="flex flex-wrap gap-x-3 text-sm">
             <span>{t('siteDay.count.present', { count: c.present })}</span>
             <span className={cn(c.unrecorded > 0 && 'font-semibold text-warning')}>{t('siteDay.count.unrecorded', { count: c.unrecorded })}</span>

@@ -58,11 +58,13 @@ export function PerformancePage() {
         {hr && cycle && <CycleStatusButton cycle={cycle} />}
         {hr && <CriteriaDialog />}
       </div>
-      {cycle ? (
-        <RosterCard key={cycle.id} cycle={cycle} title={label(cycle)} />
-      ) : (
-        <ListCard title={t('performance.list')} description={t(hr ? 'performance.noCycleHr' : 'performance.noCycle')} err={err} loading={!ready} empty icon={Star}>{null}</ListCard>
-      )}
+      <div data-tour="performance-list">
+        {cycle ? (
+          <RosterCard key={cycle.id} cycle={cycle} title={label(cycle)} />
+        ) : (
+          <ListCard title={t('performance.list')} description={t(hr ? 'performance.noCycleHr' : 'performance.noCycle')} err={err} loading={!ready} empty icon={Star}>{null}</ListCard>
+        )}
+      </div>
     </div>
   )
 }

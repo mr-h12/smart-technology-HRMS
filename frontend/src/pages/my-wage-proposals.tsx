@@ -64,7 +64,7 @@ export function MyWageProposalsPage() {
       <PageHeader
         title={t('wages.mine.page')}
         description={t('wages.mine.description')}
-        {...(can('employee.propose_wage') && { action: { label: t('wages.change.open'), icon: Plus, onClick: () => setProposing(true) } })}
+        {...(can('employee.propose_wage') && { action: { label: t('wages.change.open'), icon: Plus, onClick: () => setProposing(true), tour: 'wage-propose' } })}
       />
       {proposing && <ProposeWageDialog close={() => setProposing(false)} />}
       {id && <ProposalDialog id={id} close={() => setParams({}, { replace: true })} />}
@@ -177,7 +177,7 @@ function ProposeWageDialog({ close }: { close: () => void }) {
 
   return (
     <Dialog open onOpenChange={(o) => o || busy || close()}>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent data-tour="wage-dialog" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('wages.change.title')}</DialogTitle>
         </DialogHeader>
@@ -217,7 +217,7 @@ function ProposeWageDialog({ close }: { close: () => void }) {
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={close}>{t('wages.refuse.back')}</Button>
-          <Button type="button" disabled={busy} onClick={() => void submit()}>{t('wages.change.send')}</Button>
+          <Button type="button" data-tour="wage-send" disabled={busy} onClick={() => void submit()}>{t('wages.change.send')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

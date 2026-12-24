@@ -14,6 +14,8 @@ The help button on every signed-in page. It opens a menu of tasks, and a tour wa
    - `field-<name>`: any form field, label included (`Field` in `components/form.tsx`).
    - `form-dialog` and `form-submit`: the open form dialog and its button.
    - `tour: '<area>-<element>'` in a `PageHeader` action: that button.
+   - `tour={(row) => '<area>-<element>'}` on a `DataList`: the rows it names.
+   - `period-arrows`: the period and its two arrows.
 2. Add the tour to `help-tours.ts`.
 3. Add its words under `help.tour` in `ar.json` **and** `en.json`. One short sentence a step.
 
@@ -24,7 +26,9 @@ The help button on every signed-in page. It opens a menu of tasks, and a tour wa
 | `selector` | `[data-tour="…"]`, never text, position or a class |
 | `title`, `body` | locale keys |
 | `route` | the page the step is on. Give it on every step, so Back and a reload work. |
-| `waitForClick` | the step ends only when the user uses the element. Without it, the page is covered until Next. |
+| `waitForClick` | `true`: the step ends only when the user uses the element. A selector: the user may use all of the element, and that one button inside it ends the step. Without it, the page is covered until Next. |
+| `unless` | a selector: the step is passed over while it is on the page, because what the step leads to is already open. |
+| `missing` | a sentence for an element that depends on the data, such as a request to decide. When it is not there after 4 seconds, the tour ends with this sentence. |
 | `placement` | `top`, `bottom`, `left`, `right` on the screen, or `auto`. Another side is used when the card does not fit. |
 
 A tour's `abilities` are permission names: a user with any of them sees it.

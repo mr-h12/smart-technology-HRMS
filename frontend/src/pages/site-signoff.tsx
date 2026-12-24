@@ -53,7 +53,7 @@ export function SiteSignoffPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t('signoff.page')} description={t('signoff.description')} />
-      <Card className="grid gap-4 p-4">
+      <Card data-tour="signoff-controls" className="grid gap-4 p-4">
         <SegmentedControl
           label={t('signoff.group')}
           value={group}
@@ -79,7 +79,7 @@ export function SiteSignoffPage() {
         )}
       </Card>
       {p && (
-        <Card className="overflow-x-auto">
+        <Card data-tour="signoff-list" className="overflow-x-auto">
           <table className="w-full text-sm" aria-label={t('signoff.table')}>
             <thead className="bg-muted/50 text-muted-foreground">
               <tr>

@@ -6,8 +6,8 @@ The tests drive a real Chromium browser against the real API. HR and the CEO use
 |---|---|
 | `01-login` | Each role signs in and lands on its own pages. The site manager has no payroll link. |
 | `02-overtime` | The site manager marks the engineer present and enters a departure at 17:30. That raises a 90-minute overtime request. Payroll shows nothing until HR approves it, then shows 67.50. |
-| `03-close-approve-pay` | On the day laborers' previous half-month: HR closes the period, the CEO approves it, HR records the payment, and the line shows «مصروف». |
-| `04-help` | The help assistant's three tours, by mouse, by keyboard and on the site manager's phone. Nothing is saved. |
+| `03-close-approve-pay` | On the day laborers' previous half-month: HR closes the period, the CEO follows the help tour to it and approves it, HR records the payment, and the line shows «مصروف». |
+| `04-help` | The help assistant's tours for HR, the CEO and the site manager (on a phone). One leave request is filed to be decided; nothing else is saved. |
 
 ## The database
 

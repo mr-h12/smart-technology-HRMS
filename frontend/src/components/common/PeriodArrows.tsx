@@ -11,7 +11,7 @@ export type PeriodRange = { start: string; end: string; prev_start: string; next
 export function PeriodArrows({ period, onMove, children }: { period?: PeriodRange; onMove: (start: string) => void; children?: ReactNode }) {
   const { t } = useTranslation()
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="flex flex-wrap items-center gap-1" data-tour="period-arrows">
       <Button variant="outline" size="icon" disabled={!period} onClick={() => period && onMove(period.prev_start)} aria-label={t('attendance.prevPeriod')}>
         <ChevronLeft className="rtl:-scale-x-100" aria-hidden />
       </Button>

@@ -112,8 +112,8 @@ export function AddLaborer({ siteId, siteName, canAdd, canPropose, onDone }: { s
 
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset() }}>
-      <Button type="button" variant="outline" className="min-h-11" onClick={() => setOpen(true)}><UserPlus aria-hidden />{t('siteDay.addLaborer')}</Button>
-      <DialogContent>
+      <Button type="button" data-tour="laborer-add" variant="outline" className="min-h-11" onClick={() => setOpen(true)}><UserPlus aria-hidden />{t('siteDay.addLaborer')}</Button>
+      <DialogContent data-tour="laborer-dialog">
         <DialogHeader>
           <DialogTitle>{t('siteDay.addLaborer')}</DialogTitle>
           <DialogDescription>{t('siteDay.addLaborerHint', { site: siteName })}</DialogDescription>

@@ -3077,6 +3077,174 @@
           "title": "Payroll sheet",
           "body": "One row per employee, with the net pay at the end of the row."
         }
+      },
+      "approveLeave": {
+        "title": "Approve a leave",
+        "missing": "No leave request waiting for your decision appeared.",
+        "open": {
+          "title": "The waiting request",
+          "body": "Requests waiting for a decision come first in the list. Open the request here."
+        },
+        "details": {
+          "title": "Review the request",
+          "body": "The leave type, its dates and days are here, with the balance if there is one."
+        },
+        "decide": {
+          "title": "The decision",
+          "body": "Approve the request here, or refuse it with a written reason."
+        }
+      },
+      "runPayroll": {
+        "title": "Run payroll",
+        "missing": "The tour stopped: choose one employee type and an open period that has employees, then start it again.",
+        "group": {
+          "title": "Group",
+          "body": "Start with the employee type: each type has its own sheet."
+        },
+        "period": {
+          "title": "Period",
+          "body": "The two arrows move between payroll periods."
+        },
+        "sheet": {
+          "title": "Review the sheet",
+          "body": "Check each employee's row and enter additions and deductions here before closing."
+        },
+        "close": {
+          "title": "Close the period",
+          "body": "Once attendance is locked and the sheet is reviewed, close the period here for the CEO to approve."
+        }
+      },
+      "siteDay": {
+        "title": "Record today's attendance",
+        "missing": "The tour stopped: nobody is listed at this site today.",
+        "pick": {
+          "title": "Choose the site",
+          "body": "Choose the sites you work on today, then press Continue."
+        },
+        "bulk": {
+          "title": "Everyone in, everyone out",
+          "body": "Mark everyone present at the start of the day and checked out at its end."
+        },
+        "rows": {
+          "title": "Change one person",
+          "body": "Whoever is absent, late or on leave is changed on their own here."
+        },
+        "save": {
+          "title": "Save the day",
+          "body": "Nothing is recorded until you save the day here."
+        },
+        "noSites": "The tour stopped: no site is assigned to you. Contact HR."
+      },
+      "addLaborer": {
+        "title": "Add a laborer to the site",
+        "missing": "The tour stopped: laborers can be added on today's attendance only.",
+        "open": {
+          "title": "Add a laborer",
+          "body": "Add a day laborer to your site for today here."
+        },
+        "form": {
+          "title": "Find the laborer",
+          "body": "Search by code or full name. For a new laborer you propose a wage that HR reviews."
+        }
+      },
+      "signOff": {
+        "title": "Sign the period attendance",
+        "period": {
+          "title": "Group and period",
+          "body": "Choose the group of people and the period here."
+        },
+        "list": {
+          "title": "Each person's days",
+          "body": "Only people whose days are complete can be signed; what is missing shows by the name."
+        },
+        "sign": {
+          "title": "Sign",
+          "body": "The sign button appears here from the last day of the period. After it, only HR edits the period."
+        }
+      },
+      "dashboard": {
+        "title": "Read the dashboard",
+        "missing": "The tour stopped: choose the current month and all sites, then start it again.",
+        "month": {
+          "title": "Month and site",
+          "body": "Choose the month here, and one site or all of them."
+        },
+        "sites": {
+          "title": "Costliest sites",
+          "body": "The sites that cost the most, compared with the month before."
+        },
+        "awaiting": {
+          "title": "Waiting for your approval",
+          "body": "Leave and payroll waiting for your decision are here; each line opens its screen."
+        }
+      },
+      "approvePayroll": {
+        "title": "Approve payroll",
+        "missing": "No payroll waiting for your approval appeared.",
+        "open": {
+          "title": "Payroll waiting for you",
+          "body": "Every period HR closed appears here. Open it to review."
+        },
+        "totals": {
+          "title": "Review totals",
+          "body": "Total earnings, deductions and the net pay of the period are here."
+        },
+        "sheet": {
+          "title": "Employee details",
+          "body": "One row per employee, with the net pay at the end of the row."
+        },
+        "decide": {
+          "title": "The decision",
+          "body": "Approve the period here, or refuse it with a written reason. Approval is final."
+        }
+      },
+      "proposeWage": {
+        "title": "Propose a laborer's wage",
+        "open": {
+          "title": "Propose a wage",
+          "body": "Propose a new daily wage for a laborer at your sites here."
+        },
+        "form": {
+          "title": "Proposal details",
+          "body": "Find the laborer here, then type the proposed wage and the reason."
+        },
+        "send": {
+          "title": "Send the proposal",
+          "body": "Your proposal goes to HR, and their decision shows on this page."
+        }
+      },
+      "ratePerformance": {
+        "title": "Rate performance",
+        "list": {
+          "title": "Rating list",
+          "body": "When a rating cycle is open, rate each person from the menu at the end of their row, then submit it."
+        }
+      },
+      "reports": {
+        "title": "View reports",
+        "filters": {
+          "title": "Months and employees",
+          "body": "Set the months, the employee type and the site here."
+        },
+        "tabs": {
+          "title": "Report type",
+          "body": "Each tab is its own report, such as attendance, leave and payroll."
+        },
+        "export": {
+          "title": "Download the report",
+          "body": "Download the open report here."
+        }
+      },
+      "mySignature": {
+        "title": "Set up my signature",
+        "current": {
+          "title": "Current signature",
+          "body": "The signature shown on the forms you sign is here."
+        },
+        "form": {
+          "title": "New signature",
+          "body": "Type your name here, then choose a signature style and save it."
+        }
       }
     }
   }

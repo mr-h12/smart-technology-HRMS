@@ -49,6 +49,8 @@ export type DataListProps<T> = DataColumns<T> & {
   page?: { page: number; pageSize: number; total: number; onPageChange: (p: number) => void }
   /** The row a link pointed at (aria-current, accent background). */
   current?: (row: T) => boolean
+  /** The row's `data-tour` hook (src/help). */
+  tour?: (row: T) => string | undefined
 }
 
 // literal classes so Tailwind sees them
@@ -69,7 +71,7 @@ const LINK_ROW = 'relative [clip-path:inset(0)] has-[td:first-child>a:focus-visi
  * States in order: loading → skeleton, error → Alert, no rows → EmptyState, else rows + Pagination.
  * No selection or sorting; `to` is the only row click; `current` only marks a row. Matrices and the day sheet use ui/table directly.
  */
-export function DataList<T>({ label, rows, rowKey, title, fields = [], status, actions, hero, to, state, loading, error, empty, page, current }: DataListProps<T>) {
+export function DataList<T>({ label, rows, rowKey, title, fields = [], status, actions, hero, to, state, loading, error, empty, page, current, tour }: DataListProps<T>) {
   const { t } = useTranslation()
   if (loading) return <TableSkeleton rows={8} />
   return (
@@ -100,7 +102,7 @@ export function DataList<T>({ label, rows, rowKey, title, fields = [], status, a
           </TableHeader>
           <TableBody role="rowgroup" className="max-sm:block">
             {rows.map((r, i) => (
-              <TableRow role="row" key={rowKey(r)} aria-current={current?.(r) || undefined} className={cn(CARD, to && LINK_ROW, current?.(r) && 'bg-accent hover:bg-accent')}>
+              <TableRow role="row" key={rowKey(r)} data-tour={tour?.(r)} aria-current={current?.(r) || undefined} className={cn(CARD, to && LINK_ROW, current?.(r) && 'bg-accent hover:bg-accent')}>
                 <td role="cell" className={cn(CELL, 'sm:whitespace-normal max-sm:col-start-1 max-sm:row-start-1 max-sm:font-medium')}>
                   {to ? (
                     <Link to={to(r)} state={state?.(r, i)} className="outline-none after:absolute after:inset-0 hover:underline">

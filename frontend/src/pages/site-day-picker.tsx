@@ -18,7 +18,7 @@ export function SitePicker({ sites, initial, unsavedAt, onContinue }: { sites: R
   const ordered = sites.map((s) => s.id).filter((id) => picked.includes(id))
   const leftOut = sites.filter((s) => !picked.includes(s.id) && unsavedAt(s.id)).map((s) => localName(s, i18n.language))
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
+    <div data-tour="site-picker" className="mx-auto flex w-full max-w-xl flex-col gap-4">
       <div>
         <h1 className="text-page-title text-balance">{t('siteDay.pickTitle')}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t('siteDay.pickHint')}</p>
@@ -42,7 +42,7 @@ export function SitePicker({ sites, initial, unsavedAt, onContinue }: { sites: R
       </ul>
       {leftOut.length > 0 && <Alert tone="warning">{t('siteDay.leftOutUnsaved', { sites: leftOut.join(t('common.listSeparator')) })}</Alert>}
       <p className="text-[13px] text-muted-foreground">{t('siteDay.hrOwnsSites')}</p>
-      <Button type="button" className="min-h-11" disabled={!ordered.length} onClick={() => onContinue(ordered)}>{t('siteDay.continue')}</Button>
+      <Button type="button" data-tour="site-continue" className="min-h-11" disabled={!ordered.length} onClick={() => onContinue(ordered)}>{t('siteDay.continue')}</Button>
     </div>
   )
 }
