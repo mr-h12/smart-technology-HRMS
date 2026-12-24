@@ -9,15 +9,24 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
-# A Mac (trial runs) has no machine id; its database's own number still tells it from another server.
-[ -f /etc/machine-id ] || export HRMS_MACHINE_ID=/dev/null
+# A Mac (trial runs) has no machine id, and its Docker refuses rslave mounts. Its database's own number still tells it from another server.
+[ -f /etc/machine-id ] || export HRMS_MACHINE_ID=/dev/null HRMS_BACKUP_MOUNT=rprivate
 die() { echo "ERROR: $*" >&2; exit 1; }
 step() { echo; echo "==> $*"; }
 dc() { docker compose -f compose.yml "$@"; }
-ready() { [ -f .env ] || die "run first: deploy/hrms.sh init HOST"; }
+ready() {
+  [ -f .env ] || die "run first: deploy/hrms.sh init HOST"
+  docker info >/dev/null 2>&1 || die "Docker does not answer. Is it running, and is this account in the docker group (then sign out and in)?"
+}
 value() { grep -E "^$1=" .env | tail -1 | cut -d= -f2-; }
 image() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null || true; }
 licence() { dc exec -T app php artisan licence:check "$@"; }
+ssl() { local said; said=$(openssl "$@" 2>&1) || die "openssl: $said"; }
+check_host() { [[ $1 =~ ^[A-Za-z0-9.-]+$ ]] || die "not an address or a name: $1. Write it alone, like 192.168.1.50"; }
+build() {
+  docker build --progress=plain "$@" >>build.log 2>&1 ||
+    { tail -25 build.log >&2; die "the build stopped, often because the internet dropped. Nothing was changed: run update again. The whole output is in deploy/build.log"; }
+}
 healthy() {
   local port; port=$(value HTTPS_PORT); port=${port:-443}
   for _ in $(seq 60); do curl -fsSk -o /dev/null "https://127.0.0.1:$port/api/v1/health" 2>/dev/null && return; sleep 2; done
@@ -25,17 +34,17 @@ healthy() {
 }
 
 certificate() { # a private authority for this company, and a certificate for HOST signed by it
-  local host=$1 san="DNS:$1"
+  local host=$1 san="DNS:$1"; check_host "$host"
   [[ $host =~ ^[0-9]+(\.[0-9]+){3}$ ]] && san="IP:$host"
   mkdir -p certs
   if [ ! -f certs/ca.key ]; then
     printf '[req]\ndistinguished_name=d\nx509_extensions=v\nprompt=no\n[d]\nCN=Smart Technology HRMS CA\n[v]\nbasicConstraints=critical,CA:true,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n' >certs/ca.cnf
-    openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 3650 -config certs/ca.cnf -keyout certs/ca.key -out certs/ca.crt 2>/dev/null
+    ssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 3650 -config certs/ca.cnf -keyout certs/ca.key -out certs/ca.crt
   fi
-  openssl req -newkey rsa:2048 -nodes -sha256 -subj "/CN=$host" -keyout certs/server.key -out certs/server.csr 2>/dev/null
+  ssl req -newkey rsa:2048 -nodes -sha256 -subj "/CN=$host" -keyout certs/server.key -out certs/server.csr
   printf 'basicConstraints=CA:false\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=%s\n' "$san" >certs/server.ext
   # 820 days: iPhones refuse a longer one.
-  openssl x509 -req -sha256 -days 820 -in certs/server.csr -CA certs/ca.crt -CAkey certs/ca.key -CAcreateserial -extfile certs/server.ext -out certs/server.crt 2>/dev/null
+  ssl x509 -req -sha256 -days 820 -in certs/server.csr -CA certs/ca.crt -CAkey certs/ca.key -CAcreateserial -extfile certs/server.ext -out certs/server.crt
   cat certs/ca.crt >>certs/server.crt
   echo "Certificate for $host written. Install deploy/certs/ca.crt on every phone and computer that opens the system."
 }
@@ -45,6 +54,8 @@ case "$cmd" in
   init)
     host=${1:?usage: hrms.sh init HOST}
     [ ! -f .env ] || die ".env already exists. It holds the passwords of the running system, so it is not replaced."
+    certificate "$host"
+    mkdir -p backups
     {
       echo "# Secrets of this server. Keep a copy OFF the server: without BACKUP_PASSPHRASE and APP_KEY a backup cannot be used."
       echo "HRMS_HOST=$host"
@@ -66,32 +77,34 @@ case "$cmd" in
       echo "# Written by: deploy/hrms.sh licence TEXT"
       echo "HRMS_LICENCE="
     } >.env
-    mkdir -p backups
-    certificate "$host"
     echo "deploy/.env written. Next: deploy/hrms.sh update" ;;
   certificate) ready; certificate "$(value HRMS_HOST)"; dc up -d --force-recreate --no-deps web ;;
   update)
     ready
     if [ -n "$(dc ps -q app 2>/dev/null)" ]; then step "Backup before the update"; dc run --rm --no-deps backup once; fi
-    step "Build"
-    docker build -q -t hrms-php ../docker/php >/dev/null
-    for t in app web; do
-      # Tagged before the build: an image without a tag may be gone after it.
-      ! docker image inspect "hrms-$t" >/dev/null 2>&1 || docker tag "hrms-$t" "hrms-$t:old"
-      docker build -q --provenance=false --target "$t" -t "hrms-$t" -f Dockerfile .. >/dev/null
-      # Running update again on the same code must not lose the version to go back to.
-      if [ -n "$(image "hrms-$t:old")" ] && [ "$(image "hrms-$t:old")" != "$(image "hrms-$t")" ]; then docker tag "hrms-$t:old" "hrms-$t:previous"; fi
-    done
+    step "Build (10 to 20 minutes the first time; to watch it: tail -f deploy/build.log)"
+    : >build.log
+    build -t hrms-php ../docker/php
+    for t in app web; do build --provenance=false --target "$t" -t "hrms-$t:new" -f Dockerfile ..; done
+    # The two images change names together, and only when both are built: the screens of one version never run with the program of another,
+    # now or after going back. The same code again keeps the version to go back to.
+    if [ -n "$(image hrms-app)" ] && [ "$(image hrms-app) $(image hrms-web)" != "$(image hrms-app:new) $(image hrms-web:new)" ]; then
+      for t in app web; do docker tag "hrms-$t" "hrms-$t:previous"; done
+    fi
+    for t in app web; do docker tag "hrms-$t:new" "hrms-$t"; done
     step "Database"
     dc up -d postgres redis
     dc run --rm app php artisan migrate --force
     # A new system starts with the usual day types and residences. Once it has an account they are HR's to change, so never again.
     if [ "$(dc exec -T postgres psql -U hrms -Atc 'select exists (select from users)')" = f ]; then dc run --rm app php artisan db:seed --force; fi
     step "Start"
+    # Made anew every time: it reads its script only when it starts, and would go on with the old one.
+    dc rm -sf backup
     dc up -d --remove-orphans
     healthy || { dc ps; die "the system did not answer. See: deploy/hrms.sh logs app"; }
     dc ps --format 'table {{.Service}}\t{{.Status}}'
     echo; licence
+    dc exec -T backup bash /opt/backup.sh disk || true
     echo "Ready: https://$(value HRMS_HOST)" ;;
   admin) ready; dc exec app php artisan identity:create-user "${1:?EMAIL}" --name="${2:?NAME}" --role=developer ;;
   licence)
@@ -117,7 +130,8 @@ case "$cmd" in
     dc run --rm app php artisan cache:clear ;;
   status)
     ready; dc ps -a --format 'table {{.Service}}\t{{.Status}}'; echo
-    dir=$(value BACKUP_DIR); echo "Last backups:"; ls -1t "${dir:-./backups}" | head -3
+    dir=$(value BACKUP_DIR); echo "Last backups in ${dir:-./backups}:"; ls -1t "${dir:-./backups}" | grep '\.backup$' | sed -n 1,3p || echo "none"
+    dc exec -T backup bash /opt/backup.sh health || true
     echo "Certificate: $(openssl x509 -enddate -noout -in certs/server.crt)"
     licence || true
     df -h . | tail -1 | awk '{print "Disk: " $4 " free (" $5 " used)"}' ;;

@@ -136,7 +136,7 @@ services:
     <<: *app
     command: ["php", "artisan", "schedule:work"]
 
-  # One encrypted file a day in BACKUP_DIR. Unhealthy when the last good one is older than 26 hours.
+  # One encrypted file a day in BACKUP_DIR. Unhealthy when the last good one is older than 26 hours, or when that folder is on the system's own disk.
   backup:
     <<: *backup
     restart: unless-stopped
@@ -144,21 +144,22 @@ services:
     command: ["daily"]
     volumes:
       - app-storage:/storage:ro
-      - ${BACKUP_DIR:-./backups}:/backups
+      # rslave: a backup disk mounted after this service started is seen at once, not the empty folder under it.
+      - &backup-dir { type: bind, source: "${BACKUP_DIR:-./backups}", target: /backups, bind: { propagation: "${HRMS_BACKUP_MOUNT:-rslave}", create_host_path: false } }
       - ./backup.sh:/opt/backup.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "find /backups/.last-good -mmin -1560 | grep -q ."]
+      test: ["CMD", "bash", "/opt/backup.sh", "health"]
       interval: 10m
       timeout: 5s
       retries: 1
-      start_period: 26h
+      start_period: 15m
 
   restore:
     <<: *backup
     profiles: [restore]
     volumes:
       - app-storage:/storage
-      - ${BACKUP_DIR:-./backups}:/backups
+      - *backup-dir
       - ./backup.sh:/opt/backup.sh:ro
 
 volumes:
