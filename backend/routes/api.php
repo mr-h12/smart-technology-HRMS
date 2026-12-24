@@ -24,6 +24,8 @@ use App\Modules\Identity\Presentation\UserController;
 use App\Modules\Leave\Presentation\LeaveBalanceController;
 use App\Modules\Leave\Presentation\LeaveRequestController;
 use App\Modules\Leave\Presentation\LeaveYearEndController;
+use App\Modules\Licence\Presentation\EnsureLicensed;
+use App\Modules\Licence\Presentation\LicenceController;
 use App\Modules\Messages\Presentation\MessageController;
 use App\Modules\Notifications\Presentation\NotificationController;
 use App\Modules\Offboarding\Presentation\OffboardingController;
@@ -54,7 +56,11 @@ use App\Support\Http\ApiEnvelope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/health', fn (Request $request) => ApiEnvelope::single($request, ['status' => 'ok']));
+// The only two calls a server without a licence still answers after its grace days.
+Route::withoutMiddleware(EnsureLicensed::class)->group(function (): void {
+    Route::get('/health', fn (Request $request) => ApiEnvelope::single($request, ['status' => 'ok']));
+    Route::get('/licence', [LicenceController::class, 'show']);
+});
 
 Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 

@@ -14,6 +14,7 @@ return [
     'validation_failed' => 'The given data was invalid.',
     'not_found' => 'Resource not found.',
     'unauthenticated' => 'Unauthenticated.',
+    'licence_required' => 'The system has stopped: this copy is not licensed on this server. All data is kept as it is.',
     'server_error' => 'Server error.',
     'bank_account_required' => 'Bank account is required when paying by bank transfer.',
     'pay_field_required' => ':field is required for :type.',

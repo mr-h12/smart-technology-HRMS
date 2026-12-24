@@ -16,7 +16,7 @@ class RouteAccessTest extends TestCase
     use RefreshDatabase;
 
     /** Open to anyone. */
-    private const PUBLIC = ['POST api/v1/auth/login', 'GET api/v1/health'];
+    private const PUBLIC = ['POST api/v1/auth/login', 'GET api/v1/health', 'GET api/v1/licence'];
 
     /** Any signed-in account, for its own session and notices. A new route here is a decision: it answers every role. */
     private const ANY_ACCOUNT = [

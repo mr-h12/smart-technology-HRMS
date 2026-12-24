@@ -39,6 +39,8 @@ x-app: &app
     BACKUP_PASSPHRASE: ""
   volumes:
     - app-storage:/var/www/html/storage
+    # the machine's own id: the licence is for one server
+    - { type: bind, source: "${HRMS_MACHINE_ID:-/etc/machine-id}", target: /run/host-machine-id, read_only: true, bind: { create_host_path: false } }
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
